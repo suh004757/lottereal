@@ -58,9 +58,10 @@
      - 다른 호스트로 가는 요청의 헤더, URL, 쿼리, 본문에 넣지 않는다. 외부 도구, 웹훅, 분석 서비스, 디버깅용 요청 덤프 서비스도 마찬가지다.
      - URL 쿼리 문자열에는 어떤 비밀값도 넣지 않는다.
    - 브라우저 코드에는 `appConfig.js`의 publishable/anon 키만 있다.
-   - **커밋 전 검사:** 매 커밋 전에 `gitleaks protect --staged`(버전 고정)와 `git diff --cached`에서 `sb_secret_|service_role|eyJhbGci` 패턴 grep을 실행한다. 하나라도 걸리면 커밋하지 않는다.
+   - **커밋 전 검사:** 매 커밋 전에 `git diff --cached`에서 `sb_secret_|eyJhbGci|service_role_key|SERVICE_ROLE_KEY|SUPABASE_SECRET` 패턴 grep을 실행한다. 하나라도 걸리면 커밋하지 않는다.
+     - SQL의 역할 이름 `service_role`(예: `revoke ... from service_role`)은 비밀값이 아니므로 차단 대상이 아니다. 기존 마이그레이션 008·016·020에도 있다. 역할 이름만 걸리는 SQL은 커밋한다.
      - 현재 `post_push_guard.py`는 배포된 `appConfig.js`만 검사하고 레포 전체는 보지 않는다. 그래서 이 검사를 반드시 따로 한다.
-     - M1에서 `.github/workflows/`에 gitleaks 단계를 추가해 CI에서도 막는다.
+     - CI Gitleaks 단계는 오너 결정(2026-11-28)으로 두지 않는다. 공개 anon JWT 때문에 모든 배포가 실패한다. Pages 산출물 검사(`scan_pages_artifact.py`)가 배포 전 검사를 맡는다.
    - **유출 사고 처리:** 비밀값이 push됐다면 revert만으로는 부족하다. git 기록에 남기 때문이다.
      - 즉시 STATUS 맨 위에 "보안 사고: 키 로테이션 필요"를 적는다.
      - 그 키를 쓰는 자동화를 멈추고, 나머지 작업도 중단한다. 이것만은 계속 진행하지 않는 예외다.
