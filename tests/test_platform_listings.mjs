@@ -39,7 +39,7 @@ test('price units, unknown costs, map absence', () => {
 test('missing verification view is empty without any legacy query; permission errors still surface', async () => {
   let error;
   const repo = browseRepository({from(name) {
-    assert.equal(name,'pf_public_listing_verifications');
+    assert.equal(name,'pf_public_listing_verifications_h1');
     const read = async () => ({data:null,error});
     return {select:() => ({order:() => ({limit:read}),eq:() => ({maybeSingle:read})})};
   }});

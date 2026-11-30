@@ -1,3 +1,4 @@
+import {legalFacts, tenantLabel} from './legalListing.mjs';
 import {listingStatus} from './listingStatus.mjs';
 import {PUBLIC_LISTING_SELECT_FIELDS} from '../../js/publicListingFields.mjs';
 import {getPublicListingFromSupabase} from '../../js/services/publicListingRepository.mjs';
@@ -7,8 +8,8 @@ import {quoteLease, leaseDays, SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQ
 export const TYPES = ['매매','전세','월세','단기임대'];
 export const isListingId = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const safeFields = PUBLIC_LISTING_SELECT_FIELDS.filter(key => !['latitude','longitude','last_verified_at','created_at'].includes(key)).join(',');
-const projection = 'listing_id,tier,listing_scope,verified_at,transaction_type';
-const source = 'pf_public_listing_verifications';
+const projection = 'listing_id,tier,listing_scope,verified_at,transaction_type,legal_display,tenant_method';
+const source = 'pf_public_listing_verifications_h1';
 const amount = val => val != null && val !== '' && Number.isFinite(Number(val)) && Number(val) >= 0 ? Number(val) : null;
 export function transactionType(row) {
   return TYPES.includes(row.transaction_type) ? row.transaction_type : TYPES.find(type => String(row.property_type || '').includes(type)) || '';
@@ -39,6 +40,13 @@ export function periodCosts(row, start, end) {
 export function mapEnabled({key, cspApproved} = {}) {
   return cspApproved === true && typeof key === 'string' && /^[a-f0-9]{32}$/i.test(key);
 }
+const publishable = v => legalFacts(v?.legal_display,v?.transaction_type) !== null &&
+  (v.tier !== 'tenant_listed' || (['전세','월세'].includes(v.transaction_type) && tenantLabel(v.tenant_method)));
+const withDisplay = (row,v,status) => {
+  const d=v.legal_display;
+  return {...row,transaction_type:v.transaction_type,status,legalDisplay:d,tenantMethod:v.tenant_method,
+    ...(d ? {price:d.price ?? null,deposit:d.deposit ?? null,monthly_rent:d.rent ?? null,maintenance_fee:d.fee} : {})};
+};
 function compareVerification(a,b) {
   return Date.parse(a?.verified_at) - Date.parse(b?.verified_at);
 }
@@ -53,7 +61,7 @@ export function selectListings(listings, verifications, options = {}) {
     const v = latest.get(row.id);
     const status = listingStatus(v && {...v, closed_at:row.closed_at ?? v.closed_at},options);
     if (!status || status.completed) return [];
-    const joined = {...row, transaction_type:v.transaction_type, status};
+    const joined = withDisplay(row,v,status);
     const price = comparablePrice(joined);
     if ((options.type && transactionType(joined) !== options.type) || (options.district && row.district !== options.district) ||
         (options.tier && status.tier !== options.tier) || (options.maxPrice != null && (price === null || price > options.maxPrice))) return [];
@@ -74,7 +82,7 @@ export async function loadDetail({fetchVerification, fetchListing}, id, options)
   if (!status) return null;
   if (status.completed) return {id,status};
   const row = await fetchListing(id);
-  return row && row.closed_at == null ? {...row, transaction_type:verification.transaction_type, status} : null;
+  return row && row.closed_at == null ? withDisplay(row,verification,status) : null;
 }
 async function dataOf(request) {
   const {data,error} = await request;
@@ -103,13 +111,17 @@ export function browseRepository(client) {
         const page = result;
         if (!page.length) break;
         cursor = page.at(-1).listing_id;
-        verifications.push(...page);
-        const ids = page.filter(v => listingStatus(v) && isListingId(v.listing_id)).map(v => v.listing_id);
+        const eligible = page.filter(v => publishable(v) && listingStatus(v) && isListingId(v.listing_id));
+        verifications.push(...eligible);
+        const ids = eligible.map(v => v.listing_id);
         if (ids.length) listings.push(...((await dataOf(client.from('property_listings').select(safeFields).in('id',ids))) || []));
       }
       return {listings,verifications};
     },
-    fetchVerification:id => verificationData(client.from(source).select(projection).eq('listing_id',id).maybeSingle()),
+    async fetchVerification(id) {
+      const row = await verificationData(client.from(source).select(projection).eq('listing_id',id).maybeSingle());
+      return publishable(row) ? row : null;
+    },
     fetchListing:id => getPublicListingFromSupabase(client,safeFields,id),
   };
 }

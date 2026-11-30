@@ -230,3 +230,14 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .contract-form-message {margin:.25rem 0; font-weight:600}
 .badge {display:inline-block; font-size:.85rem; padding:.12rem .5rem; background:var(--lake); border-radius:.3rem}
 @media (min-width:47rem) {.contract-grid {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+.stamp-note {color:var(--muted); font-size:.875rem; margin:.35rem 0 .8rem}
+.legal-info {margin:1.5rem 0; overflow-wrap:anywhere}
+.legal-info dl {display:grid; grid-template-columns:minmax(0,1fr); gap:0 1.1rem; margin:0}
+.legal-info dl div {border-top:1px solid var(--line); padding:.5rem 0}
+.legal-info dt {color:var(--muted); font-size:.875rem}
+.legal-info dd {margin:0}
+.contact-slip .fine,.contact-disclosure {color:#e2e8f0}
+.contact-disclosure {margin-top:1rem; font-size:.875rem; overflow-wrap:anywhere}
+.contact-disclosure p {margin:.15rem 0}
+@media (min-width:44rem) {.legal-info dl {grid-template-columns:repeat(2,minmax(0,1fr))}}

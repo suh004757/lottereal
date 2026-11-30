@@ -1,3 +1,4 @@
+import {BROKER_FEE, STAMP_NOTE, legalFacts, tenantLabel} from './legalListing.mjs';
 import {$,el,link,callLink,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
 import {TIERS} from './listingStatus.mjs';
@@ -16,9 +17,10 @@ function stamp(status) {
   node.append(el('b',stampDate(status.verifiedAt)));
   return node;
 }
-function tags(status) {
+function tags(status, method) {
   const list = el('ul',null,{class:'tags'});
   list.append(el('li',status.tierLabel,{class:'tag'}));
+  if (status.tier === 'tenant_listed') for (const label of tenantLabel(method) || []) list.append(el('li',label,{class:'tag'}));
   if (status.needsReview) list.append(el('li',status.label,{class:'tag warn'}));
   if (status.scopeLabel) list.append(el('li',status.scopeLabel,{class:status.scopeLabel === '중복 게재' ? 'tag warn' : 'tag only'}));
   return list;
@@ -68,7 +70,7 @@ export function card(row, account, level = 'h2') {
   kind.append(el('strong',transactionType(row) || '매물'),el('span',regions(row)));
   const heading = el(level);
   heading.append(link(row.title || '매물 상세',listingLink(row.id)));
-  body.append(kind,heading,el('p',listingPrice(row),{class:'price'}),checkedAt(row.status),tags(row.status));
+  body.append(kind,heading,el('p',listingPrice(row),{class:'price'}),checkedAt(row.status),tags(row.status,row.tenantMethod));
   const aside = el('div',null,{class:'card-aside'});
   aside.append(stamp(row.status),favorite(row,account));
   wrap.append(photo,body,aside);
@@ -114,6 +116,7 @@ export async function showIndex(repo, account) {
     }
   }
   form.hidden = !active.length;
+  form.after(el('p',STAMP_NOTE,{class:'stamp-note'}));
   const seal = $('#hero-seal');
   if (seal && active.length) {
     const latest = active.map(row => row.status.verifiedAt).sort().at(-1);
@@ -194,12 +197,16 @@ export async function showDetail(repo,account) {
   const row = await loadDetail(repo,id);
   if (!row) { target.append(unavailable()); return; }
   if (row.status.completed) {target.append(el('strong','거래완료',{class:'badge complete'})); return;}
+  const display = legalFacts(row.legalDisplay,transactionType(row));
+  const office = $('.disclosure');
+  const phone = office && $('a[href^="tel:"]',office);
+  if (!display || !office || office.children.length !== 5 || !phone || !/^tel:[0-9]{9,12}$/.test(phone.getAttribute('href')) || (row.status.tier === 'tenant_listed' && !tenantLabel(row.tenantMethod))) { target.append(unavailable()); return; }
   saveIds('recent',[id,...readIds('recent').filter(x => x !== id)].slice(0,20));
   $('h1').textContent = row.title || '매물 상세';
   const top = el('div',null,{class:'detail-top'}), facts = el('div');
   const kind = el('p',null,{class:'card-kind'});
   kind.append(el('strong',transactionType(row) || '매물'),el('span',regions(row)));
-  facts.append(kind,el('p',listingPrice(row),{class:'price'}),checkedAt(row.status),tags(row.status));
+  facts.append(kind,el('p',listingPrice(row),{class:'price'}),checkedAt(row.status),el('p',STAMP_NOTE,{class:'stamp-note'}),tags(row.status,row.tenantMethod));
   top.append(facts,stamp(row.status));
   target.append(top);
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});
@@ -207,12 +214,20 @@ export async function showDetail(repo,account) {
   const urls = imageUrls(row);
   for (const [i,url] of urls.entries()) photos.append(el('img',null,{src:url,alt:`매물 사진 ${i + 1}`,loading:i ? 'lazy' : 'eager',decoding:'async',referrerpolicy:'no-referrer'}));
   media.append(urls.length ? photos : el('p','등록된 사진이 없습니다.',{class:'no-photo'}));
+  const info = el('section',null,{class:'legal-info'}), ledger = el('dl');
+  for (const [label,value] of display) {
+    const line = el('div');
+    line.append(el('dt',label),el('dd',value)); ledger.append(line);
+  }
+  info.append(el('h2','매물 정보'),ledger); media.append(info);
   const contact = el('section',null,{class:'panel contact-slip'});
   const actions = el('div',null,{class:'actions'});
-  actions.append(callLink(),favorite(row,account));
+  actions.append(link('전화 문의',phone.getAttribute('href'),'button primary'),favorite(row,account));
   contact.append(el('h2','이 매물 문의'),el('p',row.status.explanation));
   if (row.status.notice) contact.append(el('p',row.status.notice));
-  contact.append(actions); aside.append(contact);
+  const officeText = el('div',null,{class:'contact-disclosure'});
+  for (const line of office.children) officeText.append(el('p',line.textContent));
+  contact.append(actions,el('p',BROKER_FEE,{class:'fine'}),officeText); aside.append(contact);
   for (const panel of [costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
   layout.append(media,aside); target.append(layout);
 }
