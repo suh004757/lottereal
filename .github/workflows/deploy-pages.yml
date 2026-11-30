@@ -29,7 +29,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Run Python regression suite
-        run: python3 -B -m unittest discover -s tests -p 'test_*.py'
+        run: |
+          set -o pipefail
+          status=0
+          python3 -B -m unittest discover -s tests -p 'test_*.py' 2>&1 | tee "$RUNNER_TEMP/py-tests.log" || status=$?
+          if [ "$status" -ne 0 ]; then
+            grep -E '^(FAIL|ERROR):' "$RUNNER_TEMP/py-tests.log" | head -20 | sed 's/^/::error title=Python test::/' || true
+          fi
+          exit "$status"
       - name: Run Node regression suite
         run: node --test tests/*.mjs
       - name: Run required privacy and accessibility browser E2E gates
