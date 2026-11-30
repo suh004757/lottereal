@@ -1,5 +1,10 @@
 # Platform POC 진행 기록
 
+## 2026-11-30 — M1/H1 리뷰 수정 (기준 `542bce8`)
+- 문의 박스 중개보수 문구와 사무소 표시에 같은 밝은 색을 적용했다. Chromium 합성 상세 360/390/768/1440px에서 대비 12.73:1과 가로 넘침 없음, M1 미설치 탭 5개 대기 화면을 확인했다.
+- `apply-m1.sql`의 중첩 트랜잭션 시작을 제거했다. 합성 PGlite에서 전체 SQL, 재적용 차단, 게시·권한·탈퇴를 재검증했다. Linux Python 529개와 Node 208개 통과. Claude의 합성 Supabase JWT 검증은 아래 리뷰 기록 범위다.
+- `542bce8` §0-7의 실제 키 패턴을 적용하여 SQL 포함 커밋 후보를 검사했다. 대표전화 신고번호 대조·운영 SQL Editor 영구 적용은 오너 대기. 운영 DB 적용·푸시·배포는 하지 않았다.
+
 ## 2026-11-30 — `fb2776c` 리뷰 (Claude · 수정 2건 후 main 반영)
 - 대상: `work/jamsilsari-m1-h1` `fb2776c`(관리자 탭 대기 화면, H1 반영)와 미커밋 `apply-m1.sql`(sha256 `e9980960…`).
 - 로컬 합성 Supabase 검증(Claude PC): 기본 스키마 + 002–032 위에 `apply-m1.sql`을 한 번에 적용해 통과. `apply-m1.md` 사후 확인값이 예상과 일치(h1 뷰·준비 RPC 있음, 익명 접수·브라우저 탈퇴 실행 권한 없음, 공개 뷰 0건). `verification_evidence`는 anon·authenticated 모두 열 권한 없음.
