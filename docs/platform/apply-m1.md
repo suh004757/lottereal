@@ -20,8 +20,13 @@ select to_regclass('public.pf_public_listing_verifications_h1') is not null as h
        to_regprocedure('public.pf_admin_m1_ready()') is not null as readiness_rpc,
        has_any_column_privilege('anon','public.pf_listing_requests','INSERT') as anon_submit,
        has_function_privilege('authenticated','public.pf_process_member_deletion(uuid)','EXECUTE') as browser_delete;
+begin;
+set local role anon;
 select count(*) as ready_rows from public.pf_public_listing_verifications_h1;
+rollback;
 ```
+
+둘째 확인은 공개 사용자(`anon`) 권한으로 본다. Management API의 읽기 전용 쿼리(`supabase_read_only_user`)로 뷰를 세면 `pf_verification_is_visible` 실행 권한이 없어 `permission denied for function`(HTTP 400)이 난다. 이것은 설계대로이며 M1 결함이 아니다(2026-12-02 로컬 재현). 둘째 확인은 일반 쿼리 경로에서 위처럼 `anon`으로 실행하거나, 공개 REST `GET /rest/v1/pf_public_listing_verifications_h1?select=listing_id&limit=1`이 anon 키로 200인지로 대신한다.
 
 예상: 앞의 두 값 true, 뒤의 두 값 false, 신규 설치 공용 뷰 0건. 별도 세션에서 확인한다. 브라우저 상에서 기존 관리자 기능과 플랫폼 탭을 각각 확인한다. 대리 접수는 별도 승인까지 인입 권한이 없는 상태이며 실제 개인정보를 받지 않는다. DB/API 권한 오류를 준비 대기와 혼동하지 않는다.
 
