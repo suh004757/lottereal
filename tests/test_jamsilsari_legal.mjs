@@ -27,3 +27,21 @@ test('family form blocks tenant submission until required evidence exists',()=>{
  data.set('rent','');
  assert.equal(publicationPayload(data,context),null);
 });
+
+test('dong comes only from the legal 소재지 and covers the three service dongs', async () => {
+  const { dongOf } = await import('../public/jamsilsari/js/legalListing.mjs');
+  assert.equal(dongOf('서울 송파구 잠실동 40'), '잠실동');
+  assert.equal(dongOf('송파구 송파동 1'), '송파동');
+  assert.equal(dongOf('서울 송파구 신천동'), '신천동');
+  for (const other of ['송파구 가락동', '송파구 잠실본동', null, '']) assert.equal(dongOf(other), null);
+});
+
+test('the 동 filter matches the dong parsed from 소재지, not the district', async () => {
+  const { selectListings } = await import('../public/jamsilsari/js/platformListings.mjs');
+  const id = '20000000-0000-4000-8000-000000000001';
+  const listing = { id, district: '송파구', closed_at: null };
+  const verification = { listing_id: id, tier: 'owner_listed', verified_at: new Date().toISOString(), transaction_type: '월세', legal_display: { ...good, location: '서울 송파구 신천동 7' } };
+  assert.equal(selectListings([listing], [verification])[0].dong, '신천동');
+  assert.equal(selectListings([listing], [verification], { district: '신천동' }).length, 1);
+  assert.equal(selectListings([listing], [verification], { district: '송파구' }).length, 0);
+});

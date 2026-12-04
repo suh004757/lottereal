@@ -1,6 +1,9 @@
 export const STAMP_NOTE = '도장은 잠실살이가 의뢰·방문을 기록한 날짜예요. 공식 인증이나 지금 상태의 보증이 아닙니다.';
 export const BROKER_FEE = '중개보수는 거래 유형·금액에 따른 법정 상한 이내에서 협의합니다.';
 const tenant = Object.freeze({sublet:['세입자가 다시 빌려주는 집','집주인 동의 확인'],assignment:['지금 계약을 이어받는 집','집주인 동의 확인'],new_lease:['세입자가 나가고 집주인과 새로 계약하는 집','집주인 의뢰 확인']});
+export const SERVICE_DONGS = ['잠실동','신천동','송파동'];
+// 법정동은 소재지(법정 표시 항목)에서만 읽는다. 다른 동이면 null.
+export const dongOf = location => String(location ?? '').match(/(잠실|신천|송파)동(?![가-힣])/)?.[0] ?? null;
 export const tenantLabel = key => Object.hasOwn(tenant,key) ? tenant[key] : null;
 const text = x => typeof x === 'string' && x === x.trim() && x.length > 0 && x.length <= 160 && !/^(미확인|확인 중|해당 없음|미정|[-–—])$/.test(x);
 const number = (x,min=0,max=100000000000) => typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max;

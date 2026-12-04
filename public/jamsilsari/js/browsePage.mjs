@@ -7,7 +7,7 @@ import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 const formatter = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
 const shortDate = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
-const regions = row => [row.city,row.district].filter(Boolean).join(' ');
+const regions = row => [row.district,row.dong].filter(Boolean).join(' ') || row.city || '';
 const STAMP_LABEL = {site_visit:'임장 확인',owner_listed:'소유자 의뢰',tenant_listed:'임차인 의뢰'};
 export const stampDate = iso => shortDate.formatToParts(new Date(iso)).filter(part => part.type === 'month' || part.type === 'day').map(part => part.value).join('.');
 // The stamp is decorative; tags and the date line carry the same facts as text.
@@ -64,7 +64,7 @@ export function card(row, account, level = 'h2') {
   const photo = el('figure',null,{class:'card-photo'});
   const [url] = imageUrls(row);
   if (url) photo.append(el('img',null,{src:url,alt:'',loading:'lazy',decoding:'async',referrerpolicy:'no-referrer'}));
-  else { photo.classList.add('none'); photo.append(el('span',row.district || '사진 준비 중')); }
+  else { photo.classList.add('none'); photo.append(el('span',row.dong || row.district || '사진 준비 중')); }
   const body = el('div',null,{class:'card-body'});
   const kind = el('p',null,{class:'card-kind'});
   kind.append(el('strong',transactionType(row) || '매물'),el('span',regions(row)));
@@ -96,7 +96,7 @@ export async function showIndex(repo, account) {
   const form = $('#filters'), price = form.elements.maxPrice, results = $('#results');
   const {listings,verifications} = await repo.all();
   const active = selectListings(listings,verifications);
-  for (const district of [...new Set(active.map(row => row.district).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'))) form.elements.district.append(el('option',district));
+  for (const dong of [...new Set(active.map(row => row.dong).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'))) form.elements.district.append(el('option',dong));
   for (const [key,[label]] of Object.entries(TIERS)) form.elements.tier.append(el('option',label,{value:key}));
   let current = active;
   function render() {

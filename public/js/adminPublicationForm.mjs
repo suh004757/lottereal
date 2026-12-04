@@ -1,6 +1,6 @@
 // Used only by the readiness-gated family admin publication pane.
 import {legalFacts, tenantLabel} from '../jamsilsari/js/legalListing.mjs';
-const legal = {location:'소재지',area:'전용면적(㎡)',use:'용도',total_floors:'총층수',floor:'해당 층',move_in:'입주가능일(즉시 또는 YYYY-MM-DD)',rooms:'방 수',baths:'욕실 수',approved_on:'사용승인일',parking:'주차대수',fee:'관리비(만원)',fee_basis:'관리비 기준·포함 항목',direction:'방향',direction_basis:'방향 기준'};
+const legal = {location:'소재지(잠실동·신천동·송파동 포함)',area:'전용면적(㎡)',use:'용도',total_floors:'총층수',floor:'해당 층',move_in:'입주가능일(즉시 또는 YYYY-MM-DD)',rooms:'방 수',baths:'욕실 수',approved_on:'사용승인일',parking:'주차대수',fee:'관리비(만원)',fee_basis:'관리비 기준·포함 항목',direction:'방향',direction_basis:'방향 기준'};
 const checks = {office_verified:'등록증과 신고 전화 일치 확인',landlord_consent:'집주인 동의 확인',landlord_instruction:'집주인 중개 의뢰 확인',price_confirmed:'집주인에게 가격 확인',move_in_confirmed:'집주인에게 입주일 확인'};
 const evidence = {authority:'의뢰자 권한',requested_on:'의뢰일',advertising_terms:'광고 조건',visited_on:'해당 호실 방문일',visitor:'방문자',visit_scope:'확인 범위',visit_evidence:'사진 내부 참조 또는 점검 메모'};
 const numeric = new Set(['area','total_floors','floor','rooms','baths','parking','fee','price','deposit','rent']);
@@ -27,6 +27,7 @@ export function buildPublicationForm(client,context) {
     const wrap=document.createElement('label'), input=document.createElement('input');
     input.name=key; input.type=kind; input.required=true;
     if (kind==='number') input.step='any'; else if(kind==='text') input.maxLength=300;
+    if (key==='location') { input.pattern='.*(잠실|신천|송파)동([^가-힣].*)?'; input.title='잠실동, 신천동, 송파동 중 하나를 넣어 주세요. 예: 서울 송파구 잠실동 40'; }
     wrap.append(label,input); parent.append(wrap);
   };
   const select = (name,label,values)=>{

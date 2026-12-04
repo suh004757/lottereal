@@ -1,4 +1,4 @@
-import {legalFacts, tenantLabel} from './legalListing.mjs';
+import {legalFacts, tenantLabel, dongOf} from './legalListing.mjs';
 import {listingStatus} from './listingStatus.mjs';
 import {PUBLIC_LISTING_SELECT_FIELDS} from '../../js/publicListingFields.mjs';
 import {getPublicListingFromSupabase} from '../../js/services/publicListingRepository.mjs';
@@ -44,7 +44,7 @@ const publishable = v => legalFacts(v?.legal_display,v?.transaction_type) !== nu
   (v.tier !== 'tenant_listed' || (['전세','월세'].includes(v.transaction_type) && tenantLabel(v.tenant_method)));
 const withDisplay = (row,v,status) => {
   const d=v.legal_display;
-  return {...row,transaction_type:v.transaction_type,status,legalDisplay:d,tenantMethod:v.tenant_method,
+  return {...row,transaction_type:v.transaction_type,status,legalDisplay:d,tenantMethod:v.tenant_method,dong:dongOf(d?.location),
     ...(d ? {price:d.price ?? null,deposit:d.deposit ?? null,monthly_rent:d.rent ?? null,maintenance_fee:d.fee} : {})};
 };
 function compareVerification(a,b) {
@@ -63,7 +63,7 @@ export function selectListings(listings, verifications, options = {}) {
     if (!status || status.completed) return [];
     const joined = withDisplay(row,v,status);
     const price = comparablePrice(joined);
-    if ((options.type && transactionType(joined) !== options.type) || (options.district && row.district !== options.district) ||
+    if ((options.type && transactionType(joined) !== options.type) || (options.district && joined.dong !== options.district) ||
         (options.tier && status.tier !== options.tier) || (options.maxPrice != null && (price === null || price > options.maxPrice))) return [];
     return [joined];
   }).sort((a,b) => Number(a.status.needsReview) - Number(b.status.needsReview) ||
