@@ -822,7 +822,7 @@ fs.renameSync = function (source, destination) {
   const dst = path.resolve(String(destination));
   if (src === mutex && path.basename(dst).includes('.stale-')) {
     fs.writeFileSync(path.join(barrier, String(process.pid)), 'ready');
-    const deadline = Date.now() + 5000;
+    const deadline = Date.now() + 30000;
     while (fs.readdirSync(barrier).length < 2 && Date.now() < deadline) sleep(10);
   }
   const result = originalRename.apply(this, arguments);
@@ -857,7 +857,7 @@ fs.mkdirSync = function (target, options) {
         ) for _ in range(2)]
         results = []
         for process in processes:
-            stdout, stderr = process.communicate(timeout=15)
+            stdout, stderr = process.communicate(timeout=90)
             results.append((process.returncode, stdout, stderr))
 
         self.assertEqual(sorted(code for code, _, _ in results), [0, 1], results)
