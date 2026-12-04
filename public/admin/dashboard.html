@@ -27,6 +27,27 @@
     .pf-admin-panel :is(input, select), #pf-request-fields :is(input, select) { max-width: 100%; }
     .pf-admin-panel input[type="checkbox"], #pf-request-fields input[type="checkbox"] { width: auto; }
     .pf-admin-panel button { margin-block: 0.25rem; margin-inline-end: 0.35rem; }
+    .pf-admin-panel fieldset { padding: 1rem 1.25rem; border-radius: 0.75rem; }
+    .pf-admin-panel legend { padding-inline: 0.35rem; font-size: 1.05rem; }
+    .pf-admin-panel details { margin-block: 0.75rem; }
+    .pf-admin-panel summary { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--admin-accent); cursor: pointer; }
+    .pf-admin-panel details > label { display: inline-grid; gap: 0.3rem; margin-inline-end: 1rem; color: var(--admin-muted); font-size: 0.875rem; font-weight: 600; }
+    .pf-admin-panel form { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.85rem 1rem; margin-block-start: 0.75rem; padding-block-start: 0.85rem; border-top: 1px solid var(--admin-border); }
+    .pf-admin-panel form > label, .pf-admin-panel form > div > label { display: grid; gap: 0.3rem; margin: 0; color: var(--admin-muted); font-size: 0.875rem; font-weight: 600; }
+    .pf-admin-panel :is(input:not([type="checkbox"]), select) { min-height: 44px; padding: 0.5rem 0.7rem; border: 1px solid var(--admin-border); border-radius: 0.5rem; background: #fff; color: var(--admin-text); font-size: 1rem; }
+    .pf-admin-panel form :is(input:not([type="checkbox"]), select) { width: 100%; box-sizing: border-box; }
+    .pf-admin-panel :is(input, select):focus-visible { outline: 3px solid rgba(31, 91, 72, 0.35); outline-offset: 1px; border-color: var(--admin-accent); }
+    .pf-admin-panel input:user-invalid { border-color: #b42318; }
+    .pf-admin-panel form label:has(> input[type="checkbox"]) { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 0.5rem; min-height: 44px; color: var(--admin-text); }
+    section[id^="pf-"] button:not(form > button) { min-height: 44px; padding: 0 1rem; border: 1px solid var(--admin-border); border-radius: 0.6rem; background: var(--admin-card); color: var(--admin-text); font-weight: 600; cursor: pointer; }
+    section[id^="pf-"] button:not(form > button):hover { border-color: var(--admin-accent); color: var(--admin-accent); }
+    section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form > button:focus-visible, .pf-admin-panel summary:focus-visible { outline: 3px solid rgba(31, 91, 72, 0.35); outline-offset: 2px; }
+    .pf-admin-panel input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--admin-accent); }
+    .pf-admin-panel form > div:empty { display: none; }
+    .pf-admin-panel form > div { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: inherit; }
+    .pf-admin-panel form > button { grid-column: 1 / -1; justify-self: start; min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: 0.6rem; background: var(--admin-accent); color: #fff; font-weight: 700; cursor: pointer; }
+    .pf-admin-panel form > button:disabled { background: #d9d4c8; color: #3f4a45; cursor: not-allowed; }
+    .pf-admin-panel form > p[role="status"] { grid-column: 1 / -1; margin: 0; color: var(--admin-text); }
     @media (max-width: 1024px) {
       .pf-mobile-nav { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-bottom: 1rem; }
       .pf-mobile-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
