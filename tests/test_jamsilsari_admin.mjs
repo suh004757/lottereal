@@ -97,3 +97,13 @@ test('readiness treats missing database objects as pending, not authorization or
   result={error:{code:'42501'}};await assert.rejects(api.readiness(),{code:'42501'});
   assert.equal(auth,calls);
 });
+
+test('RPC list queries select every column they order by (PostgREST rejects otherwise)', () => {
+  const text = readFileSync(source, 'utf8');
+  for (const match of text.matchAll(/\.rpc\('[^']+'[^)]*\)\.select\('([^']+)'\)[^;]*/g)) {
+    const selected = new Set(match[1].split(','));
+    for (const order of match[0].matchAll(/\.order\('([^']+)'/g)) {
+      assert.ok(selected.has(order[1]), `${order[1]} must be selected: ${match[0].slice(0, 80)}`);
+    }
+  }
+});

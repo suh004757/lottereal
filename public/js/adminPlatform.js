@@ -324,7 +324,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
 
   async function listings() {
     const id = 'pf-listings';
-    const rows = await api.list(db => range(db.rpc('admin_list_property_listings', {}).select('id,title,closed_at').is('closed_at', null).order('created_at', { ascending: false }).order('id'), id));
+    const rows = await api.list(db => range(db.rpc('admin_list_property_listings', {}).select('id,title,closed_at,created_at').is('closed_at', null).order('created_at', { ascending: false }).order('id'), id));
     const shown = rows.slice(0, pageSize);
     const history = await Promise.allSettled(shown.map(row => api.rpc('admin_list_listing_verifications', { listing_id: row.id })));
     return target => {
