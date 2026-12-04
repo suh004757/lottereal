@@ -55,6 +55,7 @@ export function buildPublicationForm(client,context) {
       const {data:id,error}=await client.rpc('admin_record_listing_verification',data);
       if(error || !id) throw new Error('publication failed');
       status.textContent='플랫폼 게시 기록을 저장했습니다.';
+      context.onSaved?.();
     } catch {status.textContent='게시하지 못했습니다. 필수 표시와 확인 기록을 확인해 주세요.';}
     finally {pending=false; update();}
   });

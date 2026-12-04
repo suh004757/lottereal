@@ -5,6 +5,7 @@ const good={location:'합성 주소',area:52.5,use:'공동주택',total_floors:8
 test('zero parking/fee are real values; price, fee basis and directions are visible',()=>{
   const facts=Object.fromEntries(legalFacts(good,'월세'));
   assert.equal(facts['관리비'],'0만원 · 관리비 없음'); assert.equal(facts['방향'],'남향 · 거실 기준');
+  assert.equal(Object.fromEntries(legalFacts({...good,direction_basis:'거실 기준'},'월세'))['방향'],'남향 · 거실 기준');
   assert.equal(facts['거래예정가격'],'보증금 1,000만원 · 월 80만원');
 });
 test('block incomplete, ambiguous and unknown terms',()=>{

@@ -19,5 +19,5 @@ export function legalFacts(d,type) {
   return [['소재지',d.location],['전용면적',`${d.area}㎡`],['거래예정가격',price],['용도',d.use],['거래형태',type],
     ['층수',`${d.floor < 0 ? '지하 '+Math.abs(d.floor) : d.floor}층 / 총 ${d.total_floors}층`],['입주가능일',d.move_in],
     ['방·욕실 수',`방 ${d.rooms}개 · 욕실 ${d.baths}개`],['사용승인일',d.approved_on],['주차대수',`${d.parking}대`],
-    ['관리비',`${money(d.fee)} · ${d.fee_basis}`],['방향',`${d.direction} · ${d.direction_basis} 기준`]];
+    ['관리비',`${money(d.fee)} · ${d.fee_basis}`],['방향',`${d.direction} · ${/기준$/.test(String(d.direction_basis).trim()) ? String(d.direction_basis).trim() : `${d.direction_basis} 기준`}`]];
 }

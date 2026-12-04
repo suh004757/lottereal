@@ -336,7 +336,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         card.append(el('p',latest ? (tiers[latest.tier] || '플랫폼에서 내림') : '확인 기록 없음'));
         const tier = select('tier',tiers), tx = select('transaction_type',{매매:'매매',전세:'전세',월세:'월세'});
         const fields = el('div');
-        const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value}));
+        const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,onSaved:()=>{ message(id,'플랫폼 게시 기록을 저장했습니다.'); load(id, true); }}));
         tier.addEventListener('change',refreshForm); tx.addEventListener('change',refreshForm);
         const details = el('details');
         details.append(el('summary','게시 확인 입력'),label('확인 등급',tier),label('거래형태',tx),fields);
