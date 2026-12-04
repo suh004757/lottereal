@@ -35,7 +35,13 @@ export function buildPublicationForm(client,context) {
     node.add(new Option('선택','')); for(const [key,title] of values) node.add(new Option(title,key));
     wrap.append(label,node); form.append(wrap); return node;
   };
-  for(const [key,label] of Object.entries({...legal,...prices[tx]})) field(form,key,label,numeric.has(key)?'number':key==='approved_on'?'date':'text');
+  const heading = text => { const node=document.createElement('h4'); node.className='pf-form-group'; node.textContent=text; form.append(node); };
+  const legalField = key => field(form,key,{...legal,...prices[tx]}[key],numeric.has(key)?'number':key==='approved_on'?'date':'text');
+  heading('기본 정보');
+  for(const key of ['location','area','use','floor','total_floors','rooms','baths','direction','direction_basis','approved_on','parking','move_in']) legalField(key);
+  heading('가격·관리비');
+  for(const key of [...Object.keys(prices[tx]),'fee','fee_basis']) legalField(key);
+  heading('의뢰·확인 기록');
   select('intake_channel','의뢰 연락 경로',[['방문','방문'],['전화','전화']]);
   for(const [key,label] of Object.entries(evidence)) if (tier==='site_visit' || !visitKeys.includes(key)) field(form,key,label,key.endsWith('_on')?'date':'text');
   field(form,'office_verified',checks.office_verified,'checkbox');

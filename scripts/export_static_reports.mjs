@@ -643,7 +643,8 @@ function removePath(target) {
 }
 
 function syncFile(target) {
-  const descriptor = fs.openSync(target, 'r');
+  // Windows only flushes through a writable handle ('r' gives EPERM).
+  const descriptor = fs.openSync(target, 'r+');
   try { fs.fsyncSync(descriptor); } finally { fs.closeSync(descriptor); }
 }
 
@@ -766,12 +767,15 @@ function mutexDisplacedByPeer(mutexRoot, token) {
 
 function verifyMutexOwnership(mutexRoot, token) {
   const deadline = Date.now() + DISPLACED_MUTEX_WAIT_MS;
+  // The peer may restore the path between our two reads, so a missing mutex
+  // gets a short grace period even when no displaced copy is visible.
+  const graceUntil = Date.now() + 1000;
   for (;;) {
     const owner = readMutexOwner(mutexRoot);
     if (owner && owner.token === token) return;
-    if (owner || Date.now() >= deadline || !mutexDisplacedByPeer(mutexRoot, token)) {
-      throw new Error(`publication mutex ownership token mismatch: ${mutexRoot}`);
-    }
+    const now = Date.now();
+    const waiting = !owner && now < deadline && (now < graceUntil || mutexDisplacedByPeer(mutexRoot, token));
+    if (!waiting) throw new Error(`publication mutex ownership token mismatch: ${mutexRoot}`);
     sleepSync(20);
   }
 }

@@ -1,4 +1,5 @@
 import {buildPublicationForm} from './adminPublicationForm.mjs';
+import {parseListingText} from './listingTextParser.mjs';
 const tiers = { owner_listed: '소유자 의뢰', site_visit: '임장 완료', tenant_listed: '임차인 의뢰' };
 const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '미확인', exclusive: '전속', shared: '공동·중복' };
@@ -339,7 +340,30 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,onSaved:()=>{ message(id,'플랫폼 게시 기록을 저장했습니다.'); load(id, true); }}));
         tier.addEventListener('change',refreshForm); tx.addEventListener('change',refreshForm);
         const details = el('details');
-        details.append(el('summary','게시 확인 입력'),label('확인 등급',tier),label('거래형태',tx),fields);
+        const paste = el('textarea', '', { name: 'paste_text', rows: '4', maxlength: '4000', placeholder: '직방·다방 매물 설명이나 카톡 메시지를 붙여 넣으세요. 이 화면 안에서만 읽고 어디에도 보내지 않습니다.' });
+        const pasteStatus = el('p', '', { role: 'status', class: 'pf-paste-status' });
+        const fillFromPaste = () => {
+          const { tx: guessed, fields: values } = parseListingText(paste.value);
+          if (guessed && guessed !== tx.value) { tx.value = guessed; refreshForm(); }
+          const form = fields.querySelector('form');
+          let filled = 0;
+          for (const [name, value] of Object.entries(values)) {
+            const control = form?.elements.namedItem(name);
+            if (!control || control.value !== '') continue;
+            control.value = String(value);
+            control.dataset.autofilled = '';
+            control.addEventListener('input', () => { delete control.dataset.autofilled; }, { once: true });
+            filled += 1;
+          }
+          form?.dispatchEvent(new Event('input', { bubbles: true }));
+          const empty = form ? [...form.elements].filter(c => c.required && c.type !== 'checkbox' && c.value === '').length : 0;
+          pasteStatus.textContent = filled
+            ? `${filled}칸을 채웠습니다. 노란 칸을 확인하고, 남은 ${empty}칸은 직접 입력해 주세요.`
+            : '읽을 수 있는 항목을 찾지 못했습니다. 직접 입력해 주세요.';
+        };
+        const pasteBox = el('div', '', { class: 'pf-paste' });
+        pasteBox.append(label('붙여넣기로 채우기 (선택)', paste), button('글에서 채우기', fillFromPaste), pasteStatus);
+        details.append(el('summary','게시 확인 입력'),pasteBox,label('확인 등급',tier),label('거래형태',tx),fields);
         refreshForm(); card.append(details);
         if (latest && latest.tier !== 'withdrawn') {
           const reason = input('unlist_reason','text',{maxlength:'300'});

@@ -44,6 +44,14 @@
     section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form > button:focus-visible, .pf-admin-panel summary:focus-visible { outline: 3px solid rgba(31, 91, 72, 0.35); outline-offset: 2px; }
     .pf-admin-panel input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--admin-accent); }
     .pf-admin-panel form > div:empty { display: none; }
+    .pf-admin-panel .pf-form-group { grid-column: 1 / -1; margin: 0.5rem 0 -0.25rem; padding-top: 0.5rem; border-top: 1px dashed var(--admin-border); color: var(--admin-text); font-size: 0.95rem; }
+    .pf-admin-panel .pf-form-group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+    .pf-admin-panel .pf-paste { display: grid; gap: 0.5rem; margin-block: 0.5rem 1rem; padding: 0.85rem 1rem; border-radius: 0.6rem; background: var(--admin-surface); }
+    .pf-admin-panel .pf-paste label { display: grid; gap: 0.3rem; color: var(--admin-text); font-weight: 700; }
+    .pf-admin-panel .pf-paste textarea { width: 100%; box-sizing: border-box; min-height: 6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--admin-border); border-radius: 0.5rem; background: #fff; color: var(--admin-text); font: inherit; resize: vertical; }
+    .pf-admin-panel .pf-paste button { justify-self: start; }
+    .pf-admin-panel .pf-paste-status { margin: 0; color: var(--admin-text); }
+    .pf-admin-panel :is(input, select)[data-autofilled] { background: #fff4c2; border-color: #b68b45; }
     .pf-admin-panel form > div { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: inherit; }
     .pf-admin-panel form > button { grid-column: 1 / -1; justify-self: start; min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: 0.6rem; background: var(--admin-accent); color: #fff; font-weight: 700; cursor: pointer; }
     .pf-admin-panel form > button:disabled { background: #d9d4c8; color: #3f4a45; cursor: not-allowed; }
