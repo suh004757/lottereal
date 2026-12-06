@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { officePayload, registryArgs, officeStanding, queueLine, officeInviteLink } from '../public/js/adminMemberOffices.mjs';
+
+const office = {
+  registration_no: '11710-2026-00001', office_name: '합성공인중개사사무소', address: '서울 송파구 합성로 1',
+  representative: '합성대표', registered_phone: '02-000-0001', documents_checked: true, representative_checked: true
+};
+
+test('office payload needs both checks and the registered phone format', () => {
+  assert.deepEqual(officePayload({ ...office, office_name: ' 합성공인중개사사무소 ' }).office_name, '합성공인중개사사무소');
+  assert.throws(() => officePayload({ ...office, documents_checked: false }), /등록증/);
+  assert.throws(() => officePayload({ ...office, representative_checked: false }), /대표자/);
+  assert.throws(() => officePayload({ ...office, registered_phone: '010-1234-5678x' }), /전화번호/);
+  assert.throws(() => officePayload({ ...office, registration_no: '1' }), /등록번호/);
+});
+
+test('registry args keep sanction fields together', () => {
+  assert.deepEqual(registryArgs('o', { registry_status: '영업', source: 'land_seoul' }),
+    { office_id: 'o', registry_status: '영업', source: 'land_seoul', sanction_type: null, sanction_from: null, sanction_to: null });
+  assert.throws(() => registryArgs('o', { registry_status: '영업', source: 'land_seoul', sanction_from: '2026-12-01' }), /종류/);
+  assert.throws(() => registryArgs('o', { registry_status: '영업', source: 'land_seoul', sanction_type: '업무정지' }), /시작일/);
+  assert.throws(() => registryArgs('o', { registry_status: '영업', source: 'land_seoul', sanction_type: '업무정지', sanction_from: '2026-12-05', sanction_to: '2026-12-01' }), /종료일/);
+  assert.throws(() => registryArgs('o', { registry_status: '영업중', source: 'land_seoul' }), /등록 상태/);
+});
+
+test('office standing mirrors the public rule', () => {
+  const base = { status: 'active', registry_status: '영업', registry_checked_at: '2026-12-05T00:00:00Z', sanction_type: null };
+  assert.equal(officeStanding(base, '2026-12-06').open, true);
+  assert.match(officeStanding({ ...base, registry_checked_at: '2026-11-20T00:00:00Z' }, '2026-12-06').text, /7일/);
+  assert.equal(officeStanding({ ...base, registry_status: '폐업' }, '2026-12-06').open, false);
+  assert.equal(officeStanding({ ...base, status: 'suspended' }, '2026-12-06').open, false);
+  const suspended = { ...base, sanction_type: '업무정지', sanction_from: '2026-12-01', sanction_to: '2026-12-31', sanction_reviewed_at: '2026-12-02T00:00:00Z' };
+  assert.equal(officeStanding(suspended, '2026-12-06').open, false, 'review never clears an active suspension');
+  assert.equal(officeStanding({ ...suspended, sanction_to: '2026-12-05' }, '2026-12-06').open, true);
+  const fine = { ...base, sanction_type: '과태료', sanction_from: '2026-11-01', sanction_reviewed_at: null };
+  assert.equal(officeStanding(fine, '2026-12-06').open, false);
+  assert.equal(officeStanding({ ...fine, sanction_reviewed_at: '2026-12-02T00:00:00Z' }, '2026-12-06').open, true);
+});
+
+test('queue line flags deal-notice clocks and blocks resume', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z');
+  const noticed = queueLine({ status: 'paused', status_source: 'authority_notice', status_reason: '통보', notice_received_at: '2026-12-04T10:00:00Z', open_reports: 0, last_confirmed_at: '2026-12-01T00:00:00Z' }, now);
+  assert.equal(noticed.urgent, true);
+  assert.equal(noticed.canResume, false);
+  assert.match(noticed.text, /50시간/);
+  const reported = queueLine({ status: 'paused', status_source: 'report', status_reason: '허위·과장', notice_received_at: null, open_reports: 2, last_confirmed_at: '2026-12-01T00:00:00Z' }, now);
+  assert.equal(reported.canResume, true);
+  assert.match(reported.text, /신고 2건/);
+  const stale = queueLine({ status: 'active', notice_received_at: null, open_reports: 0, last_confirmed_at: '2026-11-10T00:00:00Z' }, now);
+  assert.match(stale.text, /재확인 필요/);
+});
+
+test('office invite link keeps the token in the fragment only', () => {
+  const token = 'a'.repeat(48);
+  const link = new URL(officeInviteLink(token, 'https://lottes.co.kr/admin/dashboard.html'));
+  assert.equal(link.pathname, '/jamsilsari/office-invite.html');
+  assert.equal(link.search, '');
+  assert.equal(link.hash, `#${token}`);
+  assert.throws(() => officeInviteLink('short', 'https://lottes.co.kr/'), /초대/);
+});

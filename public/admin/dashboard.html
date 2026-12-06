@@ -52,6 +52,9 @@
     .pf-admin-panel .pf-paste button { justify-self: start; }
     .pf-admin-panel .pf-paste-status { margin: 0; color: var(--admin-text); }
     .pf-admin-panel :is(input, select)[data-autofilled] { background: #fff4c2; border-color: #b68b45; }
+    .pf-admin-panel .pf-ok { color: #1f5b48; font-weight: 700; }
+    .pf-admin-panel .pf-hold { color: #8a2d1c; font-weight: 700; }
+    .pf-admin-panel code { overflow-wrap: anywhere; }
     .pf-admin-panel form > div { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: inherit; }
     .pf-admin-panel form > button { grid-column: 1 / -1; justify-self: start; min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: 0.6rem; background: var(--admin-accent); color: #fff; font-weight: 700; cursor: pointer; }
     .pf-admin-panel form > button:disabled { background: #d9d4c8; color: #3f4a45; cursor: not-allowed; }
@@ -130,6 +133,8 @@
       <a href="#pf-contracts" class="admin-nav__item" data-section="pf-contracts">계약 관리</a>
       <a href="#pf-metrics" class="admin-nav__item" data-section="pf-metrics">채널 지표</a>
       <a href="#pf-intake" class="admin-nav__item" data-section="pf-intake">대리 접수</a>
+      <a href="#pf-offices" class="admin-nav__item" data-section="pf-offices">회원 사무소</a>
+      <a href="#pf-member-queue" class="admin-nav__item" data-section="pf-member-queue">중단 대기</a>
     </nav>
     <div class="admin-sidebar__footer">
       <button type="button" id="logoutBtn" class="admin-logout-btn">
@@ -147,6 +152,7 @@
     <nav class="pf-mobile-nav" aria-label="잠실살이 관리">
       <a href="#dashboard">대시보드</a><a href="#pf-requests">등록 요청</a><a href="#pf-listings">플랫폼 게시</a>
       <a href="#pf-contracts">계약 관리</a><a href="#pf-metrics">채널 지표</a><a href="#pf-intake">대리 접수</a>
+      <a href="#pf-offices">회원 사무소</a><a href="#pf-member-queue">중단 대기</a>
     </nav>
     <section id="dashboard-section" class="admin-section active">
       <div class="admin-section__header">
@@ -428,6 +434,16 @@
     <section id="pf-intake-section" class="admin-section" aria-labelledby="pf-intake-title">
       <div class="admin-section__header"><h1 id="pf-intake-title">대리 접수</h1></div>
       <p>대리 접수함은 아직 연결되지 않았습니다.</p>
+    </section>
+    <section id="pf-offices-section" class="admin-section" aria-labelledby="pf-offices-title">
+      <div class="admin-section__header"><h1 id="pf-offices-title">회원 사무소</h1></div>
+      <p>등록증·사업자등록증과 대표자를 확인한 사무소만 등록합니다. 매물은 활동 중이고 등록 상태가 영업인 사무소만 공개됩니다.</p>
+      <div id="pf-offices-body" class="pf-admin-panel"></div>
+    </section>
+    <section id="pf-member-queue-section" class="admin-section" aria-labelledby="pf-member-queue-title">
+      <div class="admin-section__header"><h1 id="pf-member-queue-title">중단 대기</h1></div>
+      <p>신고·계약 통보로 멈춘 회원 매물과 재확인이 필요한 매물입니다. 계약 통보를 받은 매물은 3일 안에 내립니다.</p>
+      <div id="pf-member-queue-body" class="pf-admin-panel"></div>
     </section>
   </main>
 

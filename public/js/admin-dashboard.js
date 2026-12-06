@@ -38,8 +38,10 @@ import { buildAdminListingPayload } from './utils/adminListingPayload.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, mountAdminPlatform } from './adminPlatform.js';
+import { mountMemberOffices } from './adminMemberOffices.mjs';
 
 let platformAdmin;
+let memberOffices;
 let platformApi;
 let platformRequest = null;
 
@@ -166,6 +168,7 @@ async function initAdminDashboard() {
     setAdminIdentity(currentAdmin);
     platformApi = createAdminPlatformApi(getSupabaseClient(), requirePlatformAdmin);
     platformAdmin = mountAdminPlatform({ api: platformApi, openRequest: openPlatformRequest, enableIntake: true });
+    memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
     bindNav();
     bindModal();
     bindPropertyForm();
@@ -274,6 +277,7 @@ function activateSection(section) {
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
   platformAdmin?.activate(section);
+  memberOffices?.activate(section);
   return true;
 }
 
@@ -674,6 +678,7 @@ function bindLogout() {
   if (!logoutBtn) return;
   logoutBtn.addEventListener('click', async () => {
     platformAdmin?.activate('');
+    memberOffices?.activate('');
     if (platformRequest) closeModal();
     try {
       await signOutAdmin();
