@@ -57,3 +57,23 @@ test('the 1000/80 shorthand ignores floors and dates', () => {
   assert.equal(fields.floor, 12);
   assert.equal(fields.approved_on, '2008-09-30');
 });
+
+// Entirely synthetic snippets, no real addresses or contact details.
+const variants = [
+  ['억천 slash', '3억5천/120', '월세', { deposit: 35000, rent: 120 }],
+  ['separate monthly labels', '보증금 1억 월 80 관리비 15', '월세', { deposit: 10000, rent: 80, fee: 15 }],
+  ['exclusive area with 평 note', '전용 59.9㎡(24평)', null, { area: 59.9 }],
+  ['floor shorthand', '12/25층', null, { floor: 12, total_floors: 25 }],
+  ['immediate move-in', '즉시입주', null, { move_in: '즉시' }],
+  ['supply and exclusive', '공급 82㎡ / 전용 59㎡', null, { area: 59 }],
+  ['explicit 공급 only', '공급면적 82㎡', null, {}],
+  ['room count variants', '3룸 / 욕실 2개', null, { rooms: 3, baths: 2 }],
+  ['ambiguous numeric pair', '1000/80', null, {}],
+  ['conflicting alternatives', '전세 4억 또는 월세 2억/70', null, {}],
+  ['approximate exclusive area', '전용 24평', null, {}],
+  ['negated availability', '즉시입주 불가, 일정 협의', null, {}],
+  ['monthly fee range', '관리비 15~20만원', null, {}],
+];
+for (const [label, input, tx, fields] of variants) {
+  test(`synthetic: ${label}`, () => assert.deepEqual(parseListingText(input), { tx, fields }));
+}

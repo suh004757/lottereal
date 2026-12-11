@@ -31,8 +31,10 @@ const MONEY = '(\\d+(?:\\.\\d+)?억\\s*\\d*(?:\\.\\d+)?천?|\\d[\\d,]*(?:\\.\\d+
 function transaction(text) {
   const found = ['월세', '전세', '매매'].filter(word => text.includes(word));
   if (found.length === 1) return found[0];
+  if (found.length > 1) return null;
   if (/보증금[^\n]*월(?:세|\s*\d)/.test(text) || /\d\s*\/\s*\d/.test(text) && /월/.test(text)) return '월세';
-  return found[0] ?? null;
+  if (/^\s*\d+(?:\.\d+)?억(?:\s*\d+천?)?\s*\/\s*\d+(?:\.\d+)?\s*(?:만원?)?\s*$/.test(text)) return '월세';
+  return null;
 }
 
 function prices(text, tx) {
@@ -92,8 +94,8 @@ export function parseListingText(input) {
   const loc = location(text);
   if (loc) fields.location = loc;
 
-  const area = flat.match(/전용(?:면적)?\s*:?\s*(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²|제곱미터)?/i)
-    ?? flat.match(/(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²)/i);
+  const area = flat.match(/전용(?:면적)?\s*:?\s*(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²|제곱미터)/i)
+    ?? (!/공급|전용/.test(flat) ? flat.match(/(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²)/i) : null);
   if (area) fields.area = Number(area[1]);
 
   const use = USES.find(([pattern]) => pattern.test(flat));
@@ -129,7 +131,7 @@ export function parseListingText(input) {
   if (parking && !/주차[^0-9]*\d+\.\d/.test(flat)) fields.parking = Number(parking[1]);
   else if (/주차\s*(불가|없음|안\s*됨)/.test(flat)) fields.parking = 0;
 
-  if (/즉시\s*입주|입주\s*(?:가능일?)?\s*:?\s*즉시/.test(flat)) fields.move_in = '즉시';
+  if (!/즉시\s*입주\s*(?:불가|어려움)|즉시\s*입주할\s*수\s*없/.test(flat) && /즉시\s*입주|입주\s*(?:가능일?)?\s*:?\s*즉시/.test(flat)) fields.move_in = '즉시';
   else {
     const moveIn = flat.match(new RegExp(`입주(?:\\s*가능일?)?\\s*:?\\s*${DATE}`)) ?? flat.match(new RegExp(`${DATE}\\s*(?:이후\\s*)?입주`));
     if (moveIn) {
@@ -142,7 +144,7 @@ export function parseListingText(input) {
     fields.fee = 0;
     fields.fee_basis = '관리비 없음';
   } else {
-    const fee = flat.match(/관리비\s*:?\s*(?:월\s*)?(\d+(?:\.\d+)?)\s*만/);
+    const fee = flat.match(/관리비\s*:?\s*(?:월\s*)?(\d+(?:\.\d+)?)(?:\s*만원?|(?=\s*$|\s*[,;·]|\s+(?:주차|입주|방|욕실|전용|공급|보증금|월세)))(?![\d.]|\s*[-~～])/);
     if (fee) fields.fee = Number(fee[1]);
   }
 
