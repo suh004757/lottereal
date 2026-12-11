@@ -73,6 +73,14 @@ const variants = [
   ['approximate exclusive area', '전용 24평', null, {}],
   ['negated availability', '즉시입주 불가, 일정 협의', null, {}],
   ['monthly fee range', '관리비 15~20만원', null, {}],
+  ['monthly fee range with units', '관리비 15만원~20만원', null, {}],
+  ['fee with a 천원 part', '월세 1000/80 관리비 15만 5천원', '월세', { deposit: 1000, rent: 80 }],
+  ['move-in month is not rent', '월세 보증금 1000만 3월 15일 입주', '월세', { deposit: 1000 }],
+  ['move-in month is not a lease type', '보증금 1억 3월 15일 입주', null, {}],
+  ['move-in month next to real rent', '보증금 1억 월 80 12월 20일 입주', '월세', { deposit: 10000, rent: 80 }],
+  ['monthly fee is not rent', '월세 보증금 1000만원 관리비 월 5만원', '월세', { deposit: 1000, fee: 5 }],
+  ['price range', '전세보증금 4억~5억', '전세', {}],
+  ['deposit range', '월세 1000~2000/80', '월세', {}],
 ];
 for (const [label, input, tx, fields] of variants) {
   test(`synthetic: ${label}`, () => assert.deepEqual(parseListingText(input), { tx, fields }));

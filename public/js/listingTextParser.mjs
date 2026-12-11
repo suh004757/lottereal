@@ -28,6 +28,13 @@ export function parseManwon(value) {
 
 const MONEY = '(\\d+(?:\\.\\d+)?억\\s*\\d*(?:\\.\\d+)?천?|\\d[\\d,]*(?:\\.\\d+)?천?)\\s*(?:만원?)?';
 
+// Amounts that are not the price: "관리비 월 5만" and the "3월 15일" of a move-in date.
+function priceText(text) {
+  return text
+    .replace(/관리비\s*:?\s*(?:월\s*)?\d+(?:\.\d+)?\s*(?:만원?)?(?:\s*[-~～]\s*\d+(?:\.\d+)?\s*(?:만원?)?)?/g, ' ; ')
+    .replace(/(?<![\d.,/억])(?:1[0-2]|[1-9])월(?!세)(?:\s*\d{1,2}\s*일)?/g, ' ; ');
+}
+
 function transaction(text) {
   const found = ['월세', '전세', '매매'].filter(word => text.includes(word));
   if (found.length === 1) return found[0];
@@ -39,6 +46,8 @@ function transaction(text) {
 
 function prices(text, tx) {
   const out = {};
+  // "4억~5억" has no single price, so the admin types it.
+  if (/[\d억천만원]\s*[~～]\s*\d/.test(text)) return out;
   // Not a floor ("12/25층") or a date ("2008/09/30").
   const slash = text.match(new RegExp(`(?<![\\d/.])${MONEY}\\s*/\\s*${MONEY}(?![\\d/.]|\\s*층)`));
   // Stop at the full amount (not "1" of "1억"), and skip "12/25층".
@@ -89,7 +98,8 @@ export function parseListingText(input) {
   const text = String(input ?? '').replace(/\r/g, '');
   const flat = compact(text);
   const fields = {};
-  const tx = transaction(flat);
+  const money = priceText(flat);
+  const tx = transaction(money);
 
   const loc = location(text);
   if (loc) fields.location = loc;
@@ -144,10 +154,10 @@ export function parseListingText(input) {
     fields.fee = 0;
     fields.fee_basis = '관리비 없음';
   } else {
-    const fee = flat.match(/관리비\s*:?\s*(?:월\s*)?(\d+(?:\.\d+)?)(?:\s*만원?|(?=\s*$|\s*[,;·]|\s+(?:주차|입주|방|욕실|전용|공급|보증금|월세)))(?![\d.]|\s*[-~～])/);
+    const fee = flat.match(/관리비\s*:?\s*(?:월\s*)?(\d+(?:\.\d+)?)(?:\s*만원?|(?=\s*$|\s*[,;·]|\s+(?:주차|입주|방|욕실|전용|공급|보증금|월세)))(?![\d.원]|\s*[-~～]|\s*\d+(?:\.\d+)?천)/);
     if (fee) fields.fee = Number(fee[1]);
   }
 
-  Object.assign(fields, prices(flat, tx));
+  Object.assign(fields, prices(money, tx));
   return { tx, fields };
 }

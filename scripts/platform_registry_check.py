@@ -6,7 +6,7 @@ Korean metadata labels pending verification of actual OA-15550 API fields.
 Output updates are candidate RPC arguments only, never executed.
 """
 import argparse
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -45,7 +45,8 @@ def valid_date(value):
         return False
 
 
-def compare_registry(offices, response):
+def compare_registry(offices, response, today=None):
+    today = today or datetime.now(timezone(timedelta(hours=9))).date().isoformat()
     if not isinstance(offices, list) or not all(isinstance(o, dict) for o in offices):
         raise ValueError('invalid office list')
     rows = response_rows(response)
@@ -71,6 +72,10 @@ def compare_registry(offices, response):
                     reason = 'unknown_status'
                 elif state == '업무정지' and (not valid_date(start) or not valid_date(end) or start > end):
                     reason = 'invalid_sanction_dates'
+                elif state == '업무정지' and not start <= today <= end:
+                    # The source still says suspended but the dates say otherwise. Writing it
+                    # would reopen the office, because the public rule trusts an ended sanction.
+                    reason = 'sanction_dates_not_current'
                 elif state != '업무정지' and (start not in (None, '') or end not in (None, '')):
                     reason = 'unclassified_sanction'
                 else:

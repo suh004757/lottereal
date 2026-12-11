@@ -7,7 +7,7 @@ class RegistryCheckTests(unittest.TestCase):
         self.offices = [{'id': '00000000-0000-4000-8000-000000000001', 'registration_no': 'SYN-001'}]
 
     def compare(self, rows):
-        return compare_registry(self.offices, {'RESULT': {'CODE': 'INFO-000'}, 'row': rows})
+        return compare_registry(self.offices, {'RESULT': {'CODE': 'INFO-000'}, 'row': rows}, today='2027-01-15')
 
     def row(self, status, **extra):
         return {'중개업등록번호': 'SYN-001', '상태구분': status, **extra}
@@ -35,6 +35,11 @@ class RegistryCheckTests(unittest.TestCase):
 
     def test_missing_or_invalid_sanction_dates(self):
         for start, end in [('', '2027-01-31'), ('2027-01-01', None), ('2027-02-30', '2027-03-01'), ('2027-02-01', '2027-01-01')]:
+            with self.subTest(start=start, end=end):
+                self.assert_manual(self.compare([self.row('업무정지', **{'행정처분 시작일': start, '행정처분 종료일': end})]))
+
+    def test_suspension_outside_its_dates(self):
+        for start, end in [('2026-12-01', '2027-01-14'), ('2027-01-16', '2027-01-31')]:
             with self.subTest(start=start, end=end):
                 self.assert_manual(self.compare([self.row('업무정지', **{'행정처분 시작일': start, '행정처분 종료일': end})]))
 
