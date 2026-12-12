@@ -6,7 +6,21 @@
     <atom:link href="https://lottes.co.kr/rss.xml" rel="self" type="application/rss+xml"/>
     <description>송파·잠실 부동산 계약 사례와 공공 자료 기반 시장 리포트</description>
     <language>ko</language>
-    <lastBuildDate>Fri, 20 Nov 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 12 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <item>
+      <title>2026년 12월 송파 수도계량기 동파, 어디에 신고하나요?</title>
+      <link>https://lottes.co.kr/reports/2026-12-12-songpa-water-meter-freeze-report.html</link>
+      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-12-12-songpa-water-meter-freeze-report.html</guid>
+      <description>삼전·석촌에서 겨울 이사를 앞뒀거나 집을 비운 뒤 물이 나오지 않을 때, 계량기 동파 신고처와 입주 전에 확인할 설비를 정리했습니다.</description>
+      <pubDate>Sat, 12 Dec 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>보일러·온수·누수 고장, 집주인이 어디까지 수리해야 하나요?</title>
+      <link>https://lottes.co.kr/reports/2026-08-25-rental-boiler-hot-water-leak-repair-duty.html</link>
+      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-08-25-rental-boiler-hot-water-leak-repair-duty.html</guid>
+      <description>전월세집 보일러와 배관, 누수처럼 생활에 직접 지장을 주는 고장이 생겼을 때 사소한 수리와 임대인의 수선의무를 구분하는 기준을 정리했습니다.</description>
+      <pubDate>Sat, 12 Dec 2026 00:00:00 +0000</pubDate>
+    </item>
     <item>
       <title>송파 전세: 리센츠·파크리오 신규계약과 갱신계약 비교</title>
       <link>https://lottes.co.kr/reports/2026-11-20-songpa-jeonse-new-vs-renewal.html</link>
@@ -272,20 +286,6 @@
       <guid isPermaLink="true">https://lottes.co.kr/reports/2026-10-05-samjeon-seokchon-villa-land-share-area.html</guid>
       <description>삼전·석촌 연립·다세대 매매를 비교할 때 전용면적, 공용면적과 대지권면적을 섞지 않고 건축물대장·토지대장과 맞추는 순서를 정리했습니다.</description>
       <pubDate>Tue, 13 Oct 2026 00:00:00 +0000</pubDate>
-    </item>
-    <item>
-      <title>잠실 아파트 관리비, K-apt에서 어떻게 비교할까요?</title>
-      <link>https://lottes.co.kr/reports/2026-10-11-jamsil-apartment-management-fee-comparison.html</link>
-      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-10-11-jamsil-apartment-management-fee-comparison.html</guid>
-      <description>잠실 아파트를 매수하거나 임차하기 전 K-apt에서 관리비를 비교할 때 면적 기준, 난방 방식과 세대별 사용료를 구분해 보는 방법을 정리했습니다.</description>
-      <pubDate>Sun, 11 Oct 2026 00:00:00 +0000</pubDate>
-    </item>
-    <item>
-      <title>송파 월세, 연말정산 전에 어떤 자료를 모아둘까요?</title>
-      <link>https://lottes.co.kr/reports/2026-10-09-songpa-monthly-rent-tax-document-check.html</link>
-      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-10-09-songpa-monthly-rent-tax-document-check.html</guid>
-      <description>송파·잠실·삼전·석촌에서 월세로 거주하는 근로자가 연말정산 전에 계약서 주소, 전입 상태와 월세 이체내역을 확인하는 순서를 정리했습니다.</description>
-      <pubDate>Fri, 09 Oct 2026 00:00:00 +0000</pubDate>
     </item>
   </channel>
 </rss>

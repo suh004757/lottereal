@@ -8,7 +8,7 @@
   <!-- 홈 -->
   <url>
     <loc>https://lottes.co.kr/</loc>
-    <lastmod>2026-11-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.00</priority>
   </url>
@@ -94,7 +94,7 @@
   <!-- 계약·분쟁 사례 -->
   <url>
     <loc>https://lottes.co.kr/disputes.html</loc>
-    <lastmod>2026-10-20</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.88</priority>
   </url>
@@ -391,6 +391,11 @@
     <changefreq>weekly</changefreq>
   </url>
   <url>
+    <loc>https://lottes.co.kr/reports/2026-12-12-songpa-water-meter-freeze-report.html</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
     <loc>https://lottes.co.kr/reports/2026-11-20-songpa-jeonse-new-vs-renewal.html</loc>
     <lastmod>2026-11-20</lastmod>
     <changefreq>monthly</changefreq>
@@ -657,7 +662,7 @@
   </url>
   <url>
     <loc>https://lottes.co.kr/reports/2026-08-25-rental-boiler-hot-water-leak-repair-duty.html</loc>
-    <lastmod>2026-08-31</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <changefreq>monthly</changefreq>
   </url>
   <url>

@@ -75,5 +75,6 @@ export const EXPORTED_REPORT_SLUGS = new Set([
   "2026-11-02-songpa-hospital-visit-short-term-lease-reasons",
   "2026-11-03-songpa-civil-defense-shelter-lookup-guide",
   "2026-11-11-corporate-home-transaction-reporting-documents",
-  "2026-11-20-songpa-jeonse-new-vs-renewal"
+  "2026-11-20-songpa-jeonse-new-vs-renewal",
+  "2026-12-12-songpa-water-meter-freeze-report"
 ]);
