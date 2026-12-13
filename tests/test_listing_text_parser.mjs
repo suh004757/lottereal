@@ -85,3 +85,55 @@ const variants = [
 for (const [label, input, tx, fields] of variants) {
   test(`synthetic: ${label}`, () => assert.deepEqual(parseListingText(input), { tx, fields }));
 }
+
+// SOL's 2026-12-13 synthetic sweep: wrong values must never be filled.
+const sweep = [
+  ['월세 2억에서 3억 / 95', '월세', {}],
+  ['전세 4억-5억', '전세', {}],
+  ['매매 8억∼9억', '매매', {}],
+  ['월세 2000/90-110', '월세', {}],
+  ['전세 4억 또는 5억', '전세', {}],
+  ['매매가 850,000,000원', '매매', { price: 85000 }],
+  ['매매가 8억5백', '매매', { price: 80500 }],
+  ['월세 2억 / 0.8백만', '월세', { deposit: 20000, rent: 80 }],
+  ['월새 2000/85', null, {}],
+  ['월세 010-0000-0000', '월세', {}],
+  ['전세\n01000000000 (연락처)', '전세', {}],
+  ['월세 보증금 1억, 3 월 15 일 입주', '월세', { deposit: 10000 }],
+  ['월세 보증금 1억, 03월15일 입주', '월세', { deposit: 10000 }],
+  ['월세\n입주 3/15\n보증금 1500 / 월 90', '월세', { deposit: 1500, rent: 90 }],
+  ['월세\n입주일 03/15 (연도 미정)', '월세', {}],
+  ['관리비 12만원 내외', null, {}],
+  ['관리비 12만원 + 공용 3만원', null, {}],
+  ['관리비 무관, 개별 확인', null, {}],
+  ['관리비 12만원\n관리비 별도 18만원', null, {}],
+  ['월세 보증금 1억 관라비 월 15만원', '월세', { deposit: 10000 }],
+  ['입주 2027-03-15~2027-03-28', null, {}],
+  ['입주: 즉시 불가', null, {}],
+  ['층수: B1/20층', null, { floor: -1, total_floors: 20 }],
+  ['층수: 1.5/20층', null, {}],
+  ['층수: -1/0층', null, {}],
+  ['월세 보증금 0원 월세 75만원', '월세', { deposit: 0, rent: 75 }],
+  ['전세 3억\n월세 불가', '전세', { deposit: 30000 }],
+  ['전세가: 4억2천', '전세', { deposit: 42000 }],
+  ['매매가액 7억', '매매', { price: 70000 }],
+  ['월세 보증금 1500 관리비(월) 12만원', '월세', { deposit: 1500, fee: 12 }],
+  ['월세 보증금 1500 월세 90 관리비 월 150,000원', '월세', { deposit: 1500, rent: 90, fee: 15 }],
+  ['입주일: 2027-03-15', null, { move_in: '2027-03-15' }],
+  ['입주 2027-03-15 이후', null, { move_in: '2027-03-15' }],
+  ['층수: 7층 / 19', null, { floor: 7, total_floors: 19 }],
+  ['해당층 7층\n전체층 19층', null, { floor: 7, total_floors: 19 }],
+];
+for (const [input, tx, fields] of sweep) {
+  test(`sweep: ${input.replace(/\n/g, ' / ')}`, () => assert.deepEqual(parseListingText(input), { tx, fields }));
+}
+
+test('원 and 백 amounts convert to 만원', () => {
+  assert.equal(parseManwon('850,000,000원'), 85000);
+  assert.equal(parseManwon('150,000원'), 15);
+  assert.equal(parseManwon('5백'), 500);
+  assert.equal(parseManwon('5천만'), 5000);
+  assert.equal(parseManwon('1000원'), null);
+  assert.equal(parseManwon('0원'), null);
+  assert.equal(parseManwon('0원', { allowZero: true }), 0);
+});
