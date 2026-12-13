@@ -74,7 +74,7 @@ class PhaseTwoM1SqlTest(unittest.TestCase):
             if "security definer" not in header:
                 continue
             self.assertIn("set search_path = pg_catalog", header, name)
-            if name.startswith("admin_") or name == "pf_expire_member_listings":
+            if name.startswith("admin_") or name in ("pf_expire_member_listings", "pf_registry_targets"):
                 self.assertRegex(body, r"pf_require_admin(_or_service)?\(\)", name)
             elif name.startswith("member_"):
                 self.assertIn("pf_my_membership(", body, name)

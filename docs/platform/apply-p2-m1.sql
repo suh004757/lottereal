@@ -774,6 +774,18 @@ begin
 end;
 $$;
 
+-- System: offices the daily registry job compares (Hermes, service_role). Only the
+-- registration number leaves the table; names, people and phones stay behind.
+create function public.pf_registry_targets()
+returns table(id uuid, registration_no text, registry_status text, registry_checked_at timestamptz)
+language plpgsql stable security definer set search_path = pg_catalog, public, auth as $$
+begin
+  perform public.pf_require_admin_or_service();
+  return query select o.id, o.registration_no, o.registry_status, o.registry_checked_at
+    from public.pf_offices o where o.status <> 'left' order by o.registry_checked_at nulls first, o.id;
+end;
+$$;
+
 -- Grants: nothing by default, then exactly the entry points each role uses.
 do $$
 declare f text;
@@ -787,7 +799,8 @@ begin
     'member_list_my_listings()','report_member_listing(uuid,text,text)',
     'admin_pause_member_listing(uuid,text,text,timestamptz)','admin_resume_member_listing(uuid,text)',
     'admin_close_member_listing(uuid,text,text,text)','admin_record_operator_visit(uuid,jsonb)',
-    'admin_member_listing_queue()','admin_list_member_listing_events(uuid)','pf_expire_member_listings()'] loop
+    'admin_member_listing_queue()','admin_list_member_listing_events(uuid)','pf_expire_member_listings()',
+    'pf_registry_targets()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated, service_role', f);
   end loop;
 end $$;
@@ -805,5 +818,6 @@ grant execute on function
   to authenticated;
 grant execute on function public.admin_record_office_registry(uuid,text,text,text,date,date),
   public.pf_expire_member_listings() to authenticated, service_role;
+grant execute on function public.pf_registry_targets() to service_role;
 
 commit;

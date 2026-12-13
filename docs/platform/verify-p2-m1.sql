@@ -215,6 +215,23 @@ select pg_temp.check(public.pf_expire_member_listings() = 1, 'one expired');
 select pg_temp.act_as('owner_b');
 select pg_temp.check((select status = 'unlisted' and status_source = 'recheck_expired' from public.member_list_my_listings() where id = :'l3'), 'expired is unlisted');
 
+-- 9b. Registry job reads registration numbers only, service_role only ---------------------
+select pg_temp.act_as('anon');
+select pg_temp.expect_fail('select * from public.pf_registry_targets()', '42501');
+select pg_temp.act_as('owner_a');
+select pg_temp.expect_fail('select * from public.pf_registry_targets()', '42501');
+select pg_temp.act_as('postgres');
+update public.pf_offices set status = 'left' where id = :'office_a';
+select pg_temp.act_as('service');
+select pg_temp.check(exists(select from public.pf_registry_targets() where id = :'office_b'), 'registry job sees office b');
+select pg_temp.check(not exists(select from public.pf_registry_targets() where id = :'office_a'), 'left office skipped');
+select public.admin_record_office_registry(:'office_b', '영업', 'seoul_api');
+select pg_temp.expect_fail('select * from public.pf_offices', '42501');
+select pg_temp.act_as('postgres');
+select pg_temp.check((select registry_source = 'seoul_api' from public.pf_offices where id = :'office_b'), 'service writes registry');
+select pg_temp.act_as('postgres');
+update public.pf_offices set status = 'active' where id = :'office_a';
+
 -- 10. Audit rows cannot be changed, even by the owner role ------------------------------
 select pg_temp.act_as('postgres');
 select pg_temp.expect_fail(format('update public.pf_member_listing_events set reason = %L', 'x'), '42501');

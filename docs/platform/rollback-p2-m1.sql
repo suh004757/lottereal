@@ -21,6 +21,7 @@ end $$;
 
 drop view public.pf_public_member_listings;
 
+drop function public.pf_registry_targets();
 drop function public.pf_expire_member_listings();
 drop function public.admin_list_member_listing_events(uuid);
 drop function public.admin_member_listing_queue();
