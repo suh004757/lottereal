@@ -8,7 +8,7 @@
   <!-- 홈 -->
   <url>
     <loc>https://lottes.co.kr/</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.00</priority>
   </url>
@@ -391,6 +391,11 @@
     <changefreq>weekly</changefreq>
   </url>
   <url>
+    <loc>https://lottes.co.kr/reports/2026-12-14-songpa-tenant-occupied-home-purchase-move-in.html</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
     <loc>https://lottes.co.kr/reports/2026-12-12-songpa-water-meter-freeze-report.html</loc>
     <lastmod>2026-12-12</lastmod>
     <changefreq>monthly</changefreq>
@@ -692,7 +697,7 @@
   </url>
   <url>
     <loc>https://lottes.co.kr/reports/2026-08-24-lee-jae-myung-813-housing-policy-songpa-guide.html</loc>
-    <lastmod>2026-10-14</lastmod>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
   </url>
   <url>
