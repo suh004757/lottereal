@@ -8,7 +8,7 @@
   <!-- 홈 -->
   <url>
     <loc>https://lottes.co.kr/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.00</priority>
   </url>
@@ -389,6 +389,11 @@
     <loc>https://lottes.co.kr/villas/bangi-dong.html</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/reports/2026-12-15-songpa-restaurant-lease-before-deposit.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
   </url>
   <url>
     <loc>https://lottes.co.kr/reports/2026-12-14-songpa-tenant-occupied-home-purchase-move-in.html</loc>
