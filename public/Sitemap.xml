@@ -8,7 +8,7 @@
   <!-- 홈 -->
   <url>
     <loc>https://lottes.co.kr/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.00</priority>
   </url>
@@ -389,11 +389,6 @@
     <loc>https://lottes.co.kr/villas/bangi-dong.html</loc>
     <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
-  </url>
-  <url>
-    <loc>https://lottes.co.kr/reports/2026-12-15-songpa-restaurant-lease-before-deposit.html</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>monthly</changefreq>
   </url>
   <url>
     <loc>https://lottes.co.kr/reports/2026-12-14-songpa-tenant-occupied-home-purchase-move-in.html</loc>
@@ -783,6 +778,16 @@
   <url>
     <loc>https://lottes.co.kr/reports/2025-01-market-report.html</loc>
     <lastmod>2026-09-21</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/reports/2026-12-16-songpa-jamsil-comparable-sales.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/reports/2026-12-15-songpa-restaurant-lease-before-deposit.html</loc>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
   </url>
 </urlset>

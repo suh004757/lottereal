@@ -6,7 +6,14 @@
     <atom:link href="https://lottes.co.kr/rss.xml" rel="self" type="application/rss+xml"/>
     <description>송파·잠실 부동산 계약 사례와 공공 자료 기반 시장 리포트</description>
     <language>ko</language>
-    <lastBuildDate>Tue, 15 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <item>
+      <title>송파 아파트값 0.58% 하락, 내가 보는 집은 얼마에 비교해야 할까?</title>
+      <link>https://lottes.co.kr/reports/2026-12-16-songpa-jamsil-comparable-sales.html</link>
+      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-12-16-songpa-jamsil-comparable-sales.html</guid>
+      <description>송파 아파트 매매가격지수 하락을 개별 매물에 그대로 적용할 수 없는 이유와 잠실주공5단지 실거래 비교법을 정리했습니다.</description>
+      <pubDate>Wed, 16 Dec 2026 00:00:00 +0000</pubDate>
+    </item>
     <item>
       <title>2026년 12월 송파 음식점 상가, 계약금 보내기 전에 구청에 무엇을 물어볼까요?</title>
       <link>https://lottes.co.kr/reports/2026-12-15-songpa-restaurant-lease-before-deposit.html</link>
@@ -278,13 +285,6 @@
       <link>https://lottes.co.kr/reports/2026-10-14-songpa-public-price-vs-real-transaction.html</link>
       <guid isPermaLink="true">https://lottes.co.kr/reports/2026-10-14-songpa-public-price-vs-real-transaction.html</guid>
       <description>2026년 6월 1일 기준 공동주택가격 이의신청 기간에 맞춰 송파·잠실 아파트의 공시가격, 실거래가와 호가를 섞지 않고 확인하는 방법을 정리했습니다.</description>
-      <pubDate>Wed, 14 Oct 2026 00:00:00 +0000</pubDate>
-    </item>
-    <item>
-      <title>송파 아파트, 주간 가격지수를 내 집값으로 읽어도 될까요?</title>
-      <link>https://lottes.co.kr/reports/2026-09-24-songpa-weekly-index-vs-apartment-price.html</link>
-      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-09-24-songpa-weekly-index-vs-apartment-price.html</guid>
-      <description>송파구 주간 아파트 매매가격지수의 10월 5일 수치를 반영하고, 지역 지수와 개별 단지의 실거래·공시가격·호가를 나눠 보는 순서를 정리했습니다.</description>
       <pubDate>Wed, 14 Oct 2026 00:00:00 +0000</pubDate>
     </item>
   </channel>
