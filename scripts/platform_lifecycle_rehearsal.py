@@ -102,16 +102,19 @@ try:
     for office in offices:
         checked('Record fresh synthetic registry',rpc('admin_record_office_registry',{'office_id':office,'registry_status':'영업','source':'land_seoul'},admin),(200,204))
         checked('Activate only synthetic office',rpc('admin_set_office_status',{'office_id':office,'new_status':'active','reason':'합성 검증'},admin),(200,204))
-    for office, actor, role in zip([*offices,offices[0]],actors,['대표','대표','중개보조원']):
+    primary_invite = None
+    for index,(office, actor, role) in enumerate(zip([*offices,offices[0]],actors,['대표','대표','중개보조원'])):
         invite = checked('Issue synthetic role invite',rpc('admin_issue_office_invite',{'office_id':office,'role':role,'display_name':'합성 검증인'},admin))
-        assert checked('Connect synthetic role',rpc('claim_office_invite',{'token':invite},actor)) == office
+        if index == 0:
+            primary_invite = invite
+        else:
+            assert checked('Connect synthetic role',rpc('claim_office_invite',{'token':invite},actor)) == office
     from datetime import datetime
     from zoneinfo import ZoneInfo
     today = datetime.now(ZoneInfo('Asia/Seoul')).date().isoformat()
     payload = {'title':'합성 신규 매물','transaction_type':'월세','legal_display':{'location':'잠실동 합성','area':39,'use':'공동주택','floor':3,'total_floors':8,'rooms':2,'baths':1,'direction':'남향','direction_basis':'거실','approved_on':'2011-01-01','move_in':'즉시','parking':0,'fee':0,'fee_basis':'없음','deposit':0,'rent':90},'mandate_basis':{'client_role':'소유자','requested_on':today,'scope':'월세 광고 허락'},'price_basis':{'kind':'의뢰인 제시','checked_on':today},'co_brokerage':False,'photo_paths':[]}
     from uuid import UUID
-    listing=checked('Post new synthetic member ad',rpc('member_post_listing',{'payload':payload},actors[0]))
-    assert str(UUID(listing))==listing
+    listing=None
     def public_row():
         path='/rest/v1/pf_public_member_listings?select=id,transaction_type,legal_display,title,last_confirmed_at,operator_visited_on,member_visited_on,office_name,office_address,registration_no,registered_phone,representative&id=eq.'+listing
         with client.open(Request(base+path,headers={'apikey':key,'Authorization':'Bearer '+key}),timeout=8) as resp:
@@ -123,10 +126,19 @@ try:
     public=Path.cwd()/'public'
     origin='https://sol-lifecycle-fixture.test'
 
-    url=origin+'/jamsilsari/listing.html?id='+listing+'&source=member'
     def intercept(route):
         req=route.request
         u=urlsplit(req.url)
+        if req.url==origin+'/auth/v1/user' and req.method=='GET':
+            if req.all_headers().get('authorization')!='Bearer '+actors[0]:
+                route.abort(); return
+            route.fulfill(status=200,content_type='application/json',body=json.dumps(identity,ensure_ascii=False)); return
+        if req.url==origin+'/rest/v1/rpc/claim_office_invite' and req.method=='POST':
+            assert req.all_headers()['authorization']=='Bearer '+actors[0]
+            body=json.loads(req.post_data or '{}')
+            assert body=={'token':primary_invite}
+            status,result=rpc('claim_office_invite',body,actors[0]); assert status==200 and result==offices[0]
+            route.fulfill(status=status,content_type='application/json',body=json.dumps(result)); return
         if req.url.startswith(origin+'/rest/v1/pf_public_member_listings?') and req.method=='GET':
             rows=public_row()
             route.fulfill(status=200,content_type='application/json',body=json.dumps(rows[0] if rows else None,ensure_ascii=False)); return
@@ -143,7 +155,7 @@ try:
         if path.name=='appConfig.js':
             route.fulfill(content_type='application/javascript',body='export const APP_CONFIG='+json.dumps({'SUPABASE_URL':origin,'SUPABASE_KEY':key})); return
         if path.name=='config.mjs':
-            route.fulfill(content_type='application/javascript',body=path.read_text().replace('MEMBER_LISTINGS_ENABLED = false','MEMBER_LISTINGS_ENABLED = true')); return
+            route.fulfill(content_type='application/javascript',body=path.read_text().replace('MEMBER_LISTINGS_ENABLED = false','MEMBER_LISTINGS_ENABLED = true').replace('ENABLE_SIGN_IN = false','ENABLE_SIGN_IN = true')); return
         route.fulfill(path=str(path),content_type='application/javascript' if path.suffix in ('.mjs','.js') else mimetypes.guess_type(str(path))[0])
     async def age_listing():
         dsn,=shlex.split(values['JSL_DB_URL']); u=urlsplit(dsn)
@@ -174,6 +186,21 @@ try:
             await conn.close()
     with TemporaryDirectory() as home,sync_playwright() as driver:
         browser=driver.chromium.launch(executable_path=str(args.chromium),args=['--no-sandbox','--disable-dev-shm-usage'],env={**os.environ,'HOME':home})
+        from time import time
+        with client.open(Request(base+'/auth/v1/user',headers={'apikey':key,'Authorization':'Bearer '+actors[0]}),timeout=8) as response:
+            identity=json.load(response)
+        invite_page=browser.new_page(viewport={'width':390,'height':820})
+        signed={'access_token':actors[0],'refresh_token':'synthetic-only','expires_at':int(time())+900,'user':identity}
+        invite_page.add_init_script('localStorage.setItem("jamsilsari-member-session",'+json.dumps(json.dumps(signed))+');')
+        invite_page.route('**/*',intercept)
+        invite_page.goto(origin+'/jamsilsari/office-invite.html#'+primary_invite)
+        invite_page.get_by_role('button',name='이 계정으로 수락').click(timeout=8000)
+        invite_page.get_by_text('사무소에 연결되었습니다.',exact=True).wait_for(timeout=8000)
+        assert not urlsplit(invite_page.url).fragment
+        invite_page.close()
+        listing=checked('Post new synthetic member ad',rpc('member_post_listing',{'payload':payload},actors[0]))
+        assert str(UUID(listing))==listing
+        url=origin+'/jamsilsari/listing.html?id='+listing+'&source=member'
         page=browser.new_page(viewport={'width':390,'height':820}); page.route('**/*',intercept)
         def visible():
             page.goto(url); page.get_by_text('롯데부동산 현장방문: 아직',exact=True).wait_for(timeout=6000)
