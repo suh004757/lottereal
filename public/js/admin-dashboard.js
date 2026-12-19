@@ -222,6 +222,11 @@ function setInquiryStatusButtonsDisabled(disabled) {
   });
 }
 
+function labelTableCells(tbody, row) {
+  const headers = tbody.closest('table').tHead.rows[0].cells;
+  [...row.cells].forEach((cell, index) => { cell.dataset.label = headers[index]?.textContent.trim() || ''; });
+}
+
 function appendTextCell(row, value, childTag = '') {
   const cell = document.createElement('td');
   if (childTag) {
@@ -379,6 +384,7 @@ async function loadListingsAdmin() {
       actions.append(confirmButton, closeButton, editButton, scheduleButton);
       actionCell.appendChild(actions);
       tr.appendChild(actionCell);
+      labelTableCells(listingsTbody, tr);
       listingsTbody.appendChild(tr);
     });
 
@@ -496,6 +502,7 @@ async function loadInquiriesAdmin() {
         if (e.target.closest('button')) return;
         openInquiryModal(inq);
       });
+      labelTableCells(inquiriesTbody, tr);
       inquiriesTbody.appendChild(tr);
     });
     inquiriesTbody.querySelectorAll('[data-inquiry]').forEach((btn) => {
@@ -1342,6 +1349,7 @@ async function loadReportsAdmin() {
       actions.append(editButton, viewButton);
       actionCell.appendChild(actions);
       tr.appendChild(actionCell);
+      labelTableCells(reportsTbody, tr);
       reportsTbody.appendChild(tr);
     });
 
