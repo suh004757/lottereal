@@ -139,6 +139,18 @@ try:
             assert body=={'token':primary_invite}
             status,result=rpc('claim_office_invite',body,actors[0]); assert status==200 and result==offices[0]
             route.fulfill(status=status,content_type='application/json',body=json.dumps(result)); return
+        if req.method=='POST' and u.path in ('/rest/v1/rpc/member_list_my_listings','/rest/v1/rpc/member_my_office_context','/rest/v1/rpc/member_post_listing'):
+            assert req.all_headers()['authorization']=='Bearer '+actors[0]
+            body=json.loads(req.post_data or '{}')
+            if u.path.endswith('/member_my_office_context'):
+                assert body=={}
+                result=context
+                status=200
+            else:
+                status,result=post(u.path,body,actors[0]); assert status==200
+                if u.path.endswith('/member_post_listing'):
+                    posted.append(result)
+            route.fulfill(status=status,content_type='application/json',body=json.dumps(result,ensure_ascii=False)); return
         if req.url.startswith(origin+'/rest/v1/pf_public_member_listings?') and req.method=='GET':
             rows=public_row()
             route.fulfill(status=200,content_type='application/json',body=json.dumps(rows[0] if rows else None,ensure_ascii=False)); return
@@ -157,10 +169,26 @@ try:
         if path.name=='config.mjs':
             route.fulfill(content_type='application/javascript',body=path.read_text().replace('MEMBER_LISTINGS_ENABLED = false','MEMBER_LISTINGS_ENABLED = true').replace('ENABLE_SIGN_IN = false','ENABLE_SIGN_IN = true')); return
         route.fulfill(path=str(path),content_type='application/javascript' if path.suffix in ('.mjs','.js') else mimetypes.guess_type(str(path))[0])
-    async def age_listing():
-        dsn,=shlex.split(values['JSL_DB_URL']); u=urlsplit(dsn)
+    async def connect_fixture_db():
+        dsn=values['JSL_DB_URL']; u=urlsplit(dsn)
         if u.scheme not in ('postgres','postgresql') or u.hostname not in ('host.docker.internal','localhost','127.0.0.1') or u.port!=44322 or u.path!='/postgres' or u.query or u.fragment: raise ValueError('local DB required')
-        conn=await asyncpg.connect(dsn,host=args.host,port=44322,timeout=6,command_timeout=10)
+        return await asyncpg.connect(dsn,host=args.host,port=44322,timeout=6,command_timeout=10)
+    async def fixture_context():
+        conn=await connect_fixture_db()
+        tx=conn.transaction(); await tx.start()
+        try:
+            if not await conn.fetchval("SELECT to_regprocedure('public.member_my_office_context()') IS NOT NULL"):
+                await conn.execute(Path('docs/platform/office-member-context.local.sql').read_text())
+            await conn.execute('SET LOCAL ROLE authenticated')
+            await conn.fetchval("SELECT set_config('request.jwt.claims',$1,true)",json.dumps({'role':'authenticated','sub':identity['id']}))
+            result=json.loads(await conn.fetchval('SELECT public.member_my_office_context()'))
+            assert result=={'office_id':offices[0],'role':'대표'}
+            return result
+        finally:
+            await tx.rollback()
+            await conn.close()
+    async def age_listing():
+        conn=await connect_fixture_db()
         try:
             from uuid import UUID
             status=await conn.execute("UPDATE public.pf_member_listings SET last_confirmed_at=clock_timestamp()-interval '31 days' WHERE id=$1 AND office_id=$2",UUID(listing),UUID(offices[0]))
@@ -197,9 +225,23 @@ try:
         invite_page.get_by_role('button',name='이 계정으로 수락').click(timeout=8000)
         invite_page.get_by_text('사무소에 연결되었습니다.',exact=True).wait_for(timeout=8000)
         assert not urlsplit(invite_page.url).fragment
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            context=worker.submit(lambda: asyncio.run(fixture_context())).result(timeout=25)
+        posted=[]
+        invite_page.goto(origin+'/jamsilsari/office.html')
+        invite_page.get_by_text('아직 게시한 매물이 없습니다.',exact=True).wait_for(timeout=8000)
+        invite_page.on('dialog',lambda dialog:dialog.accept())
+        for name,val in [('transaction_type','월세'),('client_role','소유자'),('kind','의뢰인 제시')]:
+            invite_page.locator(f'select[name={name}]').select_option(val)
+        fields={'title':payload['title'],**payload['legal_display'],'requested_on':today,'scope':'월세 광고 허락','checked_on':today}
+        for name,val in fields.items():
+            invite_page.locator(f'input[name={name}]').fill(str(val))
+        invite_page.get_by_role('button',name='게시 내용 확인').click()
+        invite_page.get_by_text('매물을 게시했습니다.',exact=False).wait_for(timeout=10000)
+        assert len(posted)==1
+        listing=posted[0]; assert str(UUID(listing))==listing
         invite_page.close()
-        listing=checked('Post new synthetic member ad',rpc('member_post_listing',{'payload':payload},actors[0]))
-        assert str(UUID(listing))==listing
         url=origin+'/jamsilsari/listing.html?id='+listing+'&source=member'
         page=browser.new_page(viewport={'width':390,'height':820}); page.route('**/*',intercept)
         def visible():
