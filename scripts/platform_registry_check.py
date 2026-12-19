@@ -88,6 +88,29 @@ def compare_registry(offices, response, today=None):
     return {'updates': updates, 'manual_review': manual}
 
 
+async def run_registry(rpc, response, *, apply=False, today=None):
+    """Run against an injected trusted backend; the CLI remains offline.
+
+    For write rehearsals supply an RPC adapter bound to a disposable transaction.
+    Failed calls propagate immediately and are never retried here.
+    """
+    targets = await rpc('pf_registry_targets', {})
+    if not isinstance(targets, list) or not all(isinstance(o, dict) for o in targets):
+        raise ValueError('invalid target response')
+    ids = [o.get('id') for o in targets]
+    numbers = [o.get('registration_no') for o in targets]
+    if (any(not isinstance(v, str) or not v.strip() for v in ids + numbers)
+            or len(set(ids)) != len(ids) or len(set(numbers)) != len(numbers)):
+        raise ValueError('invalid or duplicated target identity')
+    result = compare_registry(targets, response, today=today)
+    written = 0
+    if apply is True:
+        for args in result['updates']:
+            await rpc('admin_record_office_registry', args)
+            written += 1
+    return {'dry_run': apply is not True, 'written': written, **result}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('offices', type=Path)

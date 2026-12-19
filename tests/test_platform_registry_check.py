@@ -68,5 +68,28 @@ class RegistryCheckTests(unittest.TestCase):
         self.assert_manual(compare_registry(self.offices, {'RESULT': {'CODE': 'INFO-000'}, 'list_total_count': 2, 'row': [self.row('영업중')]}))
 
 
+class RegistryRunnerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rpc_order_dry_run_and_explicit_write(self):
+        from scripts.platform_registry_check import run_registry
+        calls = []
+        office = {'id': '00000000-0000-4000-8000-000000000001', 'registration_no': 'SYN-001'}
+        async def rpc(name, args):
+            calls.append((name, args))
+            if name == 'pf_registry_targets':
+                return [office]
+        good = {'RESULT': {'CODE': 'INFO-000'}, 'row': [{'중개업등록번호': 'SYN-001', '상태구분': '폐업'}]}
+        result = await run_registry(rpc, good)
+        self.assertEqual(result['written'], 0)
+        self.assertEqual([name for name, _ in calls], ['pf_registry_targets'])
+        for bad in ({}, {'RESULT': {'CODE': 'INFO-000'}, 'row': []}):
+            calls.clear()
+            self.assertEqual((await run_registry(rpc, bad, apply=True))['written'], 0)
+            self.assertEqual([name for name, _ in calls], ['pf_registry_targets'])
+        calls.clear()
+        self.assertEqual((await run_registry(rpc, good, apply=True))['written'], 1)
+        self.assertEqual([name for name, _ in calls], ['pf_registry_targets', 'admin_record_office_registry'])
+        self.assertEqual(calls[1][1]['registry_status'], '폐업')
+
+
 if __name__ == '__main__':
     unittest.main()
