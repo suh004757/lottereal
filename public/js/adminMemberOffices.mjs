@@ -5,6 +5,30 @@ const MISSING = ['PGRST202', '42883', '42P01'];
 const FAILURE = '저장하지 못했습니다. 입력값과 관리자 세션을 확인해 주세요.';
 const PHONE = /^0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}$/;
 const DATE = /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const validDate = value => DATE.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+
+export function operatorVisitArgs(listingId, values, today) {
+  const visited_on = values.visited_on;
+  const visitor = typeof values.visitor === 'string' ? values.visitor.trim() : '';
+  const scope = typeof values.scope === 'string' ? values.scope.trim() : '';
+  if (typeof listingId !== 'string' || !UUID.test(listingId) || !validDate(today) || !validDate(visited_on) || visited_on > today || !visitor || visitor.length > 30 || !scope || scope.length > 300) throw new Error('현장방문일·확인자·확인 범위를 확인해 주세요.');
+  return {listing_id:listingId,visit:{visited_on,visitor,scope}};
+}
+
+export function registryReviewReasons(office, now = Date.now()) {
+  if (office.status === 'left') return [];
+  const reasons = [];
+  const checked = Date.parse(office.registry_checked_at);
+  const today = new Date(now + 9 * 3600000).toISOString().slice(0,10);
+  if (!Number.isFinite(checked) || checked > now) reasons.push('등록 확인 기록 없음 또는 날짜 확인 필요');
+  else if (now - checked > 7 * 86400000) reasons.push('등록 확인 후 7일 경과');
+  if (!REGISTRY_STATUS.includes(office.registry_status) || office.registry_status === '미확인') reasons.push('등록 상태 미확인');
+  if (office.sanction_type && (!validDate(office.sanction_from) ||
+    (office.sanction_to && (!validDate(office.sanction_to) || office.sanction_to < office.sanction_from)) ||
+    (!office.sanction_reviewed_at && (!office.sanction_to || office.sanction_to >= today)))) reasons.push('행정처분 기간 또는 검토 확인 필요');
+  return reasons;
+}
 
 export const OFFICE_STATUS = { invited: '초대 중', active: '활동', suspended: '정지', left: '탈퇴' };
 export const REGISTRY_STATUS = ['영업', '휴업', '폐업', '등록취소', '미확인'];
@@ -155,7 +179,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       busy = false;
       await load(id, true);
     } catch (error) {
-      status[id].textContent = error.message && !error.code ? error.message : FAILURE;
+      status[id].textContent = MISSING.includes(error.code) ? 'Phase 2 DB 적용 대기' : error.message && !error.code ? error.message : FAILURE;
     } finally {
       busy = false;
       controls.forEach(c => { if (c.isConnected) c.disabled = false; });
@@ -260,6 +284,20 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
     const card = el('fieldset');
     const line = queueLine(row);
     card.append(el('legend', row.title), el('p', row.office_name), el('p', line.text, { class: line.urgent ? 'pf-hold' : '' }));
+    if (['active','paused'].includes(row.status)) {
+      const visit = el('form','',{class:'admin-form','aria-label':`${row.title} 롯데부동산 현장방문`});
+      visit.append(field('롯데부동산 방문일',input('visited_on',{type:'date',required:'',max:seoulToday()})),
+        field('확인자',input('visitor',{required:'',maxlength:'30'})),field('확인 범위',input('scope',{required:'',maxlength:'300'})),
+        el('button','롯데부동산 현장방문 기록',{type:'submit'}));
+      visit.addEventListener('submit',event => {
+        event.preventDefault();
+        let args;
+        try { args = operatorVisitArgs(row.listing_id,values(visit),seoulToday()); }
+        catch (error) { status['pf-member-queue'].textContent = error.message; return; }
+        act('pf-member-queue',() => call('admin_record_operator_visit',args),'롯데부동산 현장방문을 기록했습니다.');
+      });
+      card.append(visit);
+    }
     if (line.canResume) {
       const resume = el('button', '다시 게시', { type: 'button' });
       resume.addEventListener('click', () => {
@@ -305,6 +343,15 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
         if (mine !== generation) return;
         target.append(officeForm());
         if (!offices.length) target.append(el('p', '아직 등록한 회원 사무소가 없습니다. 등록증을 받은 사무소부터 위에서 등록해 주세요.'));
+        const review = el('section');
+        const list = el('ul');
+        const instant = Date.now();
+        for (const office of offices) {
+          const reasons = registryReviewReasons(office,instant);
+          if (reasons.length) list.append(el('li',`${office.office_name} · ${office.registration_no}: ${reasons.join(' · ')}`));
+        }
+        review.append(el('h3','등록 대조 — 사람 확인'),list.childElementCount ? list : el('p','사람 확인이 필요한 사무소가 없습니다.'));
+        target.append(review);
         const today = seoulToday();
         for (const office of offices) target.append(officeCard(office, today));
       } else {

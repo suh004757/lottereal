@@ -1,11 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { officePayload, registryArgs, officeStanding, queueLine, officeInviteLink } from '../public/js/adminMemberOffices.mjs';
+import { officePayload, registryArgs, officeStanding, queueLine, officeInviteLink, operatorVisitArgs, registryReviewReasons } from '../public/js/adminMemberOffices.mjs';
 
 const office = {
   registration_no: '11710-2026-00001', office_name: '합성공인중개사사무소', address: '서울 송파구 합성로 1',
   representative: '합성대표', registered_phone: '02-000-0001', documents_checked: true, representative_checked: true
 };
+
+test('operator visit permits only dated evidence for the exact listing',()=>{
+  const id='11111111-1111-4111-8111-111111111111', today='2026-12-19';
+  const visit={visited_on:today,visitor:' 담당자 ',scope:' 현장 확인 '};
+  assert.deepEqual(operatorVisitArgs(id,{...visit,internal:'discard'},today),{listing_id:id,visit:{visited_on:today,visitor:'담당자',scope:'현장 확인'}});
+  for(const change of [{visited_on:'2026-02-30'},{visited_on:'2026-12-20'},{scope:' '},{visitor:'가'.repeat(31)}]) assert.throws(()=>operatorVisitArgs(id,{...visit,...change},today));
+  assert.throws(()=>operatorVisitArgs('bad',visit,today));
+});
+
+test('registry review lists uncertain, stale and unresolved sanctions without classifying departed offices',()=>{
+  const now=Date.parse('2026-12-19T00:00:00Z'), base={status:'active',registry_status:'영업',registry_checked_at:'2026-12-12T00:00:00Z'};
+  assert.deepEqual(registryReviewReasons(base,now),[]);
+  assert.match(registryReviewReasons(base,now+1).join(' '),/7일/);
+  assert.match(registryReviewReasons({...base,registry_status:'미확인'},now).join(' '),/미확인/);
+  assert.match(registryReviewReasons({...base,sanction_type:'업무정지',sanction_from:'2026-12-01',sanction_to:'2026-12-20'},now).join(' '),/처분/);
+  assert.deepEqual(registryReviewReasons({...base,status:'left',registry_status:'미확인'},now),[]);
+});
 
 test('office payload needs both checks and the registered phone format', () => {
   assert.deepEqual(officePayload({ ...office, office_name: ' 합성공인중개사사무소 ' }).office_name, '합성공인중개사사무소');
