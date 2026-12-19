@@ -20,7 +20,6 @@ import {
   confirmListingAvailable,
   setListingClosed,
   getDashboardStats,
-  getRecentActivities,
   listListingsAdmin,
   listInquiriesAdmin,
   updateInquiryStatus,
@@ -38,6 +37,7 @@ import { buildAdminListingPayload } from './utils/adminListingPayload.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, mountAdminPlatform } from './adminPlatform.js';
+import { mountAdminToday } from './adminToday.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
 
@@ -58,7 +58,7 @@ const statsEls = {
   unread: document.querySelector('[data-stat-unread]')
 };
 const serviceStatusEl = document.querySelector('[data-service-status]');
-const recentContainer = document.querySelector('[data-recent-activities]');
+let refreshToday;
 const listingsTbody = document.querySelector('[data-admin-listings]');
 const inquiriesTbody = document.querySelector('[data-admin-inquiries]');
 const inquiryActionStatus = document.getElementById('inquiryActionStatus');
@@ -171,13 +171,12 @@ async function initAdminDashboard() {
     platformAdmin = mountAdminPlatform({ api: platformApi, openRequest: openPlatformRequest, enableIntake: true });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
+    refreshToday = mountAdminToday(document.querySelector('[data-admin-today]'), {api:platformApi, stats:loadStats});
     bindNav();
     bindModal();
     bindPropertyForm();
     bindInquiryModal();
     bindAvailabilityPanel();
-    loadStats();
-    loadRecent();
     loadListingsAdmin();
     loadInquiriesAdmin();
     initReportEditor();
@@ -278,6 +277,7 @@ function activateSection(section) {
   navigation.select(section);
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
+  if (section === 'dashboard') refreshToday?.();
   platformAdmin?.activate(section);
   memberOffices?.activate(section);
   return true;
@@ -318,85 +318,22 @@ function bindNav() {
  * @param {boolean} ok - 연결 성공 여부
  * @param {string} [context=''] - 오류 컨텍스트 (실패 시 표시)
  */
-function setServiceStatus(ok, context) {
-  if (!serviceStatusEl) return;
-  const ts = new Date();
-  const kst = ts.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
-  if (ok) {
-    serviceStatusEl.textContent = `연결 정상 · 업데이트 ${kst}`;
-    serviceStatusEl.style.color = '#10b981';
-    serviceStatusEl.style.borderColor = 'rgba(16,185,129,0.3)';
-    serviceStatusEl.style.background = 'rgba(16,185,129,0.12)';
-  } else {
-    serviceStatusEl.textContent = `연결 오류 · ${context || ''}`;
-    serviceStatusEl.style.color = '#f97316';
-    serviceStatusEl.style.borderColor = 'rgba(249,115,22,0.3)';
-    serviceStatusEl.style.background = 'rgba(249,115,22,0.12)';
-  }
-}
-
-// ============================================
-// 대시보드 데이터 로딩
-// ============================================
-
-/**
- * 대시보드 통계를 로드하고 표시합니다.
- * 총 매물 수, 7일 내 신규 매물, 총 문의, 미확인 문의 등의 통계를 가져옵니다.
- *
- * @async
- * @throws {Error} 통계 로드 실패 시
- */
 async function loadStats() {
   try {
     const response = await getDashboardStats();
-    const stats = response?.data || {};
-    if (statsEls.listings) statsEls.listings.textContent = Number(stats.totalListings || 0).toLocaleString();
-    if (statsEls.new7d) statsEls.new7d.textContent = Number(stats.newListings7d || 0).toLocaleString();
-    if (statsEls.inquiries) statsEls.inquiries.textContent = Number(stats.totalInquiries || 0).toLocaleString();
-    if (statsEls.unread) statsEls.unread.textContent = Number(stats.unreadInquiries || 0).toLocaleString();
-    if (response?.ok) {
-      setServiceStatus(true);
-    } else {
-      setServiceStatus(false, response?.error || '\uB370\uC774\uD130 \uC5F0\uACB0 \uC0C1\uD0DC\uB97C \uD655\uC778\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.');
+    if (!response?.ok) throw new Error('Unavailable');
+    const stats = response.data;
+    for (const [field, key] of Object.entries({listings:'totalListings',new7d:'newListings7d',inquiries:'totalInquiries',unread:'unreadInquiries'})) {
+      statsEls[field].textContent = Number.isSafeInteger(stats[key]) ? stats[key].toLocaleString('ko-KR') : '—';
     }
-  } catch (err) {
-    console.error('Dashboard stats error', err);
-    setServiceStatus(false, '\uB300\uC2DC\uBCF4\uB4DC \uB370\uC774\uD130 \uB85C\uB4DC \uC2E4\uD328');
+    serviceStatusEl.textContent = '';
+    return stats.unreadInquiries;
+  } catch {
+    for (const cell of Object.values(statsEls)) cell.textContent = '—';
+    serviceStatusEl.textContent = '운영 요약을 확인하지 못했습니다.';
+    throw new Error('Unavailable');
   }
 }
-
-/**
- * 최근 활동 목록을 로드하고 표시합니다.
- * 최근 20개의 활동(매물 등록, 문의 등)을 시간 역순으로 표시합니다.
- *
- * @async
- * @throws {Error} 활동 로드 실패 시
- */
-async function loadRecent() {
-  if (!recentContainer) return;
-  recentContainer.innerHTML = '<li class="admin-activity">불러오는 중...</li>';
-  try {
-    const data = await getRecentActivities(20);
-    if (!data || data.length === 0) {
-      recentContainer.innerHTML = '<li class="admin-activity">최근 활동이 없습니다.</li>';
-      return;
-    }
-    recentContainer.innerHTML = '';
-    data.forEach((a) => {
-      const li = document.createElement('li');
-      li.className = 'admin-activity';
-      li.textContent = `[${a.type || 'listing'}] ${a.title || ''} - ${formatKst(a.created_at)}`;
-      recentContainer.appendChild(li);
-    });
-  } catch (err) {
-    console.error('최근 활동 로드 실패', err);
-    recentContainer.innerHTML = '<li class="admin-activity">최근 활동을 불러오지 못했습니다.</li>';
-  }
-}
-
-// ============================================
-// 매물 관리
-// ============================================
 
 /**
  * 관리자 매물 리스트를 로드하고 테이블에 표시합니다.
@@ -575,7 +512,7 @@ async function loadInquiriesAdmin() {
           const updated = await updateInquiryStatus(id, nextStatus);
           if (!updated) throw new Error('Inquiry status update returned no row');
           setInquiryActionStatus('문의 상태를 변경했습니다.', 'success');
-          await Promise.all([loadInquiriesAdmin(), loadRecent(), loadStats()]);
+          await Promise.all([loadInquiriesAdmin()]);
         } catch (error) {
           console.error('[Admin] Inquiry status update failed:', error);
           setInquiryActionStatus('문의 상태를 변경하지 못했습니다. 다시 로그인한 뒤 재시도해 주세요.', 'error');
@@ -1150,8 +1087,7 @@ function bindPropertyForm() {
       await wait(1000);
       if (!isCurrentPropertySubmit()) return;
       closeModal();
-      loadStats();
-      loadRecent();
+
       loadListingsAdmin();
     } catch (err) {
       if (!isCurrentPropertySubmit()) return;
@@ -1351,7 +1287,7 @@ function initReportEditor() {
     onSaved: async (report) => {
       updateReportEditorTitle(report);
       await loadReportsAdmin();
-      loadRecent();
+
     },
     onCancel: () => {
       resetInlineReportEditor();

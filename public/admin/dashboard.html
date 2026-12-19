@@ -40,80 +40,16 @@
 
   <main class="admin-main">
     <section id="dashboard-section" class="admin-section active">
-      <div class="admin-section__header">
-        <div>
-          <p class="admin-kicker">전체 현황</p>
-          <h1>대시보드</h1>
-          <p class="admin-sub">전체 매물/문의 현황을 실시간으로 확인하세요.</p>
-        </div>
-        <div class="admin-status-pill" data-service-status>연결 상태 확인 중...</div>
-      </div>
-
-      <div class="admin-stats-grid">
-        <div class="admin-stat-card">
-          <div class="admin-stat-icon" style="background: rgba(16, 185, 129, 0.12);">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-            </svg>
-          </div>
-          <div class="admin-stat-content">
-            <div class="admin-stat-label">전체 매물</div>
-            <div class="admin-stat-value" data-stat-listings>0</div>
-            <div class="admin-stat-change positive">Supabase 연동</div>
-          </div>
-        </div>
-        <div class="admin-stat-card">
-          <div class="admin-stat-icon" style="background: rgba(37, 99, 235, 0.12);">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-          </div>
-          <div class="admin-stat-content">
-            <div class="admin-stat-label">최근 7일 신규</div>
-            <div class="admin-stat-value" data-stat-new7d>0</div>
-            <div class="admin-stat-change">신규 매물</div>
-          </div>
-        </div>
-        <div class="admin-stat-card">
-          <div class="admin-stat-icon" style="background: rgba(245, 158, 11, 0.12);">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-            </svg>
-          </div>
-          <div class="admin-stat-content">
-            <div class="admin-stat-label">전체 문의</div>
-            <div class="admin-stat-value" data-stat-inquiries>0</div>
-            <div class="admin-stat-change">누적 문의</div>
-          </div>
-        </div>
-        <div class="admin-stat-card">
-          <div class="admin-stat-icon" style="background: rgba(139, 92, 246, 0.12);">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2">
-              <line x1="12" y1="1" x2="12" y2="23"></line>
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-            </svg>
-          </div>
-          <div class="admin-stat-content">
-            <div class="admin-stat-label">미확인 문의</div>
-            <div class="admin-stat-value" data-stat-unread>0</div>
-            <div class="admin-stat-change">읽지 않음</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="admin-card" style="margin-top:24px;">
-        <div class="admin-card__header">
-          <div>
-            <p class="admin-kicker">최근 기록</p>
-            <h2>최근 활동</h2>
-          </div>
-        </div>
-        <ul class="admin-activity-list" data-recent-activities>
-          <li class="admin-activity">불러오는 중...</li>
-        </ul>
-      </div>
+      <div class="admin-hero"><h1>오늘 할 일</h1></div>
+      <ul class="admin-today" data-admin-today aria-label="우선 처리 목록"></ul>
+      <p hidden>오늘 처리할 일이 없습니다.</p>
+      <dl class="admin-summary" aria-label="운영 요약">
+        <div><dt>전체 매물</dt><dd data-stat-listings>—</dd></div>
+        <div><dt>최근 7일 신규 매물</dt><dd data-stat-new7d>—</dd></div>
+        <div><dt>전체 문의</dt><dd data-stat-inquiries>—</dd></div>
+        <div><dt>미확인 문의</dt><dd data-stat-unread>—</dd></div>
+      </dl>
+      <p role="status" data-service-status></p>
     </section>
 
     <section id="properties-section" class="admin-section">

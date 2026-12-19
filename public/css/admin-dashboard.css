@@ -1498,3 +1498,12 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .pf-admin-panel form > p[role="status"] { grid-column: 1 / -1; margin: 0; color: var(--admin-text); }
 @media (max-width: 1024px) {
 }
+
+/* Today: a ledger, not a grid of cards. */
+.admin-today { padding: 0; margin: 1rem 0; list-style: none; }
+.admin-today > li:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; border-bottom: 1px solid var(--admin-border, #bdb6aa); }
+.admin-today a { display: inline-flex; align-items: center; min-height: 44px; color: #194d3d; font-weight: 700; }
+.admin-today button { min-height: 44px; }
+.admin-summary { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding-block: 1rem; }
+.admin-summary div { display: flex; gap: .5rem; }
+.admin-summary dd { margin: 0; font-weight: 700; }
