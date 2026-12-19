@@ -35,7 +35,10 @@ export function parseManwon(value, { allowZero = false } = {}) {
   return total > 0 ? total : null;
 }
 
-const MONEY = '(\\d+(?:\\.\\d+)?억(?:\\s*\\d+(?:\\.\\d+)?(?:천|백)?)?(?:\\s*만)?(?:\\s*원)?|\\d+(?:\\.\\d+)?(?:천|백)?(?:\\s*만)?(?:\\s*원)?)';
+// After 억, take a second number only when it is clearly money (5천, 500, 5000, 50만).
+// "2억 3/15층", "12억 101동" and "12억 84㎡" are 2억, 12억 and 12억.
+const REST = '(?:\\s*\\d+(?:\\.\\d+)?(?:천|백)|\\s*\\d{3,4}(?![\\d.]|\\s*(?:동|호|층|평|㎡|m|세대|년|/))|\\s*\\d+(?=\\s*만))';
+const MONEY = `(\\d+(?:\\.\\d+)?억${REST}?(?:\\s*만)?(?:\\s*원)?|\\d+(?:\\.\\d+)?(?:천|백)?(?:\\s*만)?(?:\\s*원)?)`;
 
 // Numbers that are not the price: phone numbers, the fee, dates, "월세 불가".
 function priceText(text) {
@@ -64,6 +67,8 @@ function prices(text, tx) {
   // "4억~5억", "2억에서 3억", "4억 또는 5억" have no single price, so the admin types it.
   if (/[\d억천백만원]\s*(?:[~～∼-]|에서|또는)\s*\d/.test(text)) return out;
   if (/[\d억천백만원]\s*(?:내외|정도|이상|이하|미만|초과)(?![가-힣])/.test(text)) return out;
+  // "1억 50" may be one price or a deposit and a rent.
+  if (/억\s*\d{1,2}(?:\s*만\s*원?)?(?=\s*(?:$|[,;)])|\s+\d)/.test(text)) return out;
   // Not a floor ("12/25층") or a date ("2008/09/30").
   const slash = text.match(new RegExp(`(?<![\\d/.])${MONEY}\\s*/\\s*${MONEY}(?![\\d/.]|\\s*층)`));
   // Stop at the full amount (not "1" of "1억"), and skip "12/25층".
@@ -104,7 +109,9 @@ function location(text) {
   const line = text.split(/\n|,|·/).find(part => /(잠실|신천|송파)동(?![가-힣])/.test(part));
   if (!line) return null;
   const start = line.search(/서울|송파구|(잠실|신천|송파)동/);
+  // One-line posts run the address into price and features; the address ends there.
   const cleaned = line.slice(start)
+    .replace(/\s*(?:매매|전세|월세|보증금|관[리라]비|전용|공급|입주|주차|욕실|화장실|방\s*\d|\d+\s*룸|[남북동서]{1,2}향(?![가-힣])|\d+(?:\.\d+)?\s*(?:억|㎡|m2|m²|평)|(?:B|-)?\d+\s*(?:층\s*)?\/\s*(?:총\s*)?\d+).*$/i, '')
     .replace(/\d+\s*호(?![가-힣])/g, '') // 호수는 공개 소재지에 넣지 않는다
     .replace(/\d+\s*층(?![가-힣])/g, '')
     .replace(/(매매|전세|월세|아파트|오피스텔|빌라)\s*$/g, '')

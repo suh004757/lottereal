@@ -1,4 +1,4 @@
-import {ENABLE_SIGN_IN} from './config.mjs';
+import {ENABLE_SIGN_IN,MEMBER_PHOTOS_ENABLED} from './config.mjs';
 import {el} from './shared.mjs';
 import {parseListingText} from '../../js/listingTextParser.mjs';
 import {officeDraft, todayInSeoul} from './officeDraft.mjs';
@@ -35,7 +35,9 @@ function pastePreview(fillBlanks) {
     fillBlanks(parseListingText(input.value));
     output.textContent = '비어 있는 칸에만 인식 값을 옮겼습니다. 입력값을 확인해 주세요.';
   });
-  section.append(el('h2','붙여넣기 미리보기',{id:'paste-heading'}),el('p','입력한 내용은 이 화면에서만 처리하며 저장하거나 게시하지 않습니다.'),el('label','매물 설명',{for:'office-paste'}),input,control,' ',fill,output);
+  const label = el('label','매물 글 (직방·다방 글이나 메모)'), actions = el('div',null,{class:'actions'});
+  label.append(input); actions.append(control,fill);
+  section.append(el('h2','글 붙여넣어 칸 채우기',{id:'paste-heading'}),el('p','붙여넣은 글은 이 화면에서만 읽고 저장하지 않습니다. 확실한 값만 채우니 나머지는 직접 입력해 주세요.'),label,actions,output);
   return section;
 }
 
@@ -57,7 +59,7 @@ async function init() {
   const session = data?.session;
   if (!session?.user?.id || !session.access_token) {
     message.textContent = '회원 사무소 계정으로 로그인해 주세요.';
-    list.append(el('a','로그인',{href:'login.html',class:'button primary'}));
+    list.append(el('a','로그인',{href:`login.html?return=${encodeURIComponent('/jamsilsari/office.html')}`,class:'button primary'}));
     return;
   }
   actor = session.user.id;
@@ -112,7 +114,7 @@ async function init() {
   let editTarget = null;
   let draftSaved = false;
   const canPost = context && ['대표','소속공인중개사'].includes(context.role);
-  const draft = officeDraft({save:canPost ? (input,today,result,files) => {
+  const draft = officeDraft({allowPhotos:MEMBER_PHOTOS_ENABLED,save:canPost ? (input,today,result,files) => {
     if (draftSaved || running || unknown || !active) return;
     const command = listingCommand(context,editTarget,editTarget ? 'edit' : 'post',input,today);
     if (!command) { result.textContent = '광고 표시와 근거를 다시 확인해 주세요.'; return; }
@@ -131,14 +133,17 @@ async function init() {
     } : undefined);
   } : undefined});
   if (canPost) controls.push(draft.submit);
-  const ledger = el('ul');
+  const ledger = el('ul',null,{class:'office-ledger'});
   for (const row of rows) {
     const item = el('li');
     const badge = el('span',Object.hasOwn(status,row.status) ? status[row.status] : '상태 확인 필요');
-    item.append(el('strong',typeof row.title === 'string' ? row.title : '제목 없음'), ' · ', badge);
-    const reminder = reviewDue(row) ? el('p','재확인 필요 · 아직 거래 가능한가요?') : null;
+    badge.className = 'badge';
+    const heading = el('p',null,{class:'office-title'});
+    heading.append(el('strong',typeof row.title === 'string' ? row.title : '제목 없음'),badge);
+    item.append(heading);
+    const reminder = reviewDue(row) ? el('p','재확인 필요: 아직 거래할 수 있는 매물인가요?',{class:'office-due'}) : null;
     if (reminder) item.append(reminder);
-    const buttons = el('div');
+    const buttons = el('div',null,{class:'actions'});
     const result = el('p',null,{role:'status'});
     const existing = editDraftFromRow(context,row);
     if (existing) {
@@ -149,7 +154,7 @@ async function init() {
         editTarget = row;
         draft.load(existing);
       });
-      controls.push(edit); buttons.append(edit,' ');
+      controls.push(edit); buttons.append(edit);
     }
     for (const [action,label] of [['confirm','재확인'],['unlist','내리기'],['complete','거래완료']]) {
       const command = listingCommand(context,row,action);
@@ -164,7 +169,7 @@ async function init() {
           else { badge.textContent = action === 'complete' ? '거래완료' : '내림'; buttons.replaceChildren(); item.dispatchEvent(new Event('office-closed')); if (editTarget?.id === row.id) draftSaved = true; result.textContent = `${label} 처리했습니다.`; }
         });
       });
-      controls.push(button); buttons.append(button,' ');
+      controls.push(button); buttons.append(button);
     }
     if (buttons.childElementCount) item.append(buttons,result);
     if (existing) {

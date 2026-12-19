@@ -85,6 +85,15 @@ select public.claim_office_invite(:'tok_asst');
 select pg_temp.act_as('owner_b');
 select public.claim_office_invite(:'tok_b');
 
+-- 2b. Office context: own office and role only ------------------------------------------
+select pg_temp.check(public.member_my_office_context() = jsonb_build_object('office_id', :'office_b'::uuid, 'role', '대표'), 'owner_b context');
+select pg_temp.act_as('asst_a');
+select pg_temp.check(public.member_my_office_context() = jsonb_build_object('office_id', :'office_a'::uuid, 'role', '중개보조원'), 'assistant context');
+select pg_temp.act_as('stranger');
+select pg_temp.expect_fail('select public.member_my_office_context()', '42501');
+select pg_temp.act_as('anon');
+select pg_temp.expect_fail('select public.member_my_office_context()', '42501');
+
 -- 3. Posting: assistants never, evidence and legal display required -----------------
 select pg_temp.act_as('asst_a');
 select pg_temp.expect_fail(format('select public.member_post_listing(%L)', pg_temp.listing()), '42501');

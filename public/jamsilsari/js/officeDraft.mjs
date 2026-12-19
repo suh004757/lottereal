@@ -16,8 +16,8 @@ const facts = [
 const amounts = [['price','매매 예정가(만원)'],['deposit','보증금(만원)'],['rent','월 차임(만원)']];
 const amountKeys = {매매:['price'],전세:['deposit'],월세:['deposit','rent']};
 
-export function officeDraft({save} = {}) {
-  const form = el('form',null,{class:'panel contract-state','aria-labelledby':'office-draft-heading'});
+export function officeDraft({save,allowPhotos = false} = {}) {
+  const form = el('form',null,{class:'panel','aria-labelledby':'office-draft-heading'});
   const fields = new Map();
   function field(group,name,label,type='text',options) {
     const input = options ? el('select',null,{name}) : el('input',null,{name,type});
@@ -62,7 +62,7 @@ export function officeDraft({save} = {}) {
   const result = el('p',null,{role:'status'});
   const submit = el('button',save ? '게시 내용 확인' : '광고 표시 검토',{type:'submit',class:'button'});
   let photos;
-  if (save) {
+  if (save && allowPhotos) {
     photos = el('input',null,{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:''});
     const label = el('label','추가 사진 (최대 8장, 각 20MB)');
     label.append(photos); form.append(label);
@@ -101,7 +101,7 @@ export function officeDraft({save} = {}) {
       draft.photo_paths = [...existing.photo_paths];
       if (existing.description != null) draft.description = existing.description;
     }
-    save(draft,today,result,Array.from(photos.files));
+    save(draft,today,result,photos ? Array.from(photos.files) : []);
   });
   function fillBlanks({tx:parsed,fields:values}) {
     if (!tx.value && parsed && Object.hasOwn(amountKeys,parsed)) {tx.value = parsed; sync();}

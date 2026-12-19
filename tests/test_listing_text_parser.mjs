@@ -28,7 +28,7 @@ test('a typical 월세 listing fills every field it states', () => {
 
 test('전세 and 매매 read their own price; slash shorthand works for 월세', () => {
   assert.deepEqual(parseListingText('송파구 신천동 전세 5억 5천 오피스텔').fields,
-    { location: '송파구 신천동 전세 5억 5천', use: '업무시설(오피스텔)', deposit: 55000 });
+    { location: '송파구 신천동', use: '업무시설(오피스텔)', deposit: 55000 });
   assert.equal(parseListingText('잠실동 매매가 23억 아파트').fields.price, 230000);
   assert.deepEqual(parseListingText('송파동 빌라 월세 1000/80').fields.deposit, 1000);
   assert.equal(parseListingText('송파동 빌라 월세 1000/80').fields.rent, 80);

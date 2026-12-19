@@ -36,3 +36,8 @@ test('enabled reads use a fixed public projection and only a missing relation is
   assert.deepEqual(await fetchPublicMemberListings(client({error:{code:'PGRST205'}}),{enabled:true}),[]);
   await assert.rejects(fetchPublicMemberListings(client({error:{code:'42501'}}),{enabled:true}));
 });
+
+test('photo upload stays off until the private bucket and a public delivery path exist',async()=>{
+  const {MEMBER_PHOTOS_ENABLED}=await import('../public/jamsilsari/js/config.mjs');
+  assert.equal(MEMBER_PHOTOS_ENABLED,false);
+});

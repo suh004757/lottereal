@@ -9,7 +9,7 @@ export function safeReturn(value) {
     const id = new URLSearchParams(query).get('id');
     return isListingId(id) ? `${path}?id=${id}` : fallback;
   }
-  return ['/jamsilsari/','/jamsilsari/index.html','/jamsilsari/request.html',fallback].includes(path) ? path : fallback;
+  return ['/jamsilsari/','/jamsilsari/index.html','/jamsilsari/request.html','/jamsilsari/office.html',fallback].includes(path) ? path : fallback;
 }
 export async function syncFavorites(local, read, add) {
   const saved = new Set(await read()), pending = [];

@@ -60,6 +60,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 /* 첫 화면 */
 .lake-hero {position:relative; isolation:isolate; color:#fff; min-height:clamp(22rem,58vh,34rem); display:flex; align-items:flex-end;
   background:#2c4a55 url('../img/bg-img/slide1.jpg') center 70% / cover}
+.lake-hero {overflow-x:clip} /* the seal animates from 1.6x and must not widen the phone viewport */
 .lake-hero::before {content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgba(14,28,40,.05) 0%,rgba(14,28,40,.55) 34%,rgba(14,28,40,.88) 100%)}
 .lake-hero .wrap {padding-block:2.5rem 2.75rem; position:relative}
 .lake-hero h1 {font-size:clamp(2rem,5.4vw,3.2rem); max-width:15em; text-wrap:balance; margin-bottom:.8rem; text-shadow:0 1px 18px rgba(0,0,0,.25)}
@@ -232,6 +233,20 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .badge {display:inline-block; font-size:.85rem; padding:.12rem .5rem; background:var(--lake); border-radius:.3rem}
 @media (min-width:47rem) {.contract-grid {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
+.office-ledger {list-style:none; margin:0 0 2.5rem; padding:0; border-top:1px solid var(--line)}
+.office-ledger > li {display:grid; gap:.5rem; padding:1.1rem 0; border-bottom:1px solid var(--line)}
+.office-ledger p {margin:0}
+.office-ledger p:empty {display:none}
+.office-title {display:flex; flex-wrap:wrap; align-items:center; gap:.6rem}
+.office-title strong {font-family:var(--display); font-size:1.15rem}
+.office-due {justify-self:start; padding:.3rem .65rem; border-radius:.3rem; background:var(--warn-bg); color:var(--warn-ink); font-weight:600; font-size:.9rem}
+.office-ledger .actions {margin:0}
+.office-ledger summary {min-height:44px; display:list-item; padding-top:.6rem; cursor:pointer}
+#office-list > .panel {margin-top:1.25rem}
+#office-list form.panel {display:grid; gap:1.6rem; max-width:none}
+#office-list fieldset {grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); align-items:end}
+#office-list legend {grid-column:1/-1}
+
 .stamp-note {color:var(--muted); font-size:.875rem; margin:.35rem 0 .8rem}
 .legal-info {margin:1.5rem 0; overflow-wrap:anywhere}
 .legal-info dl {display:grid; grid-template-columns:minmax(0,1fr); gap:0 1.1rem; margin:0}
@@ -239,6 +254,7 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .legal-info dt {color:var(--muted); font-size:.875rem}
 .legal-info dd {margin:0}
 .contact-slip .fine,.contact-disclosure {color:#e2e8f0}
+.contact-slip .actions + .fine {margin-top:.75rem}
 .contact-disclosure {margin-top:1rem; font-size:.875rem; overflow-wrap:anywhere}
 .contact-disclosure p {margin:.15rem 0}
 @media (min-width:44rem) {.legal-info dl {grid-template-columns:repeat(2,minmax(0,1fr))}}

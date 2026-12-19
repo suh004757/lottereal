@@ -167,14 +167,11 @@ try:
         if req.method=='POST' and u.path in ('/rest/v1/rpc/member_list_my_listings','/rest/v1/rpc/member_my_office_context','/rest/v1/rpc/member_post_listing'):
             assert req.all_headers()['authorization']=='Bearer '+actors[0]
             body=json.loads(req.post_data or '{}')
+            status,result=post(u.path,body,actors[0]); assert status==200
             if u.path.endswith('/member_my_office_context'):
-                assert body=={}
-                result=context
-                status=200
-            else:
-                status,result=post(u.path,body,actors[0]); assert status==200
-                if u.path.endswith('/member_post_listing'):
-                    posted.append(result)
+                assert result=={'office_id':offices[0],'role':'대표'}
+            if u.path.endswith('/member_post_listing'):
+                posted.append(result)
             route.fulfill(status=status,content_type='application/json',body=json.dumps(result,ensure_ascii=False)); return
         if req.url.startswith(origin+'/rest/v1/pf_public_member_listings?') and req.method=='GET':
             rows=public_row()
@@ -198,20 +195,6 @@ try:
         dsn=values['JSL_DB_URL']; u=urlsplit(dsn)
         if u.scheme not in ('postgres','postgresql') or u.hostname not in ('host.docker.internal','localhost','127.0.0.1') or u.port!=44322 or u.path!='/postgres' or u.query or u.fragment: raise ValueError('local DB required')
         return await asyncpg.connect(dsn,host=args.host,port=44322,timeout=6,command_timeout=10)
-    async def fixture_context():
-        conn=await connect_fixture_db()
-        tx=conn.transaction(); await tx.start()
-        try:
-            if not await conn.fetchval("SELECT to_regprocedure('public.member_my_office_context()') IS NOT NULL"):
-                await conn.execute(Path('docs/platform/office-member-context.local.sql').read_text())
-            await conn.execute('SET LOCAL ROLE authenticated')
-            await conn.fetchval("SELECT set_config('request.jwt.claims',$1,true)",json.dumps({'role':'authenticated','sub':identity['id']}))
-            result=json.loads(await conn.fetchval('SELECT public.member_my_office_context()'))
-            assert result=={'office_id':offices[0],'role':'대표'}
-            return result
-        finally:
-            await tx.rollback()
-            await conn.close()
     async def age_listing():
         conn=await connect_fixture_db()
         try:
@@ -288,9 +271,6 @@ try:
         invite_page.get_by_role('button',name='이 계정으로 수락').click(timeout=8000)
         invite_page.get_by_text('사무소에 연결되었습니다.',exact=True).wait_for(timeout=8000)
         assert not urlsplit(invite_page.url).fragment
-        from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(max_workers=1) as worker:
-            context=worker.submit(lambda: asyncio.run(fixture_context())).result(timeout=25)
         posted=[]
         invite_page.goto(origin+'/jamsilsari/office.html')
         invite_page.get_by_text('아직 게시한 매물이 없습니다.',exact=True).wait_for(timeout=8000)

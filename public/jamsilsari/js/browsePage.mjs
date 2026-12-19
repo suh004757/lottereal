@@ -96,11 +96,11 @@ function noListings(filtered) {
 export async function showIndex(repo, account) {
   const form = $('#filters'), price = form.elements.maxPrice, results = $('#results');
   const {listings,verifications} = await repo.all();
-  const members = repo.allMembers ? (await repo.allMembers()).map(publicMemberRow).filter(Boolean) : [];
+  const members = repo.allMembers ? (await repo.allMembers().catch(() => [])).map(publicMemberRow).filter(Boolean) : []; // Member ads never take our own list down.
   const mix = (rows,opts = {}) => {
     if (!members.length) return rows;
     const eligible = members.filter(row => !opts.tier && (!opts.type || opts.type === row.transaction_type) && (!opts.district || opts.district === row.dong) && (opts.maxPrice == null || (row.legal_display.rent ?? row.legal_display.deposit ?? row.legal_display.price) <= opts.maxPrice));
-    return [...rows,...eligible].sort((a,b) => Date.parse(b.last_confirmed_at ?? b.status.verifiedAt) - Date.parse(a.last_confirmed_at ?? a.status.verifiedAt) || Number(Boolean(b.operator_visited_on || b.member_visited_on || b.status?.tier === 'site_visit')) - Number(Boolean(a.operator_visited_on || a.member_visited_on || a.status?.tier === 'site_visit')) || a.id.localeCompare(b.id));
+    return [...rows,...eligible].sort((a,b) => Number(Boolean(a.status?.needsReview)) - Number(Boolean(b.status?.needsReview)) || Date.parse(b.last_confirmed_at ?? b.status.verifiedAt) - Date.parse(a.last_confirmed_at ?? a.status.verifiedAt) || Number(Boolean(b.operator_visited_on || b.member_visited_on || b.status?.tier === 'site_visit')) - Number(Boolean(a.operator_visited_on || a.member_visited_on || a.status?.tier === 'site_visit')) || a.id.localeCompare(b.id));
   };
   const active = mix(selectListings(listings,verifications));
   for (const dong of [...new Set(active.map(row => row.dong).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'))) form.elements.district.append(el('option',dong));

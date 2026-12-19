@@ -71,7 +71,11 @@ async function init() {
           if (verified?.id !== actor.id) { show('계정이 바뀌었습니다. 원래 초대 링크를 다시 열어 주세요.'); return; }
           const scoped = officeInviteClient(verified.access);
           const result = await claimOfficeInvite(scoped.rpc.bind(scoped), invite, true);
-          show({accepted:'사무소에 연결되었습니다.', invalid:'사용할 수 없는 초대입니다. 이미 사용했거나 만료되었거나 현재 계정으로 수락할 수 없습니다.', unavailable:'사무소 초대 서비스는 아직 이용할 수 없습니다.', unknown:'수락 결과를 확인하지 못했습니다. 다시 요청하기 전에 계정 상태를 확인해 주세요.'}[result]);
+          const office = document.createElement('a');
+          office.href = 'office.html';
+          office.className = 'button primary';
+          office.textContent = '우리 사무소 매물장 열기';
+          show({accepted:'사무소에 연결되었습니다.', invalid:'사용할 수 없는 초대입니다. 이미 사용했거나 만료되었거나 현재 계정으로 수락할 수 없습니다.', unavailable:'사무소 초대 서비스는 아직 이용할 수 없습니다.', unknown:'수락 결과를 확인하지 못했습니다. 다시 요청하기 전에 계정 상태를 확인해 주세요.'}[result],...(result === 'accepted' ? [office] : []));
         } catch { show('계정을 확인하지 못했습니다. 원래 초대 링크를 다시 열어 주세요.'); }
       });
       show(`${actor.email}로 사무소 초대를 수락합니다.`, accept);

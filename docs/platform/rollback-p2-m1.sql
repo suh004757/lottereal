@@ -30,6 +30,7 @@ drop function public.admin_close_member_listing(uuid,text,text,text);
 drop function public.admin_resume_member_listing(uuid,text);
 drop function public.admin_pause_member_listing(uuid,text,text,timestamptz);
 drop function public.report_member_listing(uuid,text,text);
+drop function public.member_my_office_context();
 drop function public.member_list_my_listings();
 drop function public.member_record_visit(uuid,jsonb);
 drop function public.member_close_listing(uuid,text,text,text);

@@ -53,6 +53,7 @@ test('missing verification view is empty without any legacy query; permission er
 });
 
 test('login return is confined to platform pages and never reflects callback parameters', () => {
+  assert.equal(safeReturn('/jamsilsari/office.html'),'/jamsilsari/office.html');
   for (const x of ['//example.org/jamsilsari/','/jamsilsari/../admin','/jamsilsari/%2e%2e/index.html','/jamsilsari/login.html','https://example.org/jamsilsari/me.html','/jamsilsari\\me.html']) assert.equal(safeReturn(x),'/jamsilsari/me.html');
   assert.equal(safeReturn(`/jamsilsari/listing.html?id=${id}&token=ignored`),`/jamsilsari/listing.html?id=${id}`);
 });

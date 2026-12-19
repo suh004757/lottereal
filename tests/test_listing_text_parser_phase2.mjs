@@ -38,3 +38,27 @@ for (const [label, input, expected] of families) {
     });
   }
 }
+
+test('a number after 억 joins the price only when it reads as money', () => {
+  const cases = [
+    ['전세 2억 3/15층 남향', { deposit: 20000 }], ['매매 20억 3/15층', { price: 200000 }], ['전세 2억 5층', { deposit: 20000 }],
+    ['매매 12억 101동', { price: 120000 }], ['매매 12억 84㎡', { price: 120000 }], ['매매 12억 114.5㎡', { price: 120000 }],
+    ['전세 2억 3룸', { deposit: 20000 }], ['매매 12억 25평', { price: 120000 }],
+    ['매매 12억 5천 7/20층', { price: 125000 }], ['매매 12억 5000', { price: 125000 }], ['매매 12억 500', { price: 120500 }],
+    ['월세 1억/50 3/15층', { deposit: 10000, rent: 50 }], ['월세 1억 50 3/15층', {}], ['월세 1억 50만', {}],
+  ];
+  for (const [text, expected] of cases) {
+    const { price, deposit, rent } = parseListingText(text).fields;
+    assert.deepEqual(Object.fromEntries(Object.entries({ price, deposit, rent }).filter(([, v]) => v !== undefined)), expected, text);
+  }
+});
+
+test('the address ends where price or features begin', () => {
+  const cases = [
+    ['잠실동 아파트 전세 2억 3/15층 남향 방3 욕실2', '잠실동'],
+    ['송파구 잠실동 잠실엘스 101동 1203호 84㎡ 매매 25억', '송파구 잠실동 잠실엘스 101동'],
+    ['서울시 송파구 송파동 12-3 2층 월세 1000/60', '서울시 송파구 송파동 12-3'],
+    ['서울 송파구 신천동 7-22 파크리오', '서울 송파구 신천동 7-22 파크리오'],
+  ];
+  for (const [text, expected] of cases) assert.equal(parseListingText(text).fields.location, expected, text);
+});

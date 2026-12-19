@@ -623,6 +623,15 @@ begin
 end;
 $$;
 
+-- The office page needs the caller's own office and role before it shows posting controls.
+create function public.member_my_office_context() returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, auth as $$
+declare m public.pf_office_members := public.pf_my_membership(false);
+begin
+  return jsonb_build_object('office_id', m.office_id, 'role', m.role);
+end;
+$$;
+
 -- Public: reports ---------------------------------------------------------------------
 -- 거래완료 and 허위·과장 pause the ad at once; the operator then checks and resumes or removes it.
 create function public.report_member_listing(listing_id uuid, kind text, note text default null) returns void
@@ -796,7 +805,7 @@ begin
     'admin_issue_office_invite(uuid,text,text)','admin_remove_office_member(uuid,text)','admin_list_offices()',
     'claim_office_invite(text)','member_post_listing(jsonb)','member_update_listing(uuid,jsonb)',
     'member_confirm_listing(uuid)','member_close_listing(uuid,text,text,text)','member_record_visit(uuid,jsonb)',
-    'member_list_my_listings()','report_member_listing(uuid,text,text)',
+    'member_list_my_listings()','member_my_office_context()','report_member_listing(uuid,text,text)',
     'admin_pause_member_listing(uuid,text,text,timestamptz)','admin_resume_member_listing(uuid,text)',
     'admin_close_member_listing(uuid,text,text,text)','admin_record_operator_visit(uuid,jsonb)',
     'admin_member_listing_queue()','admin_list_member_listing_events(uuid)','pf_expire_member_listings()',
@@ -812,6 +821,7 @@ grant execute on function
   public.claim_office_invite(text), public.member_post_listing(jsonb), public.member_update_listing(uuid,jsonb),
   public.member_confirm_listing(uuid), public.member_close_listing(uuid,text,text,text),
   public.member_record_visit(uuid,jsonb), public.member_list_my_listings(),
+  public.member_my_office_context(),
   public.admin_pause_member_listing(uuid,text,text,timestamptz), public.admin_resume_member_listing(uuid,text),
   public.admin_close_member_listing(uuid,text,text,text), public.admin_record_operator_visit(uuid,jsonb),
   public.admin_member_listing_queue(), public.admin_list_member_listing_events(uuid)
