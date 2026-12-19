@@ -1,0 +1,204 @@
+"""T8 lifecycle rehearsal: isolated synthetic Supabase only; requires asyncpg and Playwright."""
+import argparse
+import asyncio
+import json
+import shlex
+import asyncpg
+from pathlib import Path
+from secrets import token_hex, token_urlsafe
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--env-file', type=Path, required=True)
+parser.add_argument('--host', choices=('host.docker.internal', '127.0.0.1', 'localhost'), required=True)
+parser.add_argument('--fixture-admin-field', required=True, help='Name (not value) of the local Auth user-provisioning credential field')
+parser.add_argument('--chromium', type=Path, required=True)
+args = parser.parse_args()
+if not __debug__ or not args.chromium.is_file():
+    parser.error('require assertions and a local Chromium executable')
+
+values = {}
+for line in args.env_file.read_text().splitlines():
+    key, sep, raw = line.partition('=')
+    if sep and key.startswith('JSL_'):
+        parts = shlex.split(raw, comments=True)
+        if len(parts) == 1:
+            values[key] = parts[0]
+configured = urlsplit(values['JSL_SUPABASE_URL'])
+if configured.scheme not in {'http','https'} or configured.hostname not in {'host.docker.internal','localhost','127.0.0.1'} or configured.port != 44321 or configured.username or configured.password or configured.path not in {'','/'} or configured.query or configured.fragment:
+    raise SystemExit('Unexpected local API configuration; no request sent')
+base = f'{configured.scheme}://{args.host}:44321'
+client = build_opener(ProxyHandler({}), NoRedirect())
+key = values['JSL_ANON_KEY']
+
+def post(path, data, token=None, api_key=key) -> tuple[int, Any]:
+    headers = {'apikey':api_key, 'Content-Type':'application/json'}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    try:
+        with client.open(Request(base + path, json.dumps(data).encode(), headers), timeout=8) as response:
+            raw = response.read()
+            return response.status, json.loads(raw) if raw else None
+    except HTTPError as exc:
+        try:
+            code = json.loads(exc.read()).get('code')
+        except (ValueError, AttributeError):
+            code = None
+        return exc.code, {'code':code} if code in {'22023','42501','PGRST202'} else {}
+    except (URLError, TimeoutError):
+        return 0, {}
+
+status, session = post('/auth/v1/token?grant_type=password', {'email':values['JSL_OUTSIDER_EMAIL'], 'password':values['JSL_OUTSIDER_PASSWORD']})
+print('Synthetic Auth HTTP:', status)
+if status != 200 or not session.get('access_token') or session.get('user',{}).get('id') != values['JSL_OUTSIDER_ID']:
+    raise SystemExit(1)
+status, _ = post('/rest/v1/rpc/member_list_my_listings', {}, session['access_token'])
+print('Signed-in synthetic nonmember office ledger HTTP:', status)
+if status != 403:
+    raise SystemExit(2)
+
+
+def checked(label, response, statuses=(200,), code=None):
+    status, body = response
+    ok = status in statuses and (code is None or isinstance(body,dict) and body.get('code') == code)
+    print(f'{label}: HTTP {status} ({"pass" if ok else "fail"})', flush=True)
+    if not ok:
+        raise SystemExit(3)
+    return body
+
+
+def login(email, password, label):
+    body = checked(label, post('/auth/v1/token?grant_type=password', {'email':email,'password':password}))
+    return body['access_token']
+
+
+def rpc(name, args, actor):
+    return post('/rest/v1/rpc/' + name, args, actor)
+
+
+admin = login(values['JSL_ADMIN_EMAIL'],values['JSL_ADMIN_PASSWORD'],'Admin synthetic login')
+service = values[args.fixture_admin_field]
+run = token_hex(6)
+actors = []
+for suffix in ('a','b','assistant'):
+    email = f'sol-invite-{run}-{suffix}@example.com'
+    password = token_urlsafe(32)
+    checked('Create isolated synthetic identity', post('/auth/v1/admin/users', {'email':email,'password':password,'email_confirm':True},service,service),(200,201))
+    actors.append(login(email,password,'Fixture user login'))
+
+offices = []
+try:
+    for suffix in ('a','b'):
+        payload = {'registration_no':f'QA-{run}-{suffix}','office_name':f'합성 검증 {run} {suffix}', 'address':'서울 송파구 합성로 1', 'representative':'합성 검증인', 'registered_phone':'02-000-0000', 'documents_checked':True, 'representative_checked':True, 'is_operator':False}
+        office = checked('Create isolated synthetic office',rpc('admin_create_office',{'payload':payload},admin))
+        offices.append(office)
+    for office in offices:
+        checked('Record fresh synthetic registry',rpc('admin_record_office_registry',{'office_id':office,'registry_status':'영업','source':'land_seoul'},admin),(200,204))
+        checked('Activate only synthetic office',rpc('admin_set_office_status',{'office_id':office,'new_status':'active','reason':'합성 검증'},admin),(200,204))
+    for office, actor, role in zip([*offices,offices[0]],actors,['대표','대표','중개보조원']):
+        invite = checked('Issue synthetic role invite',rpc('admin_issue_office_invite',{'office_id':office,'role':role,'display_name':'합성 검증인'},admin))
+        assert checked('Connect synthetic role',rpc('claim_office_invite',{'token':invite},actor)) == office
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    today = datetime.now(ZoneInfo('Asia/Seoul')).date().isoformat()
+    payload = {'title':'합성 신규 매물','transaction_type':'월세','legal_display':{'location':'잠실동 합성','area':39,'use':'공동주택','floor':3,'total_floors':8,'rooms':2,'baths':1,'direction':'남향','direction_basis':'거실','approved_on':'2011-01-01','move_in':'즉시','parking':0,'fee':0,'fee_basis':'없음','deposit':0,'rent':90},'mandate_basis':{'client_role':'소유자','requested_on':today,'scope':'월세 광고 허락'},'price_basis':{'kind':'의뢰인 제시','checked_on':today},'co_brokerage':False,'photo_paths':[]}
+    from uuid import UUID
+    listing=checked('Post new synthetic member ad',rpc('member_post_listing',{'payload':payload},actors[0]))
+    assert str(UUID(listing))==listing
+    def public_row():
+        path='/rest/v1/pf_public_member_listings?select=id,transaction_type,legal_display,title,last_confirmed_at,operator_visited_on,member_visited_on,office_name,office_address,registration_no,registered_phone,representative&id=eq.'+listing
+        with client.open(Request(base+path,headers={'apikey':key,'Authorization':'Bearer '+key}),timeout=8) as resp:
+            assert resp.status==200
+            return json.load(resp)
+    import os, mimetypes
+    from tempfile import TemporaryDirectory
+    from playwright.sync_api import sync_playwright
+    public=Path.cwd()/'public'
+    origin='https://sol-lifecycle-fixture.test'
+
+    url=origin+'/jamsilsari/listing.html?id='+listing+'&source=member'
+    def intercept(route):
+        req=route.request
+        u=urlsplit(req.url)
+        if req.url.startswith(origin+'/rest/v1/pf_public_member_listings?') and req.method=='GET':
+            rows=public_row()
+            route.fulfill(status=200,content_type='application/json',body=json.dumps(rows[0] if rows else None,ensure_ascii=False)); return
+        if req.url==origin+'/rest/v1/rpc/report_member_listing' and req.method=='POST':
+            body=json.loads(req.post_data or '{}')
+            assert body=={'listing_id':listing,'kind':'거래완료'}
+            status,_=rpc('report_member_listing',body,key)
+            route.fulfill(status=status); return
+        if not req.url.startswith(origin+'/') or req.method!='GET':
+            route.abort(); return
+        path=(public/u.path.lstrip('/')).resolve()
+        if not path.is_relative_to(public) or not path.is_file():
+            route.fulfill(status=404); return
+        if path.name=='appConfig.js':
+            route.fulfill(content_type='application/javascript',body='export const APP_CONFIG='+json.dumps({'SUPABASE_URL':origin,'SUPABASE_KEY':key})); return
+        if path.name=='config.mjs':
+            route.fulfill(content_type='application/javascript',body=path.read_text().replace('MEMBER_LISTINGS_ENABLED = false','MEMBER_LISTINGS_ENABLED = true')); return
+        route.fulfill(path=str(path),content_type='application/javascript' if path.suffix in ('.mjs','.js') else mimetypes.guess_type(str(path))[0])
+    async def age_listing():
+        dsn,=shlex.split(values['JSL_DB_URL']); u=urlsplit(dsn)
+        if u.scheme not in ('postgres','postgresql') or u.hostname not in ('host.docker.internal','localhost','127.0.0.1') or u.port!=44322 or u.path!='/postgres' or u.query or u.fragment: raise ValueError('local DB required')
+        conn=await asyncpg.connect(dsn,host=args.host,port=44322,timeout=6,command_timeout=10)
+        try:
+            from uuid import UUID
+            status=await conn.execute("UPDATE public.pf_member_listings SET last_confirmed_at=clock_timestamp()-interval '31 days' WHERE id=$1 AND office_id=$2",UUID(listing),UUID(offices[0]))
+            assert status=='UPDATE 1'
+            tx=conn.transaction()
+            await tx.start()
+            try:
+                await conn.execute('LOCK TABLE public.pf_member_listings IN SHARE ROW EXCLUSIVE MODE')
+                await conn.execute("UPDATE public.pf_member_listings SET last_confirmed_at=clock_timestamp()-interval '46 days' WHERE id=$1 AND office_id=$2",UUID(listing),UUID(offices[0]))
+                targets=await conn.fetch("SELECT id FROM public.pf_member_listings WHERE status IN ('active','paused') AND notice_received_at IS NULL AND last_confirmed_at < clock_timestamp()-interval '45 days'")
+                assert [str(r['id']) for r in targets]==[listing], 'expiry rehearsal requires exactly one eligible fixture'
+                await conn.execute('SET LOCAL ROLE service_role')
+                await conn.fetchval("SELECT set_config('request.jwt.claims',$1,true)", json.dumps({'role':'service_role'}))
+                assert await conn.fetchval('SELECT public.pf_expire_member_listings()')==1
+                await conn.execute('RESET ROLE')
+                row=await conn.fetchrow('SELECT status,status_source FROM public.pf_member_listings WHERE id=$1',UUID(listing))
+                assert tuple(row)==('unlisted','recheck_expired')
+            finally:
+                await tx.rollback()
+            assert await conn.fetchval('SELECT status FROM public.pf_member_listings WHERE id=$1',UUID(listing))=='active'
+            print('45-day expiry: exact fixture only, transactional rollback verified')
+        finally:
+            await conn.close()
+    with TemporaryDirectory() as home,sync_playwright() as driver:
+        browser=driver.chromium.launch(executable_path=str(args.chromium),args=['--no-sandbox','--disable-dev-shm-usage'],env={**os.environ,'HOME':home})
+        page=browser.new_page(viewport={'width':390,'height':820}); page.route('**/*',intercept)
+        def visible():
+            page.goto(url); page.get_by_text('롯데부동산 현장방문: 아직',exact=True).wait_for(timeout=6000)
+        def hidden():
+            assert public_row()==[]
+            page.goto(url); page.get_by_text('지금은 볼 수 없는 매물입니다.',exact=True).wait_for(timeout=6000)
+        visible(); page.get_by_text('매물 신고',exact=True).click(); page.get_by_role('button',name='신고 접수').click()
+        page.get_by_text('신고를 접수했습니다.',exact=True).wait_for(timeout=6000); hidden()
+        rows=checked('Read back reported fixture',rpc('member_list_my_listings',{},actors[0]))
+        assert [(row['status'],row['status_source']) for row in rows if row['id']==listing]==[('paused','report')]
+        checked('Resume exact fixture',rpc('admin_resume_member_listing',{'listing_id':listing,'reason':'합성 재개 확인'},admin),(200,204)); visible()
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            worker.submit(lambda: asyncio.run(age_listing())).result(timeout=25)
+        hidden()
+        checked('Confirm aged fixture',rpc('member_confirm_listing',{'listing_id':listing},actors[0]),(200,204)); visible()
+        checked('Record synthetic office closure',rpc('admin_record_office_registry',{'office_id':offices[0],'registry_status':'폐업','source':'land_seoul'},admin),(200,204)); hidden()
+        checked('Unlist exact fixture',rpc('member_close_listing',{'listing_id':listing,'new_status':'unlisted','source':'member'},actors[0]),(200,204))
+        browser.close()
+    print('Real Auth/REST and Chromium lifecycle through office closure passed')
+
+finally:
+    for office in offices:
+        checked('Disable only the created synthetic office',rpc('admin_set_office_status',{'office_id':office,'new_status':'left','reason':'합성 시나리오 종료'},admin),(200,204))
+    if offices:
+        rows = checked('Read back office cleanup',rpc('admin_list_offices',{},admin))
+        if {row['id'] for row in rows if row['id'] in offices and row['status']=='left'} != set(offices):
+            raise SystemExit('Exact office cleanup was not verified')
