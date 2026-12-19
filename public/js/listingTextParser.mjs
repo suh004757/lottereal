@@ -46,6 +46,7 @@ function priceText(text) {
     .replace(/(?<![\d.,/억])(?:1[0-2]|0?[1-9])\s*월(?!\s*(?:세|차임))(?:\s*\d{1,2}\s*일)?/g, ' ; ')
     .replace(/입주(?:일|\s*가능일?)?\s*:?\s*\d{1,2}\s*\/\s*\d{1,2}(?!\s*층)/g, '입주 ; ')
     .replace(/(?<![\d/])\d{1,2}\s*\/\s*\d{1,2}\s*일?\s*(?:이후\s*)?입주/g, ' ; 입주')
+    .replace(/\b\d+\s*\/\s*\d+\s*(?:개월|년|주|일)(?![가-힣])/g, ' ; ')
     .replace(/(월세|전세|매매)\s*(?:불가|안\s*됨|x)(?![가-힣])/gi, ' ; ');
 }
 
@@ -62,6 +63,7 @@ function prices(text, tx) {
   const out = {};
   // "4억~5억", "2억에서 3억", "4억 또는 5억" have no single price, so the admin types it.
   if (/[\d억천백만원]\s*(?:[~～∼-]|에서|또는)\s*\d/.test(text)) return out;
+  if (/[\d억천백만원]\s*(?:내외|정도|이상|이하|미만|초과)(?![가-힣])/.test(text)) return out;
   // Not a floor ("12/25층") or a date ("2008/09/30").
   const slash = text.match(new RegExp(`(?<![\\d/.])${MONEY}\\s*/\\s*${MONEY}(?![\\d/.]|\\s*층)`));
   // Stop at the full amount (not "1" of "1억"), and skip "12/25층".
@@ -123,10 +125,10 @@ export function parseListingText(input) {
 
   const area = flat.match(/전용(?:면적)?\s*:?\s*(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²|제곱미터)/i)
     ?? (!/공급|전용/.test(flat) ? flat.match(/(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²)/i) : null);
-  if (area) fields.area = Number(area[1]);
+  if (area && Number(area[1]) > 0 && !/^\s*(?:내외|정도|이상|이하|[~～∼-])/.test(flat.slice(area.index + area[0].length))) fields.area = Number(area[1]);
 
-  const use = USES.find(([pattern]) => pattern.test(flat));
-  if (use) fields.use = use[1];
+  const uses = USES.filter(([pattern]) => pattern.test(flat));
+  if (uses.length === 1) fields.use = uses[0][1];
 
   // "B1" and "-1" are basement floors; "1.5" is not a floor.
   const F = '(?<![\\d.])(B\\d+|-?\\d+)';
@@ -135,7 +137,7 @@ export function parseListingText(input) {
     ?? flat.match(new RegExp(`${F}\\s*층\\s*\\(\\s*총\\s*(\\d+)\\s*층\\s*\\)`))
     ?? flat.match(new RegExp(`${F}\\s*층\\s*/\\s*(?:총\\s*)?(\\d+)(?![\\d.]|\\s*[가-힣])`))
     ?? flat.match(new RegExp(`해당\\s*층\\s*:?\\s*${F}\\s*층?.{0,12}?(?:전체|총)\\s*층\\s*:?\\s*(\\d+)`));
-  if (floor) {
+  if (floor && !/\d\s*층?\s*[~～∼–-]\s*(?:B|-)?\d+\s*층/.test(flat)) {
     const level = Number(floor[1].replace(/^B/, '-'));
     const total = Number(floor[2]);
     if (level !== 0 && total >= 1 && total <= 150 && level <= total) {
@@ -145,13 +147,14 @@ export function parseListingText(input) {
   }
 
   const rooms = flat.match(/방\s*:?\s*(\d+)\s*개?/) ?? flat.match(/(\d+)\s*룸/);
-  if (rooms) fields.rooms = Number(rooms[1]);
+  const rangedCount = (match) => /^\s*(?:[~～∼–/+.-]\s*\d|(?:내외|이상|이하|또는)(?![가-힣]))/.test(flat.slice(match.index + match[0].length));
+  if (rooms && !rangedCount(rooms)) fields.rooms = Number(rooms[1]);
   const baths = flat.match(/(?:욕실|화장실)\s*:?\s*(\d+)\s*개?/) ?? flat.match(/(\d+)\s*(?:욕실|화장실)/);
-  if (baths) fields.baths = Number(baths[1]);
+  if (baths && !rangedCount(baths)) fields.baths = Number(baths[1]);
 
-  const direction = flat.match(new RegExp(`(${DIRECTIONS.join('|')})향`));
-  if (direction) {
-    fields.direction = `${direction[1]}향`;
+  const directions = new Set(flat.match(new RegExp(`(?:${DIRECTIONS.join('|')})향`, 'g')) ?? []);
+  if (directions.size === 1) {
+    fields.direction = [...directions][0];
     const basis = flat.match(/(거실|안방|주방)\s*(?:창\s*)?기준/);
     if (basis) fields.direction_basis = basis[1];
   }
@@ -163,7 +166,7 @@ export function parseListingText(input) {
   }
 
   const parking = flat.match(/주차\s*(?:대수|가능)?\s*:?\s*(\d+)\s*대(?!\s*\.\d)/);
-  if (parking && !/주차[^0-9]*\d+\.\d/.test(flat)) fields.parking = Number(parking[1]);
+  if (parking && !rangedCount(parking) && !/주차[^0-9]*\d+\.\d/.test(flat)) fields.parking = Number(parking[1]);
   else if (/주차\s*(불가|없음|안\s*됨)/.test(flat)) fields.parking = 0;
 
   const notNow = /즉시\s*(?:입주\s*)?(?:불가|어려|안\s*됨)|즉시\s*입주할\s*수\s*없/.test(flat);
@@ -171,7 +174,7 @@ export function parseListingText(input) {
   else if (!notNow) {
     const moveIn = flat.match(new RegExp(`입주(?:일|\\s*가능일?)?\\s*:?\\s*${DATE}`)) ?? flat.match(new RegExp(`${DATE}\\s*(?:이후\\s*)?입주`));
     // "3/15~3/28" is a window, not a date.
-    if (moveIn && !/^\s*[~～∼-]/.test(flat.slice(moveIn.index + moveIn[0].length))) {
+    if (moveIn && !/^\s*(?:[~～∼–-]|이전|전까지|까지|부터\s*\d|협의|불가)/.test(flat.slice(moveIn.index + moveIn[0].length))) {
       const iso = isoDate(moveIn[1], moveIn[2], moveIn[3]);
       if (iso) fields.move_in = iso;
     }
@@ -189,7 +192,7 @@ export function parseListingText(input) {
         const unit = /[만원]$/.test(fee[1]);
         const closed = unit || /^\s*(?:$|[,;·/]|(?:주차|입주|방|욕실|전용|공급|보증금|월세))/.test(rest);
         const value = parseManwon(fee[1]);
-        if (closed && value != null && !/^\s*(?:[-~～∼+\d.]|내외|정도|선|이상|이하|원|천)/.test(rest)) fields.fee = value;
+        if (closed && value != null && !/^\s*(?:[-~～∼+\d.]|에서|또는|내외|정도|선|이상|이하|원|천)/.test(rest)) fields.fee = value;
       }
     }
   }
