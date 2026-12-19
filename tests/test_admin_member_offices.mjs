@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { officePayload, registryArgs, officeStanding, queueLine, officeInviteLink, operatorVisitArgs, registryReviewReasons } from '../public/js/adminMemberOffices.mjs';
+import { officePayload, registryArgs, officeStanding, orderQueue, queueLine, officeInviteLink, operatorVisitArgs, registryReviewReasons } from '../public/js/adminMemberOffices.mjs';
+
+test('queue sorts by earliest notice and preserves the order of other records', () => {
+  const rows = [{id:1}, {id:2,notice_received_at:'2026-12-20T00:00:00Z'}, {id:3,notice_received_at:'2026-12-19T00:00:00Z'}, {id:4}];
+  assert.deepEqual(orderQueue(rows).map(r => r.id), [3,2,1,4]);
+  assert.deepEqual(rows.map(r => r.id), [1,2,3,4]);
+});
 
 const office = {
   registration_no: '11710-2026-00001', office_name: '합성공인중개사사무소', address: '서울 송파구 합성로 1',

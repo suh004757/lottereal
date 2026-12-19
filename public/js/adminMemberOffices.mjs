@@ -87,6 +87,14 @@ export function officeStanding(office, today) {
 }
 
 // The queue row in plain words, most urgent first in the caller's ordering.
+export function orderQueue(rows) {
+  const when = row => {
+    const instant = Date.parse(row.notice_received_at);
+    return Number.isFinite(instant) ? instant : Infinity;
+  };
+  return [...rows].sort((a,b) => when(a) === when(b) ? 0 : when(a) < when(b) ? -1 : 1);
+}
+
 export function queueLine(row, now = Date.now()) {
   const parts = [STATUS_TEXT[row.status] ?? row.status];
   if (row.status === 'paused') parts.push(`사유: ${PAUSE_SOURCE[row.status_source] ?? row.status_source}${row.status_reason ? ` (${row.status_reason})` : ''}`);
@@ -156,10 +164,16 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
     content[id] = el('div');
     view.append(status[id], content[id]);
   }
+  const retry = {};
+  for (const [id, view] of Object.entries(views)) {
+    retry[id] = el('button','다시 시도',{type:'button',hidden:''});
+    retry[id].addEventListener('click',() => load(id));
+    status[id].after(retry[id]);
+  }
   const secrets = el('div', '', { 'aria-live': 'polite' });
   views['pf-offices'].insertBefore(secrets, content['pf-offices']);
-  window.addEventListener('pagehide', () => secrets.replaceChildren());
   let active = '', generation = 0, busy = false;
+  window.addEventListener('pagehide', () => { generation++; secrets.replaceChildren(); });
 
   async function call(name, args) {
     await requireAdmin();
@@ -170,20 +184,23 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
 
   async function act(id, task, done) {
     if (busy) return;
+    const mine = generation;
+    const isCurrent = () => active === id && generation === mine;
     busy = true;
     const controls = [...views[id].querySelectorAll('button, input, select, textarea')].filter(c => !c.disabled);
     controls.forEach(c => { c.disabled = true; });
     status[id].textContent = '저장 중…';
     try {
-      const result = await task();
+      const result = await task(isCurrent);
+      if (!isCurrent()) return;
       status[id].textContent = typeof done === 'function' ? done(result) : done;
-      busy = false;
       await load(id, true);
     } catch (error) {
-      status[id].textContent = MISSING.includes(error.code) ? 'Phase 2 DB 적용 대기' : error.message && !error.code ? error.message : FAILURE;
+      if (isCurrent()) status[id].textContent = '저장 결과를 확인하지 못했습니다. 기록을 확인한 뒤 다시 진행해 주세요.';
     } finally {
       busy = false;
       controls.forEach(c => { if (c.isConnected) c.disabled = false; });
+      if (!isCurrent() && views[active]) void load(active);
     }
   }
 
@@ -235,8 +252,10 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       event.preventDefault();
       const { role, display_name: name } = values(form);
       if (String(name).trim().length < 2) { status['pf-offices'].textContent = '초대할 사람의 이름을 적어 주세요.'; return; }
-      act('pf-offices', async () => {
+      secrets.replaceChildren();
+      act('pf-offices', async isCurrent => {
         const token = await call('admin_issue_office_invite', { office_id: office.id, role, display_name: String(name).trim() });
+        if (!isCurrent()) return;
         const box = el('p');
         box.append(`${office.office_name} ${role} 초대 링크(7일, 1회용, 이 화면을 떠나면 다시 볼 수 없음): `,
           el('code', officeInviteLink(token, base)));
@@ -244,6 +263,24 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       }, '초대 링크를 만들었습니다. 직접 전달해 주세요. 자동으로 보내지 않습니다.');
     });
     return form;
+  }
+
+  function disclosure(title, body) {
+    const details = el('details');
+    details.append(el('summary', title), body);
+    return details;
+  }
+
+  function reasonForm(title, label, submit) {
+    const form = el('form','',{class:'admin-form','aria-label':title});
+    form.append(field(label,input('reason',{required:'',maxlength:'300'})),el('button',title,{type:'submit'}));
+    form.addEventListener('submit',event => {
+      event.preventDefault();
+      const reason = values(form).reason.trim();
+      if (reason) submit(reason);
+      else form.elements.reason.focus();
+    });
+    return disclosure(title,form);
   }
 
   function officeCard(office, today) {
@@ -257,22 +294,14 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
     if (office.sanction_type) {
       card.append(el('p', `행정처분: ${office.sanction_type} ${office.sanction_from}~${office.sanction_to ?? ''} · ${office.sanction_reviewed_at ? `검토함 ${local(office.sanction_reviewed_at)}` : '검토 전'}`));
       if (!office.sanction_reviewed_at) {
-        const review = el('button', '처분 검토 기록', { type: 'button' });
-        review.addEventListener('click', () => {
-          const note = prompt('처분 내용을 확인한 결과를 적어 주세요. 현재 업무정지 중이면 기록할 수 없습니다.');
-          if (note && note.trim()) act('pf-offices', () => call('admin_review_office_sanction', { office_id: office.id, note: note.trim() }), '처분 검토를 기록했습니다.');
-        });
-        card.append(review);
+        card.append(reasonForm('처분 검토 기록','처분 확인 결과 (현재 업무정지 중이면 기록할 수 없습니다)',note =>
+          act('pf-offices', () => call('admin_review_office_sanction', {office_id:office.id,note}), '처분 검토를 기록했습니다.')));
       }
     }
     for (const [next, text] of [['active', '활동으로'], ['suspended', '정지'], ['left', '탈퇴 처리']]) {
       if (office.status === next) continue;
-      const change = el('button', text, { type: 'button' });
-      change.addEventListener('click', () => {
-        const reason = prompt(`${office.office_name}을(를) ${OFFICE_STATUS[next]} 상태로 바꾸는 이유를 적어 주세요.`);
-        if (reason && reason.trim()) act('pf-offices', () => call('admin_set_office_status', { office_id: office.id, new_status: next, reason: reason.trim() }), '사무소 상태를 바꿨습니다.');
-      });
-      card.append(change);
+      card.append(reasonForm(text,`${OFFICE_STATUS[next]} 상태로 바꾸는 이유`,reason =>
+        act('pf-offices', () => call('admin_set_office_status',{office_id:office.id,new_status:next,reason}), '사무소 상태를 바꿨습니다.')));
     }
     for (const [title, form] of [['등록 상태 기록', registryForm(office)], ['사람 초대', inviteForm(office)]]) {
       const details = el('details');
@@ -298,15 +327,11 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
         catch (error) { status['pf-member-queue'].textContent = error.message; return; }
         act('pf-member-queue',() => call('admin_record_operator_visit',args),'롯데부동산 현장방문을 기록했습니다.');
       });
-      card.append(visit);
+      card.append(disclosure('방문 기록',visit));
     }
     if (line.canResume) {
-      const resume = el('button', '다시 게시', { type: 'button' });
-      resume.addEventListener('click', () => {
-        const reason = prompt('다시 게시해도 되는 근거를 적어 주세요(예: 게시 사무소에 전화해 거래 가능 확인).');
-        if (reason && reason.trim()) act('pf-member-queue', () => call('admin_resume_member_listing', { listing_id: row.listing_id, reason: reason.trim() }), '다시 게시했습니다. 신고는 「유지」로 정리했습니다.');
-      });
-      card.append(resume);
+      card.append(reasonForm('다시 게시','다시 게시할 수 있는 근거',reason =>
+        act('pf-member-queue', () => call('admin_resume_member_listing',{listing_id:row.listing_id,reason}), '다시 게시했습니다. 신고는 「유지」로 정리했습니다.')));
     }
     if (row.status === 'active') {
       const form = el('form', '', { class: 'admin-form', 'aria-label': `${row.title} 임시 중단` });
@@ -320,23 +345,20 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
         act('pf-member-queue', () => call('admin_pause_member_listing', { listing_id: row.listing_id, source: v.source, reason: v.reason.trim(),
           notice_received_at: v.notice ? new Date(`${v.notice}:00+09:00`).toISOString() : null }), '임시 중단했습니다.');
       });
-      card.append(form);
+      card.append(disclosure('임시 중단',form));
     }
     for (const [next, text, source] of [['unlisted', '내리기', 'admin'], ['completed', '거래완료로 내리기', 'deal_completed']]) {
-      const close = el('button', text, { type: 'button' });
-      close.addEventListener('click', () => {
-        const reason = prompt(`${text}: 확인한 내용을 적어 주세요.`);
-        if (reason && reason.trim()) act('pf-member-queue', () => call('admin_close_member_listing', { listing_id: row.listing_id, new_status: next, source, reason: reason.trim() }), '광고를 내렸습니다. 기록은 남습니다.');
-      });
-      card.append(close);
+      card.append(reasonForm(text,'확인한 내용',reason =>
+        act('pf-member-queue', () => call('admin_close_member_listing',{listing_id:row.listing_id,new_status:next,source,reason}), '광고를 내렸습니다. 기록은 남습니다.')));
     }
     return card;
   }
 
   async function load(id, keepMessage = false) {
-    if (id !== active || busy) return;
+    if (id !== active || (busy && !keepMessage)) return;
     const mine = ++generation;
     const target = content[id];
+    retry[id].hidden = true;
     target.replaceChildren();
     target.setAttribute('aria-busy', 'true');
     if (!keepMessage) status[id].textContent = '불러오는 중…';
@@ -344,8 +366,6 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       if (id === 'pf-offices') {
         const offices = await call('admin_list_offices');
         if (mine !== generation) return;
-        target.append(officeForm());
-        if (!offices.length) target.append(el('p', '아직 등록한 회원 사무소가 없습니다. 등록증을 받은 사무소부터 위에서 등록해 주세요.'));
         const review = el('section');
         const list = el('ul');
         const instant = Date.now();
@@ -354,20 +374,24 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
           if (reasons.length) list.append(el('li',`${office.office_name} · ${office.registration_no}: ${reasons.join(' · ')}`));
         }
         review.append(el('h3','등록 대조 — 사람 확인'),list.childElementCount ? list : el('p','사람 확인이 필요한 사무소가 없습니다.'));
-        target.append(review);
+        target.append(review,el('h3','등록한 사무소'));
+        if (!offices.length) target.append(el('p','아직 등록한 회원 사무소가 없습니다.'));
         const today = seoulToday();
         for (const office of offices) target.append(officeCard(office, today));
+        target.append(disclosure('사무소 등록',officeForm()));
       } else {
         const rows = await call('admin_member_listing_queue');
         if (mine !== generation) return;
         if (!rows.length) target.append(el('p', '처리할 매물이 없습니다. 신고나 계약 통보가 들어오면 여기에 먼저 보입니다.'));
-        for (const row of rows) target.append(queueCard(row));
+        for (const row of orderQueue(rows)) target.append(queueCard(row));
       }
       if (!keepMessage) status[id].textContent = '';
     } catch (error) {
-      if (mine === generation) status[id].textContent = MISSING.includes(error.code)
-        ? 'Phase 2 DB 적용 대기 — 회원 사무소 기능은 운영 DB 적용 후 열립니다.'
-        : '불러오지 못했습니다. 관리자 세션을 확인해 주세요.';
+      if (mine !== generation) return;
+      status[id].textContent = MISSING.includes(error.code)
+        ? (id === 'pf-offices' ? '아직 열지 않은 기능입니다. 열리면 여기서 회원 사무소를 등록하고 확인합니다.' : '아직 열지 않은 기능입니다. 열리면 여기서 광고 신고와 계약 통보를 처리합니다.')
+        : '목록을 불러오지 못했습니다.';
+      retry[id].hidden = false;
     } finally {
       if (mine === generation) target.removeAttribute('aria-busy');
     }
@@ -376,6 +400,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
   return {
     activate(id) {
       if (active === 'pf-offices' && id !== active) secrets.replaceChildren();
+      if (active !== id) generation++;
       active = id;
       if (views[id]) return load(id);
     }

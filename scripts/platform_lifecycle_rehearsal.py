@@ -236,6 +236,7 @@ try:
           window.adminFixture=mountMemberOffices({client,requireAdmin:async()=>{}});
           await adminFixture.activate('pf-offices');
         }""")
+        operator.locator('#pf-offices-body > div > details > summary').filter(has_text='사무소 등록').click()
         setup=operator.get_by_role('form',name='회원 사무소 등록',exact=True)
         for name,val in office_input.items(): setup.locator(f'[name={name}]').fill(val)
         for name in ('documents_checked','representative_checked'): setup.locator(f'[name={name}]').check()
@@ -247,8 +248,10 @@ try:
         registry.locator('[name=source]').select_option('land_seoul')
         registry.get_by_role('button',name='등록 상태 기록').click()
         operator.get_by_text('등록 상태를 기록했습니다.',exact=True).wait_for(timeout=8000)
-        operator.once('dialog',lambda dialog:dialog.accept('합성 활성화 확인'))
-        card.get_by_role('button',name='활동으로',exact=True).click()
+        card.locator('summary').filter(has_text='활동으로').click()
+        activate=card.get_by_role('form',name='활동으로',exact=True)
+        activate.locator('[name=reason]').fill('합성 활성화 확인')
+        activate.get_by_role('button',name='활동으로',exact=True).click()
         operator.get_by_text('사무소 상태를 바꿨습니다.',exact=True).wait_for(timeout=8000)
         card.locator('summary').filter(has_text='사람 초대').click(timeout=8000)
         invite_form=card.get_by_role('form',name=office_name+' 초대',exact=True)
@@ -297,8 +300,11 @@ try:
         rows=checked('Read back reported fixture',rpc('member_list_my_listings',{},actors[0]))
         assert [(row['status'],row['status_source']) for row in rows if row['id']==listing]==[('paused','report')]
         operator.evaluate("adminFixture.activate('pf-member-queue')")
-        operator.on('dialog',lambda dialog:dialog.accept('합성 재개 확인'))
-        operator.get_by_role('button',name='다시 게시',exact=True).click(timeout=8000)
+        row=operator.get_by_role('group',name=payload['title'],exact=True)
+        row.locator('summary').filter(has_text='다시 게시').click(timeout=8000)
+        resume=row.get_by_role('form',name='다시 게시',exact=True)
+        resume.locator('[name=reason]').fill('합성 재개 확인')
+        resume.get_by_role('button',name='다시 게시',exact=True).click()
         operator.get_by_text('다시 게시했습니다. 신고는 「유지」로 정리했습니다.',exact=True).wait_for(timeout=8000)
         visible()
         from concurrent.futures import ThreadPoolExecutor
