@@ -95,20 +95,9 @@ for suffix in ('a','b','assistant'):
 
 offices = []
 try:
-    for suffix in ('a','b'):
-        payload = {'registration_no':f'QA-{run}-{suffix}','office_name':f'합성 검증 {run} {suffix}', 'address':'서울 송파구 합성로 1', 'representative':'합성 검증인', 'registered_phone':'02-000-0000', 'documents_checked':True, 'representative_checked':True, 'is_operator':False}
-        office = checked('Create isolated synthetic office',rpc('admin_create_office',{'payload':payload},admin))
-        offices.append(office)
-    for office in offices:
-        checked('Record fresh synthetic registry',rpc('admin_record_office_registry',{'office_id':office,'registry_status':'영업','source':'land_seoul'},admin),(200,204))
-        checked('Activate only synthetic office',rpc('admin_set_office_status',{'office_id':office,'new_status':'active','reason':'합성 검증'},admin),(200,204))
+    office_name=f'합성 검증 {run} a'
+    office_input={'registration_no':f'QA-{run}-a','office_name':office_name,'address':'서울 송파구 합성로 1','representative':'합성 검증인','registered_phone':'02-000-0000'}
     primary_invite = None
-    for index,(office, actor, role) in enumerate(zip([*offices,offices[0]],actors,['대표','대표','중개보조원'])):
-        invite = checked('Issue synthetic role invite',rpc('admin_issue_office_invite',{'office_id':office,'role':role,'display_name':'합성 검증인'},admin))
-        if index == 0:
-            primary_invite = invite
-        else:
-            assert checked('Connect synthetic role',rpc('claim_office_invite',{'token':invite},actor)) == office
     from datetime import datetime
     from zoneinfo import ZoneInfo
     today = datetime.now(ZoneInfo('Asia/Seoul')).date().isoformat()
@@ -143,7 +132,7 @@ try:
             route.fulfill(status=status,content_type='application/json',body=json.dumps(result)); return
         if req.url==origin+'/qa-admin.html' and req.method=='GET':
             route.fulfill(content_type='text/html',body='<meta charset=utf-8><div id=pf-offices-body></div><div id=pf-member-queue-body></div>'); return
-        if req.method=='POST' and u.path in ('/rest/v1/rpc/admin_member_listing_queue','/rest/v1/rpc/admin_resume_member_listing','/rest/v1/rpc/admin_list_offices','/rest/v1/rpc/admin_record_office_registry'):
+        if req.method=='POST' and u.path in ('/rest/v1/rpc/admin_member_listing_queue','/rest/v1/rpc/admin_resume_member_listing','/rest/v1/rpc/admin_list_offices','/rest/v1/rpc/admin_record_office_registry','/rest/v1/rpc/admin_create_office','/rest/v1/rpc/admin_issue_office_invite','/rest/v1/rpc/admin_set_office_status'):
             body=json.loads(req.post_data or '{}')
             if u.path.endswith('/admin_member_listing_queue'):
                 assert body=={}
@@ -154,9 +143,22 @@ try:
                 assert body=={}
                 status,result=rpc('admin_list_offices',body,admin)
                 assert status==200
-                result=[row for row in result if row['id']==offices[0]]
+                result=[row for row in result if row['id'] in offices]
+            elif u.path.endswith('/admin_create_office'):
+                assert not offices and body=={'payload':{**office_input,'documents_checked':True,'representative_checked':True}}
+                status,result=rpc('admin_create_office',body,admin)
+                assert status==200 and str(UUID(result))==result
+                offices.append(result)
+            elif u.path.endswith('/admin_issue_office_invite'):
+                assert body=={'office_id':offices[0],'role':'대표','display_name':'합성 검증인'}
+                status,result=rpc('admin_issue_office_invite',body,admin)
+                assert status==200
+            elif u.path.endswith('/admin_set_office_status'):
+                assert body=={'office_id':offices[0],'new_status':'active','reason':'합성 활성화 확인'}
+                status,result=rpc('admin_set_office_status',body,admin)
             elif u.path.endswith('/admin_record_office_registry'):
-                assert body=={'office_id':offices[0],'registry_status':'폐업','source':'land_seoul','sanction_type':None,'sanction_from':None,'sanction_to':None}
+                assert body.get('registry_status') in ('영업','폐업')
+                assert body=={'office_id':offices[0],'registry_status':body['registry_status'],'source':'land_seoul','sanction_type':None,'sanction_from':None,'sanction_to':None}
                 status,result=rpc('admin_record_office_registry',body,admin)
             else:
                 assert body=={'listing_id':listing,'reason':'합성 재개 확인'}
@@ -237,6 +239,44 @@ try:
             await conn.close()
     with TemporaryDirectory() as home,sync_playwright() as driver:
         browser=driver.chromium.launch(executable_path=str(args.chromium),args=['--no-sandbox','--disable-dev-shm-usage'],env={**os.environ,'HOME':home})
+        with client.open(Request(base+'/auth/v1/user',headers={'apikey':key,'Authorization':'Bearer '+admin}),timeout=8) as response:
+            assert json.load(response).get('app_metadata',{}).get('role')=='admin'
+        operator=browser.new_page(viewport={'width':390,'height':820})
+        operator.route('**/*',intercept)
+        operator.goto(origin+'/qa-admin.html')
+        operator.evaluate("""async()=>{
+          const {mountMemberOffices}=await import('/js/adminMemberOffices.mjs');
+          const client={rpc:async(name,args)=>{
+            const r=await fetch('/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
+            return r.ok?{data:await r.json()}:{error:{code:'fixture_failure'}};
+          }};
+          window.adminFixture=mountMemberOffices({client,requireAdmin:async()=>{}});
+          await adminFixture.activate('pf-offices');
+        }""")
+        setup=operator.get_by_role('form',name='회원 사무소 등록',exact=True)
+        for name,val in office_input.items(): setup.locator(f'[name={name}]').fill(val)
+        for name in ('documents_checked','representative_checked'): setup.locator(f'[name={name}]').check()
+        setup.get_by_role('button',name='사무소 등록').click()
+        card=operator.get_by_role('group',name=office_name,exact=True)
+        card.locator('summary').filter(has_text='등록 상태 기록').click(timeout=8000)
+        registry=card.get_by_role('form',name=office_name+' 등록 상태 기록',exact=True)
+        registry.locator('[name=registry_status]').select_option('영업')
+        registry.locator('[name=source]').select_option('land_seoul')
+        registry.get_by_role('button',name='등록 상태 기록').click()
+        operator.get_by_text('등록 상태를 기록했습니다.',exact=True).wait_for(timeout=8000)
+        operator.once('dialog',lambda dialog:dialog.accept('합성 활성화 확인'))
+        card.get_by_role('button',name='활동으로',exact=True).click()
+        operator.get_by_text('사무소 상태를 바꿨습니다.',exact=True).wait_for(timeout=8000)
+        card.locator('summary').filter(has_text='사람 초대').click(timeout=8000)
+        invite_form=card.get_by_role('form',name=office_name+' 초대',exact=True)
+        invite_form.locator('[name=role]').select_option('대표')
+        invite_form.locator('[name=display_name]').fill('합성 검증인')
+        invite_form.get_by_role('button',name='초대 링크 만들기').click()
+        operator.get_by_text('초대 링크를 만들었습니다. 직접 전달해 주세요. 자동으로 보내지 않습니다.',exact=True).wait_for(timeout=8000)
+        invite_link=operator.locator('#pf-offices-body code').inner_text(timeout=8000)
+        primary_invite=urlsplit(invite_link).fragment
+        assert len(primary_invite)==48 and not urlsplit(invite_link).query
+        operator.locator('#pf-offices-body code').evaluate('(el)=>el.parentElement.remove()')
         from time import time
         with client.open(Request(base+'/auth/v1/user',headers={'apikey':key,'Authorization':'Bearer '+actors[0]}),timeout=8) as response:
             identity=json.load(response)
@@ -276,20 +316,7 @@ try:
         page.get_by_text('신고를 접수했습니다.',exact=True).wait_for(timeout=6000); hidden()
         rows=checked('Read back reported fixture',rpc('member_list_my_listings',{},actors[0]))
         assert [(row['status'],row['status_source']) for row in rows if row['id']==listing]==[('paused','report')]
-        with client.open(Request(base+'/auth/v1/user',headers={'apikey':key,'Authorization':'Bearer '+admin}),timeout=8) as response:
-            assert json.load(response).get('app_metadata',{}).get('role')=='admin'
-        operator=browser.new_page(viewport={'width':390,'height':820})
-        operator.route('**/*',intercept)
-        operator.goto(origin+'/qa-admin.html')
-        operator.evaluate("""async()=>{
-          const {mountMemberOffices}=await import('/js/adminMemberOffices.mjs');
-          const client={rpc:async(name,args)=>{
-            const r=await fetch('/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
-            return r.ok?{data:await r.json()}:{error:{code:'fixture_failure'}};
-          }};
-          window.adminFixture=mountMemberOffices({client,requireAdmin:async()=>{}});
-          await adminFixture.activate('pf-member-queue');
-        }""")
+        operator.evaluate("adminFixture.activate('pf-member-queue')")
         operator.on('dialog',lambda dialog:dialog.accept('합성 재개 확인'))
         operator.get_by_role('button',name='다시 게시',exact=True).click(timeout=8000)
         operator.get_by_text('다시 게시했습니다. 신고는 「유지」로 정리했습니다.',exact=True).wait_for(timeout=8000)
@@ -314,7 +341,16 @@ try:
 
 finally:
     for office in offices:
-        checked('Disable only the created synthetic office',rpc('admin_set_office_status',{'office_id':office,'new_status':'left','reason':'합성 시나리오 종료'},admin),(200,204))
+        args_close={'office_id':office,'new_status':'left','reason':'합성 시나리오 종료'}
+        response=rpc('admin_set_office_status',args_close,admin)
+        if response[0]==0:
+            rows=checked('Reconcile synthetic office after uncertain response',rpc('admin_list_offices',{},admin))
+            actual=next((row['status'] for row in rows if row['id']==office),None)
+            if actual=='left':
+                response=(204,None)
+            elif actual in ('active','invited','suspended'):
+                response=rpc('admin_set_office_status',args_close,admin)
+        checked('Disable only the created synthetic office',response,(200,204))
     if offices:
         rows = checked('Read back office cleanup',rpc('admin_list_offices',{},admin))
         if {row['id'] for row in rows if row['id'] in offices and row['status']=='left'} != set(offices):
