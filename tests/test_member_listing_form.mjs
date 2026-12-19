@@ -11,7 +11,7 @@ test('visit record accepts only evidence fields and rejects incomplete or future
   }
 });
 const office='11111111-1111-4111-8111-111111111111';
-const base={title:'합성 매물',transaction_type:'월세',legal_display:{location:'잠실동 합성 소재지',area:39,use:'공동주택',floor:3,total_floors:8,move_in:'즉시',rooms:2,baths:1,approved_on:'2011-01-01',parking:0,fee:0,fee_basis:'없음',direction:'남향',direction_basis:'거실',deposit:0,rent:90},mandate_basis:{client_role:'소유자',requested_on:'2026-01-01',scope:'임대차 광고'},price_basis:{kind:'의뢰인 제시',checked_on:'2026-01-01'},co_brokerage:false,photo_paths:[]};
+const base={title:'합성 매물',transaction_type:'월세',legal_display:{location:'서울 송파구 잠실동 40, 합성 101동',area:39,use:'공동주택',floor:3,total_floors:8,move_in:'즉시',rooms:2,baths:1,approved_on:'2011-01-01',parking:0,parking_basis:'세대당',fee:0,fee_basis:'관리비 없음',direction:'남향',direction_basis:'거실',deposit:0,rent:90},mandate_basis:{client_role:'소유자',requested_on:'2026-01-01',scope:'임대차 광고'},price_basis:{kind:'의뢰인 제시',checked_on:'2026-01-01'},co_brokerage:false,photo_paths:[]};
 const convert=x=>memberListingPayload(x,{officeId:office,today:'2026-12-19'});
 test('form conversion preserves explicit zero, omits blank amounts, and ignores unrelated fields',()=>{
   const fields=new FormData();
@@ -29,4 +29,22 @@ test('complete legal display and dated evidence produce the exact RPC payload',(
 test('missing mandatory facts or evidence yield no payload',()=>{
   for(const legal of [{fee:null},{bath:0,baths:null},{rent:''},{location:'송파동 22호'}]) assert.equal(convert({...base,legal_display:{...base.legal_display,...legal}}),null);
   for(const [k,v] of [['mandate_basis',{...base.mandate_basis,requested_on:'2027-01-01'}],['mandate_basis',{...base.mandate_basis,client_role:'공동중개사무소'}],['price_basis',{kind:'기타',checked_on:'2026-01-02'}],['price_basis',{kind:'의뢰인 제시',checked_on:'2026-02-30'}],['photo_paths',['member/22222222-2222-4222-8222-222222222222/33333333-3333-4333-8333-333333333333.webp']],['co_brokerage','false']]) assert.equal(convert({...base,[k]:v}),null);
+});
+
+test('member ads need a lot number, a parking basis and an itemised flat fee',async()=>{
+  const {memberLegalFacts}=await import('../public/jamsilsari/js/legalListing.mjs');
+  const flat={...base.legal_display,fee:25,fee_basis:'정액 관리비',fee_items:{공용:15,전기:6,수도:4}};
+  const facts=(patch={},drop=[])=>{const d={...flat,...patch};for(const k of drop)delete d[k];const r=memberLegalFacts(d,'월세');return r&&Object.fromEntries(r);};
+  assert.equal(facts()['관리비'],'월 25만원 (정액): 공용 15만원 · 전기 6만원 · 수도 4만원');
+  assert.equal(facts({fee_items:{공용:10}})['관리비'],'월 25만원 (정액): 공용 10만원 · 비목 미확인 15만원');
+  assert.equal(facts({fee_unitemized:true},['fee_items'])['관리비'],'월 25만원 (정액): 비목별 금액을 확인할 수 없음');
+  assert.equal(facts({parking:1.2})['주차대수'],'세대당 1.2대');
+  assert.equal(facts({parking:950,parking_basis:'건축물대장상 총'})['주차대수'],'건축물대장상 총 950대');
+  assert.equal(facts({floor_band:'고층'},['floor'])['층수'],'고층 / 총 8층');
+  for(const patch of [{fee_items:{공용:26}},{fee_items:{보증:1}},{fee_items:{}},{fee_items:{공용:null}},{fee_items:[1]},{fee_unitemized:true},{floor_band:'고층'},{floor_band:'옥탑'},
+    {parking:1.2,parking_basis:'건축물대장상 총'},{parking_basis:null},{fee_basis:'없음'},{fee:0,fee_basis:'정액 관리비'},{location:'서울 송파구 잠실동 합성'},{location:'서울 송파구 잠실동 101동'}]) assert.equal(facts(patch),null,JSON.stringify(patch));
+  assert.equal(facts({},['fee_items']),null);
+  const hidden={...base,legal_display:{...flat,fee_unitemized:true}}; delete hidden.legal_display.fee_items;
+  assert.equal(convert(hidden),null,'an unitemised fee needs a private reason');
+  assert.ok(convert({...hidden,price_basis:{...base.price_basis,note:'고지서에 총액만 표시'}}));
 });

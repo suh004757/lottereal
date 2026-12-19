@@ -9,17 +9,18 @@ export function checkedCount(value) {
 export function queueTasks(rows, now = Date.now()) {
   if (!Array.isArray(rows)) throw new Error('Unknown queue');
   let notices = 0, moderation = 0, reconfirm = 0, earliest = Infinity;
+  const localDay = timestamp => Math.floor((timestamp + 9 * HOUR) / (24 * HOUR));
   for (const row of rows) {
     if (row.notice_received_at) {
       const received = Date.parse(row.notice_received_at);
       if (!Number.isFinite(received)) throw new Error('Unknown notice date');
       notices++;
-      earliest = Math.min(earliest, received + 72 * HOUR);
+      earliest = Math.min(earliest, localDay(received) + 3);
     }
     if (row.status === 'paused' || Number(row.open_reports) > 0 || row.notice_received_at) moderation++;
     if (row.status === 'active' && now - Date.parse(row.last_confirmed_at) >= 25 * 24 * HOUR) reconfirm++;
   }
-  return {notices, remainingHours: notices ? Math.floor((earliest - now) / HOUR) : null, moderation, reconfirm};
+  return {notices, remainingDays: notices ? earliest - localDay(now) : null, moderation, reconfirm};
 }
 
 export function mountAdminToday(root, {api, stats}) {
@@ -29,7 +30,7 @@ export function mountAdminToday(root, {api, stats}) {
   });
   const queue = () => api.rpc('admin_member_listing_queue').then(rows => queueTasks(rows));
   const tasks = [
-    ['계약 통보 기한','pf-member-queue','queue',queue,row => [row.notices,row.remainingHours === null ? '' : row.remainingHours < 0 ? '기한 지남' : `가장 빠른 기한까지 약 ${row.remainingHours}시간`]],
+    ['계약 통보 기한','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '가장 빠른 기한은 오늘' : `가장 빠른 기한까지 ${row.remainingDays}일`]],
     ['중단 대기','pf-member-queue','queue',queue,row => [row.moderation]],
     ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)]],
     ['집 내놓기 요청','pf-requests','requests',() => count('admin_list_listing_requests',{status_filter:'new'}),n => [n]],

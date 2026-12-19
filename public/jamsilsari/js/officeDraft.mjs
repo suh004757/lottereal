@@ -6,12 +6,14 @@ export function todayInSeoul() {
   const parts = Object.fromEntries(seoulDate.formatToParts().map(({type,value}) => [type,value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
-import {dongOf, legalFacts} from './legalListing.mjs';
+import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, PARKING_BASES, dongOf, memberLegalFacts} from './legalListing.mjs';
 
 const facts = [
-  ['location','소재지'],['area','전용면적(㎡)','number'],['use','용도'],['floor','해당 층','number'],['total_floors','총층수','number'],
+  ['location','소재지 (지번·동까지, 호수 제외. 예: 서울 송파구 잠실동 40, 101동)'],['area','전용면적(㎡)','number'],['use','용도'],['floor','해당 층','number'],['floor_band','층수 공개를 원하지 않을 때만: 저·중·고','text',FLOOR_BANDS],['total_floors','총층수','number'],
   ['rooms','방 수','number'],['baths','욕실 수','number'],['direction','방향'],['direction_basis','방향 기준'],['approved_on','사용승인일','date'],
-  ['move_in','입주가능일(즉시 또는 YYYY-MM-DD)'],['parking','주차대수','number'],['fee','관리비(만원)','number'],['fee_basis','관리비 기준'],
+  ['move_in','입주가능일(즉시 또는 YYYY-MM-DD)'],['parking','주차대수','number'],['parking_basis','주차대수 기준','text',PARKING_BASES],['fee','관리비(만원)','number'],['fee_basis','관리비 부과 방식','text',FEE_BASES],
+  ...FEE_ITEMS.map(key => [`fee_item_${key}`,`관리비 중 ${key} (만원, 확인된 금액만)`,'number']),
+  ['fee_unitemized','비목별 금액을 확인할 수 없음 (사유를 가격 근거 메모에 적기)','checkbox'],
 ];
 const amounts = [['price','매매 예정가(만원)'],['deposit','보증금(만원)'],['rent','월 차임(만원)']];
 const amountKeys = {매매:['price'],전세:['deposit'],월세:['deposit','rent']};
@@ -36,7 +38,7 @@ export function officeDraft({save,allowPhotos = false} = {}) {
   const basics = group('매물 기본 정보');
   field(basics,'title','제목');
   const tx = field(basics,'transaction_type','거래형태','text',Object.keys(amountKeys));
-  for (const [name,label,type] of facts) field(basics,name,label,type);
+  for (const [name,label,type,options] of facts) field(basics,name,label,type,options);
   const cost = group('거래 예정 가격');
   for (const [name,label] of amounts) field(cost,name,label,'number');
   const mandate = group('광고 의뢰 근거');
@@ -47,7 +49,7 @@ export function officeDraft({save,allowPhotos = false} = {}) {
   const price = group('가격 확인 근거');
   field(price,'kind','확인 자료','text',['의뢰인 제시','계약서 확인','등기·공부 확인','기타']);
   field(price,'checked_on','가격 확인일','date');
-  field(price,'price_note','가격 근거 메모(기타 선택 시 필수)');
+  field(price,'price_note','가격·관리비 근거 메모(기타, 비목 확인 불가 시 필수)');
   field(price,'co_brokerage','공동중개 가능','checkbox');
   function showField(name,visible) {
     const {input,wrap} = fields.get(name);
@@ -57,8 +59,11 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     const relevant = Object.hasOwn(amountKeys,tx.value) ? amountKeys[tx.value] : [];
     for (const [name] of amounts) showField(name,relevant.includes(name));
     showField('co_broker_office',role.value === '공동중개사무소');
+    const flat = fields.get('fee_basis').input.value === '정액 관리비';
+    for (const key of FEE_ITEMS) showField(`fee_item_${key}`,flat);
+    showField('fee_unitemized',flat);
   }
-  tx.addEventListener('change',sync); role.addEventListener('change',sync); sync();
+  tx.addEventListener('change',sync); role.addEventListener('change',sync); fields.get('fee_basis').input.addEventListener('change',sync); sync();
   const result = el('p',null,{role:'status'});
   const submit = el('button',save ? '게시 내용 확인' : '광고 표시 검토',{type:'submit',class:'button'});
   let photos;
@@ -75,6 +80,9 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     const initial = {...draft.legal_display,...draft.mandate_basis,...draft.price_basis,
       title:draft.title,transaction_type:draft.transaction_type,price_note:draft.price_basis.note};
     delete initial.note;
+    for (const [key,value] of Object.entries(initial.fee_items ?? {})) initial[`fee_item_${key}`] = value;
+    fields.get('fee_unitemized').input.checked = initial.fee_unitemized === true;
+    delete initial.fee_items; delete initial.fee_unitemized;
     for (const [name,value] of Object.entries(initial)) {
       if (value != null && fields.has(name)) fields.get(name).input.value = String(value);
     }
@@ -90,8 +98,11 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     const draft = listingDraftFromForm(new FormData(form));
     const d = draft.legal_display;
     const today = todayInSeoul();
-    if (!draft.title || !dongOf(d.location) || /\d\s*호(?![가-힣])/.test(d.location) || !legalFacts(d,draft.transaction_type)) {
+    if (!draft.title || !dongOf(d.location) || /\d\s*호(?![가-힣])/.test(d.location) || !memberLegalFacts(d,draft.transaction_type)) {
       result.textContent = '필수 광고 표시가 비어 있거나 올바르지 않습니다. 소재지와 거래형태, 가격 등 입력값을 확인해 주세요.'; return;
+    }
+    if (d.fee_unitemized && !draft.price_basis.note) {
+      result.textContent = '비목별 관리비를 확인할 수 없는 사유를 근거 메모에 적어 주세요.'; return;
     }
     if (!validListingEvidence(draft.mandate_basis,draft.price_basis,today)) {
       result.textContent = '광고 의뢰 근거와 가격 확인 근거를 확인해 주세요.'; return;
@@ -110,6 +121,7 @@ export function officeDraft({save,allowPhotos = false} = {}) {
       const input = fields.get(name)?.input;
       if (input && !input.disabled && !input.value && (typeof value === 'string' || Number.isFinite(value))) input.value = String(value);
     }
+    sync();
   }
   return {form,fillBlanks,load,submit};
 }

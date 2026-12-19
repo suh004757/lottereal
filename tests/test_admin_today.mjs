@@ -10,7 +10,7 @@ test('keeps moderation and reconfirmation distinct and uses the earliest notice'
     {status:'active',open_reports:1,last_confirmed_at:'2026-12-18T10:00:00Z'},
     {status:'active',last_confirmed_at:'2026-11-20T10:00:00Z'},
   ];
-  assert.deepEqual(queueTasks(rows,now), {notices:2,remainingHours:-2,moderation:3,reconfirm:1});
+  assert.deepEqual(queueTasks(rows,now), {notices:2,remainingDays:0,moderation:3,reconfirm:1});
 });
 
 test('unknown counts cannot appear as empty results', () => {

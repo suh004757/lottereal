@@ -102,7 +102,8 @@ export function queueLine(row, now = Date.now()) {
   if (row.notice_received_at) {
     const hours = Math.floor((now - Date.parse(row.notice_received_at)) / 3600000);
     urgent = hours >= 48;
-    parts.push(`계약 통보 후 ${hours}시간 — 72시간 안에 내림을 끝내야 합니다`);
+    const received = new Date(row.notice_received_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' });
+    parts.push(`계약 체결 통보 접수: ${received}`, '해당 광고는 통보받은 날부터 3일 이내 삭제해야 합니다. 담당 사무소의 최초 수령일과 공개 목록·상세·검색 노출 중단 여부를 확인하세요.');
   }
   if (Number(row.open_reports) > 0) parts.push(`처리 안 한 신고 ${row.open_reports}건`);
   const days = Math.floor((now - Date.parse(row.last_confirmed_at)) / 86400000);

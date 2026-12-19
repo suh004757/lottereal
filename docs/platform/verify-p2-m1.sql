@@ -47,13 +47,22 @@ end $$;
 create function pg_temp.listing(tx text default '월세', mandate jsonb default null, photos jsonb default '[]') returns jsonb
 language sql as $$
   select jsonb_build_object('transaction_type', tx, 'title', '잠실동 합성 매물',
-    'legal_display', jsonb_build_object('location','서울 송파구 잠실동 합성','area',59.9,'use','아파트',
-      'total_floors',20,'floor',7,'move_in','즉시','rooms',3,'baths',2,'approved_on','2008-09-30','parking',1,
-      'fee',25,'fee_basis','정액 관리비','direction','남향','direction_basis','거실 기준','deposit',10000,'rent',200),
+    'legal_display', jsonb_build_object('location','서울 송파구 잠실동 40, 합성 101동','area',59.9,'use','아파트',
+      'total_floors',20,'floor',7,'move_in','즉시','rooms',3,'baths',2,'approved_on','2008-09-30','parking',1.2,'parking_basis','세대당',
+      'fee',25,'fee_basis','정액 관리비','fee_items',jsonb_build_object('공용',15,'전기',6,'수도',4),'direction','남향','direction_basis','거실 기준','deposit',10000,'rent',200),
     'co_brokerage', true, 'photo_paths', photos,
     'mandate_basis', coalesce(mandate, jsonb_build_object('client_role','소유자','requested_on','2026-12-01','scope','월세 광고 허락')),
     'price_basis', jsonb_build_object('kind','의뢰인 제시','checked_on','2026-12-01'));
 $$;
+
+select pg_temp.check((select bool_and(public.pf_member_display_valid(d, '월세') is not distinct from want) from (
+  select pg_temp.listing()->'legal_display' as b) s, lateral (values
+  (b, true), ((b - 'floor') || '{"floor_band":"고층"}', true), (b || '{"floor_band":"고층"}', false), (b - 'parking_basis', false),
+  (b || '{"parking_basis":"건축물대장상 총"}', false), (b - 'fee_items', false), ((b - 'fee_items') || '{"fee_unitemized":true}', true),
+  ((b - 'fee_items') || '{"fee":9}', true), (b || '{"fee_items":{"공용":26}}', false), (b || '{"fee_items":{"공용":10}}', true),
+  (b || '{"fee_items":{"보증":1}}', false), ((b - 'fee_items') || '{"fee":0,"fee_basis":"관리비 없음"}', true),
+  ((b - 'fee_items') || '{"fee_basis":"관리비 없음"}', false), (b || '{"location":"서울 송파구 잠실동 합성"}', false),
+  (b || '{"location":"서울 송파구 잠실동 101동"}', false), (b || '{"location":"서울 송파구 잠실동 40 101동 1203호"}', false), (b - 'fee', false)) as t(d, want)), 'member disclosure fields');
 
 -- 1. Offices: admin only, checks required ---------------------------------------
 select pg_temp.act_as('anon');

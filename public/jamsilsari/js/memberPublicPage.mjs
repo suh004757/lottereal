@@ -1,6 +1,6 @@
 import {el,link,listingLink} from './shared.mjs';
 import {SAFE_CONTACT_PHONE,SAFE_CONTACT_TEL} from '../../js/utils/contactPhone.mjs';
-import {BROKER_FEE,legalFacts,dongOf} from './legalListing.mjs';
+import {BROKER_FEE,memberLegalFacts,dongOf} from './legalListing.mjs';
 import {MEMBER_INQUIRY_ROUTING_ENABLED} from './config.mjs';
 
 export function memberInquiryRoute(coBrokerage, enabled = MEMBER_INQUIRY_ROUTING_ENABLED) {
@@ -8,7 +8,7 @@ export function memberInquiryRoute(coBrokerage, enabled = MEMBER_INQUIRY_ROUTING
 }
 
 export function publicMemberRow(row) {
-  const legal = legalFacts(row?.legal_display,row?.transaction_type);
+  const legal = memberLegalFacts(row?.legal_display,row?.transaction_type);
   const dong = dongOf(row?.legal_display?.location);
   if (!legal || !dong || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(row.id) || !/^0\d{1,2}-\d{3,4}-\d{4}$/.test(row.registered_phone) || ![row.title,row.office_name,row.office_address,row.registration_no,row.representative].every(v => typeof v === 'string' && v.trim()) || !Number.isFinite(Date.parse(row.last_confirmed_at))) return null;
   return {...row,legal,dong};
