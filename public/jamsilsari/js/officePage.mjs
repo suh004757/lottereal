@@ -176,7 +176,7 @@ async function init() {
       const section = el('details');
       section.append(el('summary','사무소 방문 기록'));
       const visit = el('form',null,{class:'panel form-stack'});
-      for (const [name,label,type,limit] of [['visited_on','방문일','date'],['visitor','확인자','text',30],['scope','확인 범위','text',300]]) {
+      for (const [name,label,type,limit] of [['visited_on','방문일','date'],['visitor','확인자','text',30],['scope','확인 범위 (손님에게 공개, 이름·호수 제외)','text',300]]) {
         const input = el('input',null,{name,type,required:''});
         if (limit) input.maxLength = limit;
         if (type === 'date') input.max = todayInSeoul();

@@ -158,7 +158,7 @@ try:
                 status,result=rpc('admin_set_office_status',body,admin)
             elif u.path.endswith('/admin_record_office_registry'):
                 assert body.get('registry_status') in ('영업','폐업')
-                assert body=={'office_id':offices[0],'registry_status':body['registry_status'],'source':'land_seoul','sanction_type':None,'sanction_from':None,'sanction_to':None}
+                assert body=={'office_id':offices[0],'registry_status':body['registry_status'],'source':'land_seoul','sanction_type':None,'sanction_from':None,'sanction_to':None,'note':None}
                 status,result=rpc('admin_record_office_registry',body,admin)
             else:
                 assert body=={'listing_id':listing,'reason':'합성 재개 확인'}
@@ -288,7 +288,7 @@ try:
         url=origin+'/jamsilsari/listing.html?id='+listing+'&source=member'
         page=browser.new_page(viewport={'width':390,'height':820}); page.route('**/*',intercept)
         def visible():
-            page.goto(url); page.get_by_text('롯데부동산 현장방문: 아직',exact=True).wait_for(timeout=6000)
+            page.goto(url); page.get_by_role('heading',name='현장 방문 기록').wait_for(timeout=6000)
         def hidden():
             assert public_row()==[]
             page.goto(url); page.get_by_text('지금은 볼 수 없는 매물입니다.',exact=True).wait_for(timeout=6000)

@@ -100,7 +100,9 @@ export async function showIndex(repo, account) {
   const mix = (rows,opts = {}) => {
     if (!members.length) return rows;
     const eligible = members.filter(row => !opts.tier && (!opts.type || opts.type === row.transaction_type) && (!opts.district || opts.district === row.dong) && (opts.maxPrice == null || (row.legal_display.rent ?? row.legal_display.deposit ?? row.legal_display.price) <= opts.maxPrice));
-    return [...rows,...eligible].sort((a,b) => Number(Boolean(a.status?.needsReview)) - Number(Boolean(b.status?.needsReview)) || Date.parse(b.last_confirmed_at ?? b.status.verifiedAt) - Date.parse(a.last_confirmed_at ?? a.status.verifiedAt) || Number(Boolean(b.operator_visited_on || b.member_visited_on || b.status?.tier === 'site_visit')) - Number(Boolean(a.operator_visited_on || a.member_visited_on || a.status?.tier === 'site_visit')) || a.id.localeCompare(b.id));
+    // Confirmation time only: no boost for our own office, and no rank for either kind of visit.
+    const at = row => Date.parse(row.last_confirmed_at ?? row.status.verifiedAt);
+    return [...rows,...eligible].sort((a,b) => at(b) - at(a) || a.id.localeCompare(b.id));
   };
   const active = mix(selectListings(listings,verifications));
   for (const dong of [...new Set(active.map(row => row.dong).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'))) form.elements.district.append(el('option',dong));
@@ -115,7 +117,7 @@ export async function showIndex(repo, account) {
     const opts = {type,district:form.elements.district.value,tier:form.elements.tier.value,maxPrice:price.validity.valid && price.value !== '' ? price.valueAsNumber : null};
     current = mix(selectListings(listings,verifications,opts),opts);
     results.replaceChildren(...(current.length ? current.map(row => row.legal ? memberPublicCard(row) : card(row,account)) : [noListings(Boolean(active.length))]));
-    $('#count').textContent = active.length ? `${current.length}건, 최근 확인한 순서` : '';
+    $('#count').textContent = active.length ? `${current.length}건, 최근 확인한 순서${members.length ? ' (운영 사무소 우대 없음)' : ''}` : '';
     if (!$('#map').hidden) {
       $('#map').hidden = true;
       $('#map-button').setAttribute('aria-expanded','false');

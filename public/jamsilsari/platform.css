@@ -254,6 +254,10 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .legal-info dt {color:var(--muted); font-size:.875rem}
 .legal-info dd {margin:0}
 .contact-slip .fine,.contact-disclosure {color:#e2e8f0}
+.contact-roles div {display:grid; gap:.1rem; justify-content:start; border-color:rgba(255,255,255,.22)}
+.contact-roles dt {font-size:.82rem; color:#cbd5e1}
+.contact-roles dd {text-align:left; font-weight:600}
+.contact-roles div:last-child, .legal-info dl div:last-child {font-weight:inherit}
 .contact-slip .actions + .fine {margin-top:.75rem}
 .contact-disclosure {margin-top:1rem; font-size:.875rem; overflow-wrap:anywhere}
 .contact-disclosure p {margin:.15rem 0}

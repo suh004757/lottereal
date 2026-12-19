@@ -46,25 +46,28 @@ export function memberPublicCard(row) {
 export function memberPublicDetail(target,row,reportListing) {
   const top = el('div',null,{class:'detail-top'}), summary = el('div');
   summary.append(kindLine(row),el('p',priceOf(row),{class:'price'}),confirmedLine(row));
+  summary.append(el('p','운영 잠실살이(롯데부동산)',{class:'fine'}));
   top.append(summary);
   const section = el('section',null,{class:'panel contact-slip'});
   const visited = validDate(row.operator_visited_on);
   const memberVisit = validDate(row.member_visited_on);
-  section.append(el('h2','광고주와 문의'),el('p','운영: 롯데부동산'),el('p',`광고·임대(매도) 측 담당: ${row.office_name}`));
-  const advertiser = el('div',null,{class:'contact-disclosure'});
-  for (const line of [`광고주: ${row.office_name}`,`대표 ${row.representative}`,`중개사무소등록번호 ${row.registration_no}`,row.office_address]) advertiser.append(el('p',line));
-  section.append(advertiser);
   const phone = `tel:${row.registered_phone.replaceAll('-','')}`;
-  const registered = el('p','등록관청 신고 전화: ');
-  registered.append(el('a',row.registered_phone,{href:phone,class:'member-registered-phone'}));
-  section.append(registered,el('p',visited ? `${visited} 롯데부동산 현장방문` : '롯데부동산 현장방문: 아직'));
-  if (memberVisit) section.append(el('p',`${memberVisit} 회원 사무소 방문 확인`));
-  section.append(el('p','방문 표시는 누가 언제 현장을 확인했는지 알려 줍니다.'));
   const operator = memberInquiryRoute(row.co_brokerage) === 'operator';
-  if (MEMBER_INQUIRY_ROUTING_ENABLED) {
-    section.append(el('p',operator ? '문의 최초 접수: 롯데부동산 · 공동중개 성립 시 임차(매수) 측 담당: 롯데부동산' : '문의 접수: 광고주 사무소'));
-    if (operator) section.append(el('p','이 화면은 고객 연락처를 회원 사무소에 전달하지 않습니다.'));
-  }
+  const roles = el('dl',null,{class:'contact-roles'});
+  const role = (name,value,extra) => {
+    const line = el('div'), cell = el('dd',value);
+    if (extra) cell.append(extra);
+    line.append(el('dt',name),cell); roles.append(line);
+  };
+  role('광고주',row.office_name);
+  role('광고주 전화 (등록관청 신고)',null,el('a',row.registered_phone,{href:phone,class:'member-registered-phone'}));
+  role('이 문의를 받는 곳',operator ? '롯데부동산' : row.office_name);
+  if (operator) role('공동중개가 성립할 경우 예상 담당',`임차(매수) 측 롯데부동산, 임대(매도) 측 ${row.office_name}`);
+  section.append(el('h2','광고주와 문의'),roles);
+  const advertiser = el('div',null,{class:'contact-disclosure'});
+  for (const line of [`개업공인중개사 ${row.representative}`,`중개사무소등록번호 ${row.registration_no}`,row.office_address]) advertiser.append(el('p',line));
+  section.append(advertiser);
+  if (operator) section.append(el('p','공동중개는 아직 정해지지 않았습니다. 이 화면은 손님 연락처를 광고주에게 전달하지 않으며, 광고주에게 직접 전화하셔도 됩니다.',{class:'fine'}));
   const actions = el('div',null,{class:'actions'});
   actions.append(operator ? link('롯데부동산에 공동중개 문의',SAFE_CONTACT_TEL,'button primary') : link('광고주 사무소 직접 문의',phone,'button primary'),link(`롯데부동산에 신고 전화 ${SAFE_CONTACT_PHONE}`,SAFE_CONTACT_TEL,'button'));
   section.append(actions,el('p',BROKER_FEE,{class:'fine'}));
@@ -90,8 +93,15 @@ export function memberPublicDetail(target,row,reportListing) {
     try { await reportListing(row.id,select.value); result.textContent = '신고를 접수했습니다.'; }
     catch { result.textContent = '접수 여부를 확인하지 못했습니다. 다시 제출하기 전에 신고 전화로 확인해 주세요.'; }
   });
+  const visits = el('section',null,{class:'legal-info visits'}), visitList = el('dl');
+  for (const [who,when,scope] of [['롯데부동산 현장방문',visited,row.operator_visit_scope],['회원 사무소 방문 확인',memberVisit,row.member_visit_scope]]) {
+    const line = el('div');
+    line.append(el('dt',who),el('dd',when ? `${when}${scope ? `, ${scope}` : ''}` : '기록 없음'));
+    visitList.append(line);
+  }
+  visits.append(el('h2','현장 방문 기록'),visitList,el('p','누가 언제 가서 무엇을 봤는지만 적습니다. 거래 가능 여부나 권리관계를 보증하지 않습니다.',{class:'stamp-note'}));
   const layout = el('div',null,{class:'detail-layout'}), main = el('div'), aside = el('aside',null,{'aria-label':'광고주와 문의'});
-  main.append(info,report); aside.append(section); layout.append(main,aside);
+  main.append(info,visits,report); aside.append(section); layout.append(main,aside);
   target.append(top,layout);
   return report;
 }

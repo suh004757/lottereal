@@ -11,7 +11,7 @@ export async function fetchPublicMemberListing(client,id,{enabled = MEMBER_LISTI
   if (error || (data !== null && (!data || data.id !== id.toLowerCase()))) throw new Error('Member listing unavailable');
   return data;
 }
-const PROJECTION = 'id,transaction_type,legal_display,title,last_confirmed_at,operator_visited_on,member_visited_on,office_name,office_address,registration_no,registered_phone,representative';
+const PROJECTION = 'id,transaction_type,legal_display,title,last_confirmed_at,operator_visited_on,operator_visit_scope,member_visited_on,member_visit_scope,office_name,office_address,registration_no,registered_phone,representative';
 
 export async function fetchPublicMemberListings(client,{enabled = MEMBER_LISTINGS_ENABLED} = {}) {
   if (enabled !== true) return [];

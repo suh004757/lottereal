@@ -36,7 +36,7 @@ export const REGISTRY_SOURCE = { land_seoul: '서울부동산정보광장 화면
 export const ROLES = ['대표', '소속공인중개사', '중개보조원'];
 export const PAUSE_SOURCE = {
   report: '신고', mandate_withdrawn: '의뢰 철회', deal_completed: '거래완료 확인',
-  authority_notice: '관청·당사자 계약 통보', registry: '사무소 등록 상태', admin: '운영자 판단'
+  authority_notice: '관청의 위반 의심·계약 체결 통보', registry: '사무소 등록 상태', admin: '운영자 판단'
 };
 const STATUS_TEXT = { active: '게시 중', paused: '임시 중단', unlisted: '내림', completed: '거래완료' };
 
@@ -68,7 +68,8 @@ export function registryArgs(officeId, values) {
     throw new Error('행정처분 종료일을 확인해 주세요.');
   }
   return { office_id: officeId, registry_status: status, source, sanction_type: type || null,
-    sanction_from: type ? values.sanction_from : null, sanction_to: type && values.sanction_to ? values.sanction_to : null };
+    sanction_from: type ? values.sanction_from : null, sanction_to: type && values.sanction_to ? values.sanction_to : null,
+    note: String(values.note ?? '').trim() || null };
 }
 
 // What the office card says about whether its ads can show (mirrors pf_office_open).
@@ -214,6 +215,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       field('행정처분 종류(없으면 비움)', input('sanction_type', { maxlength: '40', value: office.sanction_type ?? '' })),
       field('처분 시작일', input('sanction_from', { type: 'date', value: office.sanction_from ?? '' })),
       field('처분 종료일', input('sanction_to', { type: 'date', value: office.sanction_to ?? '' })),
+      field('확인 내용(화면에 보인 값, 다른 점)', input('note', { maxlength: '300' })),
       el('button', '등록 상태 기록', { type: 'submit' }));
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -287,7 +289,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
     if (['active','paused'].includes(row.status)) {
       const visit = el('form','',{class:'admin-form','aria-label':`${row.title} 롯데부동산 현장방문`});
       visit.append(field('롯데부동산 방문일',input('visited_on',{type:'date',required:'',max:seoulToday()})),
-        field('확인자',input('visitor',{required:'',maxlength:'30'})),field('확인 범위',input('scope',{required:'',maxlength:'300'})),
+        field('확인자',input('visitor',{required:'',maxlength:'30'})),field('확인 범위(손님에게 공개, 이름·호수 제외)',input('scope',{required:'',maxlength:'300'})),
         el('button','롯데부동산 현장방문 기록',{type:'submit'}));
       visit.addEventListener('submit',event => {
         event.preventDefault();
@@ -309,7 +311,8 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
     if (row.status === 'active') {
       const form = el('form', '', { class: 'admin-form', 'aria-label': `${row.title} 임시 중단` });
       form.append(field('중단 사유', choice('source', PAUSE_SOURCE)), field('내용', input('reason', { required: '', maxlength: '300' })),
-        field('계약 통보 받은 시각(통보일 때만)', input('notice', { type: 'datetime-local' })), el('button', '임시 중단', { type: 'submit' }));
+        field('계약 체결 통보 시각(게시 사무소가 먼저 받았으면 그 시각)', input('notice', { type: 'datetime-local' })), el('button', '임시 중단', { type: 'submit' }),
+        el('p', '관청의 일반 자료 요청만으로는 중단하지 않습니다. 특정 광고의 위반 의심이나 계약 체결 통보일 때 중단합니다.'));
       form.addEventListener('submit', event => {
         event.preventDefault();
         const v = values(form);

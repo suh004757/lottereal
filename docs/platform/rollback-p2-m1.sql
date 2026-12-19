@@ -45,7 +45,7 @@ drop function public.admin_remove_office_member(uuid,text);
 drop function public.admin_issue_office_invite(uuid,text,text);
 drop function public.admin_set_office_status(uuid,text,text);
 drop function public.admin_review_office_sanction(uuid,text);
-drop function public.admin_record_office_registry(uuid,text,text,text,date,date);
+drop function public.admin_record_office_registry(uuid,text,text,text,date,date,text);
 drop function public.admin_create_office(jsonb);
 drop function public.pf_require_posting_office(uuid);
 drop function public.pf_my_membership(boolean);

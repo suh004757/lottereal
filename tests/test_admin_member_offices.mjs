@@ -34,7 +34,8 @@ test('office payload needs both checks and the registered phone format', () => {
 
 test('registry args keep sanction fields together', () => {
   assert.deepEqual(registryArgs('o', { registry_status: '영업', source: 'land_seoul' }),
-    { office_id: 'o', registry_status: '영업', source: 'land_seoul', sanction_type: null, sanction_from: null, sanction_to: null });
+    { office_id: 'o', registry_status: '영업', source: 'land_seoul', sanction_type: null, sanction_from: null, sanction_to: null, note: null });
+  assert.equal(registryArgs('o', { registry_status: '영업', source: 'land_seoul', note: ' 화면 값 영업중 ' }).note, '화면 값 영업중');
   assert.throws(() => registryArgs('o', { registry_status: '영업', source: 'land_seoul', sanction_from: '2026-12-01' }), /종류/);
   assert.throws(() => registryArgs('o', { registry_status: '영업', source: 'land_seoul', sanction_type: '업무정지' }), /시작일/);
   assert.throws(() => registryArgs('o', { registry_status: '영업', source: 'land_seoul', sanction_type: '업무정지', sanction_from: '2026-12-05', sanction_to: '2026-12-01' }), /종료일/);

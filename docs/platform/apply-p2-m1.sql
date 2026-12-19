@@ -213,8 +213,8 @@ revoke all on public.pf_offices, public.pf_office_events, public.pf_office_invit
 create view public.pf_public_member_listings with (security_barrier = true) as
   select l.id, l.transaction_type, l.legal_display, l.title, l.description, l.photo_paths, l.co_brokerage,
     l.last_confirmed_at,
-    (l.operator_visit->>'visited_on')::date as operator_visited_on,
-    (l.member_visit->>'visited_on')::date as member_visited_on,
+    (l.operator_visit->>'visited_on')::date as operator_visited_on, l.operator_visit->>'scope' as operator_visit_scope,
+    (l.member_visit->>'visited_on')::date as member_visited_on, l.member_visit->>'scope' as member_visit_scope,
     o.office_name, o.address as office_address, o.registration_no, o.registered_phone, o.representative,
     o.is_operator
   from public.pf_member_listings l
@@ -354,7 +354,8 @@ $$;
 -- Registry result from the Seoul data, the land.seoul screen, or the registrar.
 -- A changed sanction clears the previous review, so a person looks again.
 create function public.admin_record_office_registry(office_id uuid, registry_status text, source text,
-  sanction_type text default null, sanction_from date default null, sanction_to date default null)
+  sanction_type text default null, sanction_from date default null, sanction_to date default null,
+  note text default null)
 returns void language plpgsql security definer set search_path = pg_catalog, public, auth as $$
 declare
   actor uuid := public.pf_require_admin_or_service();
@@ -363,6 +364,7 @@ declare
 begin
   select * into o from public.pf_offices where id = $1 for update;
   if not found then raise exception 'office unavailable' using errcode = '22023'; end if;
+  if char_length($7) > 300 then raise exception 'invalid registry note' using errcode = '22023'; end if;
   same_sanction := o.sanction_type is not distinct from $4 and o.sanction_from is not distinct from $5
     and o.sanction_to is not distinct from $6;
   update public.pf_offices set registry_status = $2, registry_source = $3, registry_checked_at = clock_timestamp(),
@@ -371,11 +373,11 @@ begin
     sanction_reviewed_at = case when same_sanction then o.sanction_reviewed_at end,
     updated_at = clock_timestamp()
     where id = $1;
-  if not (o.registry_status = $2 and same_sanction and o.registry_source is not distinct from $3) then
-    insert into public.pf_office_events(office_id, actor_id, action, detail)
-      values ($1, actor, 'registry', jsonb_build_object('registry_status', $2, 'source', $3,
-        'sanction_type', $4, 'sanction_from', $5, 'sanction_to', $6, 'previous_status', o.registry_status));
-  end if;
+  -- Every check is kept, unchanged ones too: who looked, when, where and what they saw.
+  insert into public.pf_office_events(office_id, actor_id, action, detail)
+    values ($1, actor, 'registry', jsonb_build_object('registry_status', $2, 'source', $3,
+      'sanction_type', $4, 'sanction_from', $5, 'sanction_to', $6, 'previous_status', o.registry_status,
+      'changed', not (o.registry_status = $2 and same_sanction), 'note', nullif(btrim($7), '')));
 end;
 $$;
 
@@ -800,7 +802,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'admin_create_office(jsonb)','admin_record_office_registry(uuid,text,text,text,date,date)',
+    'admin_create_office(jsonb)','admin_record_office_registry(uuid,text,text,text,date,date,text)',
     'admin_review_office_sanction(uuid,text)','admin_set_office_status(uuid,text,text)',
     'admin_issue_office_invite(uuid,text,text)','admin_remove_office_member(uuid,text)','admin_list_offices()',
     'claim_office_invite(text)','member_post_listing(jsonb)','member_update_listing(uuid,jsonb)',
@@ -826,7 +828,7 @@ grant execute on function
   public.admin_close_member_listing(uuid,text,text,text), public.admin_record_operator_visit(uuid,jsonb),
   public.admin_member_listing_queue(), public.admin_list_member_listing_events(uuid)
   to authenticated;
-grant execute on function public.admin_record_office_registry(uuid,text,text,text,date,date),
+grant execute on function public.admin_record_office_registry(uuid,text,text,text,date,date,text),
   public.pf_expire_member_listings() to authenticated, service_role;
 grant execute on function public.pf_registry_targets() to service_role;
 

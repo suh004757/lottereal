@@ -41,3 +41,11 @@ test('photo upload stays off until the private bucket and a public delivery path
   const {MEMBER_PHOTOS_ENABLED}=await import('../public/jamsilsari/js/config.mjs');
   assert.equal(MEMBER_PHOTOS_ENABLED,false);
 });
+
+test('mixed inventory is ordered by confirmation time only, without a boost for visits or our own office',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const page=await readFile(new URL('../public/jamsilsari/js/browsePage.mjs',import.meta.url),'utf8');
+  const mix=page.slice(page.indexOf('const mix ='),page.indexOf('const active =',page.indexOf('const mix =')));
+  assert.match(mix,/at\(b\) - at\(a\) \|\| a\.id\.localeCompare\(b\.id\)/);
+  assert.doesNotMatch(mix,/visited_on|site_visit|is_operator/);
+});

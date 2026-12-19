@@ -66,6 +66,11 @@ select public.admin_create_office('{"registration_no":"11710-2026-00001","office
 select public.admin_create_office('{"registration_no":"11710-2026-00002","office_name":"합성B공인중개사사무소","address":"서울 송파구 합성로 2","representative":"합성대표B","registered_phone":"02-000-0002","documents_checked":true,"representative_checked":true}') as office_b \gset
 select public.admin_record_office_registry(:'office_a', '영업', 'land_seoul');
 select public.admin_record_office_registry(:'office_b', '영업', 'land_seoul');
+select public.admin_record_office_registry(:'office_b', '영업', 'land_seoul', note => '화면 값 영업중, 불일치 없음');
+select pg_temp.expect_fail(format('select public.admin_record_office_registry(%L, %L, %L, note => repeat(%L, 301))', :'office_b', '영업', 'land_seoul', 'x'), '22023');
+select pg_temp.act_as('postgres');
+select pg_temp.check((select count(*) = 2 and count(*) filter (where detail->>'changed' = 'false' and detail->>'note' is not null and actor_id is not null) = 1 from public.pf_office_events where office_id = :'office_b' and action = 'registry'), 'every registry check is logged');
+select pg_temp.act_as('admin');
 select public.admin_set_office_status(:'office_a', 'active', '등록증·대표자 확인');
 select public.admin_set_office_status(:'office_b', 'active', '등록증·대표자 확인');
 select public.admin_issue_office_invite(:'office_a', '대표', '합성대표') as tok_a \gset
@@ -169,7 +174,7 @@ select pg_temp.check((select snapshot->'office'->>'registered_phone' = '02-000-0
 select public.admin_record_operator_visit(:'l2', '{"visited_on":"2026-12-05","visitor":"롯데부동산","scope":"내부·가격표 확인"}');
 select pg_temp.expect_fail(format('select public.admin_record_operator_visit(%L, %L)', :'l2', '{"visited_on":"2026-12-05"}'), '22023');
 select pg_temp.act_as('anon');
-select pg_temp.check((select operator_visited_on = '2026-12-05' from public.pf_public_member_listings where id = :'l2'), 'operator visit shown');
+select pg_temp.check((select operator_visited_on = '2026-12-05' and operator_visit_scope is not null from public.pf_public_member_listings where id = :'l2'), 'operator visit shown');
 
 -- 8. Registry and sanctions ------------------------------------------------------------
 select pg_temp.act_as('service');
