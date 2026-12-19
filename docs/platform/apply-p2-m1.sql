@@ -491,6 +491,39 @@ end;
 $$;
 
 -- Member: listings -------------------------------------------------------------------
+-- Extra disclosure fields for member ads: lot number, floor band, parking basis, itemised flat fee.
+create function public.pf_member_display_valid(d jsonb, tx text) returns boolean
+language plpgsql immutable set search_path = pg_catalog, public as $$
+declare k text; v jsonb; fee numeric; total numeric := 0; basis text;
+begin
+  if jsonb_typeof(d) is distinct from 'object' then return false; end if;
+  if d ? 'floor_band' and (d ? 'floor' or jsonb_typeof(d->'floor_band') <> 'string' or d->>'floor_band' not in ('저층','중층','고층')) then return false; end if;
+  if jsonb_typeof(d->'parking_basis') is distinct from 'string' or d->>'parking_basis' not in ('세대당','건축물대장상 총')
+    or jsonb_typeof(d->'parking') is distinct from 'number' then return false; end if;
+  if (d->>'parking')::numeric < 0 or (d->>'parking_basis' = '세대당' and (d->>'parking')::numeric > 100)
+    or (d->>'parking_basis' <> '세대당' and ((d->>'parking')::numeric <> trunc((d->>'parking')::numeric) or (d->>'parking')::numeric > 100000)) then return false; end if;
+  if not public.pf_h1_display_valid((d - array['floor_band','parking_basis','fee_items','fee_unitemized']) || '{"parking":0}'::jsonb
+    || case when d ? 'floor_band' then '{"floor":1}'::jsonb else '{}'::jsonb end, tx) then return false; end if;
+  if d->>'location' !~ '(잠실|신천|송파)동\s+(산\s*)?[0-9]+(-[0-9]+)?($|[^0-9-])'
+    or d->>'location' ~ '(잠실|신천|송파)동\s+[0-9]+\s*동' or d->>'location' ~ '[0-9]\s*호($|[^가-힣])' then return false; end if;
+  fee := (d->>'fee')::numeric; basis := d->>'fee_basis';
+  if basis not in ('정액 관리비','사용량에 따라 부과','관리비 없음') or (basis = '관리비 없음') <> (fee = 0) then return false; end if;
+  if d ? 'fee_unitemized' and (d->'fee_unitemized' <> 'true'::jsonb or d ? 'fee_items' or basis <> '정액 관리비') then return false; end if;
+  if d ? 'fee_items' then
+    if jsonb_typeof(d->'fee_items') <> 'object' or d->'fee_items' = '{}'::jsonb or basis <> '정액 관리비' then return false; end if;
+    for k, v in select * from jsonb_each(d->'fee_items') loop
+      if k not in ('공용','전기','수도','가스','난방','인터넷','TV','기타') or jsonb_typeof(v) <> 'number' then return false; end if;
+      if (v#>>'{}')::numeric < 0 then return false; end if;
+      total := total + (v#>>'{}')::numeric;
+    end loop;
+    if total > fee then return false; end if;
+  elsif basis = '정액 관리비' and fee >= 10 and not d ? 'fee_unitemized' then return false;
+  end if;
+  return true;
+end;
+$$;
+revoke all on function public.pf_member_display_valid(jsonb,text) from public, anon, authenticated, service_role;
+
 create function public.pf_check_listing_payload(p jsonb, office uuid) returns void
 language plpgsql stable set search_path = pg_catalog, public as $$
 declare path text;
@@ -498,7 +531,8 @@ begin
   if jsonb_typeof(p) is distinct from 'object'
     or (p - array['transaction_type','legal_display','title','description','photo_paths','co_brokerage',
         'mandate_basis','price_basis']) <> '{}'::jsonb
-    or not public.pf_h1_display_valid(p->'legal_display', p->>'transaction_type')
+    or public.pf_member_display_valid(p->'legal_display', p->>'transaction_type') is not true
+    or (p->'legal_display' ? 'fee_unitemized' and not public.pf_valid_text(p->'price_basis'->'note', 300))
     or not public.pf_valid_text(p->'title', 60)
     or (p ? 'description' and jsonb_typeof(p->'description') is distinct from 'string')
     or (p ? 'co_brokerage' and jsonb_typeof(p->'co_brokerage') is distinct from 'boolean')

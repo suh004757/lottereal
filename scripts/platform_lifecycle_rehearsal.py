@@ -101,7 +101,7 @@ try:
     from datetime import datetime
     from zoneinfo import ZoneInfo
     today = datetime.now(ZoneInfo('Asia/Seoul')).date().isoformat()
-    payload = {'title':'합성 신규 매물','transaction_type':'월세','legal_display':{'location':'잠실동 합성','area':39,'use':'공동주택','floor':3,'total_floors':8,'rooms':2,'baths':1,'direction':'남향','direction_basis':'거실','approved_on':'2011-01-01','move_in':'즉시','parking':0,'fee':0,'fee_basis':'없음','deposit':0,'rent':90},'mandate_basis':{'client_role':'소유자','requested_on':today,'scope':'월세 광고 허락'},'price_basis':{'kind':'의뢰인 제시','checked_on':today},'co_brokerage':False,'photo_paths':[]}
+    payload = {'title':'합성 신규 매물','transaction_type':'월세','legal_display':{'location':'잠실동 40, 합성 101동','area':39,'use':'공동주택','floor':3,'total_floors':8,'rooms':2,'baths':1,'direction':'남향','direction_basis':'거실','approved_on':'2011-01-01','move_in':'즉시','parking':1.2,'parking_basis':'세대당','fee':0,'fee_basis':'관리비 없음','deposit':0,'rent':90},'mandate_basis':{'client_role':'소유자','requested_on':today,'scope':'월세 광고 허락'},'price_basis':{'kind':'의뢰인 제시','checked_on':today},'co_brokerage':False,'photo_paths':[]}
     from uuid import UUID
     listing=None
     def public_row():
@@ -275,10 +275,11 @@ try:
         invite_page.goto(origin+'/jamsilsari/office.html')
         invite_page.get_by_text('아직 게시한 매물이 없습니다.',exact=True).wait_for(timeout=8000)
         invite_page.on('dialog',lambda dialog:dialog.accept())
-        for name,val in [('transaction_type','월세'),('client_role','소유자'),('kind','의뢰인 제시')]:
+        for name,val in [('transaction_type','월세'),('client_role','소유자'),('kind','의뢰인 제시'),('parking_basis',payload['legal_display']['parking_basis']),('fee_basis',payload['legal_display']['fee_basis'])]:
             invite_page.locator(f'select[name={name}]').select_option(val)
         fields={'title':payload['title'],**payload['legal_display'],'requested_on':today,'scope':'월세 광고 허락','checked_on':today}
         for name,val in fields.items():
+            if name in ('parking_basis','fee_basis'): continue
             invite_page.locator(f'input[name={name}]').fill(str(val))
         invite_page.get_by_role('button',name='게시 내용 확인').click()
         invite_page.get_by_text('매물을 게시했습니다.',exact=False).wait_for(timeout=10000)

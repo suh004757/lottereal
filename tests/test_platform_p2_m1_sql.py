@@ -85,7 +85,7 @@ class PhaseTwoM1SqlTest(unittest.TestCase):
         self.assertIn("pf_my_membership(true)", post)
         self.assertIn("pf_require_posting_office", post)
         payload = re.search(r"create function public\.pf_check_listing_payload.*?\$\$;", self.apply, re.S).group(0)
-        for check in ("pf_h1_display_valid", "pf_valid_mandate", "pf_valid_price_basis", "'^member/' || office::text"):
+        for check in ("pf_member_display_valid", "pf_valid_mandate", "pf_valid_price_basis", "'^member/' || office::text"):
             self.assertIn(check, payload)
 
     def test_reports_pause_and_deal_notices_block_resume(self):

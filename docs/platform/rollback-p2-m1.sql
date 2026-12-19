@@ -39,6 +39,7 @@ drop function public.member_update_listing(uuid,jsonb);
 drop function public.pf_lock_own_listing(uuid, public.pf_office_members);
 drop function public.member_post_listing(jsonb);
 drop function public.pf_check_listing_payload(jsonb,uuid);
+drop function public.pf_member_display_valid(jsonb,text);
 drop function public.claim_office_invite(text);
 drop function public.admin_list_offices();
 drop function public.admin_remove_office_member(uuid,text);

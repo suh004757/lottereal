@@ -61,7 +61,8 @@ test('queue line flags deal-notice clocks and blocks resume', () => {
   const noticed = queueLine({ status: 'paused', status_source: 'authority_notice', status_reason: '통보', notice_received_at: '2026-12-04T10:00:00Z', open_reports: 0, last_confirmed_at: '2026-12-01T00:00:00Z' }, now);
   assert.equal(noticed.urgent, true);
   assert.equal(noticed.canResume, false);
-  assert.match(noticed.text, /50시간/);
+  assert.match(noticed.text, /2026\. 12\. 4\..*통보받은 날부터 3일 이내/);
+  assert.doesNotMatch(noticed.text, /72시간/);
   const reported = queueLine({ status: 'paused', status_source: 'report', status_reason: '허위·과장', notice_received_at: null, open_reports: 2, last_confirmed_at: '2026-12-01T00:00:00Z' }, now);
   assert.equal(reported.canResume, true);
   assert.match(reported.text, /신고 2건/);

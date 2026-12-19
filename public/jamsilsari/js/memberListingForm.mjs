@@ -1,11 +1,12 @@
-import {dongOf, legalFacts} from './legalListing.mjs';
+import {FEE_ITEMS, dongOf, memberLegalFacts} from './legalListing.mjs';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const common = 'location area use floor total_floors move_in rooms baths approved_on parking fee fee_basis direction direction_basis'.split(' ');
+const common = 'location area use floor total_floors move_in rooms baths approved_on parking parking_basis fee fee_basis direction direction_basis'.split(' ');
 const prices = {매매:['price'], 전세:['deposit'], 월세:['deposit','rent']};
 const numeric = new Set('area floor total_floors rooms baths parking fee price deposit rent'.split(' '));
 const typedText = (value, limit) => typeof value === 'string' && value === value.trim() && value.length > 0 && value.length <= limit;
 const isDate = value => typeof value === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+const optional = ['floor_band','fee_items','fee_unitemized'];
 const pick = (record, keys) => Object.fromEntries(keys.map(key => [key,record[key]]));
 
 export function listingDraftFromForm(form) {
@@ -19,6 +20,13 @@ export function listingDraftFromForm(form) {
     const value = text(key);
     return [key,numeric.has(key) ? (value && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : null) : value];
   }));
+  if (text('floor_band')) { delete legal_display.floor; legal_display.floor_band = text('floor_band'); }
+  if (legal_display.fee_basis === '정액 관리비') {
+    const items = FEE_ITEMS.map(key => [key,text(`fee_item_${key}`)]).filter(([,value]) => value)
+      .map(([key,value]) => [key,/^\d+(?:\.\d+)?$/.test(value) ? Number(value) : null]);
+    if (items.length) legal_display.fee_items = Object.fromEntries(items);
+    if (form.get('fee_unitemized') === 'on') legal_display.fee_unitemized = true;
+  }
   const client_role = text('client_role');
   const kind = text('kind');
   const note = text('price_note');
@@ -49,15 +57,16 @@ export function memberListingPayload(input, {officeId, today}) {
   if (!input || typeof officeId !== 'string' || !uuid.test(officeId) || !isDate(today)) return null;
   const {title, transaction_type, legal_display, mandate_basis, price_basis, co_brokerage, photo_paths, description} = input;
   const priceKeys = Object.hasOwn(prices,transaction_type) ? prices[transaction_type] : null;
-  if (!priceKeys || !typedText(title,60) || !legalFacts(legal_display,transaction_type) || !dongOf(legal_display.location) || /\d\s*호(?![가-힣])/.test(legal_display.location)) return null;
+  if (!priceKeys || !typedText(title,60) || !memberLegalFacts(legal_display,transaction_type) || !dongOf(legal_display.location) || /\d\s*호(?![가-힣])/.test(legal_display.location)) return null;
   if (!validListingEvidence(mandate_basis, price_basis, today)) return null;
+  if (legal_display.fee_unitemized && !typedText(price_basis.note,300)) return null; // The reason stays in the private evidence.
   const mandate = mandate_basis;
   const price = price_basis;
   const shared = mandate.client_role === '공동중개사무소';
   if (typeof co_brokerage !== 'boolean' || !Array.isArray(photo_paths) || (description != null && typeof description !== 'string')) return null;
   const prefix = `member/${officeId}/`;
   if (photo_paths.some(path => typeof path !== 'string' || !path.startsWith(prefix) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:jpg|jpeg|png|webp)$/.test(path.slice(prefix.length)))) return null;
-  return {title,transaction_type,legal_display:pick(legal_display,[...common,...priceKeys]),
+  return {title,transaction_type,legal_display:pick(legal_display,[...common,...priceKeys,...optional].filter(key => legal_display[key] != null)),
     mandate_basis:pick(mandate,['client_role','requested_on','scope',...(shared ? ['co_broker_office'] : [])]),
     price_basis:pick(price,['kind','checked_on',...(price.note != null ? ['note'] : [])]),
     co_brokerage,photo_paths:[...photo_paths],...(description != null ? {description} : {})};
