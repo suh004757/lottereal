@@ -38,6 +38,7 @@ import { buildAdminListingPayload } from './utils/adminListingPayload.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, mountAdminPlatform } from './adminPlatform.js';
+import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
 
 let platformAdmin;
@@ -64,7 +65,7 @@ const inquiryActionStatus = document.getElementById('inquiryActionStatus');
 const reportsTbody = document.querySelector('[data-admin-reports]');
 const addReportBtn = document.getElementById('addReportBtn');
 const resetReportEditorBtn = document.getElementById('resetReportEditorBtn');
-const logoutBtn = document.getElementById('logoutBtn');
+let navigation;
 const reportEditorTitle = document.getElementById('dashboardReportEditorTitle');
 const reportEditorRefs = {
   titleInput: document.getElementById('dashboard-report-title'),
@@ -169,12 +170,12 @@ async function initAdminDashboard() {
     platformApi = createAdminPlatformApi(getSupabaseClient(), requirePlatformAdmin);
     platformAdmin = mountAdminPlatform({ api: platformApi, openRequest: openPlatformRequest, enableIntake: true });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
+    navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
     bindNav();
     bindModal();
     bindPropertyForm();
     bindInquiryModal();
     bindAvailabilityPanel();
-    bindLogout();
     loadStats();
     loadRecent();
     loadListingsAdmin();
@@ -274,6 +275,7 @@ function activateSection(section) {
   navItems.forEach((item) => item.classList.remove('active'));
   sections.forEach((item) => item.classList.remove('active'));
   targetItem.classList.add('active');
+  navigation.select(section);
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
   platformAdmin?.activate(section);
@@ -674,20 +676,12 @@ function bindInquiryModal() {
  * 로그아웃 버튼 이벤트를 바인딩합니다.
  * 로그아웃 성공 후 로그인 페이지로 리다이렉트합니다.
  */
-function bindLogout() {
-  if (!logoutBtn) return;
-  logoutBtn.addEventListener('click', async () => {
-    platformAdmin?.activate('');
-    memberOffices?.activate('');
-    if (platformRequest) closeModal();
-    try {
-      await signOutAdmin();
-    } catch (err) {
-      console.error('Logout error', err);
-    } finally {
-      window.location.href = './login.html';
-    }
-  });
+async function logout() {
+  platformAdmin?.activate('');
+  memberOffices?.activate('');
+  if (platformRequest) closeModal();
+  await signOutAdmin();
+  redirectToLogin();
 }
 
 /**

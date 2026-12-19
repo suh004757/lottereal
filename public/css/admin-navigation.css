@@ -1,0 +1,20 @@
+/* Shared admin navigation; scoped so standalone editors retain their layout. */
+.shared-admin-nav { color: var(--admin-text, #15211d); font-family: "Noto Sans KR", sans-serif; }
+.shared-admin-nav__bar { display: none; }
+.shared-admin-nav__panel { display: grid; gap: 0.625rem; }
+.shared-admin-nav__label { color: var(--admin-muted, #52605a); margin: 0.5rem 0.625rem 0.125rem; font-size: 0.875rem; font-weight: 700; }
+.shared-admin-nav .admin-nav__item, .shared-admin-nav button { display: flex; align-items: center; min-height: 44px; padding: 0.25rem 0.75rem; color: inherit; font: inherit; border-radius: 0.25rem; }
+.shared-admin-nav .admin-nav__item { text-decoration: none; }
+.shared-admin-nav .admin-nav__item[aria-current] { background: #e0eee7; color: #194d3d; font-weight: 700; }
+.shared-admin-nav button { background: #fffdf8; border: 1px solid #52605a; cursor: pointer; justify-self: start; }
+.shared-admin-nav :is(a,button):focus-visible { outline: 3px solid #1f5b48; outline-offset: 2px; }
+.shared-admin-nav--standalone { background: #fffdf8; padding: 0.75rem clamp(1rem,4vw,3rem); border-bottom: 1px solid #bdb6aa; }
+.shared-admin-nav--standalone .shared-admin-nav__panel { grid-template-columns: repeat(5,minmax(0,1fr)) auto; align-items: start; }
+@media (max-width: 1024px) {
+  .admin-dashboard-shell > .admin-sidebar { position: static; height: auto; width: auto; overflow: visible; border: 0; padding: 0.75rem 1rem; }
+  .admin-dashboard-shell > .admin-sidebar .admin-sidebar__header { display: none; }
+  .shared-admin-nav__bar { display: flex; align-items: center; gap: 1rem; }
+  .shared-admin-nav .shared-admin-nav__panel { grid-template-columns: 1fr; display: none; padding-top: 0.5rem; }
+  .shared-admin-nav .shared-admin-nav__panel.is-open { display: grid; }
+  .shared-admin-nav__current { font-weight: 700; }
+}

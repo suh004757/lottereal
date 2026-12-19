@@ -19,7 +19,6 @@
   <link rel="stylesheet" href="../css/admin.css">
   <link rel="stylesheet" href="../css/admin-dashboard.css">
   <style>
-    .pf-mobile-nav { display: none; }
     .pf-admin-panel { overflow-wrap: anywhere; }
     .pf-admin-panel fieldset, #pf-request-verification { min-inline-size: 0; margin-block: 1rem; padding: 0.75rem; border: 1px solid var(--admin-border); border-radius: 0.5rem; background: var(--admin-card); }
     .pf-admin-panel legend, #pf-request-verification legend { font-weight: 700; }
@@ -60,100 +59,29 @@
     .pf-admin-panel form > button:disabled { background: #d9d4c8; color: #3f4a45; cursor: not-allowed; }
     .pf-admin-panel form > p[role="status"] { grid-column: 1 / -1; margin: 0; color: var(--admin-text); }
     @media (max-width: 1024px) {
-      .pf-mobile-nav { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-bottom: 1rem; }
-      .pf-mobile-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
     }
   </style>
+  <link rel="stylesheet" href="../css/admin-navigation.css">
 </head>
 
 <body class="admin-dashboard-shell">
   <aside class="admin-sidebar">
     <div class="admin-sidebar__header">
       <div class="admin-sidebar__logo">
-        <div class="admin-hero__pill">Admin</div>
         <h2>롯데부동산</h2>
       </div>
       <div class="admin-user-info">
         <div class="admin-user-avatar">관</div>
         <div>
           <div class="admin-user-name" id="userName">관리자</div>
-          <div class="admin-user-role">Administrator</div>
+          <div class="admin-user-role">관리자 계정</div>
         </div>
       </div>
     </div>
-    <nav class="admin-nav">
-      <a href="intake.html" class="admin-nav__item admin-nav__item--primary">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          <path d="M8 9h8M8 13h5"></path>
-        </svg>
-        <span>채팅으로 초안 만들기</span>
-      </a>
-      <a href="#dashboard" class="admin-nav__item active" data-section="dashboard">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="3" width="7" height="7"></rect>
-          <rect x="14" y="3" width="7" height="7"></rect>
-          <rect x="14" y="14" width="7" height="7"></rect>
-          <rect x="3" y="14" width="7" height="7"></rect>
-        </svg>
-        <span>고급 대시보드</span>
-      </a>
-      <a href="family-listings.html" class="admin-nav__item admin-nav__item--primary">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-          <path d="M9 22V12h6v10"></path>
-        </svg>
-        <span>내부용 매물 게시판</span>
-      </a>
-      <a href="#properties" class="admin-nav__item" data-section="properties">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-          <polyline points="9 22 9 12 15 12 15 22"></polyline>
-        </svg>
-        <span>매물 관리</span>
-      </a>
-      <a href="#inquiries" class="admin-nav__item" data-section="inquiries">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-        </svg>
-        <span>문의 관리</span>
-      </a>
-      <a href="#reports" class="admin-nav__item" data-section="reports">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" y1="13" x2="8" y2="13"></line>
-          <line x1="16" y1="17" x2="8" y2="17"></line>
-          <polyline points="10 9 9 9 8 9"></polyline>
-        </svg>
-        <span>시장 리포트</span>
-      </a>
-      <a href="#pf-requests" class="admin-nav__item" data-section="pf-requests">등록 요청</a>
-      <a href="#pf-listings" class="admin-nav__item" data-section="pf-listings">플랫폼 게시</a>
-      <a href="#pf-contracts" class="admin-nav__item" data-section="pf-contracts">계약 관리</a>
-      <a href="#pf-metrics" class="admin-nav__item" data-section="pf-metrics">채널 지표</a>
-      <a href="#pf-intake" class="admin-nav__item" data-section="pf-intake">대리 접수</a>
-      <a href="#pf-offices" class="admin-nav__item" data-section="pf-offices">회원 사무소</a>
-      <a href="#pf-member-queue" class="admin-nav__item" data-section="pf-member-queue">중단 대기</a>
-    </nav>
-    <div class="admin-sidebar__footer">
-      <button type="button" id="logoutBtn" class="admin-logout-btn">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-          <polyline points="16 17 21 12 16 7"></polyline>
-          <line x1="21" y1="12" x2="9" y2="12"></line>
-        </svg>
-        로그아웃
-      </button>
-    </div>
+    <div class="shared-admin-nav" data-admin-navigation><a href="dashboard.html#dashboard">관리자 대시보드로</a></div>
   </aside>
 
   <main class="admin-main">
-    <nav class="pf-mobile-nav" aria-label="잠실살이 관리">
-      <a href="#dashboard">대시보드</a><a href="#pf-requests">등록 요청</a><a href="#pf-listings">플랫폼 게시</a>
-      <a href="#pf-contracts">계약 관리</a><a href="#pf-metrics">채널 지표</a><a href="#pf-intake">대리 접수</a>
-      <a href="#pf-offices">회원 사무소</a><a href="#pf-member-queue">중단 대기</a>
-    </nav>
     <section id="dashboard-section" class="admin-section active">
       <div class="admin-section__header">
         <div>

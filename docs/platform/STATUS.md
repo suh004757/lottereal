@@ -1,5 +1,8 @@
 # Platform POC 진행 기록
 
+## 관리자 통합 A1 (SOL)
+- 네 화면이 공용 메뉴 13개를 사용한다. 390px 메뉴 열기·Esc 초점 복귀와 기존 주소, 로그아웃 진입을 합성 브라우저에서 확인했다. CSP와 서버 권한은 바꾸지 않았다.
+
 ## 관리자 통합 A0 (SOL)
 - `main` `2cf11d3` 및 [동일 커밋 Pages 배포 성공](https://github.com/suh004757/lottereal/actions/runs/50499121245)을 확인했다. 시작 가드는 60초 대기 설정으로 실행 중이다. 시작 점검에서 자동 운영 브랜치 쓰기는 하지 않는다.
 - `scripts/admin_ui_rehearsal.py`로 실제 대시보드의 11개 탭과 별도 페이지 3개를 390·1280px로 캡처했다. 합성 SDK 응답을 사용했으며 실제 Auth/DB를 호출하지 않았다. 캡처는 로컬 scratch의 `sol-admin-before/`에 있다.

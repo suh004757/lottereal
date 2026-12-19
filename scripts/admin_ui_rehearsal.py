@@ -35,6 +35,9 @@ def main():
 
     def serve(route):
         url = urlsplit(route.request.url)
+        if url.scheme == 'https' and ((url.netloc == 'fonts.googleapis.com' and url.path == '/css2') or (url.netloc == 'fonts.gstatic.com' and url.path.startswith('/s/'))):
+            route.continue_()
+            return
         if (url.scheme, url.netloc) != ('https', 'admin-fixture.invalid') or route.request.method != 'GET':
             route.abort()
             return
@@ -56,6 +59,19 @@ def main():
             page.route('**/*', serve)
             page.goto(f'{ORIGIN}/admin/dashboard.html')
             page.locator('#userName').filter(has_text='fixture@example.invalid').wait_for(state='attached')
+            panel = page.get_by_role('navigation', name='관리자 메뉴')
+            if page.locator('[data-admin-navigation]').count():
+                menu = page.get_by_role('button', name='메뉴', exact=True)
+                if width == 390:
+                    assert not panel.is_visible()
+                    menu.click()
+                    assert panel.get_by_role('link').count() == 13
+                    assert panel.get_by_role('button', name='로그아웃').is_visible()
+                    page.keyboard.press('Escape')
+                    assert menu.evaluate('(item) => item === document.activeElement')
+                    assert not panel.is_visible()
+                else:
+                    assert panel.get_by_role('link').count() == 13
             for section in SECTIONS:
                 if section != 'dashboard':
                     page.locator(f'[data-section="{section}"]').first.evaluate('(link) => link.click()')
@@ -65,10 +81,19 @@ def main():
                 page.goto(f'{ORIGIN}/admin/{name}.html')
                 assert urlsplit(page.url).path == f'/admin/{name}.html'
                 page.locator('h1').first.wait_for()
+                panel = page.get_by_role('navigation', name='관리자 메뉴')
+                if page.locator('[data-admin-navigation]').count():
+                    if width == 390:
+                        page.get_by_role('button', name='메뉴', exact=True).click()
+                    assert panel.get_by_role('link').count() == 13
+                    assert panel.get_by_role('link',name='문의 관리').get_attribute('href') == 'dashboard.html#inquiries'
+                    assert panel.get_by_role('button', name='로그아웃').is_visible()
+                    if width == 390:
+                        page.keyboard.press('Escape')
                 page.screenshot(path=str(args.out / f'{width}-{name}.png'), full_page=True)
             page.close()
         browser.close()
-    print(f'{2 * (len(SECTIONS) + len(PAGES))} baseline captures')
+    print(f'{2 * (len(SECTIONS) + len(PAGES))} admin captures')
 
 
 if __name__ == '__main__':
