@@ -182,6 +182,7 @@ NO_REFERRER_PAGES = {
     "redirect/zigbang-inquiry.html",
     "jamsilsari/dashboard.html",
     "jamsilsari/invite.html",
+    "jamsilsari/office-invite.html",
     "jamsilsari/login.html",
 }
 

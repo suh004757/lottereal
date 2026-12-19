@@ -14,8 +14,17 @@ export function getClient(member = false) {
 // Bind one private operation to the reviewed identity's JWT, not a later tab's session.
 export function contractDataClient(accessToken) {
   if (!ENABLE_SIGN_IN || !ENABLE_CONTRACTS || !accessToken) throw new Error('Contract session unavailable');
+  return scopedMemberClient(accessToken, 'jamsilsari-contract-memory');
+}
+
+export function officeInviteClient(accessToken) {
+  if (!ENABLE_SIGN_IN || !accessToken) throw new Error('Office invite session unavailable');
+  return scopedMemberClient(accessToken, 'jamsilsari-office-invite-memory');
+}
+
+function scopedMemberClient(accessToken, storageKey) {
   return globalThis.supabase.createClient(APP_CONFIG.SUPABASE_URL,APP_CONFIG.SUPABASE_KEY,{
     global:{headers:{Authorization:`Bearer ${accessToken}`}},
-    auth:{storageKey:'jamsilsari-contract-memory',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
+    auth:{storageKey,persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
   });
 }
