@@ -33,7 +33,7 @@ export function mountAdminToday(root, {api, stats}) {
     ['계약 통보 기한','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '가장 빠른 기한은 오늘' : `가장 빠른 기한까지 ${row.remainingDays}일`]],
     ['중단 대기','pf-member-queue','queue',queue,row => [row.moderation]],
     ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)]],
-    ['집 내놓기 요청','pf-requests','requests',() => count('admin_list_listing_requests',{status_filter:'new'}),n => [n]],
+    ['집 내놓기 요청','pf-requests','requests',() => count('admin_list_listing_requests',{status_filter:'new'}),n => [checkedCount(n)]],
     ['대리 접수','pf-intake','intake',() => api.rpc('admin_count_new_intake_items'),n => [checkedCount(n)]],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length]],
     ['재확인할 매물','pf-member-queue','queue',queue,row => [row.reconfirm]],

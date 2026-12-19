@@ -11,6 +11,7 @@
 .shared-admin-nav--standalone { background: #fffdf8; padding: 0.75rem clamp(1rem,4vw,3rem); border-bottom: 1px solid #bdb6aa; }
 .shared-admin-nav--standalone .shared-admin-nav__panel { grid-template-columns: repeat(5,minmax(0,1fr)) auto; align-items: start; }
 @media (max-width: 1024px) {
+  body.admin-dashboard-shell { grid-template-rows: auto 1fr; }
   .admin-dashboard-shell > .admin-sidebar { position: static; height: auto; width: auto; overflow: visible; border: 0; padding: 0.75rem 1rem; }
   .admin-dashboard-shell > .admin-sidebar .admin-sidebar__header { display: none; }
   .shared-admin-nav__bar { display: flex; align-items: center; gap: 1rem; }
