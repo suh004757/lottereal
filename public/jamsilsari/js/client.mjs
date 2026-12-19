@@ -1,6 +1,16 @@
-import '../../js/vendor/supabase-2.45.4.min.js';
 import {APP_CONFIG} from '../../js/config/appConfig.js';
 import {ENABLE_CONTRACTS,ENABLE_SIGN_IN} from './config.mjs';
+
+// The pinned UMD bundle discovers its base via document.currentScript.
+if (typeof globalThis.supabase?.createClient !== 'function') {
+  await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL('../../js/vendor/supabase-2.45.4.min.js',import.meta.url).href;
+    script.onload = () => typeof globalThis.supabase?.createClient === 'function' ? resolve() : reject(Error('Supabase SDK unavailable'));
+    script.onerror = () => reject(Error('Supabase SDK failed to load'));
+    document.head.append(script);
+  });
+}
 const clients = new Map();
 export function getClient(member = false) {
   if (member && !ENABLE_SIGN_IN) throw new Error('Sign-in disabled');

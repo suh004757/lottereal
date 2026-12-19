@@ -41,7 +41,7 @@ EXCLUDED_HTML = {
     PUBLIC / 'redirect' / 'zigbang-inquiry.html',
 }
 JAMSILSARI_NO_REFERRER = {
-    PUBLIC / 'jamsilsari' / name for name in ('dashboard.html', 'invite.html', 'login.html', 'office-invite.html')
+    PUBLIC / 'jamsilsari' / name for name in ('dashboard.html', 'invite.html', 'login.html', 'office-invite.html', 'office.html')
 }
 
 

@@ -183,6 +183,7 @@ NO_REFERRER_PAGES = {
     "jamsilsari/dashboard.html",
     "jamsilsari/invite.html",
     "jamsilsari/office-invite.html",
+    "jamsilsari/office.html",
     "jamsilsari/login.html",
 }
 
