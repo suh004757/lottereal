@@ -128,6 +128,8 @@ try:
 
     def intercept(route):
         req=route.request
+        if not req.url.startswith(origin+'/'):
+            route.abort(); return
         u=urlsplit(req.url)
         if req.url==origin+'/auth/v1/user' and req.method=='GET':
             if req.all_headers().get('authorization')!='Bearer '+actors[0]:
@@ -141,13 +143,21 @@ try:
             route.fulfill(status=status,content_type='application/json',body=json.dumps(result)); return
         if req.url==origin+'/qa-admin.html' and req.method=='GET':
             route.fulfill(content_type='text/html',body='<meta charset=utf-8><div id=pf-offices-body></div><div id=pf-member-queue-body></div>'); return
-        if req.method=='POST' and u.path in ('/rest/v1/rpc/admin_member_listing_queue','/rest/v1/rpc/admin_resume_member_listing'):
+        if req.method=='POST' and u.path in ('/rest/v1/rpc/admin_member_listing_queue','/rest/v1/rpc/admin_resume_member_listing','/rest/v1/rpc/admin_list_offices','/rest/v1/rpc/admin_record_office_registry'):
             body=json.loads(req.post_data or '{}')
             if u.path.endswith('/admin_member_listing_queue'):
                 assert body=={}
                 status,result=rpc('admin_member_listing_queue',body,admin)
                 assert status==200
                 result=[row for row in result if row['listing_id']==listing]
+            elif u.path.endswith('/admin_list_offices'):
+                assert body=={}
+                status,result=rpc('admin_list_offices',body,admin)
+                assert status==200
+                result=[row for row in result if row['id']==offices[0]]
+            elif u.path.endswith('/admin_record_office_registry'):
+                assert body=={'office_id':offices[0],'registry_status':'폐업','source':'land_seoul','sanction_type':None,'sanction_from':None,'sanction_to':None}
+                status,result=rpc('admin_record_office_registry',body,admin)
             else:
                 assert body=={'listing_id':listing,'reason':'합성 재개 확인'}
                 status,result=rpc('admin_resume_member_listing',body,admin)
@@ -172,7 +182,7 @@ try:
             assert body=={'listing_id':listing,'kind':'거래완료'}
             status,_=rpc('report_member_listing',body,key)
             route.fulfill(status=status); return
-        if not req.url.startswith(origin+'/') or req.method!='GET':
+        if req.method!='GET':
             route.abort(); return
         path=(public/u.path.lstrip('/')).resolve()
         if not path.is_relative_to(public) or not path.is_file():
@@ -277,18 +287,27 @@ try:
             const r=await fetch('/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
             return r.ok?{data:await r.json()}:{error:{code:'fixture_failure'}};
           }};
-          await mountMemberOffices({client,requireAdmin:async()=>{}}).activate('pf-member-queue');
+          window.adminFixture=mountMemberOffices({client,requireAdmin:async()=>{}});
+          await adminFixture.activate('pf-member-queue');
         }""")
         operator.on('dialog',lambda dialog:dialog.accept('합성 재개 확인'))
         operator.get_by_role('button',name='다시 게시',exact=True).click(timeout=8000)
         operator.get_by_text('다시 게시했습니다. 신고는 「유지」로 정리했습니다.',exact=True).wait_for(timeout=8000)
-        operator.close(); visible()
+        visible()
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=1) as worker:
             worker.submit(lambda: asyncio.run(age_listing())).result(timeout=25)
         hidden()
         checked('Confirm aged fixture',rpc('member_confirm_listing',{'listing_id':listing},actors[0]),(200,204)); visible()
-        checked('Record synthetic office closure',rpc('admin_record_office_registry',{'office_id':offices[0],'registry_status':'폐업','source':'land_seoul'},admin),(200,204)); hidden()
+        operator.evaluate("adminFixture.activate('pf-offices')")
+        card=operator.get_by_role('group',name='합성 검증 '+run+' a',exact=True)
+        card.locator('summary').filter(has_text='등록 상태 기록').click(timeout=8000)
+        registry=card.get_by_role('form',name='합성 검증 '+run+' a 등록 상태 기록',exact=True)
+        registry.locator('[name=registry_status]').select_option('폐업')
+        registry.locator('[name=source]').select_option('land_seoul')
+        registry.get_by_role('button',name='등록 상태 기록').click()
+        operator.get_by_text('등록 상태를 기록했습니다.',exact=True).wait_for(timeout=8000)
+        operator.close(); hidden()
         checked('Unlist exact fixture',rpc('member_close_listing',{'listing_id':listing,'new_status':'unlisted','source':'member'},actors[0]),(200,204))
         browser.close()
     print('Real Auth/REST and Chromium lifecycle through office closure passed')
