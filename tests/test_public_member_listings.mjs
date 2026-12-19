@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import {MEMBER_LISTINGS_ENABLED} from '../public/jamsilsari/js/config.mjs';
 import {fetchPublicMemberListings, fetchPublicMemberListing} from '../public/jamsilsari/js/publicMemberListings.mjs';
 
+test('inquiry routing requires a strict opt-in and a boolean cooperation flag',async()=>{
+  const {memberInquiryRoute}=await import('../public/jamsilsari/js/memberPublicPage.mjs');
+  const {MEMBER_INQUIRY_ROUTING_ENABLED}=await import('../public/jamsilsari/js/config.mjs');
+  assert.equal(MEMBER_INQUIRY_ROUTING_ENABLED,false);
+  for (const value of [undefined,null,false,0,1,'true',[],{}]) assert.equal(memberInquiryRoute(value,true),'office');
+  assert.equal(memberInquiryRoute(true),'office');
+  assert.equal(memberInquiryRoute(true,'true'),'office');
+  assert.equal(memberInquiryRoute(true,true),'operator');
+});
+
 test('release switch defaults off and disabled reads do not touch Supabase',async()=>{
   assert.equal(MEMBER_LISTINGS_ENABLED,false);
   const client={from(){assert.fail('Unexpected member listing request');}};

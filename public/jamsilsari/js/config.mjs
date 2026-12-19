@@ -4,5 +4,6 @@ export const ENABLE_SIGN_IN = false;
 export const ENABLE_CONTRACTS = false;
 export const ENABLE_REQUESTS = false;
 export const MEMBER_LISTINGS_ENABLED = false; // Owner-gated public member inventory.
+export const MEMBER_INQUIRY_ROUTING_ENABLED = false; // P2-H4: owner-gated, no contact sharing.
 export const KAKAO_MAP_JS_KEY = ''; // H8: domain-restricted JavaScript key only.
 export const MAP_CSP_APPROVED = false;

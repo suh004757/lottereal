@@ -1,6 +1,11 @@
 import {el,link,listingLink} from './shared.mjs';
 import {SAFE_CONTACT_PHONE,SAFE_CONTACT_TEL} from '../../js/utils/contactPhone.mjs';
 import {legalFacts,dongOf} from './legalListing.mjs';
+import {MEMBER_INQUIRY_ROUTING_ENABLED} from './config.mjs';
+
+export function memberInquiryRoute(coBrokerage, enabled = MEMBER_INQUIRY_ROUTING_ENABLED) {
+  return enabled === true && coBrokerage === true ? 'operator' : 'office';
+}
 
 export function publicMemberRow(row) {
   const legal = legalFacts(row?.legal_display,row?.transaction_type);
@@ -30,8 +35,13 @@ export function memberPublicDetail(target,row,reportListing) {
   section.append(registered,el('p',visited ? `${visited} 롯데부동산 현장방문` : '롯데부동산 현장방문: 아직'));
   if (memberVisit) section.append(el('p',`${memberVisit} 회원 사무소 방문 확인`));
   section.append(el('p','방문 표시는 누가 언제 현장을 확인했는지 알려 줍니다.'));
+  const operator = memberInquiryRoute(row.co_brokerage) === 'operator';
+  if (MEMBER_INQUIRY_ROUTING_ENABLED) {
+    section.append(el('p',operator ? '문의 최초 접수: 롯데부동산 · 공동중개 성립 시 임차(매수) 측 담당: 롯데부동산' : '문의 접수: 광고주 사무소'));
+    if (operator) section.append(el('p','이 화면은 고객 연락처를 회원 사무소에 전달하지 않습니다.'));
+  }
   const actions = el('div',null,{class:'actions'});
-  actions.append(link('광고주 사무소 직접 문의',phone,'button primary'),link(`롯데부동산에 신고 전화 ${SAFE_CONTACT_PHONE}`,SAFE_CONTACT_TEL,'button'));
+  actions.append(operator ? link('롯데부동산에 공동중개 문의',SAFE_CONTACT_TEL,'button primary') : link('광고주 사무소 직접 문의',phone,'button primary'),link(`롯데부동산에 신고 전화 ${SAFE_CONTACT_PHONE}`,SAFE_CONTACT_TEL,'button'));
   section.append(actions);
   const facts = el('dl');
   for (const [name,value] of row.legal) {
