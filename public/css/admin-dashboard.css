@@ -1499,6 +1499,14 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 @media (max-width: 1024px) {
 }
 
+/* Shared platform list and disclosure styling. */
+.pf-admin-panel .pf-ledger-row { margin: 0; padding: .5rem 0 1rem; border: 0; border-bottom: 1px solid var(--admin-border, #bdb6aa); border-radius: 0; background: transparent; min-width: 0; overflow-wrap: anywhere; }
+.pf-admin-panel summary { min-height: 44px; align-content: center; cursor: pointer; color: #194d3d; font-weight: 700; }
+.pf-admin-panel :is(button,select,input:not([type="checkbox"])) { min-height: 44px; }
+.pf-admin-panel :is(summary,button,input,textarea,select):focus-visible { outline: 3px solid #1f5b48; outline-offset: 2px; }
+.pf-admin-panel .pf-ok { color: #18513c; }
+.pf-admin-panel .pf-hold { color: #89310d; }
+
 /* Today: a ledger, not a grid of cards. */
 .admin-today { padding: 0; margin: 1rem 0; list-style: none; }
 .admin-today > li:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; border-bottom: 1px solid var(--admin-border, #bdb6aa); }

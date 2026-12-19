@@ -4,6 +4,7 @@ const tiers = { owner_listed: '소유자 의뢰', site_visit: '임장 완료', t
 const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '미확인', exclusive: '전속', shared: '공동·중복' };
 const types = { '매매': '매매', '전세': '전세', '월세': '월세', '단기임대': '단기임대' };
+const opening = { 'pf-requests':'집 내놓기 요청을 검토합니다', 'pf-listings':'플랫폼 게시 확인을 기록합니다', 'pf-contracts':'계약과 초대를 관리합니다', 'pf-metrics':'채널별 지표를 기록합니다', 'pf-intake':'대리 접수 내용을 확인합니다' };
 const statuses = { new: '새 요청', reviewing: '검토 중', published: '게시됨', rejected: '반려됨' };
 const intakeStatuses = { new: '새 접수', reviewed: '확인 완료', converted: '등록 요청으로 전환됨', discarded: '보관 종료' };
 const intakeKinds = { listing_offer: '매물 내놓기', seeker: '매물 찾기', other: '원문 확인 필요' };
@@ -140,8 +141,14 @@ function sectionForm() {
   return el('form', '', { class: 'admin-form' });
 }
 
+function disclosure(title, content) {
+  const node = el('details');
+  node.append(el('summary',title),content);
+  return node;
+}
+
 function panel(parent, title) {
-  const node = el('fieldset');
+  const node = el('fieldset','',{class:'pf-ledger-row'});
   node.append(el('legend', title));
   parent.append(node);
   return node;
@@ -165,7 +172,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
   const intakeSection = enableIntake === true ? root.getElementById('pf-intake-section') : null;
   if (intakeSection) {
     intakeSection.querySelector(':scope > p')?.remove();
-    const intakeBody = el('div');
+    const intakeBody = el('div', '', { class: 'pf-admin-panel' });
     intakeSection.append(intakeBody);
     views['pf-intake'] = intakeBody;
   }
@@ -197,7 +204,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
   for (const [id, view] of Object.entries(views)) {
     statusesByView[id] = el('p', '', { role: 'status' });
     content[id] = el('div');
-    const refresh = button('새로고침', () => load(id));
+    const refresh = button('다시 불러오기', () => load(id));
     refresh.hidden = true;
     view.append(refresh, statusesByView[id], content[id]);
   }
@@ -235,15 +242,16 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     try {
       const ready = await api.readiness();
       if (!current()) return;
-      if (!ready) { message(id, 'DB 적용 대기'); return; }
+      if (!ready) { message(id, `아직 열지 않은 기능입니다. 열리면 여기서 ${opening[id]}.`); return; }
       refresh.hidden = false;
+      refresh.textContent = '다시 불러오기';
       if (id === 'pf-requests') { filterLabel.hidden = false; count.hidden = false; }
       const render = await loaders[id]();
       if (!current()) return;
       if (!preserveMessage) message(id, '');
       render(target);
     } catch {
-      if (current()) { refresh.hidden = false; message(id, preserveMessage
+      if (current()) { refresh.hidden = false; refresh.textContent = '다시 시도'; message(id, preserveMessage
         ? `${statusesByView[id].textContent} 목록을 다시 불러오지 못했습니다.`
         : '데이터를 불러오지 못했습니다. 관리자 세션과 플랫폼 연결을 확인해 주세요.'); }
     } finally {
@@ -300,10 +308,12 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       if (!rows.length) target.append(el('p', '이 페이지에 등록 요청이 없습니다.'));
       for (const row of rows.slice(0, pageSize)) {
         const card = panel(target, `${row.district} · ${row.transaction_type} · ${statuses[row.status] || '상태 미확인'}`);
-        card.append(el('p', [row.property_type, row.address_text, row.owner_role, row.owner_name, row.owner_phone].filter(Boolean).join(' · ')));
+        card.append(el('p', row.property_type || ''));
+        const contact = el('div');
+        for (const value of [row.address_text,row.owner_role,row.owner_name,row.owner_phone,row.description].filter(Boolean)) contact.append(el('p',value));
+        if (contact.childElementCount) card.append(disclosure('요청 상세와 연락처 보기',contact));
         const price = [['가격', row.price_manwon], ['보증금', row.deposit_manwon], ['월 임대료', row.monthly_rent_manwon]].filter(([, value]) => value != null);
         if (price.length) card.append(el('p', price.map(([name, value]) => `${name} ${value}만원`).join(' · ')));
-        if (row.description) card.append(el('p', row.description));
         if (row.reject_reason) card.append(el('p', `반려 사유: ${row.reject_reason}`));
         if (!['new', 'reviewing'].includes(row.status)) continue;
         if (row.status === 'new') card.append(button('검토 시작', () => mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'reviewing', reason: null }), '검토 중으로 변경했습니다.')));
@@ -317,7 +327,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
           if (!value) { message(id, '반려 사유를 입력해 주세요.'); reason.focus(); return; }
           mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'rejected', reason: value }), '요청을 반려했습니다.');
         });
-        card.append(reject);
+        card.append(disclosure('요청 반려',reject));
       }
       paginate(id, rows.length);
     };
@@ -428,7 +438,6 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
           displayInvites([['임대인', data.landlord_token], ['임차인', data.tenant_token]], epoch);
         }, '계약을 생성했습니다.');
       });
-      target.append(form);
       if (!rows.length) target.append(el('p', '이 페이지에 계약이 없습니다.'));
       for (const row of rows.slice(0, pageSize)) {
         const card = panel(target, `${row.address_label} · ${row.transaction_type}`);
@@ -452,6 +461,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
           mutate(id, () => api.rpc('admin_end_tenancy', { tenancy_id: row.id }), '계약을 종료했습니다.');
         }));
       }
+      target.append(disclosure('계약 등록',form));
       paginate(id, rows.length);
     };
   }
@@ -462,7 +472,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     return target => {
       const form = sectionForm();
       const month = input('month', 'month', { required: '', pattern: '[0-9]{4}-(0[1-9]|1[0-2])', placeholder: 'YYYY-MM' });
-      form.append(el('p', '적합 문의 · 방문 약속: 미확인 (현재 DB에서 저장을 지원하지 않습니다). 같은 월과 채널에 저장하면 기존 값이 갱신됩니다.'), grid(
+      form.append(el('p', '적합 문의와 방문 약속은 아직 기록할 수 없습니다. 같은 월과 채널에 저장하면 기존 값이 갱신됩니다.'), grid(
         label('월 (YYYY-MM, 필수)', month), label('채널', select('channel', channels)),
         label('광고비 (원, 필수)', input('ad_spend_krw', 'number', { required: '', min: '0', max: String(Number.MAX_SAFE_INTEGER), step: '1' })),
         label('계약 수 (필수)', input('contracts', 'number', { required: '', min: '0', max: '2147483647', step: '1' })),
@@ -479,13 +489,13 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
           contracts: Number(data.get('contracts')), note: data.get('note').trim() || null
         }), '월별 지표를 저장했습니다.');
       });
-      target.append(form);
       if (!rows.length) target.append(el('p', '이 페이지에 저장된 지표가 없습니다.'));
       for (const row of rows.slice(0, pageSize)) {
         const card = panel(target, `${row.month.slice(0, 7)} · ${channels[row.channel] || '기타'}`);
         card.append(el('p', `광고비 ${row.ad_spend_krw}원 · 계약 ${row.contracts}건`));
         if (row.note) card.append(el('p', row.note));
       }
+      target.append(disclosure('월별 지표 입력',form));
       paginate(id, rows.length);
     };
   }
