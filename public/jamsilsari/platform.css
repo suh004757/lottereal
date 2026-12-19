@@ -176,6 +176,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .no-photo {display:grid; place-items:center; min-height:14rem; border-radius:.6rem; background:var(--lake); color:var(--muted)}
 .contact-slip {background:var(--ink); color:#fff; border-color:var(--ink)}
 .contact-slip h2 {color:#fff}
+.contact-slip .member-registered-phone {color:#fff; text-decoration:underline}
 .contact-slip .primary {background:#fff; color:var(--ink); border-color:#fff}
 .contact-slip .fav {background:transparent; color:#fff; border-color:rgba(255,255,255,.6)}
 .contact-slip .fav[aria-pressed=true] {color:#ffb3ad; border-color:#ffb3ad}

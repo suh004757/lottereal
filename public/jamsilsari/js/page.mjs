@@ -1,4 +1,5 @@
-import {ENABLE_SIGN_IN} from './config.mjs';
+import {ENABLE_SIGN_IN,MEMBER_LISTINGS_ENABLED} from './config.mjs';
+import {fetchPublicMemberListing,fetchPublicMemberListings} from './publicMemberListings.mjs';
 import {$,el,link,shell,setMessage} from './shared.mjs';
 import {browseRepository} from './platformListings.mjs';
 import {showDetail,showIndex} from './browsePage.mjs';
@@ -18,6 +19,14 @@ async function init() {
     const create = await getClient();
     return browseRepository(create())[name](...args);
   }]));
+  if (browse && MEMBER_LISTINGS_ENABLED) {
+    repo.allMembers = async () => fetchPublicMemberListings((await getClient())());
+    repo.fetchMember = async id => fetchPublicMemberListing((await getClient())(),id);
+    repo.reportMember = async (id,kind) => {
+      const {error} = await (await getClient())().rpc('report_member_listing',{listing_id:id,kind});
+      if (error) throw new Error('Report status unknown');
+    };
+  }
   let memberClient, account, accountUnavailable = false;
   if (ENABLE_SIGN_IN) {
     try {memberClient = (await getClient())(true);account = await accountState(memberClient,repo);}

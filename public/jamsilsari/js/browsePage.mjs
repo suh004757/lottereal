@@ -5,6 +5,7 @@ import {TIERS} from './listingStatus.mjs';
 import {KAKAO_MAP_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
+import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
 const formatter = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
 const shortDate = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
 const regions = row => [row.district,row.dong].filter(Boolean).join(' ') || row.city || '';
@@ -95,7 +96,13 @@ function noListings(filtered) {
 export async function showIndex(repo, account) {
   const form = $('#filters'), price = form.elements.maxPrice, results = $('#results');
   const {listings,verifications} = await repo.all();
-  const active = selectListings(listings,verifications);
+  const members = repo.allMembers ? (await repo.allMembers()).map(publicMemberRow).filter(Boolean) : [];
+  const mix = (rows,opts = {}) => {
+    if (!members.length) return rows;
+    const eligible = members.filter(row => !opts.tier && (!opts.type || opts.type === row.transaction_type) && (!opts.district || opts.district === row.dong) && (opts.maxPrice == null || (row.legal_display.rent ?? row.legal_display.deposit ?? row.legal_display.price) <= opts.maxPrice));
+    return [...rows,...eligible].sort((a,b) => Date.parse(b.last_confirmed_at ?? b.status.verifiedAt) - Date.parse(a.last_confirmed_at ?? a.status.verifiedAt) || Number(Boolean(b.operator_visited_on || b.member_visited_on || b.status?.tier === 'site_visit')) - Number(Boolean(a.operator_visited_on || a.member_visited_on || a.status?.tier === 'site_visit')) || a.id.localeCompare(b.id));
+  };
+  const active = mix(selectListings(listings,verifications));
   for (const dong of [...new Set(active.map(row => row.dong).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'))) form.elements.district.append(el('option',dong));
   for (const [key,[label]] of Object.entries(TIERS)) form.elements.tier.append(el('option',label,{value:key}));
   let current = active;
@@ -106,8 +113,8 @@ export async function showIndex(repo, account) {
     const unit = {매매:'매매가',전세:'보증금',월세:'월세',단기임대:'주 임대료'}[type];
     $('#price-help').textContent = unit ? `${type} 가격 기준: ${unit} (만원)` : '금액으로 검색하려면 거래 유형을 먼저 선택하세요.';
     const opts = {type,district:form.elements.district.value,tier:form.elements.tier.value,maxPrice:price.validity.valid && price.value !== '' ? price.valueAsNumber : null};
-    current = selectListings(listings,verifications,opts);
-    results.replaceChildren(...(current.length ? current.map(row => card(row,account)) : [noListings(Boolean(active.length))]));
+    current = mix(selectListings(listings,verifications,opts),opts);
+    results.replaceChildren(...(current.length ? current.map(row => row.legal ? memberPublicCard(row) : card(row,account)) : [noListings(Boolean(active.length))]));
     $('#count').textContent = active.length ? `${current.length}건, 최근 확인한 순서` : '';
     if (!$('#map').hidden) {
       $('#map').hidden = true;
@@ -119,7 +126,7 @@ export async function showIndex(repo, account) {
   form.after(el('p',STAMP_NOTE,{class:'stamp-note'}));
   const seal = $('#hero-seal');
   if (seal && active.length) {
-    const latest = active.map(row => row.status.verifiedAt).sort().at(-1);
+    const latest = active.map(row => row.last_confirmed_at ?? row.status.verifiedAt).sort().at(-1);
     seal.firstChild.textContent = '최근 확인';
     seal.querySelector('[data-latest]').textContent = stampDate(latest);
   }
@@ -135,7 +142,7 @@ export async function showIndex(repo, account) {
   }
   if (active.length && mapEnabled({key:KAKAO_MAP_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
     const {enableMap} = await import('./platformMap.mjs');
-    enableMap(() => current, KAKAO_MAP_JS_KEY);
+    enableMap(() => current.filter(row => !row.legal), KAKAO_MAP_JS_KEY);
   }
 }
 const locality = [
@@ -193,7 +200,15 @@ function costsPanel(row) {
 }
 export async function showDetail(repo,account) {
   const target = $('#detail');
-  const id = new URLSearchParams(location.search).get('id');
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  if (repo.fetchMember && params.get('source') === 'member') {
+    const member = publicMemberRow(await repo.fetchMember(id));
+    if (!member) { target.append(unavailable()); return; }
+    $('h1').textContent = member.title;
+    memberPublicDetail(target,member,repo.reportMember);
+    return;
+  }
   const row = await loadDetail(repo,id);
   if (!row) { target.append(unavailable()); return; }
   if (row.status.completed) {target.append(el('strong','거래완료',{class:'badge complete'})); return;}

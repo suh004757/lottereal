@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MEMBER_LISTINGS_ENABLED} from '../public/jamsilsari/js/config.mjs';
+import {fetchPublicMemberListings, fetchPublicMemberListing} from '../public/jamsilsari/js/publicMemberListings.mjs';
+
+test('release switch defaults off and disabled reads do not touch Supabase',async()=>{
+  assert.equal(MEMBER_LISTINGS_ENABLED,false);
+  const client={from(){assert.fail('Unexpected member listing request');}};
+  assert.deepEqual(await fetchPublicMemberListings(client),[]);
+  assert.deepEqual(await fetchPublicMemberListings(client,{enabled:'true'}),[]);
+});
+
+test('detail does not query disabled or malformed identifiers and uses an exact lookup',async()=>{
+  const deny={from(){assert.fail('Unexpected detail request');}};
+  const id='11111111-1111-4111-8111-111111111111';
+  assert.equal(await fetchPublicMemberListing(deny,id),null);
+  assert.equal(await fetchPublicMemberListing(deny,'not-a-listing',{enabled:true}),null);
+  const row={id};
+  const client={from(name){assert.equal(name,'pf_public_member_listings');return {select(fields){assert.equal(fields.includes('*'),false);return {eq(column,value){assert.deepEqual([column,value],['id',id]);return {maybeSingle:async()=>({data:row,error:null})};}};}};}};
+  assert.deepEqual(await fetchPublicMemberListing(client,id,{enabled:true}),row);
+});
+
+test('enabled reads use a fixed public projection and only a missing relation is optional',async()=>{
+  function client(result){return {from(name){assert.equal(name,'pf_public_member_listings');return {select(fields){assert.equal(fields.includes('*'),false);assert.equal(fields.includes('mandate_basis'),false);assert.equal(fields.includes('registered_phone'),true);return {order(){return this;},limit(){return Promise.resolve(result);}};}};}};}
+  assert.deepEqual(await fetchPublicMemberListings(client({data:[],error:null}),{enabled:true}),[]);
+  assert.deepEqual(await fetchPublicMemberListings(client({error:{code:'PGRST205'}}),{enabled:true}),[]);
+  await assert.rejects(fetchPublicMemberListings(client({error:{code:'42501'}}),{enabled:true}));
+});
