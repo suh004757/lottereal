@@ -1,5 +1,7 @@
 # P2-H6 화면 검토 요청 — 초안, 승인 아님
 
+> 2026-12-19 1차 답변은 `HOLD/REVISE`다. 재검토는 [h6-packet](h6-packet/README.md)으로 요청한다.
+
 대한민국 서울 송파구 파일럿의 실제 구현 후보를 검토한다. [SDD Phase 2 §2와 §5](SDD-phase2.md), [회원 약관 초안](member-terms-draft.md), [개인정보 초안](privacy-consent-p2-draft.md)을 함께 제공한다. Legal Bot Q10~Q13의 `REVISE` 요지는 출시 승인이 아니다.
 
 ## 제출할 합성 화면
