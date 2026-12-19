@@ -139,6 +139,19 @@ try:
             assert body=={'token':primary_invite}
             status,result=rpc('claim_office_invite',body,actors[0]); assert status==200 and result==offices[0]
             route.fulfill(status=status,content_type='application/json',body=json.dumps(result)); return
+        if req.url==origin+'/qa-admin.html' and req.method=='GET':
+            route.fulfill(content_type='text/html',body='<meta charset=utf-8><div id=pf-offices-body></div><div id=pf-member-queue-body></div>'); return
+        if req.method=='POST' and u.path in ('/rest/v1/rpc/admin_member_listing_queue','/rest/v1/rpc/admin_resume_member_listing'):
+            body=json.loads(req.post_data or '{}')
+            if u.path.endswith('/admin_member_listing_queue'):
+                assert body=={}
+                status,result=rpc('admin_member_listing_queue',body,admin)
+                assert status==200
+                result=[row for row in result if row['listing_id']==listing]
+            else:
+                assert body=={'listing_id':listing,'reason':'합성 재개 확인'}
+                status,result=rpc('admin_resume_member_listing',body,admin)
+            route.fulfill(status=200 if status==204 else status,content_type='application/json',body=json.dumps(result,ensure_ascii=False)); return
         if req.method=='POST' and u.path in ('/rest/v1/rpc/member_list_my_listings','/rest/v1/rpc/member_my_office_context','/rest/v1/rpc/member_post_listing'):
             assert req.all_headers()['authorization']=='Bearer '+actors[0]
             body=json.loads(req.post_data or '{}')
@@ -253,7 +266,23 @@ try:
         page.get_by_text('신고를 접수했습니다.',exact=True).wait_for(timeout=6000); hidden()
         rows=checked('Read back reported fixture',rpc('member_list_my_listings',{},actors[0]))
         assert [(row['status'],row['status_source']) for row in rows if row['id']==listing]==[('paused','report')]
-        checked('Resume exact fixture',rpc('admin_resume_member_listing',{'listing_id':listing,'reason':'합성 재개 확인'},admin),(200,204)); visible()
+        with client.open(Request(base+'/auth/v1/user',headers={'apikey':key,'Authorization':'Bearer '+admin}),timeout=8) as response:
+            assert json.load(response).get('app_metadata',{}).get('role')=='admin'
+        operator=browser.new_page(viewport={'width':390,'height':820})
+        operator.route('**/*',intercept)
+        operator.goto(origin+'/qa-admin.html')
+        operator.evaluate("""async()=>{
+          const {mountMemberOffices}=await import('/js/adminMemberOffices.mjs');
+          const client={rpc:async(name,args)=>{
+            const r=await fetch('/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
+            return r.ok?{data:await r.json()}:{error:{code:'fixture_failure'}};
+          }};
+          await mountMemberOffices({client,requireAdmin:async()=>{}}).activate('pf-member-queue');
+        }""")
+        operator.on('dialog',lambda dialog:dialog.accept('합성 재개 확인'))
+        operator.get_by_role('button',name='다시 게시',exact=True).click(timeout=8000)
+        operator.get_by_text('다시 게시했습니다. 신고는 「유지」로 정리했습니다.',exact=True).wait_for(timeout=8000)
+        operator.close(); visible()
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=1) as worker:
             worker.submit(lambda: asyncio.run(age_listing())).result(timeout=25)
