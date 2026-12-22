@@ -3,7 +3,9 @@
  * 40~60대 방문자가 가격·위치·입주 조건을 먼저 판단할 수 있게 렌더링합니다.
  */
 
-import { listListingsPublic } from './services/backendAdapter.js';
+import { getJamsilsariPublicListingCount, listListingsPublic } from './services/backendAdapter.js';
+import { APP_CONFIG } from './config/appConfig.js';
+import { shouldShowJamsilsariLink } from './services/listingSeparation.mjs';
 import { SAFE_CONTACT_TEL, getPhoneButtonLabel } from './utils/contactPhone.mjs';
 import { formatListingDisplayPrice } from './utils/propertyPrice.mjs';
 import { getListingDetailUrl } from './utils/listingRoutes.mjs';
@@ -100,6 +102,14 @@ function renderListings(data, filters = {}) {
     <p>${hasListings ? buildFilterSummary(filters) : '대부분의 매물은 직방·다방에 먼저 올리고 있습니다. 조건을 알려주시면 그쪽 매물과 등록 전 매물까지 함께 찾아드립니다.'}</p>
   `;
   listContainer.appendChild(summary);
+  const jamsilsariCount = getJamsilsariPublicListingCount();
+  if (shouldShowJamsilsariLink(APP_CONFIG.JAMSILSARI_LINK_ENABLED, jamsilsariCount)) {
+    const crossLink = document.createElement('a');
+    crossLink.className = 'lr-link';
+    crossLink.href = 'jamsilsari/';
+    crossLink.textContent = '잠실·신천·송파동 집은 잠실살이에서 보기';
+    listContainer.appendChild(crossLink);
+  }
 
   // No public listings: the request card is the page's main action, not an empty box
   if (!hasListings) {

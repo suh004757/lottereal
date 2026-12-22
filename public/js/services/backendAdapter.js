@@ -13,6 +13,11 @@ import {
   getPublicListingFromSupabase,
   listPublicListingsFromSupabase
 } from './publicListingRepository.mjs';
+import {
+  getLastJamsilsariPublicListingCount,
+  resolveLotteRealListingChannel,
+  separateLotteRealListings
+} from './listingSeparation.mjs';
 
 // 리스팅 페이로드 스키마 정의
 export const LISTING_PAYLOAD_SCHEMA = {
@@ -131,6 +136,16 @@ export async function getListingById(id) {
   const provider = (APP_CONFIG.BACKEND_PROVIDER || 'mock').toLowerCase();
   if (provider === 'supabase') return getListingByIdSupabase(id);
   return listListingsMock().find((l) => l.id === id) || null;
+}
+
+export async function getLotteRealListingChannel(id) {
+  const provider = (APP_CONFIG.BACKEND_PROVIDER || 'mock').toLowerCase();
+  if (provider !== 'supabase') return 'lotte';
+  return resolveLotteRealListingChannel(getSupabaseClient(), id);
+}
+
+export function getJamsilsariPublicListingCount() {
+  return getLastJamsilsariPublicListingCount();
 }
 
 /**
@@ -430,9 +445,10 @@ async function createInquiryMock(payload) {
 
 async function listListingsPublicSupabase({ query, page, pageSize, propertyType, city, district, minPrice, maxPrice }) {
   const supabase = getSupabaseClient();
-  return listPublicListingsFromSupabase(supabase, PUBLIC_LISTING_SELECT_QUERY, {
+  const listings = await listPublicListingsFromSupabase(supabase, PUBLIC_LISTING_SELECT_QUERY, {
     query, page, pageSize, propertyType, city, district, minPrice, maxPrice
   });
+  return (await separateLotteRealListings(supabase, listings)).listings;
 }
 
 async function getListingByIdSupabase(id) {

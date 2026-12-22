@@ -3,7 +3,8 @@
  * URL 파라미터에서 ID를 가져와 리스팅 상세 정보를 표시하고 통합 문의 채팅을 엽니다.
  */
 
-import { getListingById } from './services/backendAdapter.js';
+import { getListingById, getLotteRealListingChannel } from './services/backendAdapter.js';
+import { jamsilsariDetailUrl } from './services/listingSeparation.mjs';
 import { escapeHtml, safeImageUrl } from './publicRenderSecurity.mjs';
 import { buildAbsoluteUrl, renderJsonLd, updateSeoMeta } from './utils/seo.js';
 import { SAFE_CONTACT_TEL, getPhoneButtonLabel, getPublicContactPhone } from './utils/contactPhone.mjs';
@@ -39,6 +40,11 @@ const phoneBtn = document.getElementById('phoneBtn');
  */
 async function init() {
   try {
+    const channel = id ? await getLotteRealListingChannel(id) : 'lotte';
+    if (channel === 'jamsilsari') {
+      renderJamsilsariRedirect();
+      return;
+    }
     const listing = id ? await getListingById(id) : null;
     if (listing) {
       renderDetail(listing);
@@ -51,6 +57,26 @@ async function init() {
     console.error('매물 상세 로드 실패', error);
     renderUnavailable();
   }
+}
+
+function renderJamsilsariRedirect() {
+  document.title = '잠실살이에서 보는 매물 | 롯데부동산';
+  if (titleEl) titleEl.textContent = '이 집은 잠실살이에서 볼 수 있습니다';
+  if (infoEl) infoEl.textContent = '같은 매물번호로 잠실살이의 공개 상세를 바로 확인할 수 있습니다.';
+  if (descEl) {
+    descEl.replaceChildren();
+    const link = document.createElement('a');
+    link.className = 'lr-btn lr-btn--primary';
+    link.href = jamsilsariDetailUrl(id);
+    link.textContent = '잠실살이에서 이 집 보기';
+    descEl.appendChild(link);
+  }
+  if (featuresEl) featuresEl.hidden = true;
+  const media = document.querySelector('.lr-detail__media');
+  if (media) media.style.display = 'none';
+  document.querySelectorAll('[data-listing-chat-open]').forEach((link) => { link.style.display = 'none'; });
+  const inquirySection = document.getElementById('inquiry');
+  if (inquirySection) inquirySection.hidden = true;
 }
 
 function renderUnavailable() {

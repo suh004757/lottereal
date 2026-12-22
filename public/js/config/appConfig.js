@@ -24,8 +24,16 @@ export const APP_CONFIG = {
   // 관리자 세션 타임아웃 (분)
   ADMIN_SESSION_TIMEOUT_MINUTES: Number(runtimeConfig.ADMIN_SESSION_TIMEOUT || env?.VITE_ADMIN_SESSION_TIMEOUT || env?.ADMIN_SESSION_TIMEOUT || 30),
   // 관리자 IP 화이트리스트
-  ADMIN_IP_WHITELIST: parseList(runtimeConfig.ADMIN_IP_WHITELIST || env?.VITE_ADMIN_IP_WHITELIST || env?.ADMIN_IP_WHITELIST || '')
+  ADMIN_IP_WHITELIST: parseList(runtimeConfig.ADMIN_IP_WHITELIST || env?.VITE_ADMIN_IP_WHITELIST || env?.ADMIN_IP_WHITELIST || ''),
+  // 잠실살이 이동 링크는 오너가 명시적으로 켠 경우에만 후보가 됩니다.
+  JAMSILSARI_LINK_ENABLED: parseBoolean(runtimeConfig.JAMSILSARI_LINK_ENABLED
+    ?? env?.VITE_JAMSILSARI_LINK_ENABLED
+    ?? env?.JAMSILSARI_LINK_ENABLED)
 };
+
+function parseBoolean(value) {
+  return value === true || String(value || '').toLowerCase() === 'true';
+}
 
 /**
  * 콤마로 구분된 문자열을 배열로 파싱합니다.
