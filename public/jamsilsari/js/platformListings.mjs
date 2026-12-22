@@ -1,4 +1,4 @@
-import {legalFacts, tenantLabel, dongOf} from './legalListing.mjs';
+import {ownLegalFacts, tenantLabel, dongOf} from './legalListing.mjs';
 import {listingStatus} from './listingStatus.mjs';
 import {PUBLIC_LISTING_SELECT_FIELDS} from '../../js/publicListingFields.mjs';
 import {getPublicListingFromSupabase} from '../../js/services/publicListingRepository.mjs';
@@ -40,7 +40,7 @@ export function periodCosts(row, start, end) {
 export function mapEnabled({key, cspApproved} = {}) {
   return cspApproved === true && typeof key === 'string' && /^[a-f0-9]{32}$/i.test(key);
 }
-const publishable = v => legalFacts(v?.legal_display,v?.transaction_type) !== null &&
+const publishable = v => ownLegalFacts(v?.legal_display,v?.transaction_type) !== null &&
   (v.tier !== 'tenant_listed' || (['전세','월세'].includes(v.transaction_type) && tenantLabel(v.tenant_method)));
 const withDisplay = (row,v,status) => {
   const d=v.legal_display;

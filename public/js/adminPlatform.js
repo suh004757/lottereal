@@ -335,7 +335,10 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
 
   async function listings() {
     const id = 'pf-listings';
-    const rows = await api.list(db => range(db.rpc('admin_list_property_listings', {}).select('id,title,closed_at,created_at').is('closed_at', null).order('created_at', { ascending: false }).order('id'), id));
+    const [rows,ownFields] = await Promise.all([
+      api.list(db => range(db.rpc('admin_list_property_listings', {}).select('id,title,closed_at,created_at').is('closed_at', null).order('created_at', { ascending: false }).order('id'), id)),
+      api.rpc('pf_h1_fields_ready').then(value => value === true).catch(() => false)
+    ]);
     const shown = rows.slice(0, pageSize);
     const history = await Promise.allSettled(shown.map(row => api.rpc('admin_list_listing_verifications', { listing_id: row.id })));
     return target => {
@@ -347,7 +350,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         card.append(el('p',latest ? (tiers[latest.tier] || '플랫폼에서 내림') : '확인 기록 없음'));
         const tier = select('tier',tiers), tx = select('transaction_type',{매매:'매매',전세:'전세',월세:'월세'});
         const fields = el('div');
-        const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,onSaved:()=>{ message(id,'플랫폼 게시 기록을 저장했습니다.'); load(id, true); }}));
+        const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,ownFields,onSaved:()=>{ message(id,'플랫폼 게시 기록을 저장했습니다.'); load(id, true); }}));
         tier.addEventListener('change',refreshForm); tx.addEventListener('change',refreshForm);
         const details = el('details');
         const paste = el('textarea', '', { name: 'paste_text', rows: '4', maxlength: '4000', placeholder: '직방·다방 매물 설명이나 카톡 메시지를 붙여 넣으세요. 이 화면 안에서만 읽고 어디에도 보내지 않습니다.' });

@@ -1,53 +1,80 @@
 // Used only by the readiness-gated family admin publication pane.
-import {legalFacts, tenantLabel} from '../jamsilsari/js/legalListing.mjs';
-const legal = {location:'소재지(잠실동·신천동·송파동 포함)',area:'전용면적(㎡)',use:'용도',total_floors:'총층수',floor:'해당 층',move_in:'입주가능일(즉시 또는 YYYY-MM-DD)',rooms:'방 수',baths:'욕실 수',approved_on:'사용승인일',parking:'주차대수',fee:'관리비(만원)',fee_basis:'관리비 기준·포함 항목',direction:'방향',direction_basis:'방향 기준'};
+import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, PARKING_BASES, legalFacts, memberLegalFacts, tenantLabel} from '../jamsilsari/js/legalListing.mjs';
+const legal = {location:'소재지(지번·동까지, 호수 제외. 예: 서울 송파구 잠실동 40, 101동)',area:'전용면적(㎡)',use:'용도',total_floors:'총층수',floor:'해당 층',move_in:'입주가능일(즉시 또는 YYYY-MM-DD)',rooms:'방 수',baths:'욕실 수',approved_on:'사용승인일',parking:'주차대수',fee:'관리비(만원)',fee_basis:'관리비 부과 방식',direction:'방향',direction_basis:'방향 기준'};
 const checks = {office_verified:'등록증과 신고 전화 일치 확인',landlord_consent:'집주인 동의 확인',landlord_instruction:'집주인 중개 의뢰 확인',price_confirmed:'집주인에게 가격 확인',move_in_confirmed:'집주인에게 입주일 확인'};
 const evidence = {authority:'의뢰자 권한',requested_on:'의뢰일',advertising_terms:'광고 조건',visited_on:'해당 호실 방문일',visitor:'방문자',visit_scope:'확인 범위',visit_evidence:'사진 내부 참조 또는 점검 메모'};
 const numeric = new Set(['area','total_floors','floor','rooms','baths','parking','fee','price','deposit','rent']);
 const prices = {매매:{price:'매매 예정가(만원)'},전세:{deposit:'보증금(만원)'},월세:{deposit:'보증금(만원)',rent:'월 차임(만원)'}};
 const visitKeys = ['visited_on','visitor','visit_scope','visit_evidence'];
 const checkKeys = method => method === 'new_lease' ? ['landlord_instruction','price_confirmed','move_in_confirmed'] : ['sublet','assignment'].includes(method) ? ['landlord_consent'] : [];
-export function publicationPayload(data,{listingId,tier,tx}) {
+export function publicationPayload(data,{listingId,tier,tx,ownFields=false}) {
   const text = key => String(data.get(key) ?? '').trim();
   const method = tier === 'tenant_listed' ? text('tenant_method') : null;
   const terms = Object.fromEntries(Object.keys({...legal,...prices[tx]}).map(k=>[k,numeric.has(k) ? (text(k) === '' ? null : Number(text(k))) : text(k)]));
+  if (ownFields) {
+    terms.parking_basis=text('parking_basis');
+    if (text('floor_band')) { delete terms.floor; terms.floor_band=text('floor_band'); }
+    if (terms.fee_basis === '정액 관리비') {
+      const items=FEE_ITEMS.map(key=>[key,text(`fee_item_${key}`)]).filter(([,value])=>value)
+        .map(([key,value])=>[key,/^\d+(?:\.\d+)?$/.test(value)?Number(value):null]);
+      if(items.length) terms.fee_items=Object.fromEntries(items);
+      if(data.get('fee_unitemized')==='on') terms.fee_unitemized=true;
+    }
+  }
   const selected = ['authority','requested_on','advertising_terms',...(tier === 'site_visit' ? visitKeys : [])];
   const confirmed = ['office_verified',...checkKeys(method)];
-  if (!['owner_listed','site_visit','tenant_listed'].includes(tier) || !legalFacts(terms,tx) || !['방문','전화'].includes(text('intake_channel')) ||
+  if (!['owner_listed','site_visit','tenant_listed'].includes(tier) || !(ownFields ? memberLegalFacts(terms,tx) : legalFacts(terms,tx)) || !['방문','전화'].includes(text('intake_channel')) ||
       selected.some(k=>!text(k) || text(k).length > 300) || !confirmed.every(k=>data.get(k)==='on') ||
       (tier === 'tenant_listed' && (!tenantLabel(method) || !['월세','전세'].includes(tx)))) return null;
   return {listing_id:listingId,tier,transaction_type:tx,intake_channel:text('intake_channel'),listing_scope:'unknown',note:null,legal_display:terms,
     verification_evidence:Object.fromEntries([...selected.map(k=>[k,text(k)]),...confirmed.map(k=>[k,true])]),tenant_method:method};
 }
 export function buildPublicationForm(client,context) {
-  const {tier,tx} = context;
+  const {tier,tx,ownFields=false} = context;
   const form = document.createElement('form'), button = document.createElement('button'), status = document.createElement('p');
   button.textContent='플랫폼 게시'; button.disabled=true; status.setAttribute('role','status');
-  const field = (parent,key,label,kind='text')=>{
+  const field = (parent,key,label,kind='text',required=true)=>{
     const wrap=document.createElement('label'), input=document.createElement('input');
-    input.name=key; input.type=kind; input.required=true;
+    input.name=key; input.type=kind; input.required=required;
     if (kind==='number') input.step='any'; else if(kind==='text') input.maxLength=300;
-    if (key==='location') { input.pattern='.*(잠실|신천|송파)동([^가-힣].*)?'; input.title='잠실동, 신천동, 송파동 중 하나를 넣어 주세요. 예: 서울 송파구 잠실동 40'; }
-    wrap.append(label,input); parent.append(wrap);
+    if (key==='location') { input.pattern='.*(잠실|신천|송파)동\\s+(산\\s*)?[0-9]+(-[0-9]+)?([^0-9].*)?'; input.title='잠실동, 신천동, 송파동의 지번을 넣고 호수는 빼 주세요. 예: 서울 송파구 잠실동 40'; }
+    wrap.append(label,input); parent.append(wrap); return input;
   };
-  const select = (name,label,values)=>{
+  const select = (parent,name,label,values,entries=false)=>{
     const wrap=document.createElement('label'), node=document.createElement('select'); node.name=name; node.required=true;
-    node.add(new Option('선택','')); for(const [key,title] of values) node.add(new Option(title,key));
-    wrap.append(label,node); form.append(wrap); return node;
+    node.add(new Option('선택','')); for(const value of values) node.add(new Option(entries ? value[1] : value,entries ? value[0] : value));
+    wrap.append(label,node); parent.append(wrap); return node;
   };
   const heading = text => { const node=document.createElement('h4'); node.className='pf-form-group'; node.textContent=text; form.append(node); };
-  const legalField = key => field(form,key,{...legal,...prices[tx]}[key],numeric.has(key)?'number':key==='approved_on'?'date':'text');
+  const legalField = (parent,key) => field(parent,key,{...legal,...prices[tx]}[key],numeric.has(key)?'number':key==='approved_on'?'date':'text');
   heading('기본 정보');
-  for(const key of ['location','area','use','floor','total_floors','rooms','baths','direction','direction_basis','approved_on','parking','move_in']) legalField(key);
+  for(const key of ['location','area','use']) legalField(form,key);
+  if(ownFields) {
+    const floorMode=select(form,'floor_mode','층 표시 방식',['실제 층','저·중·고']), floorFields=document.createElement('div');
+    floorMode.value='실제 층';
+    const syncFloor=()=>{floorFields.replaceChildren(); if(floorMode.value==='저·중·고') select(floorFields,'floor_band','층 구간',FLOOR_BANDS); else legalField(floorFields,'floor');};
+    floorMode.addEventListener('change',syncFloor); syncFloor(); form.append(floorFields);
+  } else legalField(form,'floor');
+  for(const key of ['total_floors','rooms','baths','direction','direction_basis','approved_on','parking']) legalField(form,key);
+  if(ownFields) select(form,'parking_basis','주차대수 기준',PARKING_BASES);
+  legalField(form,'move_in');
   heading('가격·관리비');
-  for(const key of [...Object.keys(prices[tx]),'fee','fee_basis']) legalField(key);
+  for(const key of [...Object.keys(prices[tx]),'fee']) legalField(form,key);
+  if(ownFields) {
+    const feeBasis=select(form,'fee_basis','관리비 부과 방식',FEE_BASES), feeFields=document.createElement('div');
+    const syncFee=()=>{feeFields.replaceChildren(); if(feeBasis.value==='정액 관리비') {
+      for(const key of FEE_ITEMS) field(feeFields,`fee_item_${key}`,`관리비 중 ${key} (만원, 확인된 금액만)`,'number',false);
+      field(feeFields,'fee_unitemized','비목별 금액을 확인할 수 없음','checkbox',false);
+    }};
+    feeBasis.addEventListener('change',syncFee); syncFee(); form.append(feeFields);
+  } else legalField(form,'fee_basis');
   heading('의뢰·확인 기록');
-  select('intake_channel','의뢰 연락 경로',[['방문','방문'],['전화','전화']]);
+  select(form,'intake_channel','의뢰 연락 경로',[['방문','방문'],['전화','전화']],true);
   for(const [key,label] of Object.entries(evidence)) if (tier==='site_visit' || !visitKeys.includes(key)) field(form,key,label,key.endsWith('_on')?'date':'text');
   field(form,'office_verified',checks.office_verified,'checkbox');
   const methodFields=document.createElement('div');
   if(tier==='tenant_listed') {
-    const mode=select('tenant_method','세입자 의뢰 거래 방식',['sublet','assignment','new_lease'].map(key=>[key,tenantLabel(key)[0]]));
+    const mode=select(form,'tenant_method','세입자 의뢰 거래 방식',['sublet','assignment','new_lease'].map(key=>[key,tenantLabel(key)[0]]),true);
     mode.addEventListener('change',()=>{methodFields.replaceChildren(); for(const key of checkKeys(mode.value)) field(methodFields,key,checks[key],'checkbox');});
   }
   form.append(methodFields,button,status);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {legalFacts, tenantLabel} from '../public/jamsilsari/js/legalListing.mjs';
+import {legalFacts, memberLegalFacts, ownLegalFacts, tenantLabel} from '../public/jamsilsari/js/legalListing.mjs';
 const good={location:'합성 주소',area:52.5,use:'공동주택',total_floors:8,floor:2,move_in:'즉시',rooms:2,baths:1,approved_on:'2020-02-29',parking:0,fee:0,fee_basis:'관리비 없음',direction:'남향',direction_basis:'거실',deposit:1000,rent:80};
 test('zero parking/fee are real values; price, fee basis and directions are visible',()=>{
   const facts=Object.fromEntries(legalFacts(good,'월세'));
@@ -26,6 +26,26 @@ test('family form blocks tenant submission until required evidence exists',()=>{
  assert.equal(publicationPayload(data,context).tenant_method,'new_lease');
  data.set('rent','');
  assert.equal(publicationPayload(data,context),null);
+});
+
+test('own listings use the exact member disclosure rules while legacy rows still render',()=>{
+  const enhanced={...good,location:'서울 송파구 잠실동 40',parking:1.2,parking_basis:'세대당',fee:25,fee_basis:'정액 관리비',fee_items:{공용:15,전기:6,수도:4}};
+  assert.deepEqual(ownLegalFacts(enhanced,'월세'),memberLegalFacts(enhanced,'월세'));
+  assert.equal(Object.fromEntries(ownLegalFacts(enhanced,'월세'))['관리비'],'월 25만원 (정액): 공용 15만원 · 전기 6만원 · 수도 4만원');
+  assert.equal(Object.fromEntries(ownLegalFacts({...enhanced,floor_band:'고층',floor:undefined},'월세'))['층수'],'고층 / 총 8층');
+  assert.deepEqual(ownLegalFacts(good,'월세'),legalFacts(good,'월세'));
+});
+
+test('own publication payload requires the new fields only in H1-fields mode',()=>{
+ const data=new Map([...Object.entries(good).map(([k,v])=>[k,String(v)]),['location','서울 송파구 잠실동 40'],['parking','1.2'],['parking_basis','세대당'],['fee','25'],['fee_basis','정액 관리비'],['fee_item_공용','15'],['fee_item_전기','6'],['fee_item_수도','4'],['intake_channel','전화'],['authority','합성'],['requested_on','2025-01-01'],['advertising_terms','합성'],['office_verified','on']]);
+ const context={listingId:'fixture',tier:'owner_listed',tx:'월세',ownFields:true};
+ const payload=publicationPayload(data,context);
+ assert.equal(payload.legal_display.parking_basis,'세대당');
+ assert.deepEqual(payload.legal_display.fee_items,{공용:15,전기:6,수도:4});
+ data.delete('parking_basis');
+ assert.equal(publicationPayload(data,context),null);
+ data.set('parking','1');
+ assert.ok(publicationPayload(data,{...context,ownFields:false}));
 });
 
 test('dong comes only from the legal 소재지 and covers the three service dongs', async () => {

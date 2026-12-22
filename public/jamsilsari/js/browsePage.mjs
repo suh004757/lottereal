@@ -1,4 +1,4 @@
-import {BROKER_FEE, STAMP_NOTE, legalFacts, tenantLabel} from './legalListing.mjs';
+import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing.mjs';
 import {$,el,link,callLink,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
 import {TIERS} from './listingStatus.mjs';
@@ -214,7 +214,7 @@ export async function showDetail(repo,account) {
   const row = await loadDetail(repo,id);
   if (!row) { target.append(unavailable()); return; }
   if (row.status.completed) {target.append(el('strong','거래완료',{class:'badge complete'})); return;}
-  const display = legalFacts(row.legalDisplay,transactionType(row));
+  const display = ownLegalFacts(row.legalDisplay,transactionType(row));
   const office = $('.disclosure');
   const phone = office && $('a[href^="tel:"]',office);
   if (!display || !office || office.children.length !== 5 || !phone || !/^tel:[0-9]{9,12}$/.test(phone.getAttribute('href')) || (row.status.tier === 'tenant_listed' && !tenantLabel(row.tenantMethod))) { target.append(unavailable()); return; }
