@@ -111,6 +111,22 @@ class DailyArticleValidationTests(unittest.TestCase):
         with self.assertRaises(job.PublicationBlocked):
             job.validate_receipt(receipt(value=unsafe), existing_articles=[], url_checker=lambda _url: False)
 
+    def test_nonapproved_source_is_not_contacted(self):
+        value = article()
+        value["evidence_json"][1]["url"] = "https://example.invalid/reference"
+        urls_seen = []
+        errors = job.validate_article(value, existing_articles=[], url_checker=lambda url: not urls_seen.append(url))
+        self.assertIn("evidence URL host or syntax is not allowed", errors)
+        self.assertEqual(urls_seen, ["https://www.molit.go.kr/"])
+
+    def test_private_metadata_is_not_forwarded_to_legal_profile(self):
+        value = article()
+        value["metadata"]["notes"] = "fixture@example.invalid"
+        with mock.patch.object(job.subprocess, "run") as run:
+            with self.assertRaisesRegex(job.PublicationBlocked, "pre-review"):
+                job.request_legal_review(value)
+        run.assert_not_called()
+
     def test_legal_response_parser_accepts_only_strict_json_contract(self):
         reviewed = article()
         raw = json.dumps({

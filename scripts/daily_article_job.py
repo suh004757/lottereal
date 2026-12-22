@@ -37,6 +37,12 @@ OFFICIAL_DOMAINS = (
     "go.kr", "law.go.kr", "easylaw.go.kr", "reb.or.kr", "bok.or.kr",
     "scourt.go.kr", "iros.go.kr", "data.seoul.go.kr",
 )
+APPROVED_SOURCE_HOSTS = frozenset({
+    "law.go.kr", "www.law.go.kr", "easylaw.go.kr", "www.easylaw.go.kr",
+    "molit.go.kr", "www.molit.go.kr", "rt.molit.go.kr", "www.gov.kr",
+    "data.seoul.go.kr", "www.seoul.go.kr", "www.songpa.go.kr",
+    "www.reb.or.kr", "www.bok.or.kr", "www.scourt.go.kr", "www.iros.go.kr",
+})
 ALLOWED_HTML_TAGS = {
     "a", "blockquote", "br", "em", "h2", "h3", "li", "ol", "p", "strong", "ul",
 }
@@ -92,18 +98,31 @@ def _validate_html(text: str) -> list[str]:
     return errors
 
 
+def _approved_source(url: str) -> bool:
+    if any(ord(c) < 33 for c in url) or "\\" in url:
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        return (parsed.scheme == "https" and parsed.hostname in APPROVED_SOURCE_HOSTS
+                and parsed.port in (None, 443) and parsed.username is None and parsed.password is None)
+    except ValueError:
+        return False
+
+
+class _SourceRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _approved_source(newurl):
+            raise urllib.error.URLError("source redirected outside allowlist")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _default_url_checker(url: str) -> bool:
-    if not url.startswith("https://"):
+    if not _approved_source(url):
         return False
     request = urllib.request.Request(url, headers={"User-Agent": "LotteReal-Article-Validator/1.0"})
     try:
-        with urllib.request.urlopen(request, timeout=12) as response:
-            return 200 <= response.status < 400
-    except urllib.error.HTTPError as error:
-        # A redirect response still proves that the public source endpoint is
-        # live; some Korean government sites use redirects urllib cannot
-        # automatically follow because the Location header is non-ASCII.
-        return 300 <= error.code < 400
+        with urllib.request.build_opener(_SourceRedirect()).open(request, timeout=12) as response:
+            return 200 <= response.status < 300
     except (OSError, urllib.error.URLError, ValueError):
         return False
 
@@ -152,7 +171,7 @@ def validate_article(
     if "기준" not in body or "바뀔 수" not in body or "정보 제공 목적" not in body:
         errors.append("short as-of/change/information-purpose disclosure is required")
     errors.extend(_validate_html("\n".join((title, summary, body))))
-    combined = "\n".join((title, summary, body))
+    combined = json.dumps(article, ensure_ascii=False, sort_keys=True)
     for pattern in (*SECRET_PATTERNS, *PII_PATTERNS):
         if pattern.search(combined):
             errors.append("secret or personal-data pattern detected")
@@ -175,10 +194,13 @@ def validate_article(
             if url in seen_urls:
                 errors.append("evidence URLs must be distinct")
             seen_urls.add(url)
+            if not _approved_source(url):
+                errors.append("evidence URL host or syntax is not allowed")
+                continue
             host = urllib.parse.urlparse(url).hostname or ""
             official |= any(host == domain or host.endswith("." + domain) for domain in OFFICIAL_DOMAINS)
             if not url_checker(url):
-                errors.append(f"evidence URL is unreachable: {url}")
+                errors.append("evidence URL is unreachable")
         if not official:
             errors.append("at least one official/public source is required")
 
@@ -297,6 +319,8 @@ def legal_prompt(article: dict) -> str:
 
 
 def request_legal_review(article: dict, timeout: int = 120) -> dict:
+    if not isinstance(article, dict) or validate_article(article, existing_articles=[], url_checker=lambda _: True):
+        raise PublicationBlocked("article did not pass the pre-review content gate")
     executable = shutil.which("hermes")
     for candidate in ("/opt/hermes/.venv/bin/hermes", "/opt/hermes/hermes"):
         if executable is None and Path(candidate).is_file():
