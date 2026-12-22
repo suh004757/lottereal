@@ -1,4 +1,18 @@
 import {$,el} from './shared.mjs';
+const DONG = /^[가-힣0-9· ]{1,15}동$/;
+const CITY = /^[가-힣 ]{2,24}$/;
+
+// Only geocode a neighbourhood. Never send a listing address, building or unit
+// to the map provider.
+export function coarseMapQueries(rows = []) {
+  return [...new Set(rows.flatMap(row => {
+    const dong = [row?.dong,row?.district].find(value => typeof value === 'string' && DONG.test(value.trim()))?.trim();
+    if (!dong) return [];
+    const city = typeof row?.city === 'string' && CITY.test(row.city.trim()) ? row.city.trim() : '';
+    return [city ? `${city} ${dong}` : dong];
+  }))];
+}
+
 export function enableMap(getRows,key) {
   const button = $('#map-button'), region = $('#map');
   let sdk, generation = 0;
@@ -26,11 +40,10 @@ export function enableMap(getRows,key) {
     try {
       const maps = await load();
       if (generation !== request || region.hidden) return;
-      const queries = new Set(getRows().flatMap(({city,district}) =>
-        typeof city === 'string' && typeof district === 'string' && /^[가-힣 ]{2,24}$/.test(city) && /^[가-힣0-9]{2,16}동$/.test(district) ? [`${city} ${district}`] : []));
-      if (!queries.size) {region.textContent = '표시할 동 위치가 없습니다.'; return;}
+      const queries = coarseMapQueries(getRows());
+      if (!queries.length) {region.textContent = '표시할 동 위치가 없습니다.'; return;}
       const geocoder = new maps.services.Geocoder();
-      const positions = await Promise.all([...queries].map(query => new Promise(resolve => {
+      const positions = await Promise.all(queries.map(query => new Promise(resolve => {
         geocoder.addressSearch(query,(rows,status) => resolve(status === maps.services.Status.OK && rows[0] ? {query,row:rows[0]} : null));
       })));
       if (generation !== request || region.hidden) return;
@@ -46,6 +59,6 @@ export function enableMap(getRows,key) {
         bounds.extend(position);
       }
       if (found.length > 1) map.setBounds(bounds);
-    } catch {if (generation === request && !region.hidden) region.textContent = '지도를 열 수 없습니다. 매물 목록은 계속 볼 수 있습니다.';}
+    } catch {if (generation === request && !region.hidden) region.textContent = '지도를 열 수 없습니다. 지도 없이도 매물 정보는 계속 볼 수 있습니다.';}
   });
 }

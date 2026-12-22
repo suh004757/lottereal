@@ -247,4 +247,8 @@ export async function showDetail(repo,account) {
   contact.append(actions,el('p',BROKER_FEE,{class:'fine'}),officeText); aside.append(contact);
   for (const panel of [costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
   layout.append(media,aside); target.append(layout);
+  if (mapEnabled({key:KAKAO_MAP_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
+    const {enableMap} = await import('./platformMap.mjs');
+    enableMap(() => [row],KAKAO_MAP_JS_KEY);
+  }
 }
