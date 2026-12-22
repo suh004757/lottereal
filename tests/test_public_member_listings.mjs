@@ -42,6 +42,22 @@ test('photo upload stays off until the private bucket and a public delivery path
   assert.equal(MEMBER_PHOTOS_ENABLED,false);
 });
 
+test('photo metadata is requested and converted to proxy URLs only under the strict photo switch',async()=>{
+  const id='11111111-1111-4111-8111-111111111111';
+  const office='22222222-2222-4222-8222-222222222222';
+  const photo='33333333-3333-4333-8333-333333333333';
+  const row={id,photo_paths:[`member/${office}/${photo}.jpg`]};
+  let selected='';
+  const client={from(){return {select(fields){selected=fields;return {order(){return this;},limit(){return Promise.resolve({data:[row],error:null});}};}};}};
+  const without=await fetchPublicMemberListings(client,{enabled:true,photosEnabled:false,photoBaseUrl:'http://127.0.0.1:44321'});
+  assert.equal(selected.includes('photo_paths'),false);
+  assert.equal('images' in without[0],false);
+  const withPhotos=await fetchPublicMemberListings(client,{enabled:true,photosEnabled:true,photoBaseUrl:'http://127.0.0.1:44321'});
+  assert.equal(selected.includes('photo_paths'),true);
+  assert.deepEqual(withPhotos[0].images,[`http://127.0.0.1:44321/functions/v1/member-photo/${id}/${photo}`]);
+  assert.equal('photo_paths' in withPhotos[0],false);
+});
+
 test('mixed inventory is ordered by confirmation time only, without a boost for visits or our own office',async()=>{
   const {readFile}=await import('node:fs/promises');
   const page=await readFile(new URL('../public/jamsilsari/js/browsePage.mjs',import.meta.url),'utf8');

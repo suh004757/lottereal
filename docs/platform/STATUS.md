@@ -21,6 +21,12 @@
 - 실제 로컬 합성 Supabase를 익명 REST로 읽어 `total=1, lotte=0, jamsilsari=1`의 중복 없는 분리를 확인했다. 합성 기존 행은 읽기만 했고 추가·수정·삭제하지 않았다.
 - 게시 전 채널 예약은 화면만으로 원자적으로 막을 수 없어 `listing-channel-reservation.draft.sql`에 적용하지 않은 최소 SQL 초안만 남겼다. 운영 DB·CMS·스위치·cron·noindex·기존 레코드는 바꾸지 않았다.
 - 검사: Node 418/418, Python 573/573(86개 파일, 5개 동시), 유지보수 검사, 변경 JS 구문, diff 검사, 합성 DB 리허설 통과. 390·1280px 실제 Chromium 확인은 실행 환경에 브라우저가 없어 수행하지 못했다(변경 CSS 없음, 기존 정적·접근성 회귀 검사는 전체 통과).
+## 2026-12-22 — 회원 사무소 비공개 사진 경로 (SOL, D)
+- `jamsilsari-member-photos`는 계속 비공개·JPEG 전용이며 회원 브라우저에는 anon 키만 둔다. 소속 대표·공인중개사만 자기 사무소 UUID 경로에 새 파일을 올릴 수 있고, Storage의 목록·읽기·덮어쓰기·삭제 권한은 브라우저에 주지 않는다.
+- 공개 전달은 서명 URL 대신 `member-photo` Edge Function이 매 요청마다 `pf_public_member_listings`를 다시 조회한 뒤 정확한 한 객체만 서버의 service key로 읽어 `no-store`로 돌려주는 방식을 골랐다. 그래서 한 번 받은 URL도 임시 중단·내림·30일 경과 뒤 다시 요청하면 404이며, 서명 URL의 남은 유효시간 동안 보이는 문제가 없다. service key는 함수 환경에서만 읽고 응답·브라우저 번들에는 넣지 않는다.
+- SQL은 `apply-office-member-photos.sql` / `verify-office-member-photos.sql` / `rollback-office-member-photos.sql`로 분리했다. 기존 `office-member-photos.local.sql`은 합성 환경용 적용 진입점만 유지한다. 롤백은 버킷에 객체가 하나라도 있으면 중단한다.
+- 실제 로컬 합성 Auth·REST·Storage 요청으로 고유 사무소 2곳과 계정 2개만 만들었다. EXIF/GPS 표식을 넣은 합성 JPEG를 재인코딩해 표식 제거 확인 → 소유 사무소 업로드 → 게시 사진 HTTP 200·원본 일치·`no-store` → 허위·과장 신고 임시 중단 뒤 404 → 재개 후 31일로 조정 뒤 404를 통과했다. 익명 직접 읽기와 다른 사무소 읽기는 HTTP 400, 익명 버킷 목록은 HTTP 200 빈 배열이었다. 만든 객체·계정은 제거를 다시 조회했고 사무소는 `left`, 매물은 `unlisted`로 확인했다. 기존 합성 행은 수정·삭제하지 않았다.
+- 적용→검증→롤백→재적용→검증, Node 전체 418개, Python 574개 중 572개, 유지보수·변경 JS 구문·diff 검사를 통과했다. Python 2개는 이 작업과 무관한 로컬 준비 누락(`.env.local`, 비공개 운영문서 symlink)으로 실패했다. 운영 DB·Storage·Edge 배포는 하지 않았고 `MEMBER_PHOTOS_ENABLED`는 **OFF**다. 켤 때는 SQL 적용·Edge 배포·실환경 역할별 요청 확인을 먼저 한다.
 
 ## 2026-12-22 — 자체 매물 표시 항목 리뷰 (Claude)
 - SQL, 관리자 양식, 고객 화면이 회원 매물 규칙과 같은 것을 확인했다. "비목별 금액을 확인할 수 없음"은 회원 양식처럼 사유를 적도록 안내를 보탰다.

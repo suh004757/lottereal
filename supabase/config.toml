@@ -1,0 +1,2 @@
+[functions.member-photo]
+verify_jwt = false

@@ -2,6 +2,7 @@ import {el,link,listingLink} from './shared.mjs';
 import {SAFE_CONTACT_PHONE,SAFE_CONTACT_TEL} from '../../js/utils/contactPhone.mjs';
 import {BROKER_FEE,memberLegalFacts,dongOf} from './legalListing.mjs';
 import {MEMBER_INQUIRY_ROUTING_ENABLED} from './config.mjs';
+import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 
 export function memberInquiryRoute(coBrokerage, enabled = MEMBER_INQUIRY_ROUTING_ENABLED) {
   return enabled === true && coBrokerage === true ? 'operator' : 'office';
@@ -29,8 +30,10 @@ function confirmedLine(row) {
 
 export function memberPublicCard(row) {
   const article = el('article',null,{class:'card'});
-  const photo = el('figure',null,{class:'card-photo none'});
-  photo.append(el('span',row.dong));
+  const [image] = (Array.isArray(row.images) ? row.images : []).map(safeImageUrl).filter(Boolean);
+  const photo = el('figure',null,{class:`card-photo${image ? '' : ' none'}`});
+  if (image) photo.append(el('img',null,{src:image,alt:'',loading:'lazy',decoding:'async',referrerpolicy:'no-referrer'}));
+  else photo.append(el('span',row.dong));
   const body = el('div',null,{class:'card-body'});
   const title = el('h2');
   title.append(link(row.title,`${listingLink(row.id)}&source=member`));
@@ -45,6 +48,12 @@ export function memberPublicCard(row) {
 
 export function memberPublicDetail(target,row,reportListing) {
   const top = el('div',null,{class:'detail-top'}), summary = el('div');
+  const images = (Array.isArray(row.images) ? row.images : []).map(safeImageUrl).filter(Boolean).slice(0,8);
+  if (images.length) {
+    const gallery = el('div',null,{class:'detail-photos','aria-label':'매물 사진'});
+    for (const [index,image] of images.entries()) gallery.append(el('img',null,{src:image,alt:`매물 사진 ${index + 1}`,loading:index ? 'lazy' : 'eager',decoding:'async',referrerpolicy:'no-referrer'}));
+    top.append(gallery);
+  }
   summary.append(kindLine(row),el('p',priceOf(row),{class:'price'}),confirmedLine(row));
   summary.append(el('p','운영 잠실살이(롯데부동산)',{class:'fine'}));
   top.append(summary);
