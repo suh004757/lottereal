@@ -103,11 +103,11 @@ try:
     from datetime import datetime
     from zoneinfo import ZoneInfo
     today = datetime.now(ZoneInfo('Asia/Seoul')).date().isoformat()
-    payload = {'title':'합성 신규 매물','transaction_type':'월세','legal_display':{'location':'잠실동 40, 합성 101동','area':39,'use':'공동주택','floor':3,'total_floors':8,'rooms':2,'baths':1,'direction':'남향','direction_basis':'거실','approved_on':'2011-01-01','move_in':'즉시','parking':1.2,'parking_basis':'세대당','fee':0,'fee_basis':'관리비 없음','deposit':0,'rent':90},'mandate_basis':{'client_role':'소유자','requested_on':today,'scope':'월세 광고 허락'},'price_basis':{'kind':'의뢰인 제시','checked_on':today},'co_brokerage':False,'photo_paths':[]}
+    payload = {'title':'합성 신규 매물','transaction_type':'월세','legal_display':{'location':'잠실동 40, 합성 101동','area':39,'use':'공동주택','floor':3,'total_floors':8,'rooms':2,'baths':1,'direction':'남향','direction_basis':'거실','approved_on':'2011-01-01','move_in':'즉시','parking':1.2,'parking_basis':'세대당','fee':0,'fee_basis':'관리비 없음','deposit':0,'rent':90},'mandate_basis':{'client_role':'소유자','requested_on':today,'scope':'월세 광고 허락'},'price_basis':{'kind':'의뢰인 제시','checked_on':today},'co_brokerage':True,'photo_paths':[]}
     from uuid import UUID
     listing=None
     def public_row():
-        path='/rest/v1/pf_public_member_listings?select=id,transaction_type,legal_display,title,last_confirmed_at,operator_visited_on,member_visited_on,office_name,office_address,registration_no,registered_phone,representative&id=eq.'+listing
+        path='/rest/v1/pf_public_member_listings?select=id,transaction_type,legal_display,title,last_confirmed_at,operator_visited_on,member_visited_on,office_name,office_address,registration_no,registered_phone,representative,co_brokerage&id=eq.'+listing
         with client.open(Request(base+path,headers={'apikey':key,'Authorization':'Bearer '+key}),timeout=8) as resp:
             assert resp.status==200
             return json.load(resp)
@@ -194,7 +194,9 @@ try:
         if path.name=='appConfig.js':
             route.fulfill(content_type='application/javascript',body='export const APP_CONFIG='+json.dumps({'SUPABASE_URL':origin,'SUPABASE_KEY':key})); return
         if path.name=='config.mjs':
-            route.fulfill(content_type='application/javascript',body=path.read_text().replace('MEMBER_LISTINGS_ENABLED = false','MEMBER_LISTINGS_ENABLED = true').replace('ENABLE_SIGN_IN = false','ENABLE_SIGN_IN = true')); return
+            config=path.read_text().replace('MEMBER_LISTINGS_ENABLED = false','MEMBER_LISTINGS_ENABLED = true').replace('ENABLE_SIGN_IN = false','ENABLE_SIGN_IN = true')
+            config=config.replace('MEMBER_INQUIRY_ROUTING_ENABLED = false','MEMBER_INQUIRY_ROUTING_ENABLED = true')
+            route.fulfill(content_type='application/javascript',body=config); return
         route.fulfill(path=str(path),content_type='application/javascript' if path.suffix in ('.mjs','.js') else mimetypes.guess_type(str(path))[0])
     async def connect_fixture_db():
         import asyncpg
@@ -313,6 +315,7 @@ try:
         assert invite_page.locator('input[name=rent]').input_value() == '90'
         for name,val in [('client_role','소유자'),('kind','의뢰인 제시'),('parking_basis',payload['legal_display']['parking_basis']),('fee_basis',payload['legal_display']['fee_basis'])]:
             invite_page.locator(f'select[name={name}]').select_option(val)
+        invite_page.locator('[name=co_brokerage]').check()
         fields={'title':payload['title'],**payload['legal_display'],'requested_on':today,'scope':'월세 광고 허락','checked_on':today}
         for name,val in fields.items():
             if name in ('parking_basis','fee_basis'): continue
@@ -331,6 +334,11 @@ try:
             assert public_row()==[]
             page.goto(url); page.get_by_text('지금은 볼 수 없는 매물입니다.',exact=True).wait_for(timeout=6000)
         visible(); observe(page,'04-public-member-detail',page_errors)
+        page.get_by_text('이 문의를 받는 곳',exact=True).wait_for()
+        routed=page.get_by_role('link',name='롯데부동산에 공동중개 문의',exact=True)
+        assert routed.get_attribute('href').startswith('tel:')
+        assert page.get_by_text('이 화면은 손님 연락처를 광고주에게 전달하지 않으며',exact=False).is_visible()
+        observe(page,'10-member-inquiry-routed',page_errors)
         page.get_by_text('매물 신고',exact=True).click(); page.get_by_role('button',name='신고 접수').click()
         page.get_by_text('신고를 접수했습니다.',exact=True).wait_for(timeout=6000); observe(page,'05-public-report-confirmed',page_errors); hidden()
         rows=checked('Read back reported fixture',rpc('member_list_my_listings',{},actors[0]))
