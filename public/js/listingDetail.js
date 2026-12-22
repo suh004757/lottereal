@@ -71,7 +71,10 @@ function renderJamsilsariRedirect() {
     link.textContent = '잠실살이에서 이 집 보기';
     descEl.appendChild(link);
   }
-  if (featuresEl) featuresEl.hidden = true;
+  if (featuresEl) {
+    featuresEl.hidden = true;
+    if (featuresEl.previousElementSibling?.tagName === 'H4') featuresEl.previousElementSibling.hidden = true;
+  }
   const media = document.querySelector('.lr-detail__media');
   if (media) media.style.display = 'none';
   document.querySelectorAll('[data-listing-chat-open]').forEach((link) => { link.style.display = 'none'; });
