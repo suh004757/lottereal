@@ -10,7 +10,7 @@ const number = (x,min=0,max=100000000000) => typeof x === 'number' && Number.isF
 const integer = (x,min=0,max=100000) => Number.isInteger(x) && number(x,min,max);
 const date = x => typeof x === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(x) && Number.isFinite(Date.parse(x)) && new Date(x).toISOString().slice(0,10) === x;
 const money = x => `${x.toLocaleString('ko-KR',{maximumFractionDigits:4})}만원`;
-// Member ads only. Own listings keep the M1 fields until pf_h1_display_valid is extended in production.
+// Member and enhanced own ads share these exact disclosure rules and copy.
 export const FEE_BASES = ['정액 관리비','사용량에 따라 부과','관리비 없음'];
 export const FEE_ITEMS = ['공용','전기','수도','가스','난방','인터넷','TV','기타'];
 export const PARKING_BASES = ['세대당','건축물대장상 총'];
@@ -38,6 +38,12 @@ export function memberLegalFacts(d,type) {
   return facts.map(([key,value]) => key === '관리비' ? [key,fee]
     : key === '주차대수' ? [key,`${d.parking_basis} ${d.parking}대`]
     : key === '층수' && banded ? [key,`${d.floor_band} / 총 ${d.total_floors}층`] : [key,value]);
+}
+// Old own-listing snapshots remain readable during the database rollout. Any snapshot
+// containing a new key must satisfy the complete member rule set; partial upgrades fail closed.
+export function ownLegalFacts(d,type) {
+  const enhanced = ['floor_band','parking_basis','fee_items','fee_unitemized'].some(key => d != null && Object.hasOwn(d,key));
+  return enhanced ? memberLegalFacts(d,type) : legalFacts(d,type);
 }
 export function legalFacts(d,type) {
   if (!d || !['location','use','fee_basis','direction','direction_basis'].every(k=>text(d[k])) || !number(d.area,0.01) ||

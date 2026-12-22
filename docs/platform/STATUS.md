@@ -1,5 +1,15 @@
 # Platform POC 진행 기록
 
+## 2026-12-22 — 롯데부동산 자체 매물 표시 항목 추가 (SOL, Work 2)
+- 자체 매물 게시 양식과 고객 상세에 회원 매물과 같은 `memberLegalFacts` 규칙·문구로 지번, 실제 층/저·중·고, 주차 기준(세대당/건축물대장상 총), 정액 관리비 비목을 추가했다. 붙여넣기 채우기는 유지했다.
+- 운영 DB가 아직 바뀌지 않았으면 `pf_h1_fields_ready()` 부재를 잡아 기존 양식을 쓰고, 기존 자체 매물 스냅숏은 계속 표시한다. 새 키가 하나라도 있으면 일부만 채운 자료는 공개하지 않는다.
+- `apply/rollback/verify-h1-fields.sql`을 만들었다. `pf_h1_display_valid`는 기존 형식과 P2 회원 검증의 호환 호출을 유지하고, 새 자체 매물 쓰기만 회원 규칙과 같은 엄격한 검증을 쓴다.
+- 새 합성 DB `h1_fields_before_p2`, `h1_fields_after_p2`에서 각각 H1→P2와 P2→H1 순서를 확인했다. 두 경우 모두 H1 적용→검증→롤백→재적용→검증을 통과했고, H1 적용 뒤 회원 검증도 통과했다. 기존 합성 DB의 행은 읽거나 지우지 않았다.
+- 실제 합성 Auth/REST·Chromium `platform_lifecycle_rehearsal` 통과. 실행 중 만든 사무소·사용자·매물만 정리했고 기존 합성 기록은 건드리지 않았다. 390·1280px에서 관리자 입력과 고객 상세, 가로 넘침 0, 콘솔 오류 0을 확인했다. 캡처: `/opt/data/cache/scratch/lr-fields-dec22-evidence/h1-fields-{390,1280}.png`.
+- 검사: Node 413/413, 집중 Python 13/13, 유지보수·변경 JS 구문·diff 검사 통과. Python 전체는 569개 중 567개 통과, 2개는 이 작업과 무관한 로컬 준비 누락(`.env.local`, 비공개 운영문서 symlink)이며 기준 커밋 `6b6fda2`에서도 같은 2개가 실패했다.
+- 제한: `psql`이 없고 Docker daemon도 꺼져 있어 psql 메타명령을 쓰는 기존 `verify-p2-m1.sql` 자체는 실행하지 못했다. 임시 `asyncpg 0.32.0`을 scratch에만 풀어 실제 PostgreSQL에서 새 H1 검증과 두 적용 순서를 실행했다. 운영 DB·Auth·Storage·스위치·cron은 바꾸지 않았다.
+- 병합 후 오너 승인으로 실행: `psql "$DB_URL" -v ON_ERROR_STOP=1 -f docs/platform/apply-h1-fields.sql` → `psql "$DB_URL" -v ON_ERROR_STOP=1 -f docs/platform/verify-h1-fields.sql`. 되돌릴 때만 `psql "$DB_URL" -v ON_ERROR_STOP=1 -f docs/platform/rollback-h1-fields.sql`.
+
 ## 2026-12-22 — 관리자 통합 최종 리뷰와 병합 (Claude)
 - SOL 작업(A0–A7)을 최신 main과 합쳐 확인했다. DB·SQL·기능 스위치·고객 화면·법무 문구 변경은 없다.
 - 보류였던 합성 DB 종단: 실제 합성 Auth/REST와 Chromium 리허설 통과(31일 날짜 조정 단계 제외).
