@@ -18,7 +18,7 @@ test('all rows validate before the first append; tenant submissions require cons
   const rpc = (...args) => calls.push(args);
   await assert.rejects(recordBatch(rpc, [{ listing_id: one }, { listing_id: two, tier: 'tenant_listed' }], defaults), /동의/);
   await assert.rejects(recordBatch(rpc, [{ listing_id: one }, { listing_id: one }], defaults), /중복/);
-  await assert.rejects(recordBatch(rpc, [{ listing_id: one }], { ...defaults, intake_channel: '' }), /접촉/);
+  await assert.rejects(recordBatch(rpc, [{ listing_id: one }], { ...defaults, intake_channel: '' }), /어떻게 연락받았는지 선택하세요/);
   assert.deepEqual(calls, []);
 });
 

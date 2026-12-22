@@ -2,7 +2,7 @@ import {buildPublicationForm} from './adminPublicationForm.mjs';
 import {parseListingText} from './listingTextParser.mjs';
 const tiers = { owner_listed: '소유자 의뢰', site_visit: '임장 완료', tenant_listed: '임차인 의뢰' };
 const routes = { '방문': '방문', '전화': '전화' };
-const scopes = { unknown: '미확인', exclusive: '전속', shared: '공동·중복' };
+const scopes = { unknown: '아직 확인 안 함', exclusive: '우리만', shared: '다른 곳에도' };
 const types = { '매매': '매매', '전세': '전세', '월세': '월세', '단기임대': '단기임대' };
 const opening = { 'pf-requests':'집 내놓기 요청을 확인합니다', 'pf-listings':'잠실살이에 매물을 올립니다', 'pf-contracts':'계약과 초대를 관리합니다', 'pf-metrics':'광고비와 계약을 기록합니다', 'pf-intake':'전화·방문 접수를 확인합니다' };
 const statuses = { new: '새 요청', reviewing: '검토 중', published: '게시됨', rejected: '반려됨' };
@@ -16,8 +16,8 @@ const failure = '저장됐는지 확인하지 못했습니다. 다시 누르기 
 
 function verification(row) {
   if (!Object.hasOwn(tiers, row.tier)) throw new Error('확인 등급을 선택해 주세요.');
-  if (!Object.hasOwn(routes, row.intake_channel)) throw new Error('접촉 경로를 선택해 주세요.');
-  if (!Object.hasOwn(scopes, row.listing_scope)) throw new Error('중복 여부를 선택해 주세요.');
+  if (!Object.hasOwn(routes, row.intake_channel)) throw new Error('어떻게 연락받았는지 선택하세요.');
+  if (!Object.hasOwn(scopes, row.listing_scope)) throw new Error('다른 부동산에도 내놓았는지 선택하세요.');
   if (row.tier === 'tenant_listed' && row.landlord_consent_confirmed !== true) {
     throw new Error('임차인 의뢰는 임대인의 의뢰·동의 확인이 필요합니다.');
   }
@@ -32,7 +32,7 @@ export async function recordBatch(rpc, rows, defaults) {
   if (!rows.length) throw new Error('매물을 하나 이상 선택해 주세요.');
   const seen = new Set();
   const payloads = rows.map(row => {
-    if (!uuid.test(row.listing_id)) throw new Error('매물 ID가 올바르지 않습니다.');
+    if (!uuid.test(row.listing_id)) throw new Error('매물을 확인하지 못했습니다. 목록에서 다시 고르세요.');
     if (seen.has(row.listing_id.toLowerCase())) throw new Error('중복 매물이 있습니다.');
     seen.add(row.listing_id.toLowerCase());
     return { listing_id: row.listing_id, ...verification({ ...defaults, ...row }) };
@@ -156,8 +156,8 @@ function panel(parent, title) {
 
 function editingFields({ inherit = false, tenantOnly = false } = {}) {
   const tier = select('tier', tiers, inherit ? '공통 등급 적용' : tenantOnly ? '등급 선택' : null);
-  const route = select('intake_channel', routes, inherit ? '공통 경로 적용' : '접촉 경로 선택');
-  const scope = select('listing_scope', scopes, inherit ? '공통 중복 여부 적용' : null);
+  const route = select('intake_channel', routes, inherit ? '위에서 고른 연락 방법 그대로' : '연락 방법을 고르세요');
+  const scope = select('listing_scope', scopes, inherit ? '위에서 고른 답 그대로' : null);
   const consent = input('landlord_consent_confirmed', 'checkbox');
   return {
     tier,
@@ -460,14 +460,14 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         if (row.status !== 'active') continue;
         for (const [role, labelText] of [['landlord', '임대인'], ['tenant', '임차인']]) {
           if (row[`${role}_user_id`]) { card.append(el('p', `${labelText} 연결됨`)); continue; }
-          card.append(button(`${labelText} 초대 재발급`, () => {
-            if (busy || !window.confirm('재발급하면 기존 초대 링크가 무효가 됩니다. 계속할까요?')) return;
+          card.append(button(`${labelText} 초대 링크 새로 만들기`, () => {
+            if (busy || !window.confirm('초대 링크를 새로 만들면 이전 링크는 쓸 수 없습니다. 새로 만들까요?')) return;
             clearInvites();
             const epoch = secretEpoch;
             mutate(id, async () => {
               const token = await api.rpc('admin_reissue_invite', { tenancy_id: row.id, role });
               displayInvites([[labelText, token]], epoch);
-            }, '새 초대 링크를 발급했습니다.');
+            }, '초대 링크를 새로 만들었습니다.');
           }));
         }
         card.append(button('계약 종료', () => {
@@ -492,7 +492,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         label('광고비 (원, 필수)', input('ad_spend_krw', 'number', { required: '', min: '0', max: String(Number.MAX_SAFE_INTEGER), step: '1' })),
         label('계약 수 (필수)', input('contracts', 'number', { required: '', min: '0', max: '2147483647', step: '1' })),
         label('메모 (개인정보 제외)', input('note', 'text', { maxlength: '1000' }))
-      ), el('button', '월별 지표 저장', { type: 'submit', class: 'admin-primary' }));
+      ), el('button', '이번 기록 저장', { type: 'submit', class: 'admin-primary' }));
       form.addEventListener('submit', event => {
         event.preventDefault();
         const data = new FormData(form);

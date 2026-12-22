@@ -30,7 +30,7 @@ export function registryReviewReasons(office, now = Date.now()) {
   return reasons;
 }
 
-export const OFFICE_STATUS = { invited: '초대 중', active: '활동', suspended: '정지', left: '탈퇴' };
+export const OFFICE_STATUS = { invited: '초대 중', active: '매물 올릴 수 있음', suspended: '잠시 멈춤', left: '탈퇴' };
 export const REGISTRY_STATUS = ['영업', '휴업', '폐업', '등록취소', '미확인'];
 export const REGISTRY_SOURCE = { land_seoul: '서울부동산정보광장 화면', registrar: '등록관청 확인', seoul_api: '서울 열린데이터' };
 export const ROLES = ['대표', '소속공인중개사', '중개보조원'];
@@ -299,7 +299,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
           act('pf-offices', () => call('admin_review_office_sanction', {office_id:office.id,note}), '처분 검토를 기록했습니다.')));
       }
     }
-    for (const [next, text] of [['active', '활동으로'], ['suspended', '정지'], ['left', '탈퇴 처리']]) {
+    for (const [next, text] of [['active', '매물 올리기 허용'], ['suspended', '잠시 멈추기'], ['left', '탈퇴 처리']]) {
       if (office.status === next) continue;
       card.append(reasonForm(text,`${OFFICE_STATUS[next]} 상태로 바꾸는 이유`,reason =>
         act('pf-offices', () => call('admin_set_office_status',{office_id:office.id,new_status:next,reason}), '사무소 상태를 바꿨습니다.')));

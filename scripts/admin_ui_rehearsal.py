@@ -135,6 +135,14 @@ def main():
         browser = tooling.chromium.launch(executable_path=str(args.chromium), args=['--no-sandbox', '--disable-dev-shm-usage'], env={**os.environ, 'HOME': home})
         capture_count = 0
         redirect_checks = 0
+        def capture(page, target):
+            assert page.evaluate('''async () => {
+                await document.fonts.load('400 16px "Noto Sans KR"', '우리 매물 잠실살이');
+                await document.fonts.ready;
+                return Array.from(document.fonts).some(face => face.family.includes('Noto Sans KR') && face.status === 'loaded');
+            }'''), 'Korean font was not loaded'
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Horizontal overflow: {target.name}'
+            page.screenshot(path=str(target), full_page=True)
         for width in (360, 390, 1280):
             page = browser.new_page(viewport={'width': width, 'height': 900})
             page.route('**/*', lambda route: serve_with_sdk(route, SDK))
@@ -159,7 +167,7 @@ def main():
                 if section != 'dashboard':
                     page.locator(f'[data-section="{section}"]').first.evaluate('(link) => link.click()')
                 page.locator(f'#{section}-section').wait_for(state='visible')
-                page.screenshot(path=str(args.out / f'{width}-{section}.png'), full_page=True)
+                capture(page, args.out / f'{width}-{section}.png')
                 capture_count += 1
             for name in PAGES:
                 page.goto(f'{ORIGIN}/admin/{name}.html')
@@ -174,13 +182,13 @@ def main():
                 assert panel.get_by_role('button', name='로그아웃').is_visible()
                 if width <= 390:
                     page.keyboard.press('Escape')
-                page.screenshot(path=str(args.out / f'{width}-{name}.png'), full_page=True)
+                capture(page, args.out / f'{width}-{name}.png')
                 capture_count += 1
             for name in RETIRED_PAGES:
                 page.goto(f'{ORIGIN}/admin/{name}.html')
                 page.wait_for_url('**/admin/dashboard.html#properties')
                 page.locator('#properties-section').wait_for(state='visible')
-                page.screenshot(path=str(args.out / f'{width}-retired-{name}.png'), full_page=True)
+                capture(page, args.out / f'{width}-retired-{name}.png')
                 capture_count += 1
                 redirect_checks += 1
 
