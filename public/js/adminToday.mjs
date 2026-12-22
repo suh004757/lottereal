@@ -1,4 +1,5 @@
 import {registryReviewReasons} from './adminMemberOffices.mjs';
+import {publicationEligibility} from './adminListingPresentation.mjs';
 
 const HOUR = 3600000;
 const MISSING = ['PGRST202', '42883', '42P01'];
@@ -29,7 +30,19 @@ export function queueTasks(rows, now = Date.now()) {
   return {notices, remainingDays: notices ? earliest - localDay(now) : null, moderation, reconfirm};
 }
 
-export function mountAdminToday(root, {api, stats}) {
+export function listingTasks(rows, now = Date.now()) {
+  if (!Array.isArray(rows)) throw new Error('Unknown listings');
+  let stale = 0, lotteEligible = 0;
+  for (const row of rows) {
+    if (row.closed_at) continue;
+    const verified = Date.parse(row.last_verified_at || '');
+    if (!Number.isFinite(verified) || now - verified >= 30 * 24 * HOUR) stale++;
+    if (row.visibility === '롯데부동산' && publicationEligibility(row).eligible) lotteEligible++;
+  }
+  return {stale, lotteEligible};
+}
+
+export function mountAdminToday(root, {api, stats, listings}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -41,6 +54,10 @@ export function mountAdminToday(root, {api, stats}) {
   }).then(({total}) => checkedCount(total));
   const queue = () => api.rpc('admin_member_listing_queue').then(rows => queueTasks(rows));
   const tasks = [
+    ...(listings ? [
+      ['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale]],
+      ['롯데부동산에만 있는 잠실·신천·송파동 매물','properties','listings',listings,row => [listingTasks(row).lotteEligible]],
+    ] : []),
     ['계약 통보 기한','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '가장 빠른 기한은 오늘' : `가장 빠른 기한까지 ${row.remainingDays}일`]],
     ['중단 대기','pf-member-queue','queue',queue,row => [row.moderation]],
     ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)]],

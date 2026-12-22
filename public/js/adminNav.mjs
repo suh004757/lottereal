@@ -1,9 +1,6 @@
 const groups = [
-  ['', [['dashboard','오늘 할 일']]],
-  ['매물', [['properties','매물 관리']]],
-  ['손님', [['inquiries','문의 관리'],['pf-requests','집 내놓기 요청'],['pf-intake','대리 접수']]],
-  ['잠실살이', [['pf-listings','플랫폼 게시'],['pf-offices','회원 사무소'],['pf-member-queue','중단 대기'],['pf-contracts','계약 관리']]],
-  ['자료', [['reports','시장 리포트'],['pf-metrics','채널 지표']]],
+  ['', [['dashboard','오늘 할 일'],['properties','우리 매물'],['pf-listings','잠실살이에 올리기'],['inquiries','손님 문의'],['reports','시장 글'],['pf-metrics','광고비와 계약']]],
+  ['준비 중', [['pf-requests','집 내놓기 요청'],['pf-intake','전화·방문 접수'],['pf-contracts','계약 관리'],['pf-offices','함께하는 중개사무소'],['pf-member-queue','확인이 필요한 매물']]],
 ];
 
 export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
@@ -20,8 +17,9 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
   panel.setAttribute('aria-label','관리자 메뉴');
   const links = new Map();
   for (const [label,entries] of groups) {
-    const group = make('div','shared-admin-nav__group','');
-    if (label) group.append(make('p','shared-admin-nav__label',label));
+    const group = make(label === '준비 중' ? 'details' : 'div','shared-admin-nav__group','');
+    if (label === '준비 중') group.append(make('summary','shared-admin-nav__label',label));
+    else if (label) group.append(make('p','shared-admin-nav__label',label));
     for (const [key,text] of entries) {
       const link = make('a','admin-nav__item',text);
       if (key.endsWith('.html')) link.href = key;

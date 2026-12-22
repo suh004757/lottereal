@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {queueTasks, checkedCount, notOpenedYet, mountAdminToday} from '../public/js/adminToday.mjs';
+import {queueTasks, listingTasks, checkedCount, notOpenedYet, mountAdminToday} from '../public/js/adminToday.mjs';
 
 test('keeps moderation and reconfirmation distinct and uses the earliest notice', () => {
   const now = Date.parse('2026-12-19T12:00:00Z');
@@ -18,6 +18,17 @@ test('unknown counts cannot appear as empty results', () => {
   assert.equal(checkedCount(0), 0);
   assert.throws(() => queueTasks(null));
   assert.throws(() => queueTasks([{status:'paused',notice_received_at:'invalid'}]));
+});
+
+test('listing tasks count only stale and eligible Lotte listings', () => {
+  const now = Date.parse('2026-12-22T00:00:00Z');
+  const rows = [
+    {address:'잠실동 1',closed_at:null,last_verified_at:'2026-11-01',visibility:'롯데부동산'},
+    {address:'방이동 1',closed_at:null,last_verified_at:'2026-12-20',visibility:'롯데부동산'},
+    {address:'신천동 1',closed_at:null,last_verified_at:'2026-12-20',visibility:'잠실살이'}
+  ];
+  assert.deepEqual(listingTasks(rows,now),{stale:1,lotteEligible:1});
+  assert.throws(() => listingTasks(null,now));
 });
 
 test('zero requests hide the row, features not installed hide, and real failures stay visible', async t => {

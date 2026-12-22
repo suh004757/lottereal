@@ -176,7 +176,7 @@ async function initAdminDashboard() {
     platformAdmin = mountAdminPlatform({ api: platformApi, openRequest: openPlatformRequest, enableIntake: true });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
-    refreshToday = mountAdminToday(document.querySelector('[data-admin-today]'), {api:platformApi, stats:loadStats});
+    refreshToday = mountAdminToday(document.querySelector('[data-admin-today]'), {api:platformApi, stats:loadStats, listings:loadTodayListings});
     bindNav();
     bindModal();
     bindPropertyForm();
@@ -348,6 +348,15 @@ async function loadStats() {
  * @async
  * @throws {Error} 매물 로드 실패 시
  */
+async function loadTodayListings() {
+  const response = await listListingsAdmin({page:1,pageSize:50});
+  if (!response?.ok || !Array.isArray(response.data)) throw new Error('Unknown listings');
+  return Promise.all(response.data.map(async item => ({
+    ...item,
+    visibility: listingVisibility(item, await resolveLotteRealListingChannelState(getSupabaseClient(), item.id))
+  })));
+}
+
 async function loadListingsAdmin() {
   if (!listingsTbody) return;
   setTableMessage(listingsTbody, 5, '불러오는 중...');
