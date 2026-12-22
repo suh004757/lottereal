@@ -19,10 +19,8 @@
 | 묶음 | 메뉴 (기존 위치) |
 |---|---|
 | 오늘 할 일 | 오늘 할 일 (`#dashboard`) |
-| 매물 | 매물 관리 (`#properties`) |
-| 손님 | 문의 관리 (`#inquiries`), 집 내놓기 요청 (`#pf-requests`), 대리 접수 (`#pf-intake`) |
-| 잠실살이 | 플랫폼 게시 (`#pf-listings`), 회원 사무소 (`#pf-offices`), 중단 대기 (`#pf-member-queue`), 계약 관리 (`#pf-contracts`) |
-| 자료 | 시장 리포트 (`#reports`), 채널 지표 (`#pf-metrics`) |
+| 자주 쓰는 메뉴 | 우리 매물 (`#properties`), 잠실살이에 올리기 (`#pf-listings`), 손님 문의 (`#inquiries`), 시장 글 (`#reports`), 광고비와 계약 (`#pf-metrics`) |
+| 준비 중 | 집 내놓기 요청 (`#pf-requests`), 전화·방문 접수 (`#pf-intake`), 계약 관리 (`#pf-contracts`), 함께하는 중개사무소 (`#pf-offices`), 확인이 필요한 매물 (`#pf-member-queue`) |
 
 - 메뉴는 한 곳에서만 정의하고(`public/js/adminNav.mjs`) 대시보드와 리포트 편집 화면이 같이 쓴다. CSP를 바꾸지 않는다. 옛 매물 입력 주소에는 매물 관리로 돌아가는 링크를 남긴다.
 - 1024px 이하: 위에 "메뉴" 버튼과 현재 화면 이름을 둔다. 누르면 **같은 전체 메뉴와 로그아웃**이 열린다. `pf-mobile-nav`는 없앤다.

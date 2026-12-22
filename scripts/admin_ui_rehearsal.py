@@ -69,15 +69,16 @@ def exercise_listing(page):
     ])
     page.locator('.admin-image-preview__item').nth(9).wait_for(timeout=8000)
     assert page.locator('.admin-image-preview__item').count() == 10
-    form.get_by_role('button', name='저장', exact=True).click()
+    form.get_by_role('button', name='매물 저장', exact=True).click()
     listings = page.locator('[data-admin-listings]')
     listings.get_by_text('합성 신규 매물', exact=True).wait_for(timeout=8000)
     listings.locator('[data-edit]').click()
     form.locator('[name=title]').fill('합성 수정 매물')
-    form.get_by_role('button', name='저장', exact=True).click()
+    form.get_by_role('button', name='매물 저장', exact=True).click()
     listings.get_by_text('합성 수정 매물', exact=True).wait_for(timeout=8000)
+    page.once('dialog', lambda dialog: dialog.accept())
     listings.locator('[data-close]').click()
-    listings.get_by_text('[거래 완료] 합성 수정 매물', exact=True).wait_for(timeout=8000)
+    listings.get_by_text('거래 완료', exact=True).wait_for(timeout=8000)
 
 
 def exercise_other_legacy_flows(page):
@@ -87,7 +88,7 @@ def exercise_other_legacy_flows(page):
     inquiries.get_by_text('읽음', exact=True).wait_for(timeout=8000)
     inquiries.get_by_role('row').filter(has_text='합성 문의인').click()
     page.locator('#inquiryComment').fill('합성 코멘트')
-    page.get_by_role('button', name='코멘트 추가').click()
+    page.get_by_role('button', name='메모 남기기').click()
     page.locator('[data-inquiry-comments]').get_by_text('합성 코멘트', exact=True).wait_for(timeout=8000)
     page.keyboard.press('Escape')
     page.evaluate("location.hash='reports'")
@@ -134,7 +135,7 @@ def main():
         browser = tooling.chromium.launch(executable_path=str(args.chromium), args=['--no-sandbox', '--disable-dev-shm-usage'], env={**os.environ, 'HOME': home})
         capture_count = 0
         redirect_checks = 0
-        for width in (390, 1280):
+        for width in (360, 390, 1280):
             page = browser.new_page(viewport={'width': width, 'height': 900})
             page.route('**/*', lambda route: serve_with_sdk(route, SDK))
             page.goto(f'{ORIGIN}/admin/login.html')
@@ -142,15 +143,17 @@ def main():
             page.locator('#userName').filter(has_text='fixture@example.invalid').wait_for(state='attached')
             panel = page.get_by_role('navigation', name='관리자 메뉴')
             menu = page.get_by_role('button', name='메뉴', exact=True)
-            if width == 390:
+            if width <= 390:
                 assert not panel.is_visible()
                 menu.click()
+                panel.get_by_text('준비 중', exact=True).click()
                 assert panel.get_by_role('link').count() == 11
                 assert panel.get_by_role('button', name='로그아웃').is_visible()
                 page.keyboard.press('Escape')
                 assert menu.evaluate('(item) => item === document.activeElement')
                 assert not panel.is_visible()
             else:
+                panel.get_by_text('준비 중', exact=True).click()
                 assert panel.get_by_role('link').count() == 11
             for section in SECTIONS:
                 if section != 'dashboard':
@@ -163,12 +166,13 @@ def main():
                 assert urlsplit(page.url).path == f'/admin/{name}.html'
                 page.locator('h1').first.wait_for()
                 panel = page.get_by_role('navigation', name='관리자 메뉴')
-                if width == 390:
+                if width <= 390:
                     page.get_by_role('button', name='메뉴', exact=True).click()
+                panel.get_by_text('준비 중', exact=True).click()
                 assert panel.get_by_role('link').count() == 11
-                assert panel.get_by_role('link', name='문의 관리').get_attribute('href') == 'dashboard.html#inquiries'
+                assert panel.get_by_role('link', name='손님 문의').get_attribute('href') == 'dashboard.html#inquiries'
                 assert panel.get_by_role('button', name='로그아웃').is_visible()
-                if width == 390:
+                if width <= 390:
                     page.keyboard.press('Escape')
                 page.screenshot(path=str(args.out / f'{width}-{name}.png'), full_page=True)
                 capture_count += 1
@@ -188,7 +192,7 @@ def main():
                 redirect_checks += 1
             unauth.close()
 
-            if width == 390:
+            if width <= 390:
                 exercise_listing(page)
                 exercise_other_legacy_flows(page)
             page.close()

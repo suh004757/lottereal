@@ -36,7 +36,7 @@ class InquiryCommentHistoryTests(unittest.TestCase):
         self.assertIn('id="inquiryCommentForm"', html)
         self.assertIn('name="inquiryComment"', html)
         self.assertIn('maxlength="1000"', html)
-        self.assertIn('내부 코멘트', html)
+        self.assertIn('우리끼리 보는 메모', html)
         self.assertIn('고객에게 노출되지 않습니다', html)
 
     def test_admin_dashboard_renders_comments_as_text_and_tracks_selected_inquiry(self):

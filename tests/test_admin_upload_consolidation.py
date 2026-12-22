@@ -28,7 +28,7 @@ class AdminUploadConsolidationTest(unittest.TestCase):
         for retired in ('intake.html', 'family-listings.html'):
             self.assertNotIn(retired, nav)
             self.assertNotIn(f'href="{retired}"', dashboard)
-        self.assertIn("['properties','매물 관리']", nav)
+        self.assertIn("['properties','우리 매물']", nav)
         self.assertIn('id="addPropertyBtn"', dashboard)
 
     def test_only_retired_ui_assets_are_removed(self):
@@ -54,7 +54,7 @@ class AdminUploadConsolidationTest(unittest.TestCase):
 
     def test_jamsilsari_admin_flows_remain_in_navigation(self):
         nav = (PUBLIC / 'js' / 'adminNav.mjs').read_text(encoding='utf-8')
-        for label in ('집 내놓기 요청', '대리 접수', '플랫폼 게시'):
+        for label in ('집 내놓기 요청', '전화·방문 접수', '잠실살이에 올리기'):
             self.assertIn(label, nav)
 
 
