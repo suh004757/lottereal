@@ -27,6 +27,11 @@
 - SQL은 `apply-office-member-photos.sql` / `verify-office-member-photos.sql` / `rollback-office-member-photos.sql`로 분리했다. 기존 `office-member-photos.local.sql`은 합성 환경용 적용 진입점만 유지한다. 롤백은 버킷에 객체가 하나라도 있으면 중단한다.
 - 실제 로컬 합성 Auth·REST·Storage 요청으로 고유 사무소 2곳과 계정 2개만 만들었다. EXIF/GPS 표식을 넣은 합성 JPEG를 재인코딩해 표식 제거 확인 → 소유 사무소 업로드 → 게시 사진 HTTP 200·원본 일치·`no-store` → 허위·과장 신고 임시 중단 뒤 404 → 재개 후 31일로 조정 뒤 404를 통과했다. 익명 직접 읽기와 다른 사무소 읽기는 HTTP 400, 익명 버킷 목록은 HTTP 200 빈 배열이었다. 만든 객체·계정은 제거를 다시 조회했고 사무소는 `left`, 매물은 `unlisted`로 확인했다. 기존 합성 행은 수정·삭제하지 않았다.
 - 적용→검증→롤백→재적용→검증, Node 전체 418개, Python 574개 중 572개, 유지보수·변경 JS 구문·diff 검사를 통과했다. Python 2개는 이 작업과 무관한 로컬 준비 누락(`.env.local`, 비공개 운영문서 symlink)으로 실패했다. 운영 DB·Storage·Edge 배포는 하지 않았고 `MEMBER_PHOTOS_ENABLED`는 **OFF**다. 켤 때는 SQL 적용·Edge 배포·실환경 역할별 요청 확인을 먼저 한다.
+## 2026-12-22 — 사무소 등록 상태 자동 확인 잡 (E)
+- `python3 -m scripts.platform_registry_job` 한 명령으로 `pf_registry_targets` 조회 → 서울 열린데이터 `landBizInfo` 전체 페이지 대조 → `admin_record_office_registry` 기록을 연결했다. 서울 키와 Supabase service/secret key는 서버 dotenv에서만 읽으며, `SEOUL_OPEN_DATA_KEY`가 없으면 API·DB 요청 없이 정상 종료한다.
+- 모든 서울 API 페이지를 먼저 받아 건수와 정상 코드를 확인한 뒤에만 기록한다. 요청 예외, 오류 코드, 빈 응답, 누락 페이지에서는 기록하지 않는다. 실제 응답의 `REST_BRKR_INFO`·`STTS_SE`를 기존 대조기의 최소 필드로 바꾸며, 기존 중복·불명 상태·처분일 검증은 그대로 쓴다.
+- 모의 테스트에서 영업·폐업·요청 오류·빈 응답·키 없음 5개 경로와 기존 대조 테스트를 통과했다. 승인된 합성 PostgreSQL에서는 새 합성 사무소 한 곳만 단일 롤백 트랜잭션으로 영업→폐업 기록과 감사 이벤트 2건을 재조회했고, 오류·빈 응답·키 없음의 추가 기록 0회와 롤백 후 행 없음도 확인했다.
+- 검사: Python 전체 575개, 변경 모듈 컴파일, 유지보수 검사 통과. 운영 API·DB 쓰기와 cron 추가·변경은 하지 않았다. 실제 서울 키 응답 표본 검증과 잡 스케줄 등록은 오너 대기다.
 
 ## 2026-12-22 — 자체 매물 표시 항목 리뷰 (Claude)
 - SQL, 관리자 양식, 고객 화면이 회원 매물 규칙과 같은 것을 확인했다. "비목별 금액을 확인할 수 없음"은 회원 양식처럼 사유를 적도록 안내를 보탰다.
