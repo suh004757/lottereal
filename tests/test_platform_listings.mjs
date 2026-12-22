@@ -35,6 +35,8 @@ test('price units, unknown costs, map absence', () => {
   assert.equal(costs.fixed,null);
   assert.equal(costs.maintenance,0);
   assert.equal(mapEnabled({}),false);
+  assert.equal(mapEnabled({key:'0123456789abcdef0123456789abcdef',cspApproved:true}),true);
+  assert.equal(mapEnabled({key:'0123456789abcdef0123456789abcdef',cspApproved:false}),false);
 });
 test('missing verification view is empty without any legacy query; permission errors still surface', async () => {
   let error;
