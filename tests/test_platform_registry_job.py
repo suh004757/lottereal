@@ -2,7 +2,7 @@ import unittest
 
 
 class SeoulFetcherTests(unittest.TestCase):
-    def test_uses_the_official_http_endpoint(self):
+    def test_uses_the_official_https_endpoint(self):
         from scripts.platform_registry_job import make_seoul_fetcher
 
         captured = {}
@@ -22,7 +22,7 @@ class SeoulFetcherTests(unittest.TestCase):
             return Response()
 
         make_seoul_fetcher(opener)('synthetic-key', 1, 1)
-        self.assertTrue(captured['url'].startswith('http://openapi.seoul.go.kr:8088/'))
+        self.assertTrue(captured['url'].startswith('https://openapi.seoul.go.kr:8088/'))
 
 
 class RegistryJobTests(unittest.IsolatedAsyncioTestCase):

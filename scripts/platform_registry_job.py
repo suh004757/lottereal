@@ -10,16 +10,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import os
+
 from pathlib import Path
 import sys
 from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from scripts.platform_registry_check import run_registry
 
 DEFAULT_ENV = Path('/opt/data/.env')
-SEOUL_API = 'http://openapi.seoul.go.kr:8088'
+SEOUL_API = 'https://openapi.seoul.go.kr:8088'
 PAGE_SIZE = 1000
 MAX_TOTAL = 100_000
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
@@ -33,11 +33,15 @@ def load_private_env(path: Path) -> dict[str, str]:
                 continue
             key, value = line.split('=', 1)
             values[key.strip()] = value.strip().strip('"').strip("'")
-    for key in ('SEOUL_OPEN_DATA_KEY', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY',
-                'SUPABASE_SERVICE_ROLE_KEY'):
-        if key in os.environ:
-            values[key] = os.environ[key]
     return values
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+secure_open = build_opener(NoRedirect()).open
 
 
 def _root(payload):
@@ -150,7 +154,7 @@ async def run_job(env, fetch_page, rpc):
     }
 
 
-def make_seoul_fetcher(opener=urlopen):
+def make_seoul_fetcher(opener=secure_open):
     def fetch_page(api_key, start, end):
         encoded_key = quote(api_key, safe='')
         request = Request(
@@ -165,7 +169,7 @@ def make_seoul_fetcher(opener=urlopen):
     return fetch_page
 
 
-def make_supabase_rpc(env, opener=urlopen):
+def make_supabase_rpc(env, opener=secure_open):
     base = env.get('SUPABASE_URL', '').rstrip('/')
     key = env.get('SUPABASE_SECRET_KEY') or env.get('SUPABASE_SERVICE_ROLE_KEY')
 
@@ -199,7 +203,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument(
         '--env-file', type=Path,
-        default=Path(os.environ.get('LOTTEREAL_ENV_PATH', DEFAULT_ENV)),
+        default=DEFAULT_ENV,
         help='server dotenv path (default: /opt/data/.env)',
     )
     args = parser.parse_args(argv)

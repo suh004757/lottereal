@@ -1,12 +1,17 @@
 # Platform POC 진행 기록
 
+## 2026-12-22 — A~H 통합 후보 및 운영 H1 결과
+- 운영 H1만 `ad5116e`의 승인본 그대로 1회 적용했다. 사전 M1 있음·H1 없음, 사후 H1 있음 및 `H1 fields verify: ok`. 매물 5→5건, 확인 기록 0→0건. 홈·잠실살이·익명 확인 뷰·익명 매물 REST 모두 전후 HTTP 200. 롤백은 필요 없었다. 그 외 운영 DB·CMS·스위치·Auth/Storage·cron은 바꾸지 않았다.
+- 통합에서 H1은 별도 합성 DB 두 개에서 P2 전·후 각각 적용→검증→롤백→재적용을 확인했다. 사진 SQL도 같은 순서를 통과했고, 합성 요청에서 공개 200, 중단·31일 경과 404를 재확인했다.
+- 사무소 등록 확인은 키와 권한을 서버 dotenv만에서 읽고 HTTPS와 리디렉션 거부를 적용했다. HTTPS에서 키를 쓰는 실제 조회는 확인되지 않아 운영 실행 보류. 지도·사진·교차 링크 및 회원 기능 스위치는 운영에서 켜지 않았다.
+
 ## 2026-12-22 — A 글 자동 발행 2차 완료
 - `publish` 한 경로가 잠금 → `main` 최신화 → 고정 검사 → 실제 Legal Bot 검수·최대 1회 RED FLAG 재검수 → 재검사·재최신화 → CMS 새 slug 삽입 → 정적 내보내기 → 파일 범위·전체 테스트 → 커밋·push → 자동 되돌림을 끈 guard → 실제 내보낸 공개 주소 200 확인 순서로 실행된다.
 - CMS는 기존 slug를 덮어쓰지 않는 insert-only 요청을 쓰고, 응답이 끊기면 정확한 행을 다시 읽어 결과를 구분한다. push 확인용 fetch가 실패하거나 공개 주소 확인이 404/410이 아닌 네트워크·서버 오류이면 부재 또는 되돌림 성공으로 기록하지 않는다.
 - exporter가 쓰다 실패해도 이번 발행 파일만 되돌리고 다른 작업 파일은 보존한다. 연결 worktree 전체가 공유하는 잠금과 두 번째 최신화 뒤 unpushed commit 검사를 넣었다. guard는 `--no-rollback`과 공개 콘텐츠 범위로 실행해 발행기가 한 번만 되돌린다.
 - 새 시험 글은 「송파 표준지·표준주택 공시가격안 의견제출」(Legal Bot `EDIT` 1문장, RED FLAG 없음), 「송파 아파트 밖 주택 안심물품 신청」(`EDIT` 5문장, RED FLAG 없음)이다. 검사: 집중 Python 38개와 Node 전체 413개, 공개 콘텐츠 범위 `maintenance_check`가 통과했다. Python 전체는 파일별 300초·동시 5개로 607개를 실행해 605개 통과, 1개 실패·1개 오류였다. 두 건은 이 작업과 무관한 worktree 준비 누락(`.env.local`, 비공개 운영문서 symlink)이며 기존 기록과 같다. 운영 CMS 쓰기, `main` push, cron 등록은 하지 않았다.
-- 병합 후 글 작성 프롬프트 교체 명령(실제 job id로 바꿔 실행): `/opt/hermes/.venv/bin/hermes cron edit <ARTICLE_WRITER_JOB_ID> --prompt "$(cat docs/content-trial/article-author-prompt-draft.md)" --workdir /opt/data/lottereal`
-- 병합 후 발행 cron 등록 명령(오너가 시간과 오늘 글 경로를 정한 뒤 값만 바꿔 실행): `/opt/hermes/.venv/bin/hermes cron create '<OWNER_SCHEDULE>' '오늘 글이 있으면 python3 scripts/daily_article_job.py publish <TODAY_ARTICLE_JSON> --repo /opt/data/lottereal --confirm-production-publish 를 실행하고, 없으면 조용히 끝내세요.' --name lottereal-daily-article-publisher --workdir /opt/data/lottereal --deliver local`
+- 병합 후 글 작성 프롬프트 교체(오너가 실제 작업 ID와 저장소 경로를 지정): `hermes -p default cron edit <ARTICLE_WRITER_JOB_ID> --prompt "$(cat docs/content-trial/article-author-prompt-draft.md)" --workdir <REPO>`.
+- 발행은 에이전트 없이 실행한다. 병합 후 오너가 Hermes 기본 프로필 scripts 폴더의 래퍼에 `exec python3 <REPO>/scripts/daily_article_job.py publish <TODAY_ARTICLE_JSON> --repo <REPO> --confirm-production-publish`를 지정하고, `hermes -p default cron create '<OWNER_SCHEDULE>' --no-agent --script lottereal-daily-article-publisher.sh --name lottereal-daily-article-publisher --workdir <REPO> --deliver local --failure-deliver local`로 등록한다. 이번 작업에서는 래퍼 설치와 cron 등록을 하지 않았다.
 
 ## 2026-12-22 — 작업 1 매일 글 준비·오프라인 발행 리허설
 - `scripts/daily_article_job.py`를 추가했다. 실제 진입점은 저장소 밖 단일 대기 파일의 `prepare-only`·별도 `legalbot` 프로필 검수·고정 검사만 제공하며 운영 CMS 쓰기, commit, push, cron 등록은 노출하지 않는다.
