@@ -160,8 +160,8 @@
   line-height: 1.75;
 }
 
-.shortstay-page--en .shortstay-lead {
-  max-width: min(62ch, 720px);
+.shortstay-page:lang(en) .shortstay-lead {
+  max-inline-size: min(70ch, 720px);
 }
 
 .shortstay-page .shortstay-block {
@@ -767,4 +767,191 @@
   .shortstay-page .shortstay-calendar__grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Lease request ----------------------------------------------------------- */
+.shortstay-page [hidden] {
+  display: none !important;
+}
+
+.shortstay-page .shortstay-apply .shortstay-calendar {
+  margin-top: 1rem;
+}
+
+.shortstay-page .stay-calendar__day button {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: inherit;
+  cursor: pointer;
+}
+
+.shortstay-page .stay-calendar__day--blocked button {
+  cursor: not-allowed;
+}
+
+.shortstay-page .stay-calendar__day--selected {
+  background: var(--intl-ink);
+  color: #fff;
+}
+
+.shortstay-page .shortstay-apply__form {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 34rem;
+  margin-top: 1.5rem;
+}
+
+.shortstay-page .shortstay-apply__form label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.shortstay-page .shortstay-apply__form input:not([type="checkbox"]),
+.shortstay-page .shortstay-apply__form textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--shortstay-line);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.shortstay-page .shortstay-apply__dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.shortstay-page .shortstay-apply__quote {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 8px;
+  background: #f4f4f2;
+  line-height: 1.6;
+}
+
+.shortstay-page .shortstay-apply__form .shortstay-apply__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+
+.shortstay-page .shortstay-apply__consent input {
+  margin-top: 0.3rem;
+}
+
+.shortstay-page .shortstay-apply__trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.shortstay-page .shortstay-apply__status {
+  margin: 0;
+  font-weight: 600;
+}
+
+.shortstay-page .shortstay-apply__status[data-state="error"] {
+  color: #b42318;
+}
+
+.shortstay-page .shortstay-apply__status[data-state="success"] {
+  color: #14532d;
+}
+
+.shortstay-page .shortstay-apply__fine {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--shortstay-muted);
+}
+
+.shortstay-page .shortstay-hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0 0;
+}
+
+.shortstay-page .shortstay-hero-cta span {
+  font-size: 0.9rem;
+  color: var(--shortstay-muted);
+}
+
+@media (max-width: 640px) {
+  .shortstay-page .shortstay-hero-cta .lr-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .shortstay-page .shortstay-actionbar a[data-lease-request-link] {
+    background: var(--lr-yellow, #f5b400);
+    color: var(--lr-ink-on-yellow, #1a1a1a);
+  }
+
+  .shortstay-page .shortstay-actionbar a[data-lease-request-link]:not([hidden]) ~ a {
+    background: transparent;
+    color: inherit;
+  }
+}
+
+.shortstay-page .shortstay-apply__kind {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.shortstay-page .shortstay-apply__kind legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.shortstay-page .shortstay-apply__form .shortstay-apply__kind label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--shortstay-line);
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.shortstay-page .shortstay-apply__kind input[type="radio"] {
+  width: 1.1rem;
+  min-height: 0;
+  height: 1.1rem;
+  margin: 0;
+  padding: 0;
+}
+
+.shortstay-page .shortstay-subhead {
+  margin: 1.5rem 0 0.5rem;
+  color: var(--intl-ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.shortstay-page .shortstay-cost-table[data-term-examples] th {
+  width: 34%;
+}
+
+.shortstay-page .shortstay-cost-table thead th {
+  font-size: 0.85rem;
+  font-weight: 600;
 }

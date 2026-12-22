@@ -13,21 +13,21 @@ OTHER = "b" * 40
 
 
 class PostPushRollbackSafetyTests(unittest.TestCase):
-    def test_full_suite_has_operational_timeout_budget_without_changing_scoped_budget(self):
+    def test_full_and_scoped_suites_have_operational_timeout_budget(self):
         with mock.patch.dict(post_push_guard.os.environ, {}, clear=True):
             full_commands = post_push_guard.local_verification_commands()
         with mock.patch.dict(post_push_guard.os.environ, {"LOTTEREAL_PUBLIC_CONTENT_ONLY": "1"}, clear=True):
             scoped_commands = post_push_guard.local_verification_commands()
 
         self.assertEqual(600, full_commands[0][1])
-        self.assertEqual(180, scoped_commands[0][1])
+        self.assertEqual(600, scoped_commands[0][1])
 
     def test_timeout_becomes_sanitized_failure_and_triggers_rollback(self):
         credential = "github_pat_must_not_escape"
         expected_failure = {
             "check": "unittest",
             "exit_code": 124,
-            "output_tail": "command timed out after 600 seconds",
+            "output_tail": "timed out after 600s",
         }
         completed_revision = subprocess.CompletedProcess(
             ["git", "rev-parse", "HEAD"], 0, stdout=EXPECTED + "\n", stderr=""
@@ -64,7 +64,7 @@ class PostPushRollbackSafetyTests(unittest.TestCase):
         rendered = stdout.getvalue()
         self.assertNotIn(credential, rendered)
         self.assertNotIn("TimeoutExpired", rendered)
-        self.assertIn("command timed out after 600 seconds", rendered)
+        self.assertIn("timed out after 600s", rendered)
 
     def test_refuses_rollback_when_local_head_is_not_failed_revision(self):
         calls = []
@@ -162,3 +162,18 @@ class PostPushRollbackSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PostPushTimeoutTests(unittest.TestCase):
+    def test_slow_check_is_reported_as_a_failure_instead_of_crashing(self):
+        import subprocess
+        timeout = subprocess.TimeoutExpired(["python3"], 5)
+        with mock.patch.object(post_push_guard.subprocess, "run", side_effect=timeout):
+            code, output = post_push_guard.run(["python3"], timeout=5)
+        self.assertEqual(124, code)
+        self.assertIn("timed out after 5s", output)
+
+    def test_full_suite_gets_more_than_its_server_runtime(self):
+        commands = post_push_guard.local_verification_commands()
+        unittest_timeout = next(timeout for _cmd, timeout, name in commands if name == "unittest")
+        self.assertGreaterEqual(unittest_timeout, 400)

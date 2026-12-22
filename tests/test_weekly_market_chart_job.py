@@ -93,6 +93,9 @@ class WeeklyChartJobBranchTests(unittest.TestCase):
                     return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
                 if cmd[:3] == ["git", "rev-list", "--count"]:
                     return subprocess.CompletedProcess(cmd, 0, stdout="1\n", stderr="")
+                if cmd[:2] == ["git", "log"]:
+                    out = job.OUTPUTS[0] if "--name-only" in cmd else job.COMMIT_PREFIX + " (2026-12-14)"
+                    return subprocess.CompletedProcess(cmd, 0, stdout=out + "\n", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
             with mock.patch.object(job, "run", run), \
@@ -107,6 +110,26 @@ class WeeklyChartJobBranchTests(unittest.TestCase):
             self.assertLess(push_at, guard_at)
             self.assertFalse(any(cmd[-1:] == ["scripts/update_weekly_market_chart.py"] for cmd in calls))
             self.assertFalse(marker.exists())
+
+
+    def test_only_the_jobs_own_unpushed_commits_may_be_pushed(self):
+        def own(subjects, paths, code=0):
+            def run(cmd, env=None, timeout=600):
+                return subprocess.CompletedProcess(cmd, code, stdout="\n".join(paths if "--name-only" in cmd else subjects) + "\n", stderr="")
+            with mock.patch.object(job, "run", run):
+                return job.unpushed_is_own("[verified] Refresh prices", ["public/apartments", "public/Sitemap.xml"])
+        mine = "[verified] Refresh prices"
+        self.assertTrue(own([mine], ["public/apartments/a.html", "public/Sitemap.xml"]))
+        self.assertFalse(own([mine, "[verified] Guide tenants"], ["public/apartments/a.html"]))
+        self.assertFalse(own([mine], ["public/apartments/a.html", "public/reports/x.html"]))
+        self.assertFalse(own([mine], ["public/apartments-old/a.html"]))
+        self.assertFalse(own([], []))
+        self.assertFalse(own([mine], ["public/Sitemap.xml"], code=1))
+
+    def test_price_job_checks_ownership_before_every_push(self):
+        source = (Path(job.__file__).parent / "apt_prices_job.py").read_text(encoding="utf-8")
+        self.assertEqual(source.count('"push", "origin", "HEAD:main"'), 2)
+        self.assertEqual(source.count("if not unpushed_is_own(COMMIT_SUBJECT, OUTPUTS)"), 2)
 
 
 if __name__ == "__main__":

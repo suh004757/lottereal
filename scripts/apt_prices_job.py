@@ -13,11 +13,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import post_push_guard  # noqa: E402
-from weekly_market_chart_job import GIT_STATE, acquire_mutex, release_mutex, run  # noqa: E402
+from weekly_market_chart_job import GIT_STATE, acquire_mutex, release_mutex, run, unpushed_is_own  # noqa: E402
 
 MUTEX = GIT_STATE / "apt-prices-job.lock"
 OUTPUTS = ["data/songpa-apt-trades.v1.json", "data/songpa-villa-prices.v1.json", "public/apartments", "public/villas",
            "public/songpa-apartment-prices.html", "public/songpa-villa-prices.html", "public/Sitemap.xml"]
+COMMIT_SUBJECT = "[verified] Refresh Songpa apartment and villa prices (MOLIT)"
 GENERATORS = ["scripts/songpa_apt_prices.py", "scripts/songpa_villa_prices.py"]
 TESTS = ["tests.test_songpa_apt_prices", "tests.test_songpa_villa_prices","tests.test_analytics_coverage", "tests.test_korean_labels", "tests.test_pages_artifact"]
 
@@ -47,6 +48,9 @@ def _main() -> int:
         print("LotteReal apartment prices job failed: git pull --ff-only")
         return 1
     if run(["git", "rev-list", "--count", "origin/main..HEAD"]).stdout.strip() not in ("", "0"):
+        if not unpushed_is_own(COMMIT_SUBJECT, OUTPUTS):
+            print("LotteReal apartment prices job skipped: another job has unpushed commits")
+            return 1
         if run(["git", "push", "origin", "HEAD:main"], env=git_env).returncode != 0:
             print("LotteReal apartment prices job failed: git push retry (local commit preserved)")
             return 1
@@ -63,8 +67,11 @@ def _main() -> int:
         return fail("focused unittest failed")
 
     run(["git", "add", "-A", "--", *OUTPUTS])
-    if run(["git", "commit", "-m", "[verified] Refresh Songpa apartment and villa prices (MOLIT)"]).returncode != 0:
+    if run(["git", "commit", "-m", COMMIT_SUBJECT]).returncode != 0:
         return fail("git commit failed")
+    if not unpushed_is_own(COMMIT_SUBJECT, OUTPUTS):
+        print("LotteReal apartment prices job stopped: another job has unpushed commits (local commit preserved)")
+        return 1
     if run(["git", "push", "origin", "HEAD:main"], env=git_env).returncode != 0:
         print("LotteReal apartment prices job failed: git push (local commit preserved for retry)")
         return 1

@@ -71,5 +71,14 @@ export const EXPORTED_REPORT_SLUGS = new Set([
   "2026-10-21-songpa-real-estate-broker-registration-check",
   "2026-10-23-songpa-jeonse-loan-rate-before-balance",
   "2026-10-25-songpa-rental-move-in-day-checklist",
-  "2026-10-28-songpa-hospital-care-short-term-lease-checklist"
+  "2026-10-28-songpa-hospital-care-short-term-lease-checklist",
+  "2026-11-02-songpa-hospital-visit-short-term-lease-reasons",
+  "2026-11-03-songpa-civil-defense-shelter-lookup-guide",
+  "2026-11-11-corporate-home-transaction-reporting-documents",
+  "2026-11-20-songpa-jeonse-new-vs-renewal",
+  "2026-12-12-songpa-water-meter-freeze-report",
+  "2026-12-14-songpa-tenant-occupied-home-purchase-move-in",
+  "2026-12-15-songpa-restaurant-lease-before-deposit",
+  "2026-12-16-songpa-jamsil-comparable-sales",
+  "2026-12-18-songpa-land-permit-extension"
 ]);
