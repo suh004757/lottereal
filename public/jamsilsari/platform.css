@@ -168,6 +168,9 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .back {display:inline-flex; align-items:center; min-height:44px; font-size:.94rem; color:var(--muted); text-decoration:none}
 .back:hover {color:var(--ink); text-decoration:underline}
 .detail-top {display:flex; gap:1.25rem; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; margin-bottom:1.2rem}
+.detail-photos {width:100%; display:grid; gap:.5rem; grid-template-columns:repeat(2,minmax(0,1fr))}
+.detail-photos img {width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:.6rem; background:var(--lake)}
+.detail-photos img:only-child {grid-column:1/-1; max-height:34rem}
 .detail-top .stamp {--size:5.6rem; flex:none}
 .detail-layout {display:grid; gap:1.25rem; align-items:start; margin-bottom:2rem}
 .detail-layout aside {display:grid; gap:1rem}

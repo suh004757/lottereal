@@ -1,4 +1,5 @@
-import {ENABLE_SIGN_IN,MEMBER_LISTINGS_ENABLED} from './config.mjs';
+import {ENABLE_SIGN_IN,MEMBER_LISTINGS_ENABLED,MEMBER_PHOTOS_ENABLED} from './config.mjs';
+import {APP_CONFIG} from '../../js/config/appConfig.js';
 import {fetchPublicMemberListing,fetchPublicMemberListings} from './publicMemberListings.mjs';
 import {$,el,link,shell,setMessage} from './shared.mjs';
 import {browseRepository} from './platformListings.mjs';
@@ -20,8 +21,9 @@ async function init() {
     return browseRepository(create())[name](...args);
   }]));
   if (browse && MEMBER_LISTINGS_ENABLED) {
-    repo.allMembers = async () => fetchPublicMemberListings((await getClient())());
-    repo.fetchMember = async id => fetchPublicMemberListing((await getClient())(),id);
+    const memberOptions = {photosEnabled:MEMBER_PHOTOS_ENABLED,photoBaseUrl:APP_CONFIG.SUPABASE_URL};
+    repo.allMembers = async () => fetchPublicMemberListings((await getClient())(),memberOptions);
+    repo.fetchMember = async id => fetchPublicMemberListing((await getClient())(),id,memberOptions);
     repo.reportMember = async (id,kind) => {
       const {error} = await (await getClient())().rpc('report_member_listing',{listing_id:id,kind});
       if (error) throw new Error('Report status unknown');
