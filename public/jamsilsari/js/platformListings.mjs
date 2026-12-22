@@ -1,5 +1,10 @@
-import {ownLegalFacts, tenantLabel, dongOf} from './legalListing.mjs';
+import {dongOf} from './legalListing.mjs';
 import {listingStatus} from './listingStatus.mjs';
+import {
+  isJamsilsariPublicVerification,
+  JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION,
+  JAMSILSARI_PUBLIC_VERIFICATION_SOURCE
+} from './publicVerification.mjs';
 import {PUBLIC_LISTING_SELECT_FIELDS} from '../../js/publicListingFields.mjs';
 import {getPublicListingFromSupabase} from '../../js/services/publicListingRepository.mjs';
 import {formatListingDisplayPrice} from '../../js/utils/propertyPrice.mjs';
@@ -8,8 +13,8 @@ import {quoteLease, leaseDays, SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQ
 export const TYPES = ['매매','전세','월세','단기임대'];
 export const isListingId = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const safeFields = PUBLIC_LISTING_SELECT_FIELDS.filter(key => !['latitude','longitude','last_verified_at','created_at'].includes(key)).join(',');
-const projection = 'listing_id,tier,listing_scope,verified_at,transaction_type,legal_display,tenant_method';
-const source = 'pf_public_listing_verifications_h1';
+const projection = JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION;
+const source = JAMSILSARI_PUBLIC_VERIFICATION_SOURCE;
 const amount = val => val != null && val !== '' && Number.isFinite(Number(val)) && Number(val) >= 0 ? Number(val) : null;
 export function transactionType(row) {
   return TYPES.includes(row.transaction_type) ? row.transaction_type : TYPES.find(type => String(row.property_type || '').includes(type)) || '';
@@ -40,8 +45,7 @@ export function periodCosts(row, start, end) {
 export function mapEnabled({key, cspApproved} = {}) {
   return cspApproved === true && typeof key === 'string' && /^[a-f0-9]{32}$/i.test(key);
 }
-const publishable = v => ownLegalFacts(v?.legal_display,v?.transaction_type) !== null &&
-  (v.tier !== 'tenant_listed' || (['전세','월세'].includes(v.transaction_type) && tenantLabel(v.tenant_method)));
+const publishable = isJamsilsariPublicVerification;
 const withDisplay = (row,v,status) => {
   const d=v.legal_display;
   return {...row,transaction_type:v.transaction_type,status,legalDisplay:d,tenantMethod:v.tenant_method,dong:dongOf(d?.location),
