@@ -30,7 +30,15 @@ def load_env(path: Path = ENV_PATH) -> dict[str, str]:
     return values
 
 
-def supabase_request(method: str, table: str, env: dict[str, str], payload=None, query: str = ""):
+def supabase_request(
+    method: str,
+    table: str,
+    env: dict[str, str],
+    payload=None,
+    query: str = "",
+    *,
+    prefer: str = "resolution=merge-duplicates,return=representation",
+):
     url = env.get("SUPABASE_URL", "").rstrip("/")
     key = env.get("SUPABASE_SECRET_KEY") or env.get("SUPABASE_SERVICE_ROLE_KEY") or env.get("SUPABASE_ANON_KEY")
     if not url or not key:
@@ -45,7 +53,7 @@ def supabase_request(method: str, table: str, env: dict[str, str], payload=None,
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "Prefer": "resolution=merge-duplicates,return=representation",
+            "Prefer": prefer,
             "User-Agent": "Hermes-LotteReal-Ops",
         },
     )
@@ -136,7 +144,7 @@ def validate_report_copy(report: dict) -> list[str]:
     return errors
 
 
-def upsert_report(report: dict, env: dict[str, str]):
+def upsert_report(report: dict, env: dict[str, str], *, overwrite: bool = True):
     required = ["slug", "title", "summary", "report_md"]
     missing = [key for key in required if not report.get(key)]
     if missing:
@@ -158,7 +166,8 @@ def upsert_report(report: dict, env: dict[str, str]):
         "market_reports",
         env,
         payload,
-        query="?on_conflict=slug",
+        query="?on_conflict=slug" if overwrite else "",
+        prefer="resolution=merge-duplicates,return=representation" if overwrite else "return=representation",
     )
     return status, data
 

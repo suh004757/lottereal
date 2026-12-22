@@ -1,5 +1,7 @@
 import hashlib
+import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -10,10 +12,10 @@ from scripts import daily_article_job as job
 
 
 SECTIONS = (
-    "## 오늘의 관찰",
-    "## Thesis Tree 영향",
-    "## 확인할 데이터",
-    "## 면책 고지",
+    "## 먼저 볼 내용",
+    "## 확인된 흐름",
+    "## 상담 전에 확인할 점",
+    "## 자료와 한계",
 )
 
 
@@ -39,7 +41,13 @@ def article(body_suffix="", slug="2026-12-22-jamsil-check", title="2026년 12월
             {"name": "정부24", "url": "https://www.gov.kr/", "checkedAt": "2026-12-22"},
         ],
         "status": "draft",
-        "metadata": {"as_of": "2026-12-22", "published_at": "2026-12-22"},
+        "metadata": {
+            "content_type": "local_guide",
+            "content_topics": ["계약", "잠실"],
+            "neighborhood": "jamsil",
+            "as_of": "2026-12-22",
+            "published_at": "2026-12-22",
+        },
     }
 
 
@@ -68,12 +76,17 @@ class FakeCMS:
     def __init__(self):
         self.state = "missing"
         self.article = None
+        self.draft_calls = 0
 
     def publish(self, value):
         self.article = value
         self.state = "published"
 
+    def existing_articles(self, _day):
+        return []
+
     def draft(self, _slug):
+        self.draft_calls += 1
         self.state = "draft"
 
 
@@ -152,8 +165,18 @@ class DailyArticleValidationTests(unittest.TestCase):
 
 class OfflinePublicationTransactionTests(unittest.TestCase):
     def setUp(self):
+        self.tmp = None
+        self.addCleanup(self._cleanup_repo)
+        self.reset_repo()
+
+    def _cleanup_repo(self):
+        if self.tmp is not None:
+            self.tmp.cleanup()
+            self.tmp = None
+
+    def reset_repo(self):
+        self._cleanup_repo()
         self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name) / "repo"
         self.remote = Path(self.tmp.name) / "remote.git"
         self.repo.mkdir()
@@ -171,11 +194,16 @@ class OfflinePublicationTransactionTests(unittest.TestCase):
 
     def run_case(self, fail_at=None):
         def export(value):
-            target = self.repo / "content" / "daily" / f"{value['slug']}.json"
+            target = self.repo / "public" / "reports" / f"{value['slug']}.html"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
 
-        return job.rehearse_publication(
+        def reviewer(value):
+            return job.parse_legal_response(json.dumps({
+                "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+            }), value)
+
+        return job.publish_article(
             self.validated,
             repo=self.repo,
             cms=self.cms,
@@ -183,6 +211,13 @@ class OfflinePublicationTransactionTests(unittest.TestCase):
             test_runner=lambda: fail_at != "tests",
             push_runner=(lambda: False) if fail_at == "push" else None,
             guard_runner=lambda: fail_at != "guard",
+            site_checker=lambda _url: (
+                job.PublicURLState.ABSENT if fail_at == "guard" else job.PublicURLState.PRESENT
+            ),
+            reviewer=reviewer,
+            url_checker=lambda _url: True,
+            today="2026-12-22",
+            log_path=Path(self.tmp.name) / "publisher.jsonl",
         )
 
     def test_ok_and_edit_publish_once_in_temporary_git_and_mock_cms(self):
@@ -195,7 +230,7 @@ class OfflinePublicationTransactionTests(unittest.TestCase):
         ).stdout
         self.assertIn("[verified] Publish daily article", remote_log)
 
-        self.setUp()
+        self.reset_repo()
         edit = {"field": "report_md", "original": "가격보다", "replacement": "계약금 지급보다"}
         self.validated = job.validate_receipt(
             receipt("EDIT", [edit]), existing_articles=[], url_checker=lambda _url: True,
@@ -207,19 +242,200 @@ class OfflinePublicationTransactionTests(unittest.TestCase):
     def test_failures_publish_zero_or_restore_cms_to_draft(self):
         for fail_at in ("tests", "push", "guard"):
             with self.subTest(fail_at=fail_at):
-                self.setUp()
+                self.reset_repo()
                 result = self.run_case(fail_at)
                 self.assertEqual(result["published"], 0)
                 self.assertEqual(self.cms.state, "draft")
 
-    def test_rehearsal_refuses_non_main_or_dirty_checkout(self):
+    def test_failed_push_that_reached_remote_is_accepted(self):
+        def push_then_report_failure():
+            subprocess.run(
+                ["git", "push", "origin", "HEAD:main"], cwd=self.repo, check=True, capture_output=True,
+            )
+            return False
+
+        def run_with_false_result():
+            def export(value):
+                target = self.repo / "public" / "reports" / f"{value['slug']}.html"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(value["title"], encoding="utf-8")
+
+            def reviewer(value):
+                return job.parse_legal_response(json.dumps({
+                    "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+                }), value)
+
+            return job.publish_article(
+                self.validated, repo=self.repo, cms=self.cms, exporter=export,
+                test_runner=lambda: True, push_runner=push_then_report_failure,
+                guard_runner=lambda: True, site_checker=lambda _url: job.PublicURLState.PRESENT,
+                reviewer=reviewer, url_checker=lambda _url: True, today="2026-12-22",
+                log_path=Path(self.tmp.name) / "publisher.jsonl",
+            )
+
+        self.assertEqual(run_with_false_result()["published"], 1)
+
+    def test_failure_preserves_unrelated_work(self):
+        unrelated = self.repo / "other-work.txt"
+        unrelated.write_text("keep", encoding="utf-8")
+        self.assertEqual(self.run_case("push")["published"], 0)
+        self.assertEqual(unrelated.read_text(encoding="utf-8"), "keep")
+
+    def test_exporter_exception_restores_paths_it_modified(self):
+        def failing_export(value):
+            target = self.repo / "public" / "reports" / f"{value['slug']}.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("partial", encoding="utf-8")
+            raise RuntimeError("export failed after write")
+
+        def reviewer(value):
+            return job.parse_legal_response(json.dumps({
+                "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+            }), value)
+
+        result = job.publish_article(
+            self.validated, repo=self.repo, cms=self.cms, exporter=failing_export,
+            test_runner=lambda: True, guard_runner=lambda: True,
+            site_checker=lambda _url: job.PublicURLState.PRESENT,
+            reviewer=reviewer, url_checker=lambda _url: True, today="2026-12-22",
+            log_path=Path(self.tmp.name) / "publisher.jsonl",
+        )
+        self.assertEqual(result["published"], 0)
+        self.assertFalse((self.repo / "public" / "reports" / f"{self.validated['slug']}.html").exists())
+
+    def test_guard_rollback_drafts_once_and_unknown_url_is_not_reported_absent(self):
+        checks = []
+
+        def unknown(url):
+            checks.append(url)
+            return job.PublicURLState.UNKNOWN
+
+        def export(value):
+            target = self.repo / "public" / "reports" / f"{value['slug']}.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(value["title"], encoding="utf-8")
+        def reviewer(value):
+            return job.parse_legal_response(json.dumps({
+                "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+            }), value)
+        result = job.publish_article(
+            self.validated, repo=self.repo, cms=self.cms, exporter=export,
+            test_runner=lambda: True, guard_runner=lambda: False, site_checker=unknown,
+            reviewer=reviewer, url_checker=lambda _url: True, today="2026-12-22",
+            log_path=Path(self.tmp.name) / "publisher.jsonl",
+        )
+        self.assertEqual(result["published"], 0)
+        self.assertIn("could not be confirmed", result["reason"])
+        self.assertNotIn("rollback confirmed", result["reason"])
+        self.assertEqual(self.cms.draft_calls, 1)
+        self.assertEqual(checks, [job.public_report_url(self.validated["slug"])])
+
+    def test_push_unknown_does_not_draft_cms_or_claim_remote_absence(self):
+        def export(value):
+            target = self.repo / "public" / "reports" / f"{value['slug']}.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(value["title"], encoding="utf-8")
+        def reviewer(value):
+            return job.parse_legal_response(json.dumps({
+                "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+            }), value)
+        result = job.publish_article(
+            self.validated, repo=self.repo, cms=self.cms, exporter=export,
+            test_runner=lambda: True, push_runner=lambda: False,
+            remote_commit_checker=lambda _commit: job.RemoteCommitState.UNKNOWN,
+            guard_runner=lambda: True, site_checker=lambda _url: job.PublicURLState.PRESENT,
+            reviewer=reviewer, url_checker=lambda _url: True, today="2026-12-22",
+            log_path=Path(self.tmp.name) / "publisher.jsonl",
+        )
+        self.assertEqual(result["published"], 0)
+        self.assertIn("outcome could not be confirmed", result["reason"])
+        self.assertEqual(self.cms.state, "published")
+        self.assertEqual(self.cms.draft_calls, 0)
+
+    def test_expected_report_file_must_be_exported_and_checked_by_exact_url(self):
+        checked = []
+        def export(_value):
+            target = self.repo / "public" / "index.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("changed", encoding="utf-8")
+        def reviewer(value):
+            return job.parse_legal_response(json.dumps({
+                "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+            }), value)
+        result = job.publish_article(
+            self.validated, repo=self.repo, cms=self.cms, exporter=export,
+            test_runner=lambda: True, guard_runner=lambda: True,
+            site_checker=lambda url: checked.append(url) or job.PublicURLState.PRESENT,
+            reviewer=reviewer, url_checker=lambda _url: True, today="2026-12-22",
+            log_path=Path(self.tmp.name) / "publisher.jsonl",
+        )
+        self.assertEqual(result["published"], 0)
+        self.assertIn("expected report path", result["reason"])
+        self.assertEqual(checked, [])
+
+    def test_second_sync_unpushed_commit_blocks_before_cms_write(self):
+        calls = 0
+        def sync():
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                (self.repo / "raced.txt").write_text("race", encoding="utf-8")
+                subprocess.run(["git", "add", "raced.txt"], cwd=self.repo, check=True)
+                subprocess.run(["git", "commit", "-m", "raced"], cwd=self.repo, check=True, capture_output=True)
+        with self.assertRaisesRegex(job.PublicationBlocked, "pre-existing unpushed"):
+            job.publish_article(
+                self.validated, repo=self.repo, cms=self.cms, exporter=lambda _value: None,
+                test_runner=lambda: True, guard_runner=lambda: True,
+                site_checker=lambda _url: job.PublicURLState.PRESENT,
+                reviewer=lambda value: job.parse_legal_response(json.dumps({
+                    "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+                }), value),
+                sync_runner=sync, url_checker=lambda _url: True, today="2026-12-22",
+                log_path=Path(self.tmp.name) / "publisher.jsonl",
+            )
+        self.assertEqual(self.cms.state, "missing")
+
+    def test_concurrent_commit_after_export_is_not_rewritten_or_reset(self):
+        def export(value):
+            target = self.repo / "public" / "reports" / f"{value['slug']}.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(value["title"], encoding="utf-8")
+
+        def concurrent_test_runner():
+            (self.repo / "other-work.txt").write_text("committed elsewhere", encoding="utf-8")
+            subprocess.run(["git", "add", "other-work.txt"], cwd=self.repo, check=True)
+            subprocess.run(["git", "commit", "-m", "other worker"], cwd=self.repo, check=True, capture_output=True)
+            return True
+
+        def reviewer(value):
+            return job.parse_legal_response(json.dumps({
+                "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+            }), value)
+
+        result = job.publish_article(
+            self.validated, repo=self.repo, cms=self.cms, exporter=export,
+            test_runner=concurrent_test_runner, guard_runner=lambda: True,
+            site_checker=lambda _url: job.PublicURLState.PRESENT,
+            reviewer=reviewer, url_checker=lambda _url: True, today="2026-12-22",
+            log_path=Path(self.tmp.name) / "publisher.jsonl",
+        )
+        self.assertEqual(result["published"], 0)
+        self.assertIn("left for manual recovery", result["reason"])
+        self.assertEqual(self.cms.state, "draft")
+        self.assertEqual((self.repo / "other-work.txt").read_text(encoding="utf-8"), "committed elsewhere")
+        subject = subprocess.run(
+            ["git", "log", "-1", "--format=%s"], cwd=self.repo, check=True, text=True, capture_output=True,
+        ).stdout.strip()
+        self.assertEqual(subject, "other worker")
+
+    def test_rehearsal_refuses_non_main_and_preserves_unrelated_dirty_file(self):
         subprocess.run(["git", "checkout", "-b", "other"], cwd=self.repo, check=True, capture_output=True)
         with self.assertRaises(job.PublicationBlocked):
             self.run_case()
         subprocess.run(["git", "checkout", "main"], cwd=self.repo, check=True, capture_output=True)
         (self.repo / "dirty.txt").write_text("dirty", encoding="utf-8")
-        with self.assertRaises(job.PublicationBlocked):
-            self.run_case()
+        self.assertEqual(self.run_case()["published"], 1)
+        self.assertEqual((self.repo / "dirty.txt").read_text(encoding="utf-8"), "dirty")
 
     def test_rehearsal_refuses_preexisting_unpushed_commit(self):
         (self.repo / "ahead.txt").write_text("ahead", encoding="utf-8")
@@ -228,13 +444,26 @@ class OfflinePublicationTransactionTests(unittest.TestCase):
         with self.assertRaises(job.PublicationBlocked):
             self.run_case()
 
+    def test_fake_cms_slug_duplicate_blocks_before_write(self):
+        self.cms.existing_articles = lambda _day: [article()]
+        with self.assertRaisesRegex(job.PublicationBlocked, "already exists"):
+            self.run_case()
+        self.assertEqual(self.cms.state, "missing")
+
 
 class EntrypointSafetyTests(unittest.TestCase):
-    def test_cli_has_no_production_publish_mode(self):
+    def test_cli_has_confirmed_production_publish_mode(self):
         source = Path(job.__file__).read_text(encoding="utf-8")
         self.assertIn("prepare-only", source)
-        self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", source)
-        self.assertNotIn("git push origin HEAD:main", source)
+        self.assertIn("confirm-production-publish", source)
+
+    def test_publish_without_todays_article_is_quiet_success(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("builtins.print") as output:
+            result = job.main([
+                "publish", str(Path(tmp) / "missing.json"), "--confirm-production-publish",
+            ])
+        self.assertEqual(result, 0)
+        output.assert_not_called()
 
     def test_full_python_runner_executes_every_file_as_separate_module(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -248,7 +477,211 @@ class EntrypointSafetyTests(unittest.TestCase):
                 self.assertTrue(job.run_all_python_tests(root))
             modules = sorted(call.args[0][-1] for call in runner.call_args_list)
             self.assertEqual(modules, ["tests.test_a", "tests.test_b", "tests.test_c"])
-            self.assertTrue(all(call.kwargs["timeout"] == 120 for call in runner.call_args_list))
+            self.assertTrue(all(call.kwargs["timeout"] == 300 for call in runner.call_args_list))
+
+
+class SecondRoundRequirementsTests(unittest.TestCase):
+    def test_writing_prompt_pins_local_actionable_quality_bar(self):
+        prompt = job.article_writing_prompt("2026-12-22")
+        for phrase in (
+            "2026-12-15-songpa-restaurant-lease-before-deposit", "송파·잠실", "담당 부서",
+            "질문", "무엇을 들고", "[1]", "내부 링크", "시의성", "전국 어디서나 통하는 글은 버리세요",
+            "content_type", "2026-12-22",
+        ):
+            self.assertIn(phrase, prompt)
+
+    def test_validation_calls_cms_validator_and_accepts_disclosure_variants(self):
+        for phrase in ("바뀔 수", "달라질 수", "틀릴 수"):
+            value = article()
+            value["report_md"] = value["report_md"].replace("바뀔 수", phrase)
+            with mock.patch.object(job, "validate_report_copy", return_value=[]) as validator:
+                self.assertEqual(job.validate_article(
+                    value, existing_articles=[], url_checker=lambda _url: True, today="2026-12-22",
+                ), [])
+            validator.assert_called_once_with(value)
+
+    def test_source_allowlist_includes_named_domains_and_subdomains(self):
+        urls = (
+            "https://office.songpa.go.kr/a", "https://reb.or.kr/a", "https://x.bok.or.kr/a",
+            "https://khug.or.kr/a", "https://fss.or.kr/a", "https://kfb.or.kr/a",
+            "https://korea.kr/a", "https://realtyprice.kr/a", "https://kict.re.kr/a",
+            "https://lh.or.kr/a", "https://i-sh.co.kr/a", "https://applyhome.co.kr/a",
+        )
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertTrue(job._approved_source(url))
+        self.assertFalse(job._approved_source("https://reb.or.kr.evil.invalid/a"))
+
+    def test_url_checker_keeps_cookies_and_retries_one_timeout(self):
+        response = mock.MagicMock(status=200)
+        response.__enter__.return_value = response
+        opener = mock.Mock()
+        opener.open.side_effect = [TimeoutError(), response]
+        with mock.patch.object(job.urllib.request, "build_opener", return_value=opener) as build:
+            self.assertTrue(job._default_url_checker("https://www.molit.go.kr/"))
+        self.assertEqual(opener.open.call_count, 2)
+        self.assertTrue(any(
+            isinstance(handler, job.urllib.request.HTTPCookieProcessor)
+            for handler in build.call_args.args
+        ))
+
+    def test_legal_prompt_and_review_retry_contract(self):
+        prompt = job.legal_prompt(article())
+        for phrase in ("최대 5개", "틀리거나 오해", "제목·요약", "구체적인 장소", "질문", "[1]", "결론"):
+            self.assertIn(phrase, prompt)
+        flag = {"original": "가격보다", "reason": "오해 가능", "fix": "계약금 지급보다"}
+        calls = []
+
+        def reviewer(value):
+            calls.append(value)
+            verdict = "RED FLAG" if len(calls) == 1 else "OK"
+            red_flags = [flag] if len(calls) == 1 else []
+            return job.parse_legal_response(json.dumps({
+                "verdict": verdict,
+                "reviewed_article_sha256": sha(value),
+                "edits": [],
+                "red_flags": red_flags,
+            }, ensure_ascii=False), value)
+
+        final, verdicts = job.review_article(article(), reviewer=reviewer)
+        self.assertEqual(verdicts, ["RED FLAG", "OK"])
+        self.assertIn("계약금 지급보다", final["report_md"])
+        self.assertNotEqual(sha(calls[0]), sha(calls[1]))
+
+    def test_second_red_flag_blocks(self):
+        flag = {"original": "가격보다", "reason": "오해 가능", "fix": "계약금 지급보다"}
+
+        def reviewer(value):
+            original = "가격보다" if "가격보다" in value["report_md"] else "계약금 지급보다"
+            return job.parse_legal_response(json.dumps({
+                "verdict": "RED FLAG", "reviewed_article_sha256": sha(value), "edits": [],
+                "red_flags": [{**flag, "original": original, "fix": "계약 전에"}],
+            }, ensure_ascii=False), value)
+
+        with self.assertRaisesRegex(job.PublicationBlocked, "second RED FLAG"):
+            job.review_article(article(), reviewer=reviewer)
+
+    def test_legal_subprocess_strips_sensitive_env_and_defaults_to_600_seconds(self):
+        raw = json.dumps({
+            "verdict": "OK", "reviewed_article_sha256": sha(article()), "edits": [], "red_flags": [],
+        }, ensure_ascii=False)
+        completed = subprocess.CompletedProcess([], 0, raw, "")
+        with mock.patch.object(job.shutil, "which", return_value="/bin/hermes"), \
+             mock.patch.object(job.subprocess, "run", return_value=completed) as run, \
+             mock.patch.dict(job.os.environ, {
+                 "PATH": "/bin", "SAFE_VALUE": "yes", "SUPABASE_URL": "secret", "GITHUB_TOKEN": "secret",
+             }, clear=True):
+            job.request_legal_review(article())
+        self.assertEqual(run.call_args.kwargs["timeout"], 600)
+        child_env = run.call_args.kwargs["env"]
+        self.assertEqual(child_env["SAFE_VALUE"], "yes")
+        self.assertFalse(any(key.startswith(("SUPABASE", "GITHUB")) for key in child_env))
+
+    def test_export_allowlist_covers_exporter_linked_pages(self):
+        for path in (
+            "public/index.html", "public/disputes.html", "public/songpa-market-report.html",
+            "public/jamsil-market-report.html", "public/gangnam-office-report.html",
+        ):
+            self.assertTrue(job.path_allowed(path, job.ALLOWED_EXPORT_PATHS), path)
+        for path in ("../public/index.html", "/public/index.html", "public/../public/index.html"):
+            self.assertFalse(job.path_allowed(path, job.ALLOWED_EXPORT_PATHS), path)
+
+    def test_supabase_adapter_pages_all_rows_and_uses_existing_upsert(self):
+        cms = job.SupabaseCMS({"SUPABASE_URL": "https://fixture.invalid", "SUPABASE_ANON_KEY": "fixture"})
+        first_page = [{"slug": f"old-{index}"} for index in range(1000)]
+        with mock.patch.object(job, "supabase_request", side_effect=[(200, first_page), (200, [{"slug": "last"}])]) as request:
+            rows = cms.existing_articles("2026-12-22")
+        self.assertEqual(len(rows), 1001)
+        self.assertIn("offset=1000", request.call_args_list[1].kwargs["query"])
+        with mock.patch.object(job, "upsert_report", return_value=(201, [{}])) as upsert:
+            cms.publish(article())
+        payload = upsert.call_args.args[0]
+        self.assertEqual(payload["status"], "published")
+        self.assertFalse(upsert.call_args.kwargs["overwrite"])
+
+    def test_cms_insert_conflict_never_reconciles_as_our_write(self):
+        cms = job.SupabaseCMS({"SUPABASE_URL": "https://fixture.invalid", "SUPABASE_ANON_KEY": "fixture"})
+        with mock.patch.object(job, "upsert_report", side_effect=RuntimeError("HTTP 409 conflict")), \
+             mock.patch.object(job, "supabase_request") as request:
+            with self.assertRaisesRegex(job.PublicationBlocked, "slug already exists"):
+                cms.publish(article())
+        request.assert_not_called()
+
+    def test_guard_is_scoped_and_cannot_rollback_on_its_own(self):
+        completed = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(job.subprocess, "run", return_value=completed) as run:
+            self.assertTrue(job._run_guard(Path("/repo")))
+        self.assertIn("--no-rollback", run.call_args.args[0])
+        self.assertEqual(run.call_args.kwargs["env"]["LOTTEREAL_PUBLIC_CONTENT_ONLY"], "1")
+
+    def test_full_verification_scopes_maintenance_but_keeps_full_test_suites(self):
+        completed = subprocess.CompletedProcess([], 0, "", "")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tests").mkdir()
+            (root / "tests" / "test_one.mjs").write_text("", encoding="utf-8")
+            with mock.patch.object(job, "run_all_python_tests", return_value=True), \
+                 mock.patch.object(job.subprocess, "run", return_value=completed) as run:
+                self.assertTrue(job.run_all_verification(root))
+        node_call, maintenance_call = run.call_args_list
+        self.assertEqual(node_call.args[0][:2], ["node", "--test"])
+        self.assertNotIn("LOTTEREAL_PUBLIC_CONTENT_ONLY", node_call.kwargs)
+        self.assertEqual(maintenance_call.kwargs["env"]["LOTTEREAL_PUBLIC_CONTENT_ONLY"], "1")
+
+    def test_site_status_distinguishes_absence_from_network_and_server_failures(self):
+        url = job.public_report_url("2026-12-22-jamsil-check")
+        missing = job.urllib.error.HTTPError(url, 404, "missing", {}, io.BytesIO())
+        with mock.patch.object(job.urllib.request, "urlopen", side_effect=missing):
+            self.assertEqual(job._site_status(url), job.PublicURLState.ABSENT)
+        missing.close()
+        unavailable = job.urllib.error.HTTPError(url, 503, "down", {}, io.BytesIO())
+        with mock.patch.object(job.urllib.request, "urlopen", side_effect=unavailable):
+            self.assertEqual(job._site_status(url), job.PublicURLState.UNKNOWN)
+        unavailable.close()
+        with mock.patch.object(job.urllib.request, "urlopen", side_effect=job.urllib.error.URLError("offline")):
+            self.assertEqual(job._site_status(url), job.PublicURLState.UNKNOWN)
+
+    def test_publication_lock_is_shared_across_linked_worktrees(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            linked = Path(tmp) / "linked"
+            subprocess.run(["git", "init", "-b", "main", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            (root / "seed").write_text("x", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "seed"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "seed"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "worktree", "add", "-b", "linked", str(linked)], check=True, capture_output=True)
+            with job._publication_lock(root):
+                with self.assertRaisesRegex(job.PublicationBlocked, "already running"):
+                    with job._publication_lock(linked):
+                        pass
+
+    def test_actual_exporter_in_temp_tree_changes_only_allowed_paths(self):
+        source = Path(job.__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            shutil.copytree(source / "scripts", root / "scripts")
+            shutil.copytree(source / "public", root / "public")
+            value = article()
+            value.update({
+                "status": "published",
+                "created_at": "2026-12-22T01:00:00+09:00",
+                "updated_at": "2026-12-22T01:00:00+09:00",
+            })
+            input_path = root / "reports.json"
+            input_path.write_text(json.dumps([value], ensure_ascii=False), encoding="utf-8")
+            before = job.file_hashes(root / "public")
+            subprocess.run(
+                [*job.exporter_command(root, input_path), "--allow-shrink"],
+                cwd=root, check=True, capture_output=True, text=True, timeout=120,
+            )
+            changed = job.changed_hash_paths(root / "public", before)
+            self.assertTrue(changed)
+            self.assertTrue(all(
+                job.path_allowed(f"public/{path}", job.ALLOWED_EXPORT_PATHS) for path in changed
+            ), changed)
+            self.assertIn("index.html", changed)
 
 
 if __name__ == "__main__":
