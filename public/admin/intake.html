@@ -1,104 +1,15 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
+  <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>초안 접수 | 롯데부동산 ADMIN</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../img/core-img/favicon.ico">
-  <link rel="stylesheet" href="../css/admin-intake.css">
-  <link rel="stylesheet" href="../css/admin-navigation.css">
-  <link rel="stylesheet" href="../css/admin-workspace.css">
+  <meta http-equiv="refresh" content="0; url=dashboard.html#properties">
+  <title>매물 관리로 이동 | 롯데부동산</title>
 </head>
-<body class="admin-workspace">
-  <div class="shared-admin-nav shared-admin-nav--standalone" data-admin-navigation><a href="dashboard.html#dashboard">관리자 대시보드로</a></div>
-  <script type="module" src="../js/adminNavStandalone.mjs"></script>
-  <main class="intake-shell">
-    <header class="intake-header">
-      <div>
-        <p class="intake-kicker">LOTTE REAL ADMIN</p>
-        <h1>롯데부동산 공식 홈페이지 등록 준비</h1>
-        <p>평소 말하듯 적어주세요. 공식 홈페이지용 초안으로만 저장되며 자동으로 공개되지 않습니다.</p>
-      </div>
-      <div class="intake-header__actions">
-        <a class="advanced-link" href="family-listings.html">내부용 매물 게시판</a>
-        <a class="advanced-link" href="dashboard.html">고급 관리</a>
-      </div>
-    </header>
-
-    <section class="intake-chat" aria-labelledby="chatTitle">
-      <h2 id="chatTitle" class="sr-only">채팅형 초안 접수</h2>
-      <div class="chat-history" id="chatHistory" aria-live="polite">
-        <div class="chat-row chat-row--assistant">
-          <div class="chat-bubble">안녕하세요. 오늘은 글을 쓸까요, 매물을 등록할까요?</div>
-        </div>
-      </div>
-
-      <div class="intent-grid" id="intentChoices">
-        <button type="button" class="intent-button" id="intakeReportBtn" data-intake-type="report">
-          <strong>공식 홈페이지 글 작성</strong><span>시장 안내·체크리스트·리포트</span>
-        </button>
-        <button type="button" class="intent-button" id="intakeListingBtn" data-intake-type="listing">
-          <strong>공식 홈페이지 매물 등록</strong><span>카톡 내용을 그대로 붙여넣기</span>
-        </button>
-      </div>
-
-      <form id="intakeForm" class="intake-form" hidden>
-        <input type="hidden" name="type" id="intakeType">
-        <div class="context-grid">
-          <label>관련 지역
-            <input type="text" id="intakeRegion" name="region" placeholder="예: 잠실, 삼전동">
-          </label>
-          <label id="transactionField" hidden>거래 유형
-            <select id="intakeTransactionType" name="transactionType">
-              <option value="">모르면 비워두기</option>
-              <option value="매매">매매</option>
-              <option value="전세">전세</option>
-              <option value="월세">월세</option>
-            </select>
-          </label>
-          <label id="sourceField" hidden>참고자료 주소
-            <input type="text" id="intakeSources" name="sources" placeholder="기사나 공식자료 주소, 없어도 됨">
-          </label>
-        </div>
-        <label class="message-label" for="intakeMessage" id="messageLabel">내용</label>
-        <textarea id="intakeMessage" name="text" rows="7" maxlength="12000" required
-          placeholder="알고 있는 내용을 편하게 적어주세요."></textarea>
-        <section id="intakeImageSection" class="intake-images" aria-labelledby="intakeImageTitle" hidden>
-          <h3 id="intakeImageTitle">현장 사진</h3>
-          <div id="intakeImageDropzone" class="image-dropzone" role="button" tabindex="0"
-            aria-controls="intakeImages">
-            <strong>사진을 여기에 끌어놓으세요</strong>
-            <span>또는 눌러서 여러 장 선택 · 최대 30장</span>
-            <small>JPG, PNG, WebP · 원본 한 장당 60MB·64MP 이하 · 저장 시 자동 축소</small>
-          </div>
-          <input type="file" id="intakeImages" class="image-file-input"
-            accept="image/jpeg,image/png,image/webp" multiple>
-          <div id="intakeImageSummary" class="image-summary" aria-live="polite">선택한 사진 없음</div>
-          <div id="intakeImagePreview" class="image-preview-grid"></div>
-        </section>
-        <div class="privacy-note" id="privacyNote">동·호수, 개인 연락처, 출입 비밀번호가 있으면 공개 전 반드시 제거합니다.</div>
-        <div id="intakeStatus" class="intake-status" role="status" aria-live="polite" hidden></div>
-        <div class="form-actions">
-          <button type="button" class="secondary-button" id="resetIntakeBtn">처음으로</button>
-          <button type="submit" class="save-button" id="saveIntakeBtn">검토 대기 초안 저장</button>
-        </div>
-      </form>
-
-      <div id="intakeSuccessActions" class="success-actions" hidden>
-        <p>계속 등록할 매물이 있나요?</p>
-        <button type="button" class="save-button new-listing-button" id="newListingIntakeBtn">다른 매물 올리기</button>
-      </div>
-    </section>
-
-    <footer class="intake-footer">저장 후 함께 확인하고, 명시적으로 승인한 내용만 공개합니다.</footer>
-  </main>
-  <script type="module" src="../js/admin-intake-page.js"></script>
+<body>
+  <p>매물 관리 화면으로 이동합니다. <a href="dashboard.html#properties">계속하기</a></p>
 </body>
 </html>

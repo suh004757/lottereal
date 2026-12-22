@@ -25,7 +25,7 @@ async function init() {
     const existingUser = await getCurrentSessionUser();
     if (existingUser?.app_metadata?.role === 'admin') {
       setMessage('관리자 확인 완료. 관리 화면으로 이동합니다.', 'success');
-      window.location.href = './intake.html';
+      window.location.href = './dashboard.html#dashboard';
       return;
     }
     if (existingUser) {

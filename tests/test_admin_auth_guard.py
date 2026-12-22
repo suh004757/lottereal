@@ -7,11 +7,10 @@ PUBLIC = REPO / "public"
 
 
 class AdminAuthGuardTest(unittest.TestCase):
-    def test_login_redirects_admin_to_chat_intake_and_rejects_non_admin(self):
+    def test_login_redirects_admin_to_dashboard_landing_and_rejects_non_admin(self):
         source = (PUBLIC / 'js' / 'admin-login.js').read_text(encoding='utf-8')
         self.assertIn("app_metadata?.role === 'admin'", source)
-        self.assertIn("./intake.html", source)
-        self.assertNotIn("window.location.href = './dashboard.html'", source)
+        self.assertIn("window.location.href = './dashboard.html#dashboard'", source)
 
     def test_google_only_login_is_minimal_and_keeps_runtime_admin_guard(self):
         html = (PUBLIC / 'admin' / 'login.html').read_text(encoding='utf-8')
@@ -53,10 +52,6 @@ class AdminAuthGuardTest(unittest.TestCase):
         self.assertIn('min-height: 56px', css)
         self.assertIn('max-width: 460px', css)
 
-    def test_intake_page_checks_server_managed_admin_role(self):
-        source = (PUBLIC / 'js' / 'admin-intake-page.js').read_text(encoding='utf-8')
-        self.assertIn("user.app_metadata?.role !== 'admin'", source)
-        self.assertIn("signOutAdmin", source)
 
     def test_advanced_dashboard_rejects_authenticated_non_admin(self):
         source = (PUBLIC / 'js' / 'admin-dashboard.js').read_text(encoding='utf-8')

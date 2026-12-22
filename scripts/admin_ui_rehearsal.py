@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 
 ORIGIN = 'https://admin-fixture.invalid'
 SECTIONS = ('dashboard', 'properties', 'inquiries', 'reports', 'pf-requests', 'pf-listings', 'pf-contracts', 'pf-metrics', 'pf-intake', 'pf-offices', 'pf-member-queue')
-PAGES = ('intake', 'family-listings', 'report-editor')
+PAGES = ('report-editor',)
+RETIRED_PAGES = ('intake', 'family-listings')
 SDK = '''
 const user={id:'11111111-1111-4111-8111-111111111111',email:'fixture@example.invalid',app_metadata:{role:'admin'}};
 const session={user};
@@ -39,21 +40,35 @@ function query(table){
  }});
  return proxy;
 }
-globalThis.supabase={createClient:()=>({auth,from:query,rpc:(name,args)=>{
+const storage={from:()=>({upload:async path=>ok({path}),getPublicUrl:path=>ok({publicUrl:`https://fixture.invalid/storage/${path}`})})};
+globalThis.supabase={createClient:()=>({auth,storage,from:query,rpc:(name,args)=>{
  if(name==='admin_list_property_listings') return query('property_listings');
+ if(name==='admin_set_listing_closed') { const row=tables.property_listings.find(r=>r.id===args.listing_id); if(row) row.closed_at=args.closed?date:null; }
  if(name==='admin_set_inquiry_status') tables.inquiries.find(r=>r.id===args.p_inquiry_id).status=args.p_status;
  return Promise.resolve(ok(name==='pf_admin_m1_ready'?false:[]));
 }})};
 '''
+UNAUTH_SDK = '''
+const ok=data=>({data,error:null,count:0});
+const auth={getUser:async()=>ok({user:null}),getSession:async()=>ok({session:null}),refreshSession:async()=>ok({session:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>ok(null)};
+globalThis.supabase={createClient:()=>({auth,from:()=>({then:resolve=>resolve(ok([]))}),rpc:async()=>ok([])})};
+'''
+PNG_1X1 = bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cff0000004010100a7f5a2f50000000049454e44ae426082')
 
 
-def exercise_legacy(page):
+def exercise_listing(page):
     page.goto(f'{ORIGIN}/admin/dashboard.html?seeded#properties')
     page.locator('#addPropertyBtn').click()
     form = page.locator('#propertyForm')
     form.locator('[name=title]').fill('합성 신규 매물')
     form.locator('[name=transactionType]').select_option(label='매매')
     form.locator('[name=price]').fill('42000')
+    page.locator('#propertyImages').set_input_files([
+        {'name': f'fixture-{index}.png', 'mimeType': 'image/png', 'buffer': PNG_1X1}
+        for index in range(10)
+    ])
+    page.locator('.admin-image-preview__item').nth(9).wait_for(timeout=8000)
+    assert page.locator('.admin-image-preview__item').count() == 10
     form.get_by_role('button', name='저장', exact=True).click()
     listings = page.locator('[data-admin-listings]')
     listings.get_by_text('합성 신규 매물', exact=True).wait_for(timeout=8000)
@@ -61,6 +76,11 @@ def exercise_legacy(page):
     form.locator('[name=title]').fill('합성 수정 매물')
     form.get_by_role('button', name='저장', exact=True).click()
     listings.get_by_text('합성 수정 매물', exact=True).wait_for(timeout=8000)
+    listings.locator('[data-close]').click()
+    listings.get_by_text('[거래 완료] 합성 수정 매물', exact=True).wait_for(timeout=8000)
+
+
+def exercise_other_legacy_flows(page):
     page.evaluate("location.hash='inquiries'")
     inquiries = page.locator('[data-admin-inquiries]')
     inquiries.locator('button[data-status]').click(timeout=8000)
@@ -91,7 +111,7 @@ def main():
     root = Path(__file__).resolve().parents[1] / 'public'
     args.out.mkdir(parents=True, exist_ok=True)
 
-    def serve(route):
+    def serve_with_sdk(route, sdk):
         url = urlsplit(route.request.url)
         if url.scheme == 'https' and ((url.netloc == 'fonts.googleapis.com' and url.path == '/css2') or (url.netloc == 'fonts.gstatic.com' and url.path.startswith('/s/'))):
             route.continue_()
@@ -103,7 +123,7 @@ def main():
         if not path.is_relative_to(root) or not path.is_file():
             route.fulfill(status=404)
         elif url.path == '/js/vendor/supabase-2.45.4.min.js':
-            route.fulfill(content_type='application/javascript', body=SDK)
+            route.fulfill(content_type='application/javascript', body=sdk)
         elif url.path == '/js/config/appConfig.js':
             route.fulfill(content_type='application/javascript', body="export const APP_CONFIG={BACKEND_PROVIDER:'supabase',SUPABASE_URL:'https://fixture.invalid',SUPABASE_KEY:'inert-fixture'};")
         else:
@@ -112,48 +132,68 @@ def main():
 
     with TemporaryDirectory() as home, sync_playwright() as tooling:
         browser = tooling.chromium.launch(executable_path=str(args.chromium), args=['--no-sandbox', '--disable-dev-shm-usage'], env={**os.environ, 'HOME': home})
+        capture_count = 0
+        redirect_checks = 0
         for width in (390, 1280):
             page = browser.new_page(viewport={'width': width, 'height': 900})
-            page.route('**/*', serve)
-            page.goto(f'{ORIGIN}/admin/dashboard.html')
+            page.route('**/*', lambda route: serve_with_sdk(route, SDK))
+            page.goto(f'{ORIGIN}/admin/login.html')
+            page.wait_for_url('**/admin/dashboard.html#dashboard')
             page.locator('#userName').filter(has_text='fixture@example.invalid').wait_for(state='attached')
             panel = page.get_by_role('navigation', name='관리자 메뉴')
-            if page.locator('[data-admin-navigation]').count():
-                menu = page.get_by_role('button', name='메뉴', exact=True)
-                if width == 390:
-                    assert not panel.is_visible()
-                    menu.click()
-                    assert panel.get_by_role('link').count() == 13
-                    assert panel.get_by_role('button', name='로그아웃').is_visible()
-                    page.keyboard.press('Escape')
-                    assert menu.evaluate('(item) => item === document.activeElement')
-                    assert not panel.is_visible()
-                else:
-                    assert panel.get_by_role('link').count() == 13
+            menu = page.get_by_role('button', name='메뉴', exact=True)
+            if width == 390:
+                assert not panel.is_visible()
+                menu.click()
+                assert panel.get_by_role('link').count() == 11
+                assert panel.get_by_role('button', name='로그아웃').is_visible()
+                page.keyboard.press('Escape')
+                assert menu.evaluate('(item) => item === document.activeElement')
+                assert not panel.is_visible()
+            else:
+                assert panel.get_by_role('link').count() == 11
             for section in SECTIONS:
                 if section != 'dashboard':
                     page.locator(f'[data-section="{section}"]').first.evaluate('(link) => link.click()')
                 page.locator(f'#{section}-section').wait_for(state='visible')
                 page.screenshot(path=str(args.out / f'{width}-{section}.png'), full_page=True)
+                capture_count += 1
             for name in PAGES:
                 page.goto(f'{ORIGIN}/admin/{name}.html')
                 assert urlsplit(page.url).path == f'/admin/{name}.html'
                 page.locator('h1').first.wait_for()
                 panel = page.get_by_role('navigation', name='관리자 메뉴')
-                if page.locator('[data-admin-navigation]').count():
-                    if width == 390:
-                        page.get_by_role('button', name='메뉴', exact=True).click()
-                    assert panel.get_by_role('link').count() == 13
-                    assert panel.get_by_role('link',name='문의 관리').get_attribute('href') == 'dashboard.html#inquiries'
-                    assert panel.get_by_role('button', name='로그아웃').is_visible()
-                    if width == 390:
-                        page.keyboard.press('Escape')
+                if width == 390:
+                    page.get_by_role('button', name='메뉴', exact=True).click()
+                assert panel.get_by_role('link').count() == 11
+                assert panel.get_by_role('link', name='문의 관리').get_attribute('href') == 'dashboard.html#inquiries'
+                assert panel.get_by_role('button', name='로그아웃').is_visible()
+                if width == 390:
+                    page.keyboard.press('Escape')
                 page.screenshot(path=str(args.out / f'{width}-{name}.png'), full_page=True)
+                capture_count += 1
+            for name in RETIRED_PAGES:
+                page.goto(f'{ORIGIN}/admin/{name}.html')
+                page.wait_for_url('**/admin/dashboard.html#properties')
+                page.locator('#properties-section').wait_for(state='visible')
+                page.screenshot(path=str(args.out / f'{width}-retired-{name}.png'), full_page=True)
+                capture_count += 1
+                redirect_checks += 1
+
+            unauth = browser.new_page(viewport={'width': width, 'height': 900})
+            unauth.route('**/*', lambda route: serve_with_sdk(route, UNAUTH_SDK))
+            for name in RETIRED_PAGES:
+                unauth.goto(f'{ORIGIN}/admin/{name}.html')
+                unauth.wait_for_url('**/admin/login.html')
+                redirect_checks += 1
+            unauth.close()
+
             if width == 390:
-                exercise_legacy(page)
+                exercise_listing(page)
+                exercise_other_legacy_flows(page)
             page.close()
         browser.close()
-    print(f'{2 * (len(SECTIONS) + len(PAGES))} admin captures')
+    print(f'{capture_count} admin captures; {redirect_checks} retired-route auth checks; listing add/edit/close with 10 photos passed')
 
 
 if __name__ == '__main__':
