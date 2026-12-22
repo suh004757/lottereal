@@ -9,8 +9,8 @@ class AdminInquiryDetailAndStatusTests(unittest.TestCase):
     def test_detail_message_uses_readable_light_theme_typography(self):
         css = (PUBLIC / 'css' / 'admin-dashboard.css').read_text(encoding='utf-8')
         self.assertIn('.admin-inquiry-message {', css)
-        self.assertIn('color: #27342f', css)
-        self.assertIn('font-size: 15px', css)
+        self.assertIn('color: var(--admin-text)', css)
+        self.assertIn('font-size: 16px', css)
         self.assertIn('font-weight: 500', css)
         self.assertIn('line-height: 1.75', css)
         self.assertNotIn('color: #e2e8f0', css)

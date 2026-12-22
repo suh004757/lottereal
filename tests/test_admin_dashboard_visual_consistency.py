@@ -13,16 +13,18 @@ class AdminDashboardVisualConsistencyTest(unittest.TestCase):
         self.assertIn("window.addEventListener('hashchange'", script)
         self.assertIn("activateSection('properties')", script)
 
-    def test_advanced_dashboard_uses_family_board_visual_tokens(self):
+    def test_advanced_dashboard_uses_shared_admin_visual_tokens(self):
         html = (PUBLIC / 'admin' / 'dashboard.html').read_text(encoding='utf-8')
-        css = (PUBLIC / 'css' / 'admin-dashboard.css').read_text(encoding='utf-8')
-        self.assertIn('Noto+Serif+KR', html)
-        self.assertNotIn('family=Inter', html)
-        self.assertIn('--admin-bg: #f4f1e9', css)
-        self.assertIn('--admin-card: #fffdf8', css)
-        self.assertIn('--admin-accent: #1f5b48', css)
-        self.assertIn('"Noto Serif KR"', css)
-        self.assertIn('min-height: 52px', css)
+        dashboard_css = (PUBLIC / 'css' / 'admin-dashboard.css').read_text(encoding='utf-8')
+        theme_css = (PUBLIC / 'css' / 'admin-theme.css').read_text(encoding='utf-8')
+        workspace_css = (PUBLIC / 'css' / 'admin-workspace.css').read_text(encoding='utf-8')
+        self.assertIn('Noto+Sans+KR', html)
+        self.assertIn('--admin-bg: #F5F6F8', theme_css)
+        self.assertIn('--admin-card: #FFFFFF', theme_css)
+        self.assertIn('--admin-accent: #1F45A6', theme_css)
+        self.assertIn('"Noto Sans KR"', theme_css)
+        self.assertNotIn('Noto Serif', dashboard_css)
+        self.assertIn('min-height: 44px', workspace_css)
 
 
 if __name__ == '__main__':

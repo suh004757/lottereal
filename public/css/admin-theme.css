@@ -1,0 +1,171 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
+
+:root {
+  --admin-bg: #F5F6F8;
+  --admin-card: #FFFFFF;
+  --admin-surface: #FFFFFF;
+  --admin-border: #DDE1E7;
+  --admin-text: #1B2430;
+  --admin-muted: #56616F;
+  --admin-input-border: #8A94A1;
+  --admin-accent: #1F45A6;
+  --admin-danger: #B42318;
+  --admin-success: #1E6B45;
+  --admin-warning: #8A5300;
+  --admin-autofill: #FFF4C2;
+  --admin-selected: #E8EEFC;
+  --admin-danger-bg: #FFF1F0;
+  --admin-success-bg: #EDF7F1;
+  --admin-warning-bg: #FFF7E8;
+  --admin-font: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --admin-font-size-title: 24px;
+  --admin-font-size-section: 18px;
+  --admin-font-size-body: 16px;
+  --admin-font-size-secondary: 14px;
+  --admin-control-height: 44px;
+  --admin-sidebar-width: 220px;
+  --admin-control-radius: 6px;
+  --admin-modal-radius: 10px;
+  --admin-floating-shadow: 0 12px 32px rgba(27, 36, 48, 0.18);
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) {
+  margin: 0;
+  color: var(--admin-text);
+  background: var(--admin-bg);
+  font-family: var(--admin-font);
+  font-size: var(--admin-font-size-body);
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) *,
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) *::before,
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) *::after {
+  box-sizing: border-box;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(h1, h2, h3, p) {
+  letter-spacing: 0;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) h1 {
+  margin-block: 0 24px;
+  color: var(--admin-text);
+  font-family: var(--admin-font);
+  font-size: var(--admin-font-size-title);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(h2, h3) {
+  color: var(--admin-text);
+  font-family: var(--admin-font);
+  font-size: var(--admin-font-size-section);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(.admin-sub, small, .admin-meta) {
+  color: var(--admin-muted);
+  font-size: var(--admin-font-size-secondary);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(button, input, select, textarea) {
+  font: inherit;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+  min-height: var(--admin-control-height);
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border: 1px solid var(--admin-input-border);
+  border-radius: var(--admin-control-radius);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font-size: var(--admin-font-size-body);
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: 0.64;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(time, data, td, dd, input[type="number"], input[type="date"]) {
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(.admin-primary, .btn-save) {
+  min-height: var(--admin-control-height);
+  border: 1px solid var(--admin-accent);
+  border-radius: var(--admin-control-radius);
+  background: var(--admin-accent);
+  color: var(--admin-card);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(.admin-btn, .admin-ghost, .admin-text, .btn-preview, .btn-add, .btn-remove, .btn-cancel) {
+  min-height: var(--admin-control-height);
+  border: 1px solid var(--admin-input-border);
+  border-radius: var(--admin-control-radius);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(.admin-modal__content, .preview-content) {
+  border-radius: var(--admin-modal-radius);
+  background: var(--admin-card);
+  box-shadow: var(--admin-floating-shadow);
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) [data-autofilled] {
+  background: var(--admin-autofill);
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) .admin-kicker {
+  display: none;
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(.admin-message[data-status="success"], .admin-status-badge.active, .pf-ok) {
+  color: var(--admin-success);
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(.admin-message[data-status="error"], .admin-status-badge.danger, .pf-hold) {
+  color: var(--admin-danger);
+}
+
+:is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(.admin-status-badge.pending, .admin-warning) {
+  color: var(--admin-warning);
+}
+
+@media (max-width: 640px) {
+  :is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) h1 {
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) *,
+  :is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) *::before,
+  :is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

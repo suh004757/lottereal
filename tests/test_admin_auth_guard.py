@@ -49,8 +49,8 @@ class AdminAuthGuardTest(unittest.TestCase):
         self.assertIn("new URL('./login.html', window.location.href).href", auth)
         self.assertIn("'/auth/v1/settings'", auth)
         self.assertIn("app_metadata?.role === 'admin'", login)
-        self.assertIn('min-height: 56px', css)
-        self.assertIn('max-width: 460px', css)
+        self.assertIn('min-height: 44px', css)
+        self.assertIn('width: min(100%, 460px)', css)
 
 
     def test_advanced_dashboard_rejects_authenticated_non_admin(self):

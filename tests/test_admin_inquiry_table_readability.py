@@ -23,7 +23,7 @@ class AdminInquiryTableReadabilityTests(unittest.TestCase):
         self.assertIn('.admin-inquiry-table__message-preview', css)
         self.assertIn('-webkit-line-clamp: 3', css)
         self.assertIn('font-weight: 500', css)
-        self.assertIn('color: #27342f', css)
+        self.assertIn('color: var(--admin-text)', css)
         self.assertIn('white-space: nowrap', css)
 
     def test_dashboard_uses_plain_text_summary_in_the_list(self):

@@ -1,318 +1,205 @@
-/* 관리자 로그인 페이지 스타일시트 */
+/* Shared admin components. Palette and type tokens live in admin-theme.css. */
 
-/* CSS 변수 정의: 색상, 폰트, 반경 등 */
-:root {
-  --admin-bg: #0f172a;
-  --admin-card: #0b1220;
-  --admin-surface: #111827;
-  --admin-border: rgba(255, 255, 255, 0.08);
-  --admin-text: #e5e7eb;
-  --admin-muted: #9ca3af;
-  --admin-accent: #10b981;
-  --admin-accent-2: #2563eb;
-  --admin-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
-  --admin-radius: 18px;
-  --admin-font: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-
-/* 전역 스타일 */
-* {
-  box-sizing: border-box;
-}
-
-/* 바디 스타일: 그리드 레이아웃과 배경 */
-body.admin-shell {
-  margin: 0;
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.08), transparent 35%),
-              radial-gradient(circle at 80% 0%, rgba(16, 185, 129, 0.12), transparent 40%),
-              var(--admin-bg);
-  color: var(--admin-text);
-  font-family: var(--admin-font);
-}
-
-/* 히어로 섹션 스타일 */
 .admin-hero {
-  padding: 72px 64px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  align-self: center;
 }
 
-.admin-hero__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #e0f2fe;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.admin-hero h1 {
-  font-size: clamp(32px, 4vw, 48px);
-  margin: 0;
-  line-height: 1.15;
-}
-
-.admin-hero p {
-  margin: 0;
-  max-width: 520px;
-  color: var(--admin-muted);
-  font-size: 16px;
-}
-
-/* 체크리스트 스타일 */
-.admin-checklist {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  color: var(--admin-text);
-  font-weight: 600;
-}
-
-.admin-checklist__item {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--admin-border);
-}
-
-/* 메인 패널 스타일 */
 .admin-panel {
-  padding: 48px 48px 48px 0;
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  padding: 48px;
 }
 
-/* 카드 스타일 */
 .admin-card {
-  width: min(520px, 90%);
-  background: linear-gradient(145deg, var(--admin-card), var(--admin-surface));
-  border: 1px solid var(--admin-border);
-  border-radius: var(--admin-radius);
+  width: min(520px, 100%);
   padding: 32px;
-  box-shadow: var(--admin-shadow);
-  backdrop-filter: blur(8px);
+  border: 1px solid var(--admin-border);
+  border-radius: 0;
+  background: var(--admin-card);
 }
 
-/* 카드 헤더 스타일 */
 .admin-card__header {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--admin-border);
+  margin-bottom: 24px;
   padding-bottom: 16px;
-  margin-bottom: 20px;
+  border-bottom: 1px solid var(--admin-border);
 }
 
-.admin-kicker {
-  margin: 0;
-  color: #93c5fd;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-weight: 700;
-  font-size: 13px;
-}
-
-.admin-card h2 {
-  margin: 6px 0 4px;
-  font-size: 26px;
-}
-
-.admin-sub {
-  margin: 0;
-  color: var(--admin-muted);
-  font-size: 14px;
-}
-
-/* 세션 상태 표시 스타일 */
 .admin-session {
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: rgba(16, 185, 129, 0.12);
-  color: #a7f3d0;
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  padding: 8px 12px;
+  border: 1px solid var(--admin-success);
+  border-radius: 6px;
+  color: var(--admin-success);
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .admin-session.expiring {
-  background: rgba(239, 68, 68, 0.12);
-  color: #fecdd3;
-  border-color: rgba(239, 68, 68, 0.35);
+  border-color: var(--admin-danger);
+  color: var(--admin-danger);
 }
 
-/* 폼 스타일 */
 .admin-form {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   margin: 0;
 }
 
-/* 폼 필드 스타일 */
 .admin-field {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   color: var(--admin-text);
   font-weight: 600;
 }
 
 .admin-field span {
-  font-size: 14px;
-  color: var(--admin-muted);
-}
-
-.admin-field input {
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--admin-border);
-  background: rgba(255, 255, 255, 0.04);
   color: var(--admin-text);
   font-size: 16px;
-  outline: none;
-  transition: border 0.2s, box-shadow 0.2s;
 }
 
-.admin-field input:focus {
-  border-color: rgba(37, 99, 235, 0.6);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+.admin-field input,
+.admin-field select,
+.admin-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
 }
 
-/* 인라인 요소 스타일 */
-.admin-inline {
+.admin-inline,
+.admin-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+}
+
+.admin-inline {
   justify-content: space-between;
 }
 
 .admin-google {
   width: 100%;
-  min-height: 52px;
-  padding: 13px 18px;
-  border: 1px solid #d7dce3;
-  border-radius: 14px;
-  background: #fff;
-  color: #202124;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--admin-input-border);
+  border-radius: 6px;
+  background: var(--admin-card);
+  color: var(--admin-text);
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.admin-google[hidden] { display: none; }
-.admin-google:disabled { cursor: wait; opacity: 0.65; }
-.admin-divider { display: flex; align-items: center; gap: 12px; color: var(--admin-muted); font-size: 13px; }
-.admin-divider[hidden] { display: none; }
-.admin-divider::before, .admin-divider::after { content: ''; flex: 1; height: 1px; background: var(--admin-border); }
+.admin-google[hidden],
+.admin-divider[hidden] {
+  display: none;
+}
 
-/* 액션 버튼 스타일 */
-.admin-actions {
+.admin-divider {
   display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
   align-items: center;
+  gap: 12px;
+  color: var(--admin-muted);
+  font-size: 14px;
 }
 
-/* 기본 버튼 스타일 */
-.admin-primary {
+.admin-divider::before,
+.admin-divider::after {
+  height: 1px;
   flex: 1;
-  min-width: 180px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  border: none;
-  font-weight: 700;
-  font-size: 16px;
-  color: #0b1220;
-  background: linear-gradient(135deg, var(--admin-accent), var(--admin-accent-2));
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.2s ease;
-  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.3);
+  background: var(--admin-border);
+  content: "";
 }
 
-.admin-primary:hover {
-  transform: translateY(-1px);
-}
-
-/* 보조 버튼 스타일 */
+.admin-primary,
 .admin-ghost,
 .admin-text {
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--admin-border);
-  background: transparent;
-  color: var(--admin-text);
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 16px;
   cursor: pointer;
+}
+
+.admin-primary {
+  border: 1px solid var(--admin-accent);
+  background: var(--admin-accent);
+  color: var(--admin-card);
+  font-weight: 700;
+}
+
+.admin-ghost,
+.admin-text {
+  border: 1px solid var(--admin-input-border);
+  background: var(--admin-card);
+  color: var(--admin-text);
   font-weight: 600;
-  transition: border 0.2s, color 0.2s;
 }
 
 .admin-ghost:hover,
 .admin-text:hover {
-  border-color: rgba(255, 255, 255, 0.25);
-  color: #e0f2fe;
+  border-color: var(--admin-accent);
+  color: var(--admin-accent);
 }
 
-/* 메타 텍스트 스타일 */
-.admin-meta {
-  font-size: 13px;
+.admin-meta,
+.admin-footnote {
   color: var(--admin-muted);
+  font-size: 14px;
 }
 
-/* 메시지 표시 스타일 */
+.admin-footnote {
+  margin-top: 12px;
+  text-align: right;
+}
+
 .admin-message {
   min-height: 24px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px dashed var(--admin-border);
-  background: rgba(255, 255, 255, 0.03);
+  padding: 12px;
+  border-left: 4px solid var(--admin-accent);
+  background: var(--admin-selected);
   color: var(--admin-text);
 }
 
 .admin-message[data-status="success"] {
-  border-color: rgba(16, 185, 129, 0.4);
-  color: #a7f3d0;
+  border-color: var(--admin-success);
+  background: var(--admin-success-bg);
+  color: var(--admin-success);
 }
 
 .admin-message[data-status="error"] {
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #fecdd3;
+  border-color: var(--admin-danger);
+  background: var(--admin-danger-bg);
+  color: var(--admin-danger);
 }
 
-/* 푸터 노트 스타일 */
-.admin-footnote {
-  margin-top: 12px;
-  color: var(--admin-muted);
-  font-size: 13px;
-  text-align: right;
-}
-
-/* 반응형 디자인: 태블릿 이하 */
 @media (max-width: 1024px) {
   body.admin-shell {
-    grid-template-columns: 1fr;
-    padding: 32px 18px;
+    display: block;
+    padding: 32px 16px;
   }
+
   .admin-panel {
-    padding: 0;
     justify-content: center;
+    padding: 0;
   }
+
   .admin-hero {
     padding: 12px 0 32px;
   }
+
   .admin-card {
     width: 100%;
   }
+
   .admin-card__header {
     flex-direction: column;
-    align-items: flex-start;
   }
 }
