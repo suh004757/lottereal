@@ -358,7 +358,8 @@ def legal_prompt(article: dict) -> str:
         "마지막 기준일·변경 가능성·정보 제공 목적 문장도 유지하세요. 응답은 설명이나 코드펜스 없이 정확히 JSON 한 개만: "
         '{"verdict":"OK|EDIT|RED FLAG","reviewed_article_sha256":"해시","edits":'
         '[{"field":"title|summary|report_md","original":"정확한 원문","replacement":"고친 문장"}],'
-        '"red_flags":[{"original":"문장","reason":"이유","fix":"고칠 방법"}]}. '
+        '"red_flags":[{"original":"정확한 원문 문장","reason":"이유","fix":"원문 자리에 그대로 넣을 완성 문장"}]}. '
+        "fix에는 고치라는 설명이 아니라 독자가 읽을 완성 문장만 쓰세요. "
         f"reviewed_article_sha256는 반드시 {digest} 이어야 합니다. 글:\n"
         + json.dumps(article, ensure_ascii=False, sort_keys=True)
     )

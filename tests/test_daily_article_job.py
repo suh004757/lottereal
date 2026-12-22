@@ -527,7 +527,7 @@ class SecondRoundRequirementsTests(unittest.TestCase):
 
     def test_legal_prompt_and_review_retry_contract(self):
         prompt = job.legal_prompt(article())
-        for phrase in ("최대 5개", "틀리거나 오해", "제목·요약", "구체적인 장소", "질문", "[1]", "결론"):
+        for phrase in ("최대 5개", "틀리거나 오해", "제목·요약", "구체적인 장소", "질문", "[1]", "결론", "그대로 넣을 완성 문장"):
             self.assertIn(phrase, prompt)
         flag = {"original": "가격보다", "reason": "오해 가능", "fix": "계약금 지급보다"}
         calls = []
