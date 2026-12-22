@@ -3,7 +3,6 @@ import argparse
 import asyncio
 import json
 import shlex
-import asyncpg
 from pathlib import Path
 from secrets import token_hex, token_urlsafe
 from typing import Any
@@ -20,9 +19,12 @@ parser.add_argument('--env-file', type=Path, required=True)
 parser.add_argument('--host', choices=('host.docker.internal', '127.0.0.1', 'localhost'), required=True)
 parser.add_argument('--fixture-admin-field', required=True, help='Name (not value) of the local Auth user-provisioning credential field')
 parser.add_argument('--chromium', type=Path, required=True)
+parser.add_argument('--out', type=Path, help='Optional directory for redacted 390px and 1280px evidence captures')
 args = parser.parse_args()
 if not __debug__ or not args.chromium.is_file():
     parser.error('require assertions and a local Chromium executable')
+if args.out:
+    args.out.mkdir(parents=True, exist_ok=True)
 
 values = {}
 for line in args.env_file.read_text().splitlines():
@@ -117,6 +119,9 @@ try:
 
     def intercept(route):
         req=route.request
+        external=urlsplit(req.url)
+        if external.scheme == 'https' and ((external.netloc == 'fonts.googleapis.com' and external.path == '/css2') or (external.netloc == 'fonts.gstatic.com' and external.path.startswith('/s/'))):
+            route.continue_(); return
         if not req.url.startswith(origin+'/'):
             route.abort(); return
         u=urlsplit(req.url)
@@ -192,6 +197,7 @@ try:
             route.fulfill(content_type='application/javascript',body=path.read_text().replace('MEMBER_LISTINGS_ENABLED = false','MEMBER_LISTINGS_ENABLED = true').replace('ENABLE_SIGN_IN = false','ENABLE_SIGN_IN = true')); return
         route.fulfill(path=str(path),content_type='application/javascript' if path.suffix in ('.mjs','.js') else mimetypes.guess_type(str(path))[0])
     async def connect_fixture_db():
+        import asyncpg
         dsn=values['JSL_DB_URL']; u=urlsplit(dsn)
         if u.scheme not in ('postgres','postgresql') or u.hostname not in ('host.docker.internal','localhost','127.0.0.1') or u.port!=44322 or u.path!='/postgres' or u.query or u.fragment: raise ValueError('local DB required')
         return await asyncpg.connect(dsn,host=args.host,port=44322,timeout=6,command_timeout=10)
@@ -222,9 +228,26 @@ try:
             await conn.close()
     with TemporaryDirectory() as home,sync_playwright() as driver:
         browser=driver.chromium.launch(executable_path=str(args.chromium),args=['--no-sandbox','--disable-dev-shm-usage'],env={**os.environ,'HOME':home})
+        def instrument(page):
+            errors=[]
+            page.on('console',lambda message: errors.append('console: '+message.text) if message.type == 'error' else None)
+            page.on('pageerror',lambda error: errors.append('page: '+str(error)))
+            return errors
+        def observe(page,name,errors):
+            for width in (390,1280):
+                page.set_viewport_size({'width':width,'height':900})
+                page.locator('body').wait_for()
+                overflow=page.evaluate("Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth")
+                assert overflow <= 1, f'{name} has {overflow}px horizontal overflow at {width}px'
+                assert not errors, f'{name} browser errors: {errors}'
+                if args.out:
+                    page.screenshot(path=str(args.out/f'{name}-{width}.png'),full_page=True)
+            page.set_viewport_size({'width':390,'height':820})
+            print(f'{name}: 390/1280 overflow 0, console errors 0')
         with client.open(Request(base+'/auth/v1/user',headers={'apikey':key,'Authorization':'Bearer '+admin}),timeout=8) as response:
             assert json.load(response).get('app_metadata',{}).get('role')=='admin'
         operator=browser.new_page(viewport={'width':390,'height':820})
+        operator_errors=instrument(operator)
         operator.route('**/*',intercept)
         operator.goto(origin+'/qa-admin.html')
         operator.evaluate("""async()=>{
@@ -263,10 +286,12 @@ try:
         primary_invite=urlsplit(invite_link).fragment
         assert len(primary_invite)==48 and not urlsplit(invite_link).query
         operator.locator('#pf-offices-body code').evaluate('(el)=>el.parentElement.remove()')
+        observe(operator,'01-admin-office-invite',operator_errors)
         from time import time
         with client.open(Request(base+'/auth/v1/user',headers={'apikey':key,'Authorization':'Bearer '+actors[0]}),timeout=8) as response:
             identity=json.load(response)
         invite_page=browser.new_page(viewport={'width':390,'height':820})
+        invite_errors=instrument(invite_page)
         signed={'access_token':actors[0],'refresh_token':'synthetic-only','expires_at':int(time())+900,'user':identity}
         invite_page.add_init_script('localStorage.setItem("jamsilsari-member-session",'+json.dumps(json.dumps(signed))+');')
         invite_page.route('**/*',intercept)
@@ -274,11 +299,19 @@ try:
         invite_page.get_by_role('button',name='이 계정으로 수락').click(timeout=8000)
         invite_page.get_by_text('사무소에 연결되었습니다.',exact=True).wait_for(timeout=8000)
         assert not urlsplit(invite_page.url).fragment
+        observe(invite_page,'02-office-invite-accepted',invite_errors)
         posted=[]
         invite_page.goto(origin+'/jamsilsari/office.html')
         invite_page.get_by_text('아직 게시한 매물이 없습니다.',exact=True).wait_for(timeout=8000)
         invite_page.on('dialog',lambda dialog:dialog.accept())
-        for name,val in [('transaction_type','월세'),('client_role','소유자'),('kind','의뢰인 제시'),('parking_basis',payload['legal_display']['parking_basis']),('fee_basis',payload['legal_display']['fee_basis'])]:
+        invite_page.locator('#office-paste').fill('월세 0/90\n서울 송파구 잠실동 40\n전용 39㎡\n3/8층\n방 2 욕실 1')
+        invite_page.get_by_role('button',name='입력 후보 확인').click()
+        invite_page.locator('#office-paste-output').get_by_text('월세',exact=True).wait_for()
+        invite_page.get_by_role('button',name='빈 입력칸에 채우기').click()
+        assert invite_page.locator('select[name=transaction_type]').input_value() == '월세'
+        assert invite_page.locator('input[name=deposit]').input_value() == '0'
+        assert invite_page.locator('input[name=rent]').input_value() == '90'
+        for name,val in [('client_role','소유자'),('kind','의뢰인 제시'),('parking_basis',payload['legal_display']['parking_basis']),('fee_basis',payload['legal_display']['fee_basis'])]:
             invite_page.locator(f'select[name={name}]').select_option(val)
         fields={'title':payload['title'],**payload['legal_display'],'requested_on':today,'scope':'월세 광고 허락','checked_on':today}
         for name,val in fields.items():
@@ -288,26 +321,30 @@ try:
         invite_page.get_by_text('매물을 게시했습니다.',exact=False).wait_for(timeout=10000)
         assert len(posted)==1
         listing=posted[0]; assert str(UUID(listing))==listing
+        observe(invite_page,'03-office-paste-posted',invite_errors)
         invite_page.close()
         url=origin+'/jamsilsari/listing.html?id='+listing+'&source=member'
-        page=browser.new_page(viewport={'width':390,'height':820}); page.route('**/*',intercept)
+        page=browser.new_page(viewport={'width':390,'height':820}); page_errors=instrument(page); page.route('**/*',intercept)
         def visible():
             page.goto(url); page.get_by_role('heading',name='현장 방문 기록').wait_for(timeout=6000)
         def hidden():
             assert public_row()==[]
             page.goto(url); page.get_by_text('지금은 볼 수 없는 매물입니다.',exact=True).wait_for(timeout=6000)
-        visible(); page.get_by_text('매물 신고',exact=True).click(); page.get_by_role('button',name='신고 접수').click()
-        page.get_by_text('신고를 접수했습니다.',exact=True).wait_for(timeout=6000); hidden()
+        visible(); observe(page,'04-public-member-detail',page_errors)
+        page.get_by_text('매물 신고',exact=True).click(); page.get_by_role('button',name='신고 접수').click()
+        page.get_by_text('신고를 접수했습니다.',exact=True).wait_for(timeout=6000); observe(page,'05-public-report-confirmed',page_errors); hidden()
         rows=checked('Read back reported fixture',rpc('member_list_my_listings',{},actors[0]))
         assert [(row['status'],row['status_source']) for row in rows if row['id']==listing]==[('paused','report')]
         operator.evaluate("adminFixture.activate('pf-member-queue')")
         row=operator.get_by_role('group',name=payload['title'],exact=True)
+        observe(operator,'06-admin-paused-queue',operator_errors)
         row.locator('summary').filter(has_text='다시 게시').click(timeout=8000)
         resume=row.get_by_role('form',name='다시 게시',exact=True)
         resume.locator('[name=reason]').fill('합성 재개 확인')
         resume.get_by_role('button',name='다시 게시',exact=True).click()
         operator.get_by_text('다시 게시했습니다. 신고는 「유지」로 정리했습니다.',exact=True).wait_for(timeout=8000)
-        visible()
+        observe(operator,'07-admin-listing-resumed',operator_errors)
+        visible(); observe(page,'08-public-listing-resumed',page_errors)
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=1) as worker:
             worker.submit(lambda: asyncio.run(age_listing())).result(timeout=25)
@@ -321,6 +358,7 @@ try:
         registry.locator('[name=source]').select_option('land_seoul')
         registry.get_by_role('button',name='등록 상태 기록').click()
         operator.get_by_text('등록 상태를 기록했습니다.',exact=True).wait_for(timeout=8000)
+        observe(operator,'09-admin-office-closed',operator_errors)
         operator.close(); hidden()
         checked('Unlist exact fixture',rpc('member_close_listing',{'listing_id':listing,'new_status':'unlisted','source':'member'},actors[0]),(200,204))
         browser.close()
