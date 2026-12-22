@@ -18,3 +18,15 @@
   .admin-dashboard-shell .admin-table td[data-label] > * { grid-column: 2; min-width: 0; }
   .admin-dashboard-shell .admin-table .admin-table-actions { display: flex; flex-wrap: wrap; }
 }
+
+/* Dashboard controls: readable labels, plain buttons, visible disclosures. */
+.admin-dashboard-shell .admin-hero { padding: 0; }
+.admin-dashboard-shell .admin-kicker { color: var(--admin-accent); letter-spacing: 0; }
+.admin-dashboard-shell .admin-primary { background: var(--admin-accent); color: #fff; box-shadow: none; }
+.admin-dashboard-shell .admin-property-shortcuts a { display: inline-flex; align-items: center; min-height: 44px; margin-inline-end: 1rem; color: var(--admin-accent); }
+.admin-dashboard-shell .admin-today button { margin-block: 0.25rem; padding: 0 1rem; border: 1px solid var(--admin-border); border-radius: 0.6rem; background: var(--admin-card); color: var(--admin-text); font: inherit; cursor: pointer; }
+.admin-dashboard-shell .pf-admin-panel h3 { margin-block: 1.5rem 0.5rem; font-size: 1.125rem; font-weight: 700; }
+.admin-dashboard-shell .pf-admin-panel details { margin-block: 0.25rem; }
+.admin-dashboard-shell .pf-admin-panel summary { gap: 0.5rem; }
+.admin-dashboard-shell .pf-admin-panel summary::before { content: ""; width: 0.45rem; height: 0.45rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.admin-dashboard-shell .pf-admin-panel details[open] > summary::before { transform: rotate(45deg); }

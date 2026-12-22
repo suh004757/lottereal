@@ -1,5 +1,5 @@
 const groups = [
-  ['오늘 할 일', [['dashboard','오늘 할 일']]],
+  ['', [['dashboard','오늘 할 일']]],
   ['매물', [['properties','매물 관리'],['family-listings.html','내부용 매물 게시판'],['intake.html','글·매물 초안 만들기']]],
   ['손님', [['inquiries','문의 관리'],['pf-requests','집 내놓기 요청'],['pf-intake','대리 접수']]],
   ['잠실살이', [['pf-listings','플랫폼 게시'],['pf-offices','회원 사무소'],['pf-member-queue','중단 대기'],['pf-contracts','계약 관리']]],
@@ -21,7 +21,7 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
   const links = new Map();
   for (const [label,entries] of groups) {
     const group = make('div','shared-admin-nav__group','');
-    group.append(make('p','shared-admin-nav__label',label));
+    if (label) group.append(make('p','shared-admin-nav__label',label));
     for (const [key,text] of entries) {
       const link = make('a','admin-nav__item',text);
       if (key.endsWith('.html')) link.href = key;

@@ -97,7 +97,7 @@ export function createAdminPlatformApi(client, requireAdmin, { publishFixture } 
 }
 
 function unwrap({ data, error }) {
-  if (error) throw new Error(failure);
+  if (error) throw Object.assign(new Error(failure), { code: error.code });
   return data;
 }
 

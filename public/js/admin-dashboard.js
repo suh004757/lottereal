@@ -316,13 +316,7 @@ function bindNav() {
 // 서비스 상태 관련
 // ============================================
 
-/**
- * 서비스 연결 상태를 표시합니다.
- * 성공 시 녹색, 실패 시 주황색으로 표시됩니다.
- *
- * @param {boolean} ok - 연결 성공 여부
- * @param {string} [context=''] - 오류 컨텍스트 (실패 시 표시)
- */
+// 운영 요약을 채우고 미확인 문의 수를 돌려준다. 실패하면 0이 아니라 —로 남긴다.
 async function loadStats() {
   try {
     const response = await getDashboardStats();

@@ -1,6 +1,12 @@
 import {registryReviewReasons} from './adminMemberOffices.mjs';
 
 const HOUR = 3600000;
+const MISSING = ['PGRST202', '42883', '42P01'];
+// A feature whose tables are not installed yet has no work to show; any other
+// failure must stay visible as unknown.
+export function notOpenedYet(error) {
+  return MISSING.includes(error?.code);
+}
 export function checkedCount(value) {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error('Unknown count');
   return value;
@@ -24,17 +30,22 @@ export function queueTasks(rows, now = Date.now()) {
 }
 
 export function mountAdminToday(root, {api, stats}) {
+  const opened = async load => {
+    if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
+    return load();
+  };
+  // Wrapped in an object: api.list turns a bare 0 into an empty list.
   const count = (name,args) => api.list(async client => {
-    const result = await client.rpc(name,args,{count:'exact',head:true});
-    return {data:checkedCount(result.count),error:result.error};
-  });
+    const {count: total,error} = await client.rpc(name,args,{count:'exact',head:true});
+    return {data:{total},error};
+  }).then(({total}) => checkedCount(total));
   const queue = () => api.rpc('admin_member_listing_queue').then(rows => queueTasks(rows));
   const tasks = [
     ['계약 통보 기한','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '가장 빠른 기한은 오늘' : `가장 빠른 기한까지 ${row.remainingDays}일`]],
     ['중단 대기','pf-member-queue','queue',queue,row => [row.moderation]],
     ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)]],
-    ['집 내놓기 요청','pf-requests','requests',() => count('admin_list_listing_requests',{status_filter:'new'}),n => [checkedCount(n)]],
-    ['대리 접수','pf-intake','intake',() => api.rpc('admin_count_new_intake_items'),n => [checkedCount(n)]],
+    ['집 내놓기 요청','pf-requests','requests',() => opened(() => count('admin_list_listing_requests',{status_filter:'new'})),n => [checkedCount(n)]],
+    ['대리 접수','pf-intake','intake',() => opened(() => api.rpc('admin_count_new_intake_items')),n => [checkedCount(n)]],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length]],
     ['재확인할 매물','pf-member-queue','queue',queue,row => [row.reconfirm]],
   ];
@@ -74,8 +85,10 @@ export function mountAdminToday(root, {api, stats}) {
         li.hidden = number === 0;
         status.textContent = detail ? `${number}건 (${detail})` : `${number}건`;
       });
-    } catch {
-      for (const {status,retry} of source.items) {
+    } catch (error) {
+      const closed = notOpenedYet(error);
+      for (const {li,status,retry} of source.items) {
+        li.hidden = closed;
         status.textContent = '확인 못 함';
         retry.hidden = false;
       }
