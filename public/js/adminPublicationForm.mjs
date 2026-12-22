@@ -64,7 +64,7 @@ export function buildPublicationForm(client,context) {
     const feeBasis=select(form,'fee_basis','관리비 부과 방식',FEE_BASES), feeFields=document.createElement('div');
     const syncFee=()=>{feeFields.replaceChildren(); if(feeBasis.value==='정액 관리비') {
       for(const key of FEE_ITEMS) field(feeFields,`fee_item_${key}`,`관리비 중 ${key} (만원, 확인된 금액만)`,'number',false);
-      field(feeFields,'fee_unitemized','비목별 금액을 확인할 수 없음','checkbox',false);
+      field(feeFields,'fee_unitemized','비목별 금액을 확인할 수 없음 (사유를 광고 조건에 적기)','checkbox',false);
     }};
     feeBasis.addEventListener('change',syncFee); syncFee(); form.append(feeFields);
   } else legalField(form,'fee_basis');
