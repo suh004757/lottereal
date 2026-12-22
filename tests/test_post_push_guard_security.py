@@ -105,3 +105,18 @@ class PostPushRollbackSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PostPushTimeoutTests(unittest.TestCase):
+    def test_slow_check_is_reported_as_a_failure_instead_of_crashing(self):
+        import subprocess
+        timeout = subprocess.TimeoutExpired(["python3"], 5)
+        with mock.patch.object(post_push_guard.subprocess, "run", side_effect=timeout):
+            code, output = post_push_guard.run(["python3"], timeout=5)
+        self.assertEqual(124, code)
+        self.assertIn("timed out after 5s", output)
+
+    def test_full_suite_gets_more_than_its_server_runtime(self):
+        commands = post_push_guard.local_verification_commands()
+        unittest_timeout = next(timeout for _cmd, timeout, name in commands if name == "unittest")
+        self.assertGreaterEqual(unittest_timeout, 400)

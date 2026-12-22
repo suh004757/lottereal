@@ -1,0 +1,209 @@
+// Fill the 잠실살이 publication form from pasted listing text (직방·다방 copy,
+// 카톡 메시지, 메모). Runs in the browser only: the text is never sent anywhere.
+// Returns only values it is sure about; anything ambiguous is left for the
+// admin to type. Amounts are 만원, matching the form.
+
+const DIRECTIONS = ['남동', '남서', '북동', '북서', '남', '북', '동', '서'];
+const USES = [
+  [/오피스텔/, '업무시설(오피스텔)'],
+  [/아파트/, '공동주택(아파트)'],
+  [/(빌라|다세대|연립)/, '공동주택(다세대)'],
+  [/(다가구|단독주택)/, '단독주택(다가구)'],
+];
+
+function compact(value) {
+  return String(value ?? '').replace(/,/g, '').replace(/\s+/g, ' ').trim();
+}
+
+// "5억 5천" → 55000, "5억5000" → 55000, "1억" → 10000, "2,500만" → 2500, "250" → 250,
+// "8억5백" → 80500, "0.8백만" → 80, "850,000,000원" → 85000 (원 amounts are divided).
+export function parseManwon(value, { allowZero = false } = {}) {
+  const text = compact(value).replace(/\s/g, '');
+  const won = text.match(/^(\d+(?:\.\d+)?)원$/);
+  if (won) {
+    const n = Number(won[1]);
+    if (n === 0) return allowZero ? 0 : null;
+    return n >= 10000 ? Math.round(n / 100) / 100 : null;
+  }
+  const match = text.match(/^(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천|백)?)?(만)?원?$/);
+  if (!match || (!match[1] && !match[2]) || (match[4] && !match[2])) return null;
+  const eok = match[1] ? Number(match[1]) * 10000 : 0;
+  const rest = match[2] ? Number(match[2]) * ({ 천: 1000, 백: 100 }[match[3]] ?? 1) : 0;
+  const total = Math.round((eok + rest) * 100) / 100;
+  if (!Number.isFinite(total)) return null;
+  if (total === 0) return allowZero ? 0 : null;
+  return total > 0 ? total : null;
+}
+
+// After 억, take a second number only when it is clearly money (5천, 500, 5000, 50만).
+// "2억 3/15층", "12억 101동" and "12억 84㎡" are 2억, 12억 and 12억.
+const REST = '(?:\\s*\\d+(?:\\.\\d+)?(?:천|백)|\\s*\\d{3,4}(?![\\d.]|\\s*(?:동|호|층|평|㎡|m|세대|년|/))|\\s*\\d+(?=\\s*만))';
+const MONEY = `(\\d+(?:\\.\\d+)?억${REST}?(?:\\s*만)?(?:\\s*원)?|\\d+(?:\\.\\d+)?(?:천|백)?(?:\\s*만)?(?:\\s*원)?)`;
+
+// Numbers that are not the price: phone numbers, the fee, dates, "월세 불가".
+function priceText(text) {
+  return text
+    .replace(/(?<!\d)0\d{1,2}[-\s]?\d{3,4}[-\s]?\d{4}(?!\d)/g, ' ; ')
+    .replace(new RegExp(`관[리라]비[^\\d]{0,8}?${MONEY}(?:\\s*(?:[-~～∼+]|이상|이하)\\s*(?:[가-힣]+\\s*)?${MONEY})?`, 'g'), ' ; ')
+    .replace(/(?:19|20)\d{2}\s*[.\-/년]\s*(?:1[0-2]|0?[1-9])\s*[.\-/월]\s*(?:3[01]|[12]\d|0?[1-9])(?!\d)\s*일?/g, ' ; ')
+    .replace(/(?<![\d.,/억])(?:1[0-2]|0?[1-9])\s*월(?!\s*(?:세|차임))(?:\s*\d{1,2}\s*일)?/g, ' ; ')
+    .replace(/입주(?:일|\s*가능일?)?\s*:?\s*\d{1,2}\s*\/\s*\d{1,2}(?!\s*층)/g, '입주 ; ')
+    .replace(/(?<![\d/])\d{1,2}\s*\/\s*\d{1,2}\s*일?\s*(?:이후\s*)?입주/g, ' ; 입주')
+    .replace(/\b\d+\s*\/\s*\d+\s*(?:개월|년|주|일)(?![가-힣])/g, ' ; ')
+    .replace(/(월세|전세|매매)\s*(?:불가|안\s*됨|x)(?![가-힣])/gi, ' ; ');
+}
+
+function transaction(text) {
+  const found = ['월세', '전세', '매매'].filter(word => text.includes(word));
+  if (found.length === 1) return found[0];
+  if (found.length > 1) return null;
+  if (/보증금[^\n]*월\s*(?:세|차임|\d)/.test(text)) return '월세';
+  if (/^\s*\d+(?:\.\d+)?억(?:\s*\d+천?)?\s*\/\s*\d+(?:\.\d+)?\s*(?:만원?)?\s*$/.test(text)) return '월세';
+  return null;
+}
+
+function prices(text, tx) {
+  const out = {};
+  // "4억~5억", "2억에서 3억", "4억 또는 5억" have no single price, so the admin types it.
+  if (/[\d억천백만원]\s*(?:[~～∼-]|에서|또는)\s*\d/.test(text)) return out;
+  if (/[\d억천백만원]\s*(?:내외|정도|이상|이하|미만|초과)(?![가-힣])/.test(text)) return out;
+  // "1억 50" may be one price or a deposit and a rent.
+  if (/억\s*\d{1,2}(?:\s*만\s*원?)?(?=\s*(?:$|[,;)])|\s+\d)/.test(text)) return out;
+  // Not a floor ("12/25층") or a date ("2008/09/30").
+  const slash = text.match(new RegExp(`(?<![\\d/.])${MONEY}\\s*/\\s*${MONEY}(?![\\d/.]|\\s*층)`));
+  // Stop at the full amount (not "1" of "1억"), and skip "12/25층".
+  const notFloor = '(?![\\d억천백.])(?!\\s*/\\s*\\d)(?!\\s*층)';
+  const deposit = text.match(new RegExp(`보(?:증금)?\\s*:?\\s*${MONEY}${notFloor}`));
+  // A bare "월 80" counts only right after the deposit ("보증금 1억 월 80", "보증금 1500 / 월 90").
+  const rentMatch = text.match(new RegExp(`월\\s*(?:세|차임)\\s*:?\\s*${MONEY}${notFloor}`));
+  const pairMatch = text.match(new RegExp(`보(?:증금)?\\s*:?\\s*${MONEY}\\s*[,/]?\\s*월\\s*:?\\s*${MONEY}${notFloor}`));
+  const rent = rentMatch ? rentMatch[1] : pairMatch?.[2];
+  if (tx === '월세') {
+    // "1000/80" is the most explicit form brokers use, so it wins.
+    if (slash) {
+      out.deposit = parseManwon(slash[1], { allowZero: true });
+      out.rent = parseManwon(slash[2]);
+    } else {
+      if (deposit) out.deposit = parseManwon(deposit[1], { allowZero: true });
+      if (rent) out.rent = parseManwon(rent);
+    }
+  } else if (tx === '전세') {
+    const value = text.match(new RegExp(`(?:전세가?|보증금)\\s*:?\\s*${MONEY}`));
+    if (value) out.deposit = parseManwon(value[1]);
+  } else if (tx === '매매') {
+    const value = text.match(new RegExp(`(?:매매\\s*가액?|매매|매가)\\s*:?\\s*${MONEY}`));
+    if (value) out.price = parseManwon(value[1]);
+  }
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v != null));
+}
+
+function isoDate(y, m, d) {
+  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  if (date.getUTCFullYear() !== Number(y) || date.getUTCMonth() !== Number(m) - 1 || date.getUTCDate() !== Number(d)) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+const DATE = '(\\d{4})\\s*[.\\-/년]\\s*(\\d{1,2})\\s*[.\\-/월]\\s*(\\d{1,2})(?![\\d층호동대평])\\s*일?';
+
+function location(text) {
+  const line = text.split(/\n|,|·/).find(part => /(잠실|신천|송파)동(?![가-힣])/.test(part));
+  if (!line) return null;
+  const start = line.search(/서울|송파구|(잠실|신천|송파)동/);
+  // One-line posts run the address into price and features; the address ends there.
+  const cleaned = line.slice(start)
+    .replace(/\s*(?:매매|전세|월세|보증금|관[리라]비|전용|공급|입주|주차|욕실|화장실|방\s*\d|\d+\s*룸|[남북동서]{1,2}향(?![가-힣])|\d+(?:\.\d+)?\s*(?:억|㎡|m2|m²|평)|(?:B|-)?\d+\s*(?:층\s*)?\/\s*(?:총\s*)?\d+).*$/i, '')
+    .replace(/\d+\s*호(?![가-힣])/g, '') // 호수는 공개 소재지에 넣지 않는다
+    .replace(/\d+\s*층(?![가-힣])/g, '')
+    .replace(/(매매|전세|월세|아파트|오피스텔|빌라)\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length >= 3 ? cleaned.slice(0, 80) : null;
+}
+
+export function parseListingText(input) {
+  const text = String(input ?? '').replace(/\r/g, '');
+  const flat = compact(text);
+  const fields = {};
+  const money = priceText(flat);
+  const tx = transaction(money);
+
+  const loc = location(text);
+  if (loc) fields.location = loc;
+
+  const area = flat.match(/전용(?:면적)?\s*:?\s*(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²|제곱미터)/i)
+    ?? (!/공급|전용/.test(flat) ? flat.match(/(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²)/i) : null);
+  if (area && Number(area[1]) > 0 && !/^\s*(?:내외|정도|이상|이하|[~～∼-])/.test(flat.slice(area.index + area[0].length))) fields.area = Number(area[1]);
+
+  const uses = USES.filter(([pattern]) => pattern.test(flat));
+  if (uses.length === 1) fields.use = uses[0][1];
+
+  // "B1" and "-1" are basement floors; "1.5" is not a floor.
+  const F = '(?<![\\d.])(B\\d+|-?\\d+)';
+  const floor = flat.match(new RegExp(`${F}\\s*층?\\s*/\\s*(?:총\\s*)?(\\d+)\\s*층`))
+    ?? flat.match(new RegExp(`(?:해당\\s*층|층수)\\s*:?\\s*${F}\\s*층?\\s*\\(?\\s*총\\s*(\\d+)\\s*층`))
+    ?? flat.match(new RegExp(`${F}\\s*층\\s*\\(\\s*총\\s*(\\d+)\\s*층\\s*\\)`))
+    ?? flat.match(new RegExp(`${F}\\s*층\\s*/\\s*(?:총\\s*)?(\\d+)(?![\\d.]|\\s*[가-힣])`))
+    ?? flat.match(new RegExp(`해당\\s*층\\s*:?\\s*${F}\\s*층?.{0,12}?(?:전체|총)\\s*층\\s*:?\\s*(\\d+)`));
+  if (floor && !/\d\s*층?\s*[~～∼–-]\s*(?:B|-)?\d+\s*층/.test(flat)) {
+    const level = Number(floor[1].replace(/^B/, '-'));
+    const total = Number(floor[2]);
+    if (level !== 0 && total >= 1 && total <= 150 && level <= total) {
+      fields.floor = level;
+      fields.total_floors = total;
+    }
+  }
+
+  const rooms = flat.match(/방\s*:?\s*(\d+)\s*개?/) ?? flat.match(/(\d+)\s*룸/);
+  const rangedCount = (match) => /^\s*(?:[~～∼–/+.-]\s*\d|(?:내외|이상|이하|또는)(?![가-힣]))/.test(flat.slice(match.index + match[0].length));
+  if (rooms && !rangedCount(rooms)) fields.rooms = Number(rooms[1]);
+  const baths = flat.match(/(?:욕실|화장실)\s*:?\s*(\d+)\s*개?/) ?? flat.match(/(\d+)\s*(?:욕실|화장실)/);
+  if (baths && !rangedCount(baths)) fields.baths = Number(baths[1]);
+
+  const directions = new Set(flat.match(new RegExp(`(?:${DIRECTIONS.join('|')})향`, 'g')) ?? []);
+  if (directions.size === 1) {
+    fields.direction = [...directions][0];
+    const basis = flat.match(/(거실|안방|주방)\s*(?:창\s*)?기준/);
+    if (basis) fields.direction_basis = basis[1];
+  }
+
+  const approved = flat.match(new RegExp(`(?:사용\\s*승인일?|준공일?)\\s*:?\\s*${DATE}`));
+  if (approved) {
+    const iso = isoDate(approved[1], approved[2], approved[3]);
+    if (iso) fields.approved_on = iso;
+  }
+
+  const parking = flat.match(/주차\s*(?:대수|가능)?\s*:?\s*(\d+)\s*대(?!\s*\.\d)/);
+  if (parking && !rangedCount(parking) && !/주차[^0-9]*\d+\.\d/.test(flat)) fields.parking = Number(parking[1]);
+  else if (/주차\s*(불가|없음|안\s*됨)/.test(flat)) fields.parking = 0;
+
+  const notNow = /즉시\s*(?:입주\s*)?(?:불가|어려|안\s*됨)|즉시\s*입주할\s*수\s*없/.test(flat);
+  if (!notNow && /즉시\s*입주|입주\s*(?:가능일?|일)?\s*:?\s*즉시/.test(flat)) fields.move_in = '즉시';
+  else if (!notNow) {
+    const moveIn = flat.match(new RegExp(`입주(?:일|\\s*가능일?)?\\s*:?\\s*${DATE}`)) ?? flat.match(new RegExp(`${DATE}\\s*(?:이후\\s*)?입주`));
+    // "3/15~3/28" is a window, not a date.
+    if (moveIn && !/^\s*(?:[~～∼–-]|이전|전까지|까지|부터\s*\d|협의|불가)/.test(flat.slice(moveIn.index + moveIn[0].length))) {
+      const iso = isoDate(moveIn[1], moveIn[2], moveIn[3]);
+      if (iso) fields.move_in = iso;
+    }
+  }
+
+  // One plain amount only: "내외", "+ 공용 3만원", ranges and a second 관리비 line are left blank.
+  if ((flat.match(/관리비/g) ?? []).length === 1) {
+    if (/관리비\s*:?\s*(없음|무)(?![가-힣])/.test(flat)) {
+      fields.fee = 0;
+      fields.fee_basis = '관리비 없음';
+    } else {
+      const fee = flat.match(new RegExp(`관리비\\s*(?:\\(월\\))?\\s*:?\\s*(?:월\\s*)?${MONEY}`));
+      if (fee) {
+        const rest = flat.slice(fee.index + fee[0].length);
+        const unit = /[만원]$/.test(fee[1]);
+        const closed = unit || /^\s*(?:$|[,;·/]|(?:주차|입주|방|욕실|전용|공급|보증금|월세))/.test(rest);
+        const value = parseManwon(fee[1]);
+        if (closed && value != null && !/^\s*(?:[-~～∼+\d.]|에서|또는|내외|정도|선|이상|이하|원|천)/.test(rest)) fields.fee = value;
+      }
+    }
+  }
+
+  Object.assign(fields, prices(money, tx));
+  return { tx, fields };
+}

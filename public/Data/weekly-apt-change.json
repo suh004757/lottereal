@@ -3,56 +3,56 @@
   "source_url": "https://www.reb.or.kr/r-one/",
   "statbl_id": "T244183132827305",
   "metric": "주간 아파트 매매가격지수 → 전주 대비 변동률(%)",
-  "survey_date": "2026-10-19",
-  "previous_survey_date": "2026-10-12",
+  "survey_date": "2026-12-14",
+  "previous_survey_date": "2026-12-07",
   "regions": [
     {
       "label": "전국",
       "cls_fullnm": "전국",
-      "index": 101.293500079459,
-      "previous_index": 101.209220657823,
-      "change_pct": 0.08,
-      "previous_change_pct": 0.1
+      "index": 101.667976773304,
+      "previous_index": 101.669885958609,
+      "change_pct": -0.0,
+      "previous_change_pct": 0.02
     },
     {
       "label": "경기",
       "cls_fullnm": "경기",
-      "index": 102.821980909367,
-      "previous_index": 102.603567051211,
-      "change_pct": 0.21,
-      "previous_change_pct": 0.26
+      "index": 104.191947646437,
+      "previous_index": 104.114322027382,
+      "change_pct": 0.07,
+      "previous_change_pct": 0.1
     },
     {
       "label": "서울",
       "cls_fullnm": "서울",
-      "index": 103.04305330477,
-      "previous_index": 102.910287113882,
-      "change_pct": 0.13,
-      "previous_change_pct": 0.16
+      "index": 103.161894753598,
+      "previous_index": 103.262348026463,
+      "change_pct": -0.1,
+      "previous_change_pct": -0.05
     },
     {
       "label": "강남구",
       "cls_fullnm": "서울>강남지역>동남권>강남구",
-      "index": 97.1016146180772,
-      "previous_index": 97.4066398357364,
-      "change_pct": -0.31,
-      "previous_change_pct": -0.35
+      "index": 94.3667216345406,
+      "previous_index": 94.7965076476758,
+      "change_pct": -0.45,
+      "previous_change_pct": -0.38
     },
     {
       "label": "서초구",
       "cls_fullnm": "서울>강남지역>동남권>서초구",
-      "index": 97.7801144039673,
-      "previous_index": 98.0928179504894,
-      "change_pct": -0.32,
-      "previous_change_pct": -0.27
+      "index": 95.4817831691058,
+      "previous_index": 95.740772925878,
+      "change_pct": -0.27,
+      "previous_change_pct": -0.23
     },
     {
       "label": "송파구",
       "cls_fullnm": "서울>강남지역>동남권>송파구",
-      "index": 100.28559952687,
-      "previous_index": 100.417202242025,
-      "change_pct": -0.13,
-      "previous_change_pct": -0.21
+      "index": 96.7733575069322,
+      "previous_index": 97.5112476188522,
+      "change_pct": -0.76,
+      "previous_change_pct": -0.58
     }
   ]
 }

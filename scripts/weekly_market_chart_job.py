@@ -28,6 +28,7 @@ GIT_STATE = _GIT_ENTRY if _GIT_ENTRY.is_dir() else Path(
 )
 MUTEX = GIT_STATE / "weekly-market-chart-job.lock"
 GUARD_PENDING = GIT_STATE / "weekly-market-chart-post-push-guard.pending"
+COMMIT_PREFIX = "[verified] Refresh weekly REB apartment chart"
 _MUTEX_HANDLES: dict[str, TextIO] = {}
 TESTS = [
     "tests.test_weekly_market_chart",
@@ -39,6 +40,21 @@ TESTS = [
 
 def run(cmd: list[str], env: dict[str, str] | None = None, timeout: int = 600) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, cwd=REPO, text=True, capture_output=True, timeout=timeout, env=env)
+
+
+def unpushed_is_own(subject_prefix: str, outputs: list[str]) -> bool:
+    """True only when every local commit ahead of origin/main is this job's own work.
+
+    The checkout is shared: another job may have committed and not finished its own checks.
+    """
+    log = run(["git", "log", "--format=%s", "origin/main..HEAD"])
+    names = run(["git", "log", "--format=", "--name-only", "origin/main..HEAD"])
+    if log.returncode != 0 or names.returncode != 0:
+        return False
+    subjects = log.stdout.splitlines()
+    paths = [line for line in names.stdout.splitlines() if line]
+    return bool(subjects) and bool(paths) and all(s.startswith(subject_prefix) for s in subjects) and all(
+        any(path == out or path.startswith(out + "/") for out in outputs) for path in paths)
 
 
 def _hash(data: bytes) -> str:
@@ -136,6 +152,9 @@ def _main() -> int:
         print("LotteReal weekly chart job failed: invalid git ahead count")
         return 1
     if ahead_count:
+        if not unpushed_is_own(COMMIT_PREFIX, OUTPUTS):
+            print("LotteReal weekly chart job skipped: another job has unpushed commits")
+            return 1
         GUARD_PENDING.write_text(json.dumps({"commit": "local-ahead-retry"}) + "\n", encoding="utf-8")
         if run(["git", "push", "origin", "HEAD:main"], env=git_env).returncode != 0:
             print("LotteReal weekly chart job failed: git push retry (local commit preserved)")
@@ -160,10 +179,13 @@ def _main() -> int:
 
     survey = result["survey_date"]
     run(["git", "add", *OUTPUTS])
-    commit = run(["git", "commit", "-m", f"[verified] Refresh weekly REB apartment chart ({survey})"])
+    commit = run(["git", "commit", "-m", f"{COMMIT_PREFIX} ({survey})"])
     if commit.returncode != 0:
         return fail("git commit failed", snapshots, generated)
     GUARD_PENDING.write_text(json.dumps({"survey_date": survey}) + "\n", encoding="utf-8")
+    if not unpushed_is_own(COMMIT_PREFIX, OUTPUTS):
+        print("LotteReal weekly chart job stopped: another job has unpushed commits (local commit preserved)")
+        return 1
     if run(["git", "push", "origin", "HEAD:main"], env=git_env).returncode != 0:
         print("LotteReal weekly chart job failed: git push (local commit preserved for retry)")
         return 1

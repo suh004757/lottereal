@@ -643,7 +643,8 @@ function removePath(target) {
 }
 
 function syncFile(target) {
-  const descriptor = fs.openSync(target, 'r');
+  // Windows only flushes through a writable handle ('r' gives EPERM).
+  const descriptor = fs.openSync(target, 'r+');
   try { fs.fsyncSync(descriptor); } finally { fs.closeSync(descriptor); }
 }
 
@@ -743,10 +744,39 @@ function ownerlessCandidateMayBeLive(target, mutexRoot) {
   return actualStart === null || identity.processStart === null || actualStart === identity.processStart;
 }
 
+const DISPLACED_MUTEX_WAIT_MS = 10000;
+
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+// A peer that found a stale owner renames the well-known path aside to
+// inspect it. If we had just taken the mutex, the peer holds *our* live mutex
+// in its `.stale-*` claim until it notices and puts it back. That is not a
+// loss of ownership, so wait for the restore instead of failing.
+function mutexDisplacedByPeer(mutexRoot, token) {
+  const parent = path.dirname(mutexRoot);
+  const prefix = `${path.basename(mutexRoot)}.stale-`;
+  try {
+    return fs.readdirSync(parent).some(name => name.startsWith(prefix)
+      && readMutexOwner(path.join(parent, name))?.token === token);
+  } catch {
+    return false;
+  }
+}
+
 function verifyMutexOwnership(mutexRoot, token) {
-  const owner = readMutexOwner(mutexRoot);
-  if (!owner || owner.token !== token) {
-    throw new Error(`publication mutex ownership token mismatch: ${mutexRoot}`);
+  const deadline = Date.now() + DISPLACED_MUTEX_WAIT_MS;
+  // The peer may restore the path between our two reads, so a missing mutex
+  // gets a short grace period even when no displaced copy is visible.
+  const graceUntil = Date.now() + 1000;
+  for (;;) {
+    const owner = readMutexOwner(mutexRoot);
+    if (owner && owner.token === token) return;
+    const now = Date.now();
+    const waiting = !owner && now < deadline && (now < graceUntil || mutexDisplacedByPeer(mutexRoot, token));
+    if (!waiting) throw new Error(`publication mutex ownership token mismatch: ${mutexRoot}`);
+    sleepSync(20);
   }
 }
 
@@ -851,10 +881,18 @@ function acquirePublicationMutex(mutexRoot) {
 }
 
 function releasePublicationMutex(mutexRoot, token) {
-  verifyMutexOwnership(mutexRoot, token);
   const parent = path.dirname(mutexRoot);
   const releaseClaim = `${mutexRoot}.release-${token}`;
-  fs.renameSync(mutexRoot, releaseClaim);
+  for (;;) {
+    verifyMutexOwnership(mutexRoot, token);
+    try {
+      fs.renameSync(mutexRoot, releaseClaim);
+      break;
+    } catch (error) {
+      // Displaced by a peer between the check and the rename: wait again.
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
   syncDirectory(parent);
   const owner = readMutexOwner(releaseClaim);
   if (!owner || owner.token !== token) {

@@ -40,8 +40,16 @@ def load_env(path: Path) -> dict[str, str]:
     return values
 
 
+# The full suite takes ~190s on the Hermes server (2026-12-04).
+UNITTEST_TIMEOUT_SECONDS = 600
+
+
 def run(cmd: list[str], *, timeout: int = 180, env: dict[str, str] | None = None) -> tuple[int, str]:
-    result = subprocess.run(cmd, cwd=REPO, text=True, capture_output=True, timeout=timeout, env=env)
+    try:
+        result = subprocess.run(cmd, cwd=REPO, text=True, capture_output=True, timeout=timeout, env=env)
+    except subprocess.TimeoutExpired:
+        # A slow run is a failed check with a reason, not a crashed guard.
+        return 124, f"timed out after {timeout}s"
     return result.returncode, ((result.stdout or "") + (result.stderr or ""))[-4000:]
 
 
@@ -98,14 +106,14 @@ def local_verification_commands() -> list[tuple[list[str], int, str]]:
             "tests.test_lease_opposability_current_form_update",
         ]
         return [
-            (unittest_command, 180, "unittest"),
+            (unittest_command, UNITTEST_TIMEOUT_SECONDS, "unittest"),
             ([sys.executable, "-m", "py_compile", "scripts/maintenance_check.py", "scripts/post_push_guard.py"], 120, "py_compile"),
             (["node", "--check", "public/js/reportPage.js"], 60, "node_check_report_page"),
             (["node", "--check", "public/js/reportLandingPage.js"], 60, "node_check_report_landing"),
             ([sys.executable, "scripts/maintenance_check.py"], 180, "maintenance_check"),
         ]
     return [
-        ([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], 180, "unittest"),
+        ([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], UNITTEST_TIMEOUT_SECONDS, "unittest"),
         ([sys.executable, "-m", "py_compile", "scripts/lottereal_supabase.py", "scripts/maintenance_check.py", "scripts/post_push_guard.py"], 120, "py_compile"),
         (["node", "--check", "public/js/config/appConfig.js"], 60, "node_check_app_config"),
         (["node", "--check", "public/js/currentYear.js"], 60, "node_check_current_year"),
