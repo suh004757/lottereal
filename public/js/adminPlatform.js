@@ -182,6 +182,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
   let busy = false;
   let loadGeneration = 0;
   let pendingReload = false;
+  let targetListingId = '';
   const pages = { 'pf-requests': 0, 'pf-listings': 0, 'pf-contracts': 0, 'pf-metrics': 0, 'pf-intake': 0 };
   const statusesByView = {};
   const content = {};
@@ -345,7 +346,8 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       if (!shown.length) { target.append(el('p', '이 페이지에 진행 중인 매물이 없습니다.')); paginate(id, rows.length); return; }
       shown.forEach((row,index) => {
         const card = panel(target,row.title || '제목 없는 매물');
-        if (history[index].status === 'rejected') { card.append(el('p','확인 이력 조회 실패')); return; }
+        card.dataset.listingId = row.id;
+        if (history[index].status === 'rejected') { card.append(el('p','올린 기록을 불러오지 못했습니다. 다시 불러와 주세요.')); return; }
         const latest = history[index].value?.[0];
         card.append(el('p',latest ? (tiers[latest.tier] || '플랫폼에서 내림') : '확인 기록 없음'));
         const tier = select('tier',tiers), tx = select('transaction_type',{매매:'매매',전세:'전세',월세:'월세'});
@@ -353,6 +355,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,ownFields,onSaved:()=>{ message(id,'플랫폼 게시 기록을 저장했습니다.'); load(id, true); }}));
         tier.addEventListener('change',refreshForm); tx.addEventListener('change',refreshForm);
         const details = el('details');
+        if (row.id === targetListingId) details.open = true;
         const paste = el('textarea', '', { name: 'paste_text', rows: '4', maxlength: '4000', placeholder: '직방·다방 매물 설명이나 카톡 메시지를 붙여 넣으세요. 이 화면 안에서만 읽고 어디에도 보내지 않습니다.' });
         const pasteStatus = el('p', '', { role: 'status', class: 'pf-paste-status' });
         const fillFromPaste = () => {
@@ -386,6 +389,12 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         }
       });
       paginate(id, rows.length);
+      const selected = target.querySelector(`[data-listing-id="${targetListingId}"]`);
+      if (selected) {
+        selected.scrollIntoView({block:'start'});
+        selected.querySelector('summary')?.focus();
+        targetListingId = '';
+      }
     };
   }
 
@@ -556,6 +565,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       return load(id);
     },
     refreshRequests: () => load('pf-requests'),
+    selectListing(id) { targetListingId = uuid.test(id) ? id : ''; },
     prepareRequestFields(container, ownerRole) {
       const fields = editingFields({ tenantOnly: true });
       fields.tier.required = api.canPublish;

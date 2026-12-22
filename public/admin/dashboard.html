@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="../css/admin-dashboard.css">
   <link rel="stylesheet" href="../css/admin-navigation.css">
   <link rel="stylesheet" href="../css/admin-workspace.css">
+  <link rel="stylesheet" href="../css/admin-redesign.css">
 </head>
 
 <body class="admin-dashboard-shell">
@@ -56,9 +57,8 @@
     <section id="properties-section" class="admin-section">
       <div class="admin-section__header">
         <div>
-          <p class="admin-kicker">공식 홈페이지 매물</p>
-          <h1>매물 관리</h1>
-          <p class="admin-sub">공식 홈페이지에 올릴 매물을 등록하고 관리합니다.</p>
+          <h1>우리 매물</h1>
+          <p class="admin-sub">여기서 저장한 매물은 바로 롯데부동산에 보입니다. 잠실살이에도 올릴 수 있습니다.</p>
 
         </div>
         <button class="admin-primary" id="addPropertyBtn">
@@ -69,22 +69,24 @@
           매물 추가
         </button>
       </div>
-      <div class="admin-table-container">
-        <table class="admin-table">
+      <div class="admin-listing-filters" aria-label="매물 찾기">
+        <label>매물 이름 검색<input id="listingSearch" type="search" autocomplete="off"></label>
+        <label>보이는 곳<select id="listingVisibilityFilter"><option value="">전체</option><option>롯데부동산</option><option>잠실살이</option><option>거래 완료</option><option>불러오지 못함</option></select></label>
+      </div>
+      <div class="admin-table-container admin-listings-table-wrap">
+        <table class="admin-table admin-listings-table">
           <thead>
             <tr>
-              <th>#</th>
-              <th>매물명</th>
-              <th>유형</th>
-              <th>주소</th>
-              <th>등록일</th>
-              <th>확인일</th>
+              <th>매물 이름과 주소</th>
+              <th>거래와 가격</th>
+              <th>보이는 곳</th>
+              <th>마지막으로 확인한 날</th>
               <th>작업</th>
             </tr>
           </thead>
           <tbody data-admin-listings>
             <tr>
-              <td colspan="7">불러오는 중...</td>
+              <td colspan="5">불러오는 중...</td>
             </tr>
           </tbody>
         </table>
@@ -283,7 +285,6 @@
     <div class="admin-modal__content">
       <div class="admin-modal__header">
         <div>
-          <p class="admin-kicker">Listing</p>
           <h2 id="modalTitle">매물 추가</h2>
           <p class="admin-sub">사진을 포함해 상세 정보를 입력하세요.</p>
         </div>
@@ -297,11 +298,11 @@
       <form id="propertyForm" class="admin-form">
         <div class="admin-form-grid">
           <div>
-            <label>매물명 *</label>
+            <label>매물 이름</label>
             <input type="text" name="title" placeholder="예: 송파 잠실주택 전세" required>
           </div>
           <div>
-            <label>거래유형 *</label>
+            <label>거래 종류</label>
             <select name="transactionType" required>
               <option value="">선택</option>
               <option value="매매">매매</option>
@@ -309,17 +310,20 @@
               <option value="월세">월세</option>
             </select>
           </div>
-          <div id="depositField" style="display:none;">
-            <label>보증금</label>
-            <input type="number" name="deposit" placeholder="전세 보증금">
+          <div id="depositField" class="admin-money-field" hidden>
+            <label>보증금 (선택)</label>
+            <span><input type="number" name="deposit" inputmode="numeric"><b>만원</b></span>
+            <small data-money-readout="deposit"></small>
           </div>
-          <div id="monthlyRentField" style="display:none;">
+          <div id="monthlyRentField" class="admin-money-field" hidden>
             <label>월세</label>
-            <input type="number" name="monthlyRent" placeholder="월 임대료">
+            <span><input type="number" name="monthlyRent" inputmode="numeric"><b>만원</b></span>
+            <small data-money-readout="monthlyRent"></small>
           </div>
-          <div>
-            <label>가격(숫자)</label>
-            <input type="number" name="price" placeholder="숫자만 입력">
+          <div id="priceField" class="admin-money-field">
+            <label>가격</label>
+            <span><input type="number" name="price" inputmode="numeric"><b>만원</b></span>
+            <small data-money-readout="price"></small>
           </div>
           <div data-legacy-listing-field>
             <label>주소</label>
@@ -363,7 +367,7 @@
         <div id="propertyFormMessage" class="admin-message" aria-live="polite" hidden></div>
         <div class="admin-modal__footer">
           <button type="button" class="admin-btn admin-btn--ghost" id="cancelModal">취소</button>
-          <button type="submit" class="admin-primary">저장</button>
+          <button type="submit" class="admin-primary">매물 저장</button>
         </div>
       </form>
     </div>

@@ -68,14 +68,20 @@ export function shouldShowJamsilsariLink(enabled, publicCount) {
   return enabled === true && Number.isInteger(publicCount) && publicCount >= 3;
 }
 
-export async function resolveLotteRealListingChannel(client, id) {
-  if (typeof id !== 'string' || !LISTING_ID.test(id)) return 'lotte';
+export async function resolveLotteRealListingChannelState(client, id) {
+  if (typeof id !== 'string' || !LISTING_ID.test(id)) return 'unknown';
   try {
     const verification = await publicVerificationForId(client, id);
     return isJamsilsariPublicVerification(verification) ? 'jamsilsari' : 'lotte';
   } catch {
-    return 'lotte';
+    return 'unknown';
   }
+}
+
+export async function resolveLotteRealListingChannel(client, id) {
+  const state = await resolveLotteRealListingChannelState(client, id);
+  // Public detail routing intentionally keeps its legacy fail-open behavior.
+  return state === 'unknown' ? 'lotte' : state;
 }
 
 export function jamsilsariDetailUrl(id) {

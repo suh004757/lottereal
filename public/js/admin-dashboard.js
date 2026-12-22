@@ -40,6 +40,8 @@ import { createAdminPlatformApi, mountAdminPlatform } from './adminPlatform.js';
 import { mountAdminToday } from './adminToday.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
+import { resolveLotteRealListingChannelState } from './services/listingSeparation.mjs';
+import { filterAdminListings, formatStoredManwon, listingVisibility, priceFieldVisibility, publicationEligibility } from './adminListingPresentation.mjs';
 
 let platformAdmin;
 let memberOffices;
@@ -97,6 +99,9 @@ const monthlyRentField = document.getElementById('monthlyRentField');
 const propertyImagesInput = document.getElementById('propertyImages');
 const imagePreviewContainer = document.getElementById('imagePreview');
 const propertyFormMessage = document.getElementById('propertyFormMessage');
+const listingSearch = document.getElementById('listingSearch');
+const listingVisibilityFilter = document.getElementById('listingVisibilityFilter');
+const priceField = document.getElementById('priceField');
 
 // Inquiry detail modal
 const inquiryModal = document.getElementById('inquiryModal');
@@ -175,6 +180,8 @@ async function initAdminDashboard() {
     bindNav();
     bindModal();
     bindPropertyForm();
+    listingSearch?.addEventListener('input', loadListingsAdmin);
+    listingVisibilityFilter?.addEventListener('change', loadListingsAdmin);
     bindInquiryModal();
     bindAvailabilityPanel();
     loadListingsAdmin();
@@ -343,27 +350,35 @@ async function loadStats() {
  */
 async function loadListingsAdmin() {
   if (!listingsTbody) return;
-  setTableMessage(listingsTbody, 7, '불러오는 중...');
+  setTableMessage(listingsTbody, 5, '불러오는 중...');
   try {
     const response = await listListingsAdmin({ page: 1, pageSize: 50 });
     const items = response?.data || [];
     if (!response?.ok) {
-      setTableMessage(listingsTbody, 7, `매물 불러오기 실패: ${response?.error || '알 수 없는 오류'}`);
+      setTableMessage(listingsTbody, 5, '매물을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
       return;
     }
     if (items.length === 0) {
-      setTableMessage(listingsTbody, 7, '매물이 없습니다.');
+      setTableMessage(listingsTbody, 5, '아직 올린 매물이 없습니다.');
+      return;
+    }
+    const decorated = await Promise.all(items.map(async item => ({
+      ...item,
+      visibility: listingVisibility(item, await resolveLotteRealListingChannelState(getSupabaseClient(), item.id))
+    })));
+    const shown = filterAdminListings(decorated, {query:listingSearch?.value,visibility:listingVisibilityFilter?.value});
+    if (!shown.length) {
+      setTableMessage(listingsTbody, 5, '검색 결과가 없습니다.');
       return;
     }
     listingsTbody.replaceChildren();
-    items.forEach((item, idx) => {
+    shown.forEach((item) => {
       const tr = document.createElement('tr');
-      appendTextCell(tr, idx + 1);
-      appendTextCell(tr, item.closed_at ? `[거래 완료] ${item.title || ''}` : (item.title || ''));
-      appendTextCell(tr, item.property_type || '');
-      appendTextCell(tr, item.address || '');
-      appendTextCell(tr, formatKst(item.created_at) || '');
-      appendTextCell(tr, item.last_verified_at ? formatKst(item.last_verified_at) : '미확인');
+      const identity = appendTextCell(tr, item.title || '이름 없는 매물', 'strong');
+      identity.append(document.createElement('br'), Object.assign(document.createElement('small'), {textContent:item.address || '주소 없음'}));
+      appendTextCell(tr, [item.property_type, formatStoredManwon(item.property_type === '월세' ? item.monthly_rent : item.price)].filter(Boolean).join(' '));
+      appendTextCell(tr, item.visibility);
+      appendTextCell(tr, item.last_verified_at ? formatKst(item.last_verified_at) : '아직 확인 안 함');
       const actionCell = document.createElement('td');
       const actions = document.createElement('div');
       actions.className = 'admin-table-actions';
@@ -375,6 +390,9 @@ async function loadListingsAdmin() {
       });
       const editButton = createAdminButton('수정', 'admin-btn admin-btn--ghost', { edit: item.id });
       const scheduleButton = createAdminButton('입주 일정', 'admin-btn admin-btn--ghost', { schedule: item.id });
+      const publish = publicationEligibility(item);
+      if (publish.eligible) actions.append(createAdminButton('잠실살이에 올리기', 'admin-btn admin-btn--ghost', { publishListing: item.id }));
+      else actions.append(Object.assign(document.createElement('small'), {textContent:publish.reason}));
       actions.append(confirmButton, closeButton, editButton, scheduleButton);
       actionCell.appendChild(actions);
       tr.appendChild(actionCell);
@@ -401,6 +419,9 @@ async function loadListingsAdmin() {
     // 거래 완료 hides the listing from public pages without deleting it; 다시 공개 undoes it
     listingsTbody.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        const item = shown.find(row => String(row.id) === btn.getAttribute('data-close'));
+        const closing = btn.dataset.closed !== 'true';
+        if (closing && !window.confirm(`「${item?.title || '이 매물'}」을 거래 완료로 바꾸면 롯데부동산과 잠실살이에서 모두 내립니다. 거래 완료로 바꿀까요?`)) return;
         btn.disabled = true;
         try {
           await refreshAdminSession();
@@ -414,17 +435,24 @@ async function loadListingsAdmin() {
       });
     });
 
+    listingsTbody.querySelectorAll('[data-publish-listing]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        platformAdmin?.selectListing(btn.dataset.publishListing);
+        window.location.hash = 'pf-listings';
+      });
+    });
+
     listingsTbody.querySelectorAll('[data-edit]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-edit');
-        const item = items.find((d) => `${d.id}` === `${id}`);
+        const item = shown.find((d) => `${d.id}` === `${id}`);
         if (item) openModal(item);
       });
     });
 
     listingsTbody.querySelectorAll('[data-schedule]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const item = items.find((d) => `${d.id}` === btn.getAttribute('data-schedule'));
+        const item = shown.find((d) => `${d.id}` === btn.getAttribute('data-schedule'));
         if (item) openAvailabilityPanel(item);
       });
     });
@@ -432,7 +460,7 @@ async function loadListingsAdmin() {
 
   } catch (err) {
     console.error('\uB9E4\uBB3C \uAD00\uB9AC \uB85C\uB4DC \uC2E4\uD328', err);
-    setTableMessage(listingsTbody, 7, '매물 불러오기 실패했습니다.');
+    setTableMessage(listingsTbody, 5, '매물을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
   }
 }// ============================================
 // 문의 관리
@@ -579,10 +607,18 @@ function bindModal() {
   if (transactionTypeSelect && depositField) {
     transactionTypeSelect.addEventListener('change', (e) => {
       const value = e.target.value || '';
-      const shortStay = platformRequest && value === '단기임대';
-      depositField.style.display = (value === '전세' || value === '월세' || shortStay) ? 'block' : 'none';
-      if (monthlyRentField) monthlyRentField.style.display = (value === '월세' || shortStay) ? 'block' : 'none';
+      const visibility = priceFieldVisibility(value);
+      depositField.hidden = !visibility.deposit;
+      if (monthlyRentField) monthlyRentField.hidden = !visibility.monthlyRent;
+      if (priceField) priceField.hidden = !visibility.price;
     });
+    for (const name of ['price','deposit','monthlyRent']) {
+      const field = propertyForm.elements.namedItem(name);
+      field?.addEventListener('input', () => {
+        const readout = propertyForm.querySelector(`[data-money-readout="${name}"]`);
+        if (readout) readout.textContent = formatStoredManwon(field.value);
+      });
+    }
   }
 
   if (propertyImagesInput) {
@@ -663,8 +699,8 @@ function closeModal() {
   if (platformRequest) {
     platformRequest = null;
     setPlatformModalMode(false);
-    depositField.style.display = 'none';
-    monthlyRentField.style.display = 'none';
+    depositField.hidden = true;
+    monthlyRentField.hidden = true;
   }
   propertyModal?.classList.remove('active');
   document.body.style.overflow = '';
@@ -692,7 +728,7 @@ function setPlatformModalMode(enabled) {
   }
   propertyModal.querySelector('.admin-modal__header .admin-sub').hidden = enabled;
   const submit = propertyForm.querySelector('[type="submit"]');
-  submit.textContent = enabled ? '플랫폼 게시' : '저장';
+  submit.textContent = enabled ? '잠실살이에 올리기' : '매물 저장';
   submit.disabled = enabled && !platformApi.canPublish;
 }
 
