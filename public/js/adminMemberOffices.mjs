@@ -2,7 +2,7 @@
 // Every call goes through the P2-M1 RPCs; until those exist the tabs say the DB is pending.
 
 const MISSING = ['PGRST202', '42883', '42P01'];
-const FAILURE = '저장하지 못했습니다. 입력값과 관리자 세션을 확인해 주세요.';
+const FAILURE = '저장하지 못했습니다. 빨간 칸을 확인하세요. 그래도 안 되면 다시 로그인하세요.';
 const PHONE = /^0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}$/;
 const DATE = /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

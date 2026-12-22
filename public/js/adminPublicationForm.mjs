@@ -32,7 +32,7 @@ export function publicationPayload(data,{listingId,tier,tx,ownFields=false}) {
 export function buildPublicationForm(client,context) {
   const {tier,tx,ownFields=false} = context;
   const form = document.createElement('form'), button = document.createElement('button'), status = document.createElement('p');
-  button.textContent='플랫폼 게시'; button.disabled=true; status.setAttribute('role','status');
+  button.textContent='잠실살이에 올리기'; button.disabled=true; status.setAttribute('role','status');
   const field = (parent,key,label,kind='text',required=true)=>{
     const wrap=document.createElement('label'), input=document.createElement('input');
     input.name=key; input.type=kind; input.required=required;
@@ -88,7 +88,7 @@ export function buildPublicationForm(client,context) {
     try {
       const {data:id,error}=await client.rpc('admin_record_listing_verification',data);
       if(error || !id) throw new Error('publication failed');
-      status.textContent='플랫폼 게시 기록을 저장했습니다.';
+      status.textContent='잠실살이에 올렸습니다. 이제 롯데부동산 목록에는 보이지 않습니다.';
       context.onSaved?.();
     } catch {status.textContent='게시하지 못했습니다. 필수 표시와 확인 기록을 확인해 주세요.';}
     finally {pending=false; update();}

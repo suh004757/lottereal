@@ -4,15 +4,15 @@ const tiers = { owner_listed: '소유자 의뢰', site_visit: '임장 완료', t
 const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '미확인', exclusive: '전속', shared: '공동·중복' };
 const types = { '매매': '매매', '전세': '전세', '월세': '월세', '단기임대': '단기임대' };
-const opening = { 'pf-requests':'집 내놓기 요청을 검토합니다', 'pf-listings':'플랫폼 게시 확인을 기록합니다', 'pf-contracts':'계약과 초대를 관리합니다', 'pf-metrics':'채널별 지표를 기록합니다', 'pf-intake':'대리 접수 내용을 확인합니다' };
+const opening = { 'pf-requests':'집 내놓기 요청을 확인합니다', 'pf-listings':'잠실살이에 매물을 올립니다', 'pf-contracts':'계약과 초대를 관리합니다', 'pf-metrics':'광고비와 계약을 기록합니다', 'pf-intake':'전화·방문 접수를 확인합니다' };
 const statuses = { new: '새 요청', reviewing: '검토 중', published: '게시됨', rejected: '반려됨' };
 const intakeStatuses = { new: '새 접수', reviewed: '확인 완료', converted: '등록 요청으로 전환됨', discarded: '보관 종료' };
 const intakeKinds = { listing_offer: '매물 내놓기', seeker: '매물 찾기', other: '원문 확인 필요' };
-const intakeUnavailable = '대리 접수 집계 미연결';
+const intakeUnavailable = '전화·방문 접수 건수를 불러오지 못함';
 const channels = { zigbang: '직방', platform: '잠실살이', other: '기타' };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const pageSize = 12;
-const failure = '처리 결과를 확인할 수 없습니다. 다시 실행하기 전에 목록을 확인해 주세요.';
+const failure = '저장됐는지 확인하지 못했습니다. 다시 누르기 전에 목록을 먼저 확인하세요.';
 
 function verification(row) {
   if (!Object.hasOwn(tiers, row.tier)) throw new Error('확인 등급을 선택해 주세요.');
@@ -161,7 +161,10 @@ function editingFields({ inherit = false, tenantOnly = false } = {}) {
   const consent = input('landlord_consent_confirmed', 'checkbox');
   return {
     tier,
-    node: grid(label('확인 등급', tier), label('접촉 경로', route), label('중복 여부', scope), label('임대인 의뢰·동의 확인', consent)),
+    node: grid(
+      el('p', '소유자 의뢰는 집주인이 직접 맡긴 집, 임장 완료는 우리가 직접 가서 본 집, 임차인 의뢰는 세입자가 내놓았고 집주인 동의를 확인한 집입니다.'),
+      label('확인 등급', tier), label('어떻게 연락받았나요?', route), label('다른 부동산에도 내놓았나요?', scope), label('임대인 의뢰·동의 확인', consent)
+    ),
     read: () => ({ ...Object.fromEntries([[tier.name, tier.value], [route.name, route.value], [scope.name, scope.value]].filter(([, value]) => value)), landlord_consent_confirmed: consent.checked })
   };
 }
@@ -254,7 +257,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     } catch {
       if (current()) { refresh.hidden = false; refresh.textContent = '다시 시도'; message(id, preserveMessage
         ? `${statusesByView[id].textContent} 목록을 다시 불러오지 못했습니다.`
-        : '데이터를 불러오지 못했습니다. 관리자 세션과 플랫폼 연결을 확인해 주세요.'); }
+        : '데이터를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 로그인하세요.'); }
     } finally {
       if (generation === loadGeneration) target.removeAttribute('aria-busy');
     }
@@ -317,11 +320,11 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         if (price.length) card.append(el('p', price.map(([name, value]) => `${name} ${value}만원`).join(' · ')));
         if (row.reject_reason) card.append(el('p', `반려 사유: ${row.reject_reason}`));
         if (!['new', 'reviewing'].includes(row.status)) continue;
-        if (row.status === 'new') card.append(button('검토 시작', () => mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'reviewing', reason: null }), '검토 중으로 변경했습니다.')));
-        card.append(button('게시 초안 검토', () => openRequest({ id: row.id, ownerRole: row.owner_role, draft: requestDraft(row) })));
+        if (row.status === 'new') card.append(button('확인 시작', () => mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'reviewing', reason: null }), '확인을 시작했습니다.')));
+        card.append(button('매물로 만들기', () => openRequest({ id: row.id, ownerRole: row.owner_role, draft: requestDraft(row) })));
         const reject = sectionForm();
         const reason = input('reason', 'text', { required: '', maxlength: '300' });
-        reject.append(label('반려 사유 (필수)', reason), el('button', '요청 반려', { type: 'submit', class: 'admin-btn admin-btn--ghost' }));
+        reject.append(label('거절한 이유', reason), el('button', '요청 거절', { type: 'submit', class: 'admin-btn admin-btn--ghost' }));
         reject.addEventListener('submit', event => {
           event.preventDefault();
           const value = reason.value.trim();
@@ -349,10 +352,10 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         card.dataset.listingId = row.id;
         if (history[index].status === 'rejected') { card.append(el('p','올린 기록을 불러오지 못했습니다. 다시 불러와 주세요.')); return; }
         const latest = history[index].value?.[0];
-        card.append(el('p',latest ? (tiers[latest.tier] || '플랫폼에서 내림') : '확인 기록 없음'));
+        card.append(el('p',latest ? (tiers[latest.tier] || '잠실살이에서 내림') : '아직 올린 적 없음'));
         const tier = select('tier',tiers), tx = select('transaction_type',{매매:'매매',전세:'전세',월세:'월세'});
         const fields = el('div');
-        const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,ownFields,onSaved:()=>{ message(id,'플랫폼 게시 기록을 저장했습니다.'); load(id, true); }}));
+        const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,ownFields,onSaved:()=>{ message(id,'잠실살이에 올렸습니다. 이제 롯데부동산 목록에는 보이지 않습니다.'); load(id, true); }}));
         tier.addEventListener('change',refreshForm); tx.addEventListener('change',refreshForm);
         const details = el('details');
         if (row.id === targetListingId) details.open = true;
@@ -378,13 +381,13 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
             : '읽을 수 있는 항목을 찾지 못했습니다. 직접 입력해 주세요.';
         };
         const pasteBox = el('div', '', { class: 'pf-paste' });
-        pasteBox.append(label('붙여넣기로 채우기 (선택)', paste), button('글에서 채우기', fillFromPaste), pasteStatus);
-        details.append(el('summary','게시 확인 입력'),pasteBox,label('확인 등급',tier),label('거래형태',tx),fields);
+        pasteBox.append(label('글 붙여넣기 (선택)', paste), button('붙여넣은 글로 빈칸 채우기', fillFromPaste), pasteStatus);
+        details.append(el('summary','올릴 내용 확인하기'),pasteBox,label('확인 등급',tier),label('거래 종류',tx),fields);
         refreshForm(); card.append(details);
         if (latest && latest.tier !== 'withdrawn') {
           const reason = input('unlist_reason','text',{maxlength:'300'});
-          card.append(label('내리기 사유 (선택)',reason),button('플랫폼에서 내리기',() => {
-            mutate(id,() => api.rpc('admin_unlist_from_platform',{listing_id:row.id,reason:reason.value.trim() || null}),'플랫폼에서 내렸습니다. 기존 매물은 그대로 유지됩니다.');
+          card.append(label('내리는 이유 (선택)',reason),button('잠실살이에서 내리기',() => {
+            mutate(id,() => api.rpc('admin_unlist_from_platform',{listing_id:row.id,reason:reason.value.trim() || null}),'잠실살이에서 내렸습니다. 롯데부동산 목록에는 다시 보입니다.');
           }));
         }
       });
@@ -499,7 +502,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         mutate(id, () => api.rpc('admin_set_channel_monthly', {
           month: `${month.value}-01`, channel: data.get('channel'), ad_spend_krw: Number(data.get('ad_spend_krw')),
           contracts: Number(data.get('contracts')), note: data.get('note').trim() || null
-        }), '월별 지표를 저장했습니다.');
+        }), '이번 기록을 저장했습니다.');
       });
       if (!rows.length) target.append(el('p', '이 페이지에 저장된 지표가 없습니다.'));
       for (const row of rows.slice(0, pageSize)) {
