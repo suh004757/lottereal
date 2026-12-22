@@ -44,6 +44,39 @@ class ShortTermRentalBrowserTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
+    def test_home_short_stay_link_opens_korean_detail(self):
+        sync_playwright = _sync_playwright
+        if sync_playwright is None:
+            self.skipTest("Playwright is unavailable")
+        browser_home = Path(tempfile.mkdtemp(prefix="home-shortstay-e2e-"))
+        self.addCleanup(shutil.rmtree, browser_home, True)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                executable_path=CHROME,
+                args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-crash-reporter"],
+                env={
+                    "HOME": str(browser_home),
+                    "XDG_CONFIG_HOME": str(browser_home / "config"),
+                    "XDG_CACHE_HOME": str(browser_home / "cache"),
+                },
+            )
+            for width in (360, 1280):
+                with self.subTest(width=width):
+                    page = browser.new_page(viewport={"width": width, "height": 850}, java_script_enabled=False)
+                    page.set_default_timeout(4000)
+                    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(f"{self.base}/") else route.abort())
+                    page.goto(f"{self.base}/index.html")
+                    actions = page.locator(".lr-hero-actions")
+                    self.assertTrue(actions.get_by_role("link", name="전화로 바로 상담").is_visible())
+                    actions.get_by_role("link", name="단기임대 가능 날짜·비용 확인").press("Enter")
+                    page.wait_for_url(f"{self.base}/songpa-short-term-rental.html")
+                    self.assertTrue(page.locator("#costs").is_visible())
+                    languages = page.get_by_role("navigation", name="현재 위치")
+                    self.assertTrue(languages.get_by_role("link", name="English", exact=True).is_visible())
+                    self.assertTrue(languages.get_by_role("link", name="日本語", exact=True).is_visible())
+                    page.close()
+            browser.close()
+
     def test_english_typography_is_balanced_without_viewport_overflow(self):
         browser_home = Path(tempfile.mkdtemp(prefix="english-type-e2e-"))
         self.addCleanup(shutil.rmtree, browser_home, True)
