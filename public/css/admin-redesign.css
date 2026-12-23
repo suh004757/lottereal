@@ -27,3 +27,6 @@
   #propertyModal .admin-modal__footer { position:sticky; bottom:0; padding:12px 0 max(12px,env(safe-area-inset-bottom)); background:var(--admin-card); }
 }
 @media (prefers-reduced-motion:reduce) { #propertyModal .admin-modal__content { animation:none; } }
+
+#propertyForm.has-save-receipt > :not(#propertyFormMessage) { display:none; }
+#propertyForm.has-save-receipt .admin-message__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }

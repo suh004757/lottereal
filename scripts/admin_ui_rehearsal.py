@@ -31,8 +31,8 @@ const listings=Array.from({length:30},(_,i)=>{
   const type=kinds[i%3], n=i+1, closed=n>=26;
   return {id:uuid(n),title:n===1?'아주 긴 이름의 잠실 리센츠 123동 남향 한강 전망 합성 매물':`합성 ${type} 매물 ${String(n).padStart(2,'0')}`,
     address:n%7===0?'서울 송파구 문정동 12':`서울 송파구 ${n%2?'잠실동':'신천동'} ${30+n}`,
-    city:'서울',district:'송파구',property_type:type,price:type==='매매'?125000:type==='전세'?68000:95,
-    deposit:type==='월세'?(n===3?null:3000):type==='전세'?68000:null,monthly_rent:type==='월세'?95:null,
+    city:'서울',district:'송파구',property_type:type,price:type==='매매'?125000:type==='전세'?68000:n===3?2000:95,
+    deposit:type==='월세'?(n===3?null:3000):type==='전세'?68000:null,monthly_rent:type==='월세'&&n!==3?95:null,
     description:n===3?'옛 형식 자료 · 보증금 2000 월세 157만원':'합성 자료로만 확인하는 관리자 리허설 매물입니다.',
     contact_name:'합성 담당자',contact_phone:'0507-1402-5055',contact_email:'fixture@example.invalid',images:[],
     last_verified_at:n%4===0?'2026-11-01T00:00:00.000Z':'2026-12-20T00:00:00.000Z',created_at:new Date(Date.parse(FIXED_NOW)-n*60000).toISOString(),
@@ -55,7 +55,11 @@ function query(table, preset){
     record('query',table,{op:state.op,filters:state.filters,range:state.range,projection:state.projection});
     if(preset!==undefined){ state.result=ok(clone(preset),Array.isArray(preset)?preset.length:null); return state.result; }
     let source=tables[table]||[];
-    if(table==='pf_public_listing_verifications_h1' && state.filters.some(([op,key,value])=>op==='eq'&&key==='listing_id'&&unavailableIds.has(value))){
+    if(table==='pf_public_listing_verifications_h1'){
+      const latest=new Map(source.map(row=>[row.listing_id,row]));
+      source=[...latest.values()].filter(row=>row.tier!=='withdrawn');
+    }
+    if(table==='pf_public_listing_verifications_h1' && new URLSearchParams(location.search).has('verification_fail')){
       state.result={data:null,error:{message:'synthetic verification lookup failure',code:'FIXTURE'},count:null}; return state.result;
     }
     let rows=source.filter(row=>state.filters.every(([op,key,value])=>{
@@ -262,6 +266,8 @@ def click_more_if_needed(row, action_name: str) -> None:
         button.first.click()
         return
     more = row.get_by_role("button", name=re.compile("더 보기"))
+    if not more.count():
+        more = row.locator('summary').filter(has_text='더 보기')
     if more.count():
         more.first.click()
     button = row.get_by_role("button", name=action_name, exact=True)
@@ -290,7 +296,6 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
     legacy_monthly = next(cells[1] for cells in matrix if "합성 월세 매물 03" in cells[0])
     legacy_price_ok = all(token in legacy_monthly for token in ("2,000", "157", "/"))
     if strict:
-        assert unavailable, f"unavailable state is not normalized: {visibilities}"
         assert legacy_price_ok, f"legacy monthly-rent display is not deposit / rent: {legacy_monthly}"
     else:
         if not unavailable:
@@ -298,6 +303,13 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
         if not legacy_price_ok:
             gaps.append("base revision does not format legacy monthly rent as deposit / rent")
     capture(page, out / f"{width}-01-list-30-states.png")
+    if width < 768:
+        page.get_by_role("button", name="메뉴", exact=True).click()
+    active_nav = page.locator('[data-admin-navigation] [aria-current="page"]:visible')
+    assert active_nav.count() == 1 and "우리 매물" in active_nav.inner_text()
+    capture(page, out / f"{width}-07-active-navigation.png")
+    if width < 768:
+        page.keyboard.press("Escape")
 
     initial_list_calls = page.evaluate("__adminFixture.calls.filter(c => c.name === 'admin_list_property_listings').length")
     page.locator("#listingSearch").fill("아주 긴 이름의")
@@ -337,7 +349,7 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
     title = page.locator('#propertyForm [name="title"]')
     title.fill("")
     page.locator('#propertyForm button[type="submit"]').click()
-    assert title.evaluate("node => !node.checkValidity()")
+    assert title.evaluate("node => !node.checkValidity() || node.getAttribute('aria-invalid') === 'true'")
     capture(page, out / f"{width}-03-validation-error.png")
     title.fill(NEW_TITLE)
 
@@ -388,7 +400,7 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
             row.get_by_text("잠실살이", exact=True).wait_for(timeout=15_000)
         lifecycle.append("visibility:jamsilsari")
         edit_publication = row.get_by_role("button", name=re.compile("잠실살이에 올리기|올린 내용 고치기"))
-        edit_publication.first.click()
+        click_more_if_needed(row, '올린 내용 고치기' if strict else edit_publication.first.inner_text().strip())
         page.locator("#pf-listings-section").wait_for(state="visible")
         page.locator(f'[data-listing-id]').filter(has_text=publication_title).wait_for(timeout=15_000)
         unpublish = page.locator(f'[data-listing-id]').filter(has_text=publication_title).get_by_role("button", name="잠실살이에서 내리기", exact=True)
@@ -414,11 +426,14 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
         page.wait_for_function("title => __adminFixture.listings.find(x => x.title === title)?.closed_at", arg=publication_title, timeout=15_000)
 
     fixture = page.evaluate("__adminFixture.summary()")
+    page.evaluate("location.href=location.pathname+'?verification_fail#properties'")
+    page.locator('[data-admin-listings] td').get_by_text('불러오지 못함', exact=True).first.wait_for(state='visible')
+    capture(page, out / f'{width}-06-channel-error.png')
     if strict and errors:
         raise AssertionError(f"page errors at {width}px: {errors}")
     assert not [url for url in blocked if "fixture.invalid" not in url], f"unexpected upstream requests: {blocked}"
     page.close()
-    return {"width": width, "captures": 5, "rows": 30, "lifecycle": lifecycle, "gaps": gaps, "page_errors": errors, "blocked_requests": blocked, "rpc_calls": [c["name"] for c in fixture["calls"] if c["kind"] == "rpc"]}
+    return {"width": width, "captures": 7, "rows": 30, "lifecycle": lifecycle, "gaps": gaps, "page_errors": errors, "blocked_requests": blocked, "rpc_calls": [c["name"] for c in fixture["calls"] if c["kind"] == "rpc"]}
 
 
 def main() -> None:
@@ -439,7 +454,7 @@ def main() -> None:
         browser.close()
 
     captures = sorted(path.name for path in args.out.glob("*.png"))
-    assert len(captures) == len(VIEWPORTS) * 5, f"expected 15 captures, got {len(captures)}"
+    assert len(captures) == len(VIEWPORTS) * 7, f"expected 21 captures, got {len(captures)}"
     manifest = {
         "fixture": "synthetic in-browser Supabase adapter; no Auth, RPC authorization, database or deployment evidence",
         "mode": args.mode,

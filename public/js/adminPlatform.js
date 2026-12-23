@@ -176,7 +176,7 @@ function editingFields({ inherit = false, tenantOnly = false } = {}) {
 }
 
 // Explicit mount-time opt-in only. The existing dashboard never supplies it.
-export function mountAdminPlatform({ api, openRequest, root = document, enableIntake = false, onAvailabilityChange } = {}) {
+export function mountAdminPlatform({ api, openRequest, root = document, enableIntake = false, onAvailabilityChange, onListingPublicationChange } = {}) {
   const views = Object.fromEntries(['pf-requests', 'pf-listings', 'pf-contracts', 'pf-metrics'].map(id => [id, root.getElementById(`${id}-body`)]));
   const intakeSection = enableIntake === true ? root.getElementById('pf-intake-section') : null;
   if (intakeSection) {
@@ -279,6 +279,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     let saved = false;
     try {
       const result = await task();
+      if (id === 'pf-listings') onListingPublicationChange?.();
       message(id, typeof success === 'function' ? success(result) : success);
       saved = true;
     } catch {
@@ -363,7 +364,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         card.append(el('p',latest ? (tiers[latest.tier] || '잠실살이에서 내림') : '아직 올린 적 없음'));
         const tier = select('tier',tiers), tx = select('transaction_type',{매매:'매매',전세:'전세',월세:'월세'});
         const fields = el('div');
-        const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,ownFields,onSaved:()=>{ message(id,'잠실살이에 올렸습니다. 이제 롯데부동산 목록에는 보이지 않습니다.'); load(id, true); }}));
+        const refreshForm = () => fields.replaceChildren(buildPublicationForm({rpc:async(name,payload) => ({data:await api.rpc(name,payload)})},{listingId:row.id,tier:tier.value,tx:tx.value,ownFields,onSaved:()=>{ onListingPublicationChange?.(); message(id,'잠실살이에 올렸습니다. 이제 롯데부동산 목록에는 보이지 않습니다.'); load(id, true); }}));
         tier.addEventListener('change',refreshForm); tx.addEventListener('change',refreshForm);
         const details = el('details');
         if (row.id === targetListingId) details.open = true;

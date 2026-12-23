@@ -102,10 +102,12 @@ test('admin list price reuses public display formatting including legacy monthly
 test('dashboard keeps the save receipt open and performs search and filtering from its cache', () => {
   const source=readFileSync(new URL('../public/js/admin-dashboard.js',import.meta.url),'utf8');
   assert.match(source,/저장했습니다\. 지금은 롯데부동산에 보입니다\./);
-  assert.match(source,/저장된 매물 ID를 받지 못했습니다\. 우리 매물 목록에서 골라 주세요\./);
+  assert.match(source,/저장한 매물을 바로 열 수 없습니다\. 우리 매물 목록에서 골라 주세요\./);
   assert.doesNotMatch(source,/await wait\(1000\)/);
   assert.match(source,/if \(!force && cachedAdminListings\) return cachedAdminListings/);
   assert.match(source,/generation === listingsLoadGeneration/);
+  assert.match(source,/if \(generation !== listingsLoadGeneration\) return;/);
+  assert.equal(publicationEligibility({location:{address:'서울 송파구 잠실동 40'}}).eligible,true);
   assert.match(source,/formatAdminListingPrice\(item\)/);
   assert.match(source,/item\.visibility === '잠실살이'.*올린 내용 고치기/);
 });

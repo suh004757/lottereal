@@ -152,6 +152,7 @@ let propertyImagesPending = false;
 let propertyModalReturnFocus = null;
 const propertyFormContext = createFormContextGeneration();
 let cachedAdminListings = null;
+let eligibleListingFilter = false;
 let listingsLoadPromise = null;
 let listingsLoadGeneration = 0;
 let initialPropertyFormSnapshot = '';
@@ -183,6 +184,7 @@ async function initAdminDashboard() {
       api: platformApi,
       openRequest: openPlatformRequest,
       enableIntake: true,
+      onListingPublicationChange: () => loadListingsAdmin(true),
       onAvailabilityChange: (section, available) => navigation?.setFeatureAvailable(section, available)
     });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
@@ -195,6 +197,8 @@ async function initAdminDashboard() {
       stats:loadStats,
       listings:loadTodayListings,
       onListingFilter(filter) {
+        listingSearch.value = '';
+        eligibleListingFilter = filter.eligibleOnly === true;
         listingVisibilityFilter.value = filter.visibility || '';
         listingAgeFilter.value = filter.ageDays ? String(filter.ageDays) : '';
         loadListingsAdmin();
@@ -209,7 +213,7 @@ async function initAdminDashboard() {
     bindPropertyForm();
     syncListingVisibilityFilter();
     listingSearch?.addEventListener('input', () => loadListingsAdmin());
-    listingVisibilityFilter?.addEventListener('change', () => loadListingsAdmin());
+    listingVisibilityFilter?.addEventListener('change', () => { eligibleListingFilter = false; loadListingsAdmin(); });
     listingAgeFilter?.addEventListener('change', () => loadListingsAdmin());
     bindInquiryModal();
     bindAvailabilityPanel();
@@ -385,8 +389,8 @@ function syncListingVisibilityFilter() {
 }
 
 async function getAdminListings(force = false) {
-  if (!force && cachedAdminListings) return cachedAdminListings;
   if (!force && listingsLoadPromise) return listingsLoadPromise;
+  if (!force && cachedAdminListings) return cachedAdminListings;
   const generation = ++listingsLoadGeneration;
   const request = (async () => {
     const rows = await loadAllListingPages(listListingsAdmin, 1000);
@@ -397,7 +401,10 @@ async function getAdminListings(force = false) {
   })();
   listingsLoadPromise = request;
   try { return await request; }
-  finally { if (listingsLoadPromise === request) listingsLoadPromise = null; }
+  catch (error) {
+    if (generation !== listingsLoadGeneration) return listingsLoadPromise || cachedAdminListings || [];
+    throw error;
+  } finally { if (listingsLoadPromise === request) listingsLoadPromise = null; }
 }
 
 async function loadTodayListings() {
@@ -408,13 +415,16 @@ async function loadListingsAdmin(force = false) {
   if (!listingsTbody) return;
   if (force || !cachedAdminListings) setTableMessage(listingsTbody, 5, '불러오는 중...');
   try {
-    const decorated = await getAdminListings(force);
+    const request = getAdminListings(force);
+    const generation = listingsLoadGeneration;
+    const decorated = await request;
+    if (generation !== listingsLoadGeneration) return;
     const items = decorated;
     if (items.length === 0) {
       setTableMessage(listingsTbody, 5, '아직 올린 매물이 없습니다.');
       return;
     }
-    const shown = filterAdminListings(decorated, {query:listingSearch?.value,visibility:listingVisibilityFilter?.value,ageDays:listingAgeFilter?.value});
+    const shown = filterAdminListings(decorated, {query:listingSearch?.value,visibility:listingVisibilityFilter?.value,ageDays:listingAgeFilter?.value,eligibleOnly:eligibleListingFilter});
     if (!shown.length) {
       setTableMessage(listingsTbody, 5, '검색 결과가 없습니다.');
       return;
@@ -650,9 +660,9 @@ async function loadInquiriesAdmin() {
  */
 function bindModal() {
   if (addPropertyBtn) addPropertyBtn.addEventListener('click', () => openModal());
-  if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
-  if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeModal);
-  if (modalOverlay) modalOverlay.addEventListener('click', closeModal);
+  if (closeModalBtn) closeModalBtn.addEventListener('click', () => closeModal());
+  if (cancelModalBtn) cancelModalBtn.addEventListener('click', () => closeModal());
+  if (modalOverlay) modalOverlay.addEventListener('click', () => closeModal());
   document.addEventListener('keydown', (e) => {
     if (!propertyModal?.classList.contains('active')) return;
     if (e.key === 'Escape') closeModal();
@@ -769,6 +779,7 @@ function closeModal(force = false) {
   propertyModal?.classList.remove('active');
   document.body.style.overflow = '';
   propertyForm?.reset();
+  propertyForm?.classList.remove('has-save-receipt');
   uploadedImages = [];
   existingImages = [];
   editingId = null;
@@ -850,6 +861,9 @@ function clearPropertyFormMessage() {
 function showListingSaveReceipt(listingId, listing) {
   setPropertyFormMessage('저장했습니다. 지금은 롯데부동산에 보입니다.', 'success');
   if (!propertyFormMessage) return;
+  propertyForm.classList.add('has-save-receipt');
+  propertyFormMessage.tabIndex = -1;
+  propertyFormMessage.focus();
   const actions = document.createElement('span');
   actions.className = 'admin-message__actions';
   const close = createAdminButton('닫기', 'admin-btn admin-btn--ghost');

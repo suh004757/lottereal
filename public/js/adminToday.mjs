@@ -71,7 +71,7 @@ export function mountAdminToday(root, {api, stats, listings, onListingFilter, on
   const tasks = [
     ...(listings ? [
       ['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],{ageDays:30}],
-      ['롯데부동산에만 있는 잠실·신천·송파동 매물','properties','listings',listings,row => [listingTasks(row).lotteEligible],{visibility:'롯데부동산'}],
+      ['롯데부동산에만 있는 잠실·신천·송파동 매물','properties','listings',listings,row => [listingTasks(row).lotteEligible],{visibility:'롯데부동산',eligibleOnly:true}],
     ] : []),
     ['계약 통보 기한','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '가장 빠른 기한은 오늘' : `가장 빠른 기한까지 ${row.remainingDays}일`]],
     ['확인이 필요한 매물','pf-member-queue','queue',queue,row => [row.moderation]],
