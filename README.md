@@ -3,7 +3,7 @@
 [![Live site](https://img.shields.io/badge/live-lottes.co.kr-0A66C2)](https://lottes.co.kr/)
 [![Deployment](https://img.shields.io/badge/deployment-GitHub%20Pages-222)](./DEPLOY.md)
 
-LotteReal is a production real estate website for Seoul, South Korea, operated end to end by goal-directed AI agents. Humans do not manually edit application code, write database migrations, publish content, run deployments, process routine inquiries, or perform routine recovery. The owner provides objectives, constraints, and accountability; the AI is responsible for carrying the work through the frontend, backend, data layer, customer inquiry intake, testing, security review, release, and production verification.
+LotteReal is a production real estate website for Seoul, South Korea. AI agents do day-to-day engineering and operations: they refresh public market data, implement changes, investigate failures, and verify releases. The owner sets product goals and decides which production changes the agents may make. Preparing a change and having permission to release it are separate things.
 
 This is not a one-shot “AI-generated website.” It is a live experiment in **harness engineering**. The repository is the operating environment that gives AI agents the context, tools, tests, evidence requirements, publication boundaries, and rollback paths needed to operate and improve a real service safely over time.
 
@@ -17,16 +17,7 @@ Most AI software demos stop after code generation or require a human to complete
 >
 > What does the software development lifecycle become when AI is not merely a coding assistant, but the engineer and operator responsible for closing the loop?
 
-The operating model is deliberately evidence-driven:
-
-1. **Observe** — inspect the live site, repository, user feedback, official data, CI, and production behavior.
-2. **Plan** — translate intent into a bounded change with explicit invariants and rollback conditions.
-3. **Implement** — change application code, Supabase migrations, content generators, or infrastructure as one coherent unit.
-4. **Prove** — run focused regressions, full CI where warranted, artifact checks, privacy/security gates, and production smoke tests.
-5. **Release** — publish only a validated artifact through GitHub Actions.
-6. **Learn** — convert incidents, review findings, and operational mistakes into regression tests, stronger tooling, and reusable procedures.
-
-The result is an **AI-era, self-improving SDLC**, not an unconstrained self-modifying system. The AI is expected to finish the operational loop, while every improvement remains encoded as inspectable source, tests, migrations, documentation, deployment policy, and production evidence.
+The experiment is whether the repository can carry enough of the operating knowledge that a new agent can pick up a task, reproduce a failure, and show what changed without relying on the previous agent's chat history.
 
 ## What the AI operates
 
@@ -39,9 +30,28 @@ The agentic harness can work across the full product lifecycle:
 - **Security and privacy:** secret exclusion, customer-data boundaries, dependency integrity, CSP enforcement, and fail-closed repository checks.
 - **Delivery:** branch isolation, pull-request CI, deterministic GitHub Pages artifacts, deployment monitoring, production smoke tests, and reversible hotfixes.
 - **Operations:** maintenance checks, analytics minimization, incident diagnosis, and turning concrete failures into permanent regressions.
-- **Customer inquiries:** the AI receives and triages real inbound inquiries, keeps submitted contact details inside the controlled owner channel, and advances each case according to explicit operating rules rather than handing routine intake back to a human operator.
+- **Customer inquiries:** AI assists with routine intake and triage under explicit rules. Submitted contact details stay out of public output and engineering examples.
 
-Human authority remains explicit, but it is expressed through goals, constraints, access boundaries, and accountability—not through manual implementation or routine operation. The AI executes the work and escalates only when objectives conflict, required authority is unavailable, or an irreversible decision exceeds its delegated boundary.
+## How we run the SDLC
+
+Routine jobs and open-ended engineering use different tools. A public price refresh follows a repeatable script with input checks and generated output ([example refresh](https://github.com/suh004757/lottereal/commit/8cce1a59418e9d4af3ac709ed6965864b7f5c863)). An agent investigates when the output looks wrong, when concurrent changes conflict, or when a new feature needs a decision. We don't ask a model to improvise a run that can be expressed in code.
+
+1. **Define the observable result.** For a listing change, specify what should appear in each public list, what an old link should show, and what should happen if a lookup fails. For a release, spell out which parts may ship and which must stay off.
+2. **Implement and review in isolation.** Agents work on separate branches, use synthetic data for sensitive flows, and write down what they tested. On larger changes, implementation and review are separate passes. Review can send a patch back without holding up unrelated routine work.
+3. **Verify the actual output.** A test against a mock does not prove a browser flow, and a good browser flow does not prove that a backend change is ready. CI builds the same Pages artifact used for release. For live changes, we check what actually shipped and keep a rollback path.
+4. **Feed failures back into the next run.** If something breaks, reproduce it on the relevant revision, make the smallest fix, and leave a regression test or a release check the next agent can run without reading the old conversation.
+
+## What broke, and what changed
+
+**The deployed artifact needed its own checks.** A correct repository tree was not enough to prove that the site would deploy as intended. Moving the site under `public/` made the boundary explicit, but we still had to harden how the artifact was written and restore the custom 404. The release now builds and checks the artifact rather than publishing the repository root. See [the artifact and 404 fix](https://github.com/suh004757/lottereal/commit/f39a815) and [the deployment guide](./DEPLOY.md).
+
+**Two valid price refreshes could still conflict.** Parallel changes updated the same generated price pages. Choosing one side of a merge could discard valid updates from the other. The resolution merged the current inputs and regenerated the villa price pages on the new base. See [the merge and regeneration](https://github.com/suh004757/lottereal/commit/7c6e8c9).
+
+**An unrelated test could stop a publication.** Article test fixtures passed on the day they were written and failed the next day because they used the real clock. The publisher runs the full suite, so this blocked the publishing path even though the article had not changed. We pinned the clock in the fixtures instead of weakening the publisher checks. See [the clock fix](https://github.com/suh004757/lottereal/commit/f8cf833).
+
+**A passing data check missed a visible UI bug.** After a listing moved to Jamsilsari, the old detail page hid the features list but left its heading above empty space. Testing the old link in a browser exposed what a visibility check on the list alone had missed. The fix hides the heading with the list and keeps the link to the new detail page. See [the detail-page fix](https://github.com/suh004757/lottereal/commit/1be36b1).
+
+**A rehearsal is not an activation.** The [article publishing rehearsal](https://github.com/suh004757/lottereal/commit/5e3f828) exercises the publishing workflow with a fake backend and a temporary Git repository. That lets an agent check what happens when a step fails without creating a public article. We report merged code, rehearsal results, and live behavior separately.
 
 ## Harness engineering principles
 
@@ -124,7 +134,7 @@ The artifact builder preserves relative paths, canonical metadata, sitemap entri
 ## Security and privacy model
 
 - No service-role keys, passwords, private keys, customer records, or operational credentials belong in Git.
-- Inquiry content is processed through the AI-operated intake path; customer contact details stay in the controlled owner channel and are never copied into public artifacts, CI logs, or public pull requests.
+- Customer contact details and raw inquiries are excluded from public artifacts, CI logs, and public pull requests.
 - Public Supabase configuration is treated as public; authorization depends on database privileges and Row Level Security, not obscurity.
 - Browser code uses restrictive CSP and referrer policies, with separate policies for public, admin, redirect, and error surfaces.
 - Analytics are centralized, minimized, and excluded from the custom 404 page.
@@ -153,16 +163,3 @@ git diff --check
 Pull requests run the regression suites and build the same Pages artifact without deploying it. Merges to `main` deploy through GitHub Actions, after which representative production routes and private-source exclusions are smoke-tested.
 
 See [`DEPLOY.md`](./DEPLOY.md) for the deployment and rollback boundary.
-
-## Why this project matters
-
-LotteReal is a running test of end-to-end AI software operation:
-
-- AI owns frontend and backend execution rather than handing unfinished work back to a human operator.
-- Deterministic tools can make generated output auditable.
-- Tests can encode business, privacy, publication, and operational memory.
-- Production autonomy can remain reversible, evidence-based, and bounded by explicit invariants.
-- Failures can become improvements to the harness instead of isolated manual fixes.
-- The human role can stay at the level of purpose, constraints, and accountability while the AI closes the SDLC loop.
-
-The purpose of the experiment is to discover how far this model can go without sacrificing safety: whether a goal-directed AI can keep a platform useful, secure, and operational over time, and which controls an AI-era SDLC needs in order to remain understandable, inspectable, and accountable.
