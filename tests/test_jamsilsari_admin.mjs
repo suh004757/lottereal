@@ -44,7 +44,7 @@ test('request draft excludes private contact and free text; publication is block
   assert.deepEqual(draft, { title: '송파구 전세', district: '송파구', transactionType: '전세', price: '', deposit: 5000, monthlyRent: '' });
   const calls = [];
   const api = createAdminPlatformApi({ rpc: (...args) => calls.push(args) }, async () => {});
-  await assert.rejects(api.publish(one, draft, defaults), /H6/);
+  await assert.rejects(api.publish(one, draft, defaults), /게시 기능을 열기 전/);
   assert.deepEqual(calls, []);
 });
 

@@ -70,6 +70,7 @@
       <div class="admin-listing-filters" aria-label="매물 찾기">
         <label>매물 이름 검색<input id="listingSearch" type="search" autocomplete="off"></label>
         <label>보이는 곳<select id="listingVisibilityFilter"><option value="">전체</option></select></label>
+        <label>마지막 확인<select id="listingAgeFilter"><option value="">전체</option><option value="30">30일 경과</option></select></label>
       </div>
       <div class="admin-table-container admin-listings-table-wrap">
         <table class="admin-table admin-listings-table">
@@ -158,7 +159,7 @@
             style="margin-right:8px;">
             <path d="M12 5v14m7-7H5"></path>
           </svg>
-          리포트 작성
+          시장 글 작성
         </button>
       </div>
       <div class="admin-reports-layout">
@@ -188,15 +189,15 @@
           <div class="admin-table-container admin-report-editor-card">
             <div class="admin-report-editor-card__header">
               <div>
-                <h2 id="dashboardReportEditorTitle">리포트 작성</h2>
-                <p class="admin-sub">대시보드에서 바로 리포트를 저장하거나 발행합니다.</p>
+                <h2 id="dashboardReportEditorTitle">시장 글 작성</h2>
+                <p class="admin-sub">대시보드에서 바로 시장 글을 저장하거나 발행합니다.</p>
               </div>
               <button type="button" class="admin-btn admin-btn--ghost" id="resetReportEditorBtn">초기화</button>
             </div>
             <div id="dashboard-report-status" class="admin-message" role="status" aria-live="polite" hidden></div>
             <div class="admin-report-editor-form">
               <div class="form-group">
-                <label class="form-label" for="dashboard-report-title">리포트 제목 *</label>
+                <label class="form-label" for="dashboard-report-title">시장 글 제목</label>
                 <input type="text" id="dashboard-report-title" class="form-input">
               </div>
               <div class="form-group">
@@ -204,7 +205,7 @@
                 <input type="text" id="dashboard-report-slug" class="form-input">
               </div>
               <div class="form-group">
-                <label class="form-label" for="dashboard-report-summary">요약 *</label>
+                <label class="form-label" for="dashboard-report-summary">요약</label>
                 <textarea id="dashboard-report-summary" class="form-input form-textarea" rows="3"></textarea>
               </div>
               <div class="form-group">
@@ -217,7 +218,7 @@
                 <button type="button" class="btn-add" id="dashboard-add-evidence-btn">+ 출처 추가</button>
               </div>
               <div class="form-group">
-                <label class="form-label" for="dashboard-report-status-select">상태 *</label>
+                <label class="form-label" for="dashboard-report-status-select">상태</label>
                 <select id="dashboard-report-status-select" class="form-input">
                   <option value="draft">초안</option>
                   <option value="published">발행</option>
@@ -234,6 +235,7 @@
     </section>
     <section id="pf-requests-section" class="admin-section" aria-labelledby="pf-requests-title">
       <div class="admin-section__header"><h1 id="pf-requests-title">집 내놓기 요청</h1></div>
+      <p data-feature-description="pf-requests">손님이 보낸 집 내놓기 요청을 확인합니다. 요청 접수 기능이 열리면 위 메뉴로 이동합니다.</p>
       <p id="pf-request-count" role="status">새 요청과 전화·방문 접수 건수를 불러오는 중입니다.</p>
       <div id="pf-requests-body" class="pf-admin-panel"></div>
     </section>
@@ -244,7 +246,7 @@
     </section>
     <section id="pf-contracts-section" class="admin-section" aria-labelledby="pf-contracts-title">
       <div class="admin-section__header"><h1 id="pf-contracts-title">계약 관리</h1></div>
-      <p>회원 연결은 초대로만 진행되며 링크는 자동 발송되지 않습니다. 초대 수락 화면은 별도 단계에서 연결됩니다.</p>
+      <p data-feature-description="pf-contracts">계약과 초대 링크를 관리합니다. 계약 기능이 열리면 위 메뉴로 이동합니다. 회원 연결은 초대로만 진행되며 링크는 자동 발송되지 않습니다.</p>
       <div id="pf-contracts-body" class="pf-admin-panel"></div>
     </section>
     <section id="pf-metrics-section" class="admin-section" aria-labelledby="pf-metrics-title">
@@ -253,16 +255,16 @@
     </section>
     <section id="pf-intake-section" class="admin-section" aria-labelledby="pf-intake-title">
       <div class="admin-section__header"><h1 id="pf-intake-title">전화·방문 접수</h1></div>
-      <p>대리 접수함은 아직 연결되지 않았습니다.</p>
+      <p data-feature-description="pf-intake">전화나 방문으로 받은 요청을 확인합니다. 전화·방문 접수 기능이 열리면 위 메뉴로 이동합니다.</p>
     </section>
     <section id="pf-offices-section" class="admin-section" aria-labelledby="pf-offices-title">
       <div class="admin-section__header"><h1 id="pf-offices-title">함께하는 중개사무소</h1></div>
-      <p>등록증·사업자등록증과 대표자를 확인한 사무소만 등록합니다. 매물은 활동 중이고 등록 상태가 영업인 사무소만 공개됩니다.</p>
+      <p data-feature-description="pf-offices">함께 게시하는 중개사무소를 확인합니다. 회원 사무소 기능이 열리면 위 메뉴로 이동합니다. 등록증·사업자등록증과 대표자를 확인한 사무소만 등록합니다.</p>
       <div id="pf-offices-body" class="pf-admin-panel"></div>
     </section>
     <section id="pf-member-queue-section" class="admin-section" aria-labelledby="pf-member-queue-title">
       <div class="admin-section__header"><h1 id="pf-member-queue-title">확인이 필요한 매물</h1></div>
-      <p>신고·계약 통보로 멈춘 회원 매물과 재확인이 필요한 매물입니다. 계약 통보를 받은 매물은 3일 안에 내립니다.</p>
+      <p data-feature-description="pf-member-queue">신고·계약 통보로 멈춘 회원 매물과 재확인이 필요한 매물을 처리합니다. 회원 매물 기능이 열리면 위 메뉴로 이동합니다.</p>
       <div id="pf-member-queue-body" class="pf-admin-panel"></div>
     </section>
   </main>
@@ -290,13 +292,15 @@
           </svg>
         </button>
       </div>
-      <form id="propertyForm" class="admin-form">
-        <div class="admin-form-grid">
-          <div>
+      <form id="propertyForm" class="admin-form" novalidate>
+        <div class="admin-listing-form-sections">
+          <fieldset><legend>기본 정보</legend><div class="admin-form-grid">
+          <div class="admin-field">
             <label>매물 이름</label>
             <input type="text" name="title" placeholder="예: 송파 잠실주택 전세" required>
+            <small class="admin-field-error" data-field-error="title"></small>
           </div>
-          <div>
+          <div class="admin-field">
             <label>거래 종류</label>
             <select name="transactionType" required>
               <option value="">선택</option>
@@ -304,34 +308,41 @@
               <option value="전세">전세</option>
               <option value="월세">월세</option>
             </select>
+            <small class="admin-field-error" data-field-error="transactionType"></small>
           </div>
-          <div id="depositField" class="admin-money-field" hidden>
+          <div class="admin-field">
+            <label>주소</label>
+            <input type="text" name="address" placeholder="주소">
+            <small class="admin-field-error" data-field-error="address"></small>
+          </div>
+          <div data-legacy-listing-field><label>도시</label><input type="text" name="city" placeholder="예: 서울"></div>
+          <div><label>구/군</label><input type="text" name="district" placeholder="예: 송파구"></div>
+          </div></fieldset>
+          <fieldset><legend>가격</legend><div class="admin-form-grid">
+          <div id="depositField" class="admin-money-field admin-field" hidden>
             <label>보증금 (선택)</label>
             <span><input type="number" name="deposit" inputmode="numeric"><b>만원</b></span>
             <small data-money-readout="deposit"></small>
+            <small class="admin-field-error" data-field-error="deposit"></small>
           </div>
-          <div id="monthlyRentField" class="admin-money-field" hidden>
+          <div id="monthlyRentField" class="admin-money-field admin-field" hidden>
             <label>월세</label>
             <span><input type="number" name="monthlyRent" inputmode="numeric"><b>만원</b></span>
             <small data-money-readout="monthlyRent"></small>
+            <small class="admin-field-error" data-field-error="monthlyRent"></small>
           </div>
-          <div id="priceField" class="admin-money-field">
+          <div id="priceField" class="admin-money-field admin-field">
             <label>가격</label>
             <span><input type="number" name="price" inputmode="numeric"><b>만원</b></span>
             <small data-money-readout="price"></small>
+            <small class="admin-field-error" data-field-error="price"></small>
           </div>
-          <div data-legacy-listing-field>
-            <label>주소</label>
-            <input type="text" name="address" placeholder="주소">
-          </div>
-          <div data-legacy-listing-field>
-            <label>도시</label>
-            <input type="text" name="city" placeholder="예: 서울">
-          </div>
-          <div>
-            <label>구/군</label>
-            <input type="text" name="district" placeholder="예: 송파구">
-          </div>
+          </div></fieldset>
+          <fieldset><legend>설명과 사진</legend><div class="admin-form-grid">
+          <div data-legacy-listing-field><label>설명</label><textarea name="description" rows="4" placeholder="매물 상세 설명"></textarea></div>
+          <div data-legacy-listing-field><label>매물 이미지 (최대 10개, 각 5MB 이하)</label><input type="file" id="propertyImages" name="images" accept="image/*" multiple><div id="imagePreview" class="admin-image-preview"></div></div>
+          </div></fieldset>
+          <fieldset><legend>연락처</legend><div class="admin-form-grid">
           <div data-legacy-listing-field>
             <label>연락처 이름</label>
             <input type="text" name="contactName" placeholder="담당자 이름">
@@ -343,20 +354,13 @@
           <div data-legacy-listing-field>
             <label>연락처 이메일</label>
             <input type="email" name="contactEmail" placeholder="email@example.com">
+            <small class="admin-field-error" data-field-error="contactEmail"></small>
           </div>
-          <div style="grid-column:1/-1;" data-legacy-listing-field>
-            <label>설명</label>
-            <textarea name="description" rows="4" placeholder="매물 상세 설명"></textarea>
-          </div>
-          <div style="grid-column:1/-1;" data-legacy-listing-field>
-            <label>매물 이미지 (최대 10개, 각 5MB 이하)</label>
-            <input type="file" id="propertyImages" name="images" accept="image/*" multiple>
-            <div id="imagePreview" class="admin-image-preview"></div>
-          </div>
+          </div></fieldset>
         </div>
         <fieldset id="pf-request-verification" hidden>
           <legend>잠실살이에 올릴 내용 확인</legend>
-          <p id="pf-publish-hold">H6 승인 전에는 새 매물을 게시할 수 없습니다. 이 화면에서 기존 매물은 저장되지 않습니다.</p>
+          <p id="pf-publish-hold">게시 기능을 열기 전에는 새 매물을 올릴 수 없습니다. 이 화면에서 기존 매물은 저장되지 않습니다.</p>
           <div id="pf-request-fields"></div>
         </fieldset>
         <div id="propertyFormMessage" class="admin-message" aria-live="polite" hidden></div>

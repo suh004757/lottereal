@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {queueTasks, listingTasks, checkedCount, notOpenedYet, mountAdminToday} from '../public/js/adminToday.mjs';
+import {queueTasks, listingTasks, checkedCount, notOpenedYet, loadAllListingPages, mountAdminToday} from '../public/js/adminToday.mjs';
 
 test('keeps moderation and reconfirmation distinct and uses the earliest notice', () => {
   const now = Date.parse('2026-12-19T12:00:00Z');
@@ -31,6 +31,18 @@ test('listing tasks count only stale and eligible Lotte listings', () => {
   assert.throws(() => listingTasks(null,now));
 });
 
+test('loads every listing page so counts stay exact above 50', async () => {
+  const rows = Array.from({length: 61}, (_, index) => ({id:index + 1}));
+  const calls = [];
+  const loaded = await loadAllListingPages(async ({page,pageSize}) => {
+    calls.push(page);
+    const from = (page - 1) * pageSize;
+    return {ok:true,data:rows.slice(from,from + pageSize),meta:{total:rows.length}};
+  }, 50);
+  assert.equal(loaded.length,61);
+  assert.deepEqual(calls,[1,2]);
+});
+
 test('zero requests hide the row, features not installed hide, and real failures stay visible', async t => {
   const node = tag => ({tag, children: [], hidden: false, listeners: {}, textContent: '',
     append(...items) { this.children.push(...items); }, setAttribute() {},
@@ -53,7 +65,7 @@ test('zero requests hide the row, features not installed hide, and real failures
   refresh();
   await new Promise(done => setTimeout(done, 20));
   const shown = root.children.filter(row => !row.hidden).map(row => [row.children[0].textContent, row.children[1].textContent]);
-  assert.deepEqual(shown, [['대리 접수', '불러오지 못함']]);
+  assert.deepEqual(shown, [['전화·방문 접수', '불러오지 못함']]);
   assert.equal(root.nextElementSibling.hidden, true);
   answers.admin_count_new_intake_items = {data: 0, error: null};
   refresh();

@@ -116,6 +116,18 @@
   align-items: center;
   color: var(--admin-accent);
   font-weight: 700;
+  text-decoration: none;
+}
+
+.admin-dashboard-shell .admin-today a {
+  color: var(--admin-accent);
+  text-decoration: none;
+}
+
+.admin-dashboard-shell #dashboard-section > p a {
+  color: var(--admin-accent);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .admin-dashboard-shell .admin-summary {

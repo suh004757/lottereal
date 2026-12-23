@@ -35,9 +35,15 @@
   text-decoration: none;
 }
 
-.shared-admin-nav .admin-nav__item[aria-current] {
+.shared-admin-nav .admin-nav__item[aria-current="page"] {
   background: var(--admin-selected);
   color: var(--admin-accent);
+  font-weight: 700;
+}
+
+.shared-admin-nav__count:not(:empty) {
+  margin-left: 8px;
+  color: var(--admin-danger);
   font-weight: 700;
 }
 

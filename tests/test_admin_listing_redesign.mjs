@@ -76,6 +76,16 @@ test('search and visibility filters compose', () => {
   assert.deepEqual(filterAdminListings(rows,{query:'잠실',visibility:'롯데부동산'}),[rows[0]]);
 });
 
+test('30-day filter composes with search and visibility', () => {
+  const now = Date.parse('2026-12-22T00:00:00Z');
+  const rows=[
+    {title:'잠실 전세',visibility:'롯데부동산',last_verified_at:'2026-11-01'},
+    {title:'잠실 월세',visibility:'롯데부동산',last_verified_at:'2026-12-20'},
+    {title:'신천 월세',visibility:'잠실살이',last_verified_at:null}
+  ];
+  assert.deepEqual(filterAdminListings(rows,{query:'잠실',visibility:'롯데부동산',ageDays:30,now}),[rows[0]]);
+});
+
 test('stored price unit is 만원 and transaction visibility preserves hidden values', () => {
   assert.equal(formatStoredManwon(35000),'3억 5,000만원');
   assert.deepEqual(priceFieldVisibility('매매'),{price:true,deposit:false,monthlyRent:false});

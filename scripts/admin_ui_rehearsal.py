@@ -63,6 +63,7 @@ def exercise_listing(page):
     form.locator('[name=title]').fill('합성 신규 매물')
     form.locator('[name=transactionType]').select_option(label='매매')
     form.locator('[name=price]').fill('42000')
+    form.locator('[name=address]').fill('서울 송파구 잠실동 1')
     page.locator('#propertyImages').set_input_files([
         {'name': f'fixture-{index}.png', 'mimeType': 'image/png', 'buffer': PNG_1X1}
         for index in range(10)
@@ -76,6 +77,7 @@ def exercise_listing(page):
     form.locator('[name=title]').fill('합성 수정 매물')
     form.get_by_role('button', name='매물 저장', exact=True).click()
     listings.get_by_text('합성 수정 매물', exact=True).wait_for(timeout=8000)
+    listings.locator('.admin-listing-more summary').click()
     page.once('dialog', lambda dialog: dialog.accept())
     listings.locator('[data-close]').click()
     listings.get_by_text('거래 완료', exact=True).wait_for(timeout=8000)

@@ -60,6 +60,10 @@ body.admin-dashboard-shell .admin-nav__item {
     border: 1px solid var(--admin-border);
 }
 
+.admin-user-info > div {
+    min-width: 0;
+}
+
 .admin-user-avatar {
     width: 40px;
     height: 40px;
@@ -77,6 +81,7 @@ body.admin-dashboard-shell .admin-nav__item {
     font-weight: 600;
     font-size: 14px;
     color: var(--admin-text);
+    overflow-wrap: anywhere;
 }
 
 .admin-user-role {
@@ -110,12 +115,6 @@ body.admin-dashboard-shell .admin-nav__item {
 .admin-nav__item:hover {
     background: var(--admin-selected);
     color: var(--admin-text);
-}
-
-.admin-nav__item.active {
-    background: var(--admin-selected);
-    color: var(--admin-text);
-    border: 1px solid var(--admin-success);
 }
 
 .admin-nav__item svg {
@@ -980,6 +979,49 @@ textarea {
     gap: 14px;
 }
 
+.admin-listing-form-sections {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.admin-listing-form-sections fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--admin-border);
+    border-radius: 6px;
+}
+
+.admin-listing-form-sections fieldset .admin-form-grid {
+    grid-template-columns: 1fr;
+}
+
+.admin-field-error {
+    display: block;
+    min-height: 1.25em;
+    color: var(--admin-danger);
+    font-size: 14px;
+}
+
+.admin-field-error[hidden] {
+    visibility: hidden;
+}
+
+.admin-listing-more > summary {
+    min-height: 44px;
+    align-content: center;
+    color: var(--admin-accent);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.admin-listing-more > div {
+    display: grid;
+    gap: 6px;
+    padding-top: 6px;
+}
+
 .admin-form-grid--3 {
     grid-template-columns: 1fr 1fr 1fr;
 }
@@ -990,7 +1032,8 @@ textarea {
     }
 
     .admin-form-grid,
-    .admin-form-grid--3 {
+    .admin-form-grid--3,
+    .admin-listing-form-sections {
         grid-template-columns: 1fr;
     }
 }

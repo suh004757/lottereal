@@ -16,10 +16,26 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
   panel.id = 'admin-navigation-panel';
   panel.setAttribute('aria-label','관리자 메뉴');
   const links = new Map();
+  let mainGroup;
+  let preparationGroup;
+  let preparationLabel;
   for (const [label,entries] of groups) {
-    const group = make(label === '준비 중' ? 'details' : 'div','shared-admin-nav__group','');
-    if (label === '준비 중') group.append(make('summary','shared-admin-nav__label',label));
-    else if (label) group.append(make('p','shared-admin-nav__label',label));
+    const preparing = label === '준비 중';
+    const group = make(preparing ? 'details' : 'div','shared-admin-nav__group','');
+    if (preparing) {
+      group.open = false;
+      const summary = make('summary','shared-admin-nav__label','');
+      const text = make('span','','준비 중');
+      const count = make('span','shared-admin-nav__count','');
+      count.setAttribute('data-admin-preparation-count','');
+      summary.append(text,count);
+      group.append(summary);
+      preparationGroup = group;
+      preparationLabel = count;
+    } else {
+      mainGroup = group;
+      if (label) group.append(make('p','shared-admin-nav__label',label));
+    }
     for (const [key,text] of entries) {
       const link = make('a','admin-nav__item',text);
       if (key.endsWith('.html')) link.href = key;
@@ -29,6 +45,20 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
       group.append(link);
     }
     panel.append(group);
+  }
+  const pendingCounts = new Map();
+  function renderPreparationCount() {
+    const total = [...pendingCounts.values()].reduce((sum, value) => sum + value, 0);
+    preparationLabel.textContent = total > 0 ? `${total}건` : '';
+  }
+  function setPendingCount(key, value) {
+    pendingCounts.set(key, Number.isSafeInteger(value) && value > 0 ? value : 0);
+    renderPreparationCount();
+  }
+  function setFeatureAvailable(key, available) {
+    const link = links.get(key);
+    if (!link || !preparationGroup.contains(link)) return;
+    if (available) mainGroup.append(link);
   }
   const logout = make('button','shared-admin-nav__logout','로그아웃');
   logout.type = 'button';
@@ -65,9 +95,9 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
       if (id === key) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
     }
-    current.textContent = key === 'report-editor.html' ? '시장 리포트 편집' : links.get(key)?.textContent || '';
+    current.textContent = key === 'report-editor.html' ? '시장 글 편집' : links.get(key)?.textContent || '';
     if (key === 'report-editor.html') links.get('reports').setAttribute('aria-current','location');
   }
   select(dashboard ? 'dashboard' : location.pathname.split('/').pop());
-  return {select};
+  return {select,setPendingCount,setFeatureAvailable};
 }

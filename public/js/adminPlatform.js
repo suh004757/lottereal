@@ -5,7 +5,7 @@ const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '아직 확인 안 함', exclusive: '우리만', shared: '다른 곳에도' };
 const types = { '매매': '매매', '전세': '전세', '월세': '월세', '단기임대': '단기임대' };
 const opening = { 'pf-requests':'집 내놓기 요청을 확인합니다', 'pf-listings':'잠실살이에 매물을 올립니다', 'pf-contracts':'계약과 초대를 관리합니다', 'pf-metrics':'광고비와 계약을 기록합니다', 'pf-intake':'전화·방문 접수를 확인합니다' };
-const statuses = { new: '새 요청', reviewing: '검토 중', published: '게시됨', rejected: '반려됨' };
+const statuses = { new: '새 요청', reviewing: '검토 중', published: '게시됨', rejected: '거절됨' };
 const intakeStatuses = { new: '새 접수', reviewed: '확인 완료', converted: '등록 요청으로 전환됨', discarded: '보관 종료' };
 const intakeKinds = { listing_offer: '매물 내놓기', seeker: '매물 찾기', other: '원문 확인 필요' };
 const intakeUnavailable = '전화·방문 접수 건수를 불러오지 못함';
@@ -92,7 +92,7 @@ export function createAdminPlatformApi(client, requireAdmin, { publishFixture } 
       return data === true;
     }, canPublish: Boolean(publishFixture),
     async publish(id, values, confirmation) {
-      if (!publishFixture) throw new Error('H6 승인 전에는 새 매물을 게시할 수 없습니다.');
+      if (!publishFixture) throw new Error('게시 기능을 열기 전에는 새 매물을 올릴 수 없습니다.');
       if (!uuid.test(id) || !Object.hasOwn(types, values.transactionType)) throw new Error('등록 요청을 확인해 주세요.');
       const overrides = Object.fromEntries(['title', 'district', 'transactionType', 'price', 'deposit', 'monthlyRent'].map(key => [key, values[key] ?? '']));
       const verified = { ...verification(confirmation), transaction_type: values.transactionType };
@@ -176,7 +176,7 @@ function editingFields({ inherit = false, tenantOnly = false } = {}) {
 }
 
 // Explicit mount-time opt-in only. The existing dashboard never supplies it.
-export function mountAdminPlatform({ api, openRequest, root = document, enableIntake = false }) {
+export function mountAdminPlatform({ api, openRequest, root = document, enableIntake = false, onAvailabilityChange } = {}) {
   const views = Object.fromEntries(['pf-requests', 'pf-listings', 'pf-contracts', 'pf-metrics'].map(id => [id, root.getElementById(`${id}-body`)]));
   const intakeSection = enableIntake === true ? root.getElementById('pf-intake-section') : null;
   if (intakeSection) {
@@ -252,6 +252,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     try {
       const ready = await api.readiness();
       if (!current()) return;
+      onAvailabilityChange?.(id, ready);
       if (!ready) { message(id, `아직 열지 않은 기능입니다. 열리면 여기서 ${opening[id]}.`); return; }
       refresh.hidden = false;
       refresh.textContent = '다시 불러오기';
@@ -310,8 +311,8 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       }),
       api.list(db => range(db.rpc('admin_list_listing_requests', { status_filter: filter }).order('created_at', { ascending: false }).order('id'), id)),
       intakeSection ? api.rpc('admin_count_new_intake_items').then(total =>
-        Number.isSafeInteger(total) && total >= 0 ? `대리 접수 ${total}건` : '대리 접수 집계 미확인'
-      ).catch(() => '대리 접수 집계 미확인') : intakeUnavailable
+        Number.isSafeInteger(total) && total >= 0 ? `전화·방문 접수 ${total}건` : '전화·방문 접수 건수를 불러오지 못함'
+      ).catch(() => '전화·방문 접수 건수를 불러오지 못함') : intakeUnavailable
     ]);
     return target => {
       count.textContent = `새 요청 ${Number.isInteger(newCount) ? `${newCount}건` : '미확인'} · ${intakeSummary}`;
@@ -324,7 +325,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         if (contact.childElementCount) card.append(disclosure('요청 상세와 연락처 보기',contact));
         const price = [['가격', row.price_manwon], ['보증금', row.deposit_manwon], ['월 임대료', row.monthly_rent_manwon]].filter(([, value]) => value != null);
         if (price.length) card.append(el('p', price.map(([name, value]) => `${name} ${value}만원`).join(' · ')));
-        if (row.reject_reason) card.append(el('p', `반려 사유: ${row.reject_reason}`));
+        if (row.reject_reason) card.append(el('p', `거절한 이유: ${row.reject_reason}`));
         if (!['new', 'reviewing'].includes(row.status)) continue;
         if (row.status === 'new') card.append(button('확인 시작', () => mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'reviewing', reason: null }), '확인을 시작했습니다.')));
         card.append(button('매물로 만들기', () => openRequest({ id: row.id, ownerRole: row.owner_role, draft: requestDraft(row) })));
@@ -334,10 +335,10 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         reject.addEventListener('submit', event => {
           event.preventDefault();
           const value = reason.value.trim();
-          if (!value) { message(id, '반려 사유를 입력해 주세요.'); reason.focus(); return; }
-          mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'rejected', reason: value }), '요청을 반려했습니다.');
+          if (!value) { message(id, '거절한 이유를 입력해 주세요.'); reason.focus(); return; }
+          mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'rejected', reason: value }), '요청을 거절했습니다.');
         });
-        card.append(disclosure('요청 반려',reject));
+        card.append(disclosure('요청 거절',reject));
       }
       paginate(id, rows.length);
     };
@@ -527,7 +528,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     const rows = await api.rpc('admin_list_intake_items', { page_offset: pages[id] * pageSize });
     if (!Array.isArray(rows)) throw new Error(failure);
     return target => {
-      if (!rows.length) target.append(el('p', '이 페이지에 대리 접수가 없습니다.'));
+      if (!rows.length) target.append(el('p', '이 페이지에 전화·방문 접수가 없습니다.'));
       for (const row of rows.slice(0, pageSize)) {
         const kind = Object.hasOwn(intakeKinds, row.kind) ? intakeKinds[row.kind] : '종류 미확인';
         const status = Object.hasOwn(intakeStatuses, row.status) ? intakeStatuses[row.status] : '상태 미확인';
@@ -566,7 +567,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     activate(id) {
       if (id !== active) {
         if (active === 'pf-contracts') clearInvites();
-        if (active === 'pf-requests') { content[active].replaceChildren(); count.textContent = intakeSection ? '대리 접수 집계 미확인' : intakeUnavailable; }
+        if (active === 'pf-requests') { content[active].replaceChildren(); count.textContent = intakeSection ? '전화·방문 접수 건수를 불러오지 못함' : intakeUnavailable; }
         if (active === 'pf-intake' && intakeSection) content[active].replaceChildren();
         if (views[active]) content[active].removeAttribute('aria-busy');
         ++loadGeneration;

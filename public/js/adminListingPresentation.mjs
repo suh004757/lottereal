@@ -21,10 +21,15 @@ export function publicationEligibility(listing = {}) {
   return {eligible:true,reason:''};
 }
 
-export function filterAdminListings(rows, {query='',visibility=''} = {}) {
+export function filterAdminListings(rows, {query='',visibility='',ageDays=0,now=Date.now()} = {}) {
   const needle = String(query).trim().toLocaleLowerCase('ko-KR');
-  return rows.filter(row => (!needle || String(row.title || '').toLocaleLowerCase('ko-KR').includes(needle)) &&
-    (!visibility || row.visibility === visibility));
+  const cutoff = Number(ageDays) > 0 ? now - Number(ageDays) * 24 * 60 * 60 * 1000 : null;
+  return rows.filter(row => {
+    const verifiedAt = Date.parse(row.last_verified_at || '');
+    const isOld = cutoff === null || !Number.isFinite(verifiedAt) || verifiedAt <= cutoff;
+    return (!needle || String(row.title || '').toLocaleLowerCase('ko-KR').includes(needle)) &&
+      (!visibility || row.visibility === visibility) && isOld;
+  });
 }
 
 export function formatStoredManwon(value) {
