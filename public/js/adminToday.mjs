@@ -106,7 +106,7 @@ export function mountAdminToday(root, {api, stats, listings}) {
       const closed = notOpenedYet(error);
       for (const {li,status,retry} of source.items) {
         li.hidden = closed;
-        status.textContent = '확인 못 함';
+        status.textContent = '불러오지 못함';
         retry.hidden = false;
       }
     } finally {

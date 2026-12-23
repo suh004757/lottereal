@@ -1,17 +1,20 @@
-import {formatManwonAmount} from './utils/propertyPrice.mjs';
+import {formatListingDisplayPrice, formatManwonAmount} from './utils/propertyPrice.mjs';
 
 const PUBLIC_NEIGHBORHOODS = ['잠실동', '신천동', '송파동'];
+const LISTING_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+export const LISTING_VISIBILITIES = Object.freeze(['롯데부동산', '잠실살이', '거래 완료', '불러오지 못함']);
 
 export function listingVisibility(listing, channelState) {
   if (listing?.closed_at) return '거래 완료';
   if (channelState === 'jamsilsari') return '잠실살이';
   if (channelState === 'lotte') return '롯데부동산';
-  return '확인 못 함';
+  return LISTING_VISIBILITIES[3];
 }
 
 export function publicationEligibility(listing = {}) {
   if (listing.closed_at) return {eligible:false,reason:'거래 완료한 매물은 게시할 수 없습니다.'};
   const location = `${listing.address || ''} ${listing.district || ''}`;
+  if (!/[가-힣]+동(?:\s|$)/.test(location)) return {eligible:false,reason:'주소에 동 이름을 적어 주세요.'};
   if (!PUBLIC_NEIGHBORHOODS.some(name => location.includes(name))) {
     return {eligible:false,reason:'잠실동·신천동·송파동 매물만 잠실살이에 게시할 수 있습니다.'};
   }
@@ -28,10 +31,20 @@ export function formatStoredManwon(value) {
   return formatManwonAmount(value);
 }
 
+export function formatAdminListingPrice(listing) {
+  return formatListingDisplayPrice(listing, {emptyLabel:true});
+}
+
+export function createdListingId(result) {
+  const row = Array.isArray(result) ? result[0] : result;
+  const id = typeof row?.id === 'string' ? row.id : '';
+  return LISTING_ID.test(id) ? id : '';
+}
+
 export function priceFieldVisibility(type) {
   return {
-    price: type !== '월세',
-    deposit: type === '전세' || type === '월세',
-    monthlyRent: type === '월세'
+    price: type === '매매' || type === '단기임대',
+    deposit: ['전세','월세','단기임대'].includes(type),
+    monthlyRent: type === '월세' || type === '단기임대'
   };
 }

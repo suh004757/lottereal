@@ -40,8 +40,8 @@ import { createAdminPlatformApi, mountAdminPlatform } from './adminPlatform.js';
 import { mountAdminToday } from './adminToday.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
-import { resolveLotteRealListingChannelState } from './services/listingSeparation.mjs';
-import { filterAdminListings, formatStoredManwon, listingVisibility, priceFieldVisibility, publicationEligibility } from './adminListingPresentation.mjs';
+import { resolveLotteRealListingChannelStates } from './services/listingSeparation.mjs';
+import { LISTING_VISIBILITIES, createdListingId, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility, publicationEligibility } from './adminListingPresentation.mjs';
 
 let platformAdmin;
 let memberOffices;
@@ -149,6 +149,9 @@ let propertyImageGeneration = 0;
 let propertyImagesPending = false;
 let propertyModalReturnFocus = null;
 const propertyFormContext = createFormContextGeneration();
+let cachedAdminListings = null;
+let listingsLoadPromise = null;
+let listingsLoadGeneration = 0;
 
 // ============================================
 // 초기화
@@ -180,8 +183,9 @@ async function initAdminDashboard() {
     bindNav();
     bindModal();
     bindPropertyForm();
-    listingSearch?.addEventListener('input', loadListingsAdmin);
-    listingVisibilityFilter?.addEventListener('change', loadListingsAdmin);
+    syncListingVisibilityFilter();
+    listingSearch?.addEventListener('input', () => loadListingsAdmin());
+    listingVisibilityFilter?.addEventListener('change', () => loadListingsAdmin());
     bindInquiryModal();
     bindAvailabilityPanel();
     loadListingsAdmin();
@@ -348,33 +352,44 @@ async function loadStats() {
  * @async
  * @throws {Error} 매물 로드 실패 시
  */
-async function loadTodayListings() {
-  const response = await listListingsAdmin({page:1,pageSize:50});
-  if (!response?.ok || !Array.isArray(response.data)) throw new Error('Unknown listings');
-  return Promise.all(response.data.map(async item => ({
-    ...item,
-    visibility: listingVisibility(item, await resolveLotteRealListingChannelState(getSupabaseClient(), item.id))
-  })));
+function syncListingVisibilityFilter() {
+  if (!listingVisibilityFilter) return;
+  const selected = listingVisibilityFilter.value;
+  listingVisibilityFilter.replaceChildren(new Option('전체',''),...LISTING_VISIBILITIES.map(value => new Option(value,value)));
+  listingVisibilityFilter.value = LISTING_VISIBILITIES.includes(selected) ? selected : '';
 }
 
-async function loadListingsAdmin() {
+async function getAdminListings(force = false) {
+  if (!force && cachedAdminListings) return cachedAdminListings;
+  if (!force && listingsLoadPromise) return listingsLoadPromise;
+  const generation = ++listingsLoadGeneration;
+  const request = (async () => {
+    const response = await listListingsAdmin({page:1,pageSize:1000});
+    if (!response?.ok || !Array.isArray(response.data)) throw new Error('Unknown listings');
+    const states = await resolveLotteRealListingChannelStates(getSupabaseClient(), response.data);
+    const decorated = response.data.map((item,index) => ({...item,visibility:listingVisibility(item,states[index])}));
+    if (generation === listingsLoadGeneration) cachedAdminListings = decorated;
+    return generation === listingsLoadGeneration ? decorated : (cachedAdminListings || []);
+  })();
+  listingsLoadPromise = request;
+  try { return await request; }
+  finally { if (listingsLoadPromise === request) listingsLoadPromise = null; }
+}
+
+async function loadTodayListings() {
+  return getAdminListings();
+}
+
+async function loadListingsAdmin(force = false) {
   if (!listingsTbody) return;
-  setTableMessage(listingsTbody, 5, '불러오는 중...');
+  if (force || !cachedAdminListings) setTableMessage(listingsTbody, 5, '불러오는 중...');
   try {
-    const response = await listListingsAdmin({ page: 1, pageSize: 50 });
-    const items = response?.data || [];
-    if (!response?.ok) {
-      setTableMessage(listingsTbody, 5, '매물을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
-      return;
-    }
+    const decorated = await getAdminListings(force);
+    const items = decorated;
     if (items.length === 0) {
       setTableMessage(listingsTbody, 5, '아직 올린 매물이 없습니다.');
       return;
     }
-    const decorated = await Promise.all(items.map(async item => ({
-      ...item,
-      visibility: listingVisibility(item, await resolveLotteRealListingChannelState(getSupabaseClient(), item.id))
-    })));
     const shown = filterAdminListings(decorated, {query:listingSearch?.value,visibility:listingVisibilityFilter?.value});
     if (!shown.length) {
       setTableMessage(listingsTbody, 5, '검색 결과가 없습니다.');
@@ -385,7 +400,7 @@ async function loadListingsAdmin() {
       const tr = document.createElement('tr');
       const identity = appendTextCell(tr, item.title || '이름 없는 매물', 'strong');
       identity.append(document.createElement('br'), Object.assign(document.createElement('small'), {textContent:item.address || '주소 없음'}));
-      appendTextCell(tr, [item.property_type, formatStoredManwon(item.property_type === '월세' ? item.monthly_rent : item.price)].filter(Boolean).join(' '));
+      appendTextCell(tr, formatAdminListingPrice(item));
       appendTextCell(tr, item.visibility);
       appendTextCell(tr, item.last_verified_at ? formatKst(item.last_verified_at) : '아직 확인 안 함');
       const actionCell = document.createElement('td');
@@ -400,7 +415,8 @@ async function loadListingsAdmin() {
       const editButton = createAdminButton('수정', 'admin-btn admin-btn--ghost', { edit: item.id });
       const scheduleButton = createAdminButton('입주 일정', 'admin-btn admin-btn--ghost', { schedule: item.id });
       const publish = publicationEligibility(item);
-      if (publish.eligible) actions.append(createAdminButton('잠실살이에 올리기', 'admin-btn admin-btn--ghost', { publishListing: item.id }));
+      if (item.visibility === '잠실살이') actions.append(createAdminButton('올린 내용 고치기', 'admin-btn admin-btn--ghost', { publishListing: item.id }));
+      else if (publish.eligible) actions.append(createAdminButton('잠실살이에 올리기', 'admin-btn admin-btn--ghost', { publishListing: item.id }));
       else actions.append(Object.assign(document.createElement('small'), {textContent:publish.reason}));
       actions.append(confirmButton, closeButton, editButton, scheduleButton);
       actionCell.appendChild(actions);
@@ -416,7 +432,7 @@ async function loadListingsAdmin() {
         try {
           await refreshAdminSession();
           await confirmListingAvailable(btn.getAttribute('data-confirm'));
-          loadListingsAdmin();
+          loadListingsAdmin(true);
         } catch (err) {
           console.error('거래 가능 확인 실패', err);
           btn.disabled = false;
@@ -435,7 +451,7 @@ async function loadListingsAdmin() {
         try {
           await refreshAdminSession();
           await setListingClosed(btn.getAttribute('data-close'), btn.dataset.closed !== 'true');
-          loadListingsAdmin();
+          loadListingsAdmin(true);
         } catch (err) {
           console.error('거래 상태 변경 실패', err);
           btn.disabled = false;
@@ -620,18 +636,24 @@ function bindModal() {
       depositField.hidden = !visibility.deposit;
       if (monthlyRentField) monthlyRentField.hidden = !visibility.monthlyRent;
       if (priceField) priceField.hidden = !visibility.price;
+      updateMoneyReadouts();
     });
     for (const name of ['price','deposit','monthlyRent']) {
       const field = propertyForm.elements.namedItem(name);
-      field?.addEventListener('input', () => {
-        const readout = propertyForm.querySelector(`[data-money-readout="${name}"]`);
-        if (readout) readout.textContent = formatStoredManwon(field.value);
-      });
+      field?.addEventListener('input', updateMoneyReadouts);
     }
   }
 
   if (propertyImagesInput) {
     propertyImagesInput.addEventListener('change', onImagesSelected);
+  }
+}
+
+function updateMoneyReadouts() {
+  for (const name of ['price','deposit','monthlyRent']) {
+    const field = propertyForm?.elements.namedItem(name);
+    const readout = propertyForm?.querySelector(`[data-money-readout="${name}"]`);
+    if (readout) readout.textContent = formatStoredManwon(field?.value);
   }
 }
 
@@ -788,6 +810,32 @@ function setPropertyFormMessage(message = '', status = 'info') {
 
 function clearPropertyFormMessage() {
   setPropertyFormMessage('');
+}
+
+function showListingSaveReceipt(listingId, listing) {
+  setPropertyFormMessage('저장했습니다. 지금은 롯데부동산에 보입니다.', 'success');
+  if (!propertyFormMessage) return;
+  const actions = document.createElement('span');
+  actions.className = 'admin-message__actions';
+  const close = createAdminButton('닫기', 'admin-btn admin-btn--ghost');
+  close.addEventListener('click', closeModal);
+  if (!listingId) {
+    propertyFormMessage.append(' 저장된 매물 ID를 받지 못했습니다. 우리 매물 목록에서 골라 주세요. ', close);
+    return;
+  }
+  const publish = publicationEligibility(listing);
+  if (publish.eligible) {
+    const open = createAdminButton('잠실살이에 올리기', 'admin-primary');
+    open.addEventListener('click', () => {
+      platformAdmin?.selectListing(listingId);
+      closeModal();
+      window.location.hash = 'pf-listings';
+    });
+    actions.append(open, close);
+  } else {
+    actions.append(Object.assign(document.createElement('small'), {textContent:publish.reason}), close);
+  }
+  propertyFormMessage.append(' ', actions);
 }
 
 /**
@@ -1108,7 +1156,6 @@ function bindPropertyForm() {
       setPropertyFormMessage(submittedEditingId ? '매물 정보를 업데이트하는 중...' : '새 매물을 등록하는 중...', 'info');
       const payload = buildAdminListingPayload(propertyData, imageUrls);
 
-      let successMessage = '';
       if (submittedEditingId) {
         payload.images = [...submittedExistingImages, ...imageUrls];
         const freshAdmin = await requireCurrentAdmin();
@@ -1116,25 +1163,26 @@ function bindPropertyForm() {
         currentAdmin = freshAdmin;
         await updateListing(submittedEditingId, payload);
         if (!isCurrentPropertySubmit()) return;
-        successMessage = '매물이 수정되었습니다.';
+        setPropertyFormMessage('매물이 수정되었습니다.', 'success');
       } else {
         payload.images = imageUrls;
         const freshAdmin = await requireCurrentAdmin();
         if (!isCurrentPropertySubmit()) return;
         currentAdmin = freshAdmin;
-        await createListing(payload);
+        const created = await createListing(payload);
         if (!isCurrentPropertySubmit()) return;
-        successMessage = `매물이 등록되었습니다. (이미지 ${imageUrls.length}개 포함)`;
+        const listingId = createdListingId(created);
+        await loadListingsAdmin(true);
+        if (!isCurrentPropertySubmit()) return;
+        showListingSaveReceipt(listingId, payload);
       }
-      setPropertyFormMessage(successMessage, 'success');
       uploadedImages = [];
       existingImages = [];
       renderImagePreviews();
-      await wait(1000);
-      if (!isCurrentPropertySubmit()) return;
-      closeModal();
-
-      loadListingsAdmin();
+      if (submittedEditingId) {
+        closeModal();
+        loadListingsAdmin(true);
+      }
     } catch (err) {
       if (!isCurrentPropertySubmit()) return;
       console.error('매물 저장 실패:', err);
@@ -1418,8 +1466,4 @@ function bindReportButtons() {
       resetInlineReportEditor();
     });
   }
-}
-
-function wait(ms = 0) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

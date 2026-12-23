@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 
 import {
+  LISTING_VISIBILITIES,
+  createdListingId,
+  formatAdminListingPrice,
   listingVisibility,
   publicationEligibility,
   filterAdminListings,
   formatStoredManwon,
   priceFieldVisibility
 } from '../public/js/adminListingPresentation.mjs';
-import {resolveLotteRealListingChannelState} from '../public/js/services/listingSeparation.mjs';
+import {resolveLotteRealListingChannelState, resolveLotteRealListingChannelStates} from '../public/js/services/listingSeparation.mjs';
+import {listingPageWithTarget} from '../public/js/adminPlatform.js';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const verification = {
@@ -25,18 +30,45 @@ test('authoritative channel state distinguishes Jamsilsari, Lotte and unknown', 
   assert.equal(await resolveLotteRealListingChannelState(client({data:null,error:{code:'42501'}}),id),'unknown');
 });
 
+test('all listing channel states come from one paged verification read', async () => {
+  let reads = 0;
+  const batchClient = {from(){
+    const chain={select:()=>chain,order:()=>chain,limit:()=>chain,gt:()=>chain,then(resolve){reads += 1;resolve({data:[verification],error:null});}};
+    return chain;
+  }};
+  const states = await resolveLotteRealListingChannelStates(batchClient,[{id},{id:'00000000-0000-4000-8000-000000000002'}]);
+  assert.equal(reads,1);
+  assert.deepEqual(states,['jamsilsari','lotte']);
+});
+
 test('closed_at always wins over channel state', () => {
   assert.equal(listingVisibility({closed_at:'2026-12-22'},'unknown'),'거래 완료');
   assert.equal(listingVisibility({},'jamsilsari'),'잠실살이');
   assert.equal(listingVisibility({},'lotte'),'롯데부동산');
-  assert.equal(listingVisibility({},'unknown'),'확인 못 함');
+  assert.equal(listingVisibility({},'unknown'),'불러오지 못함');
+  assert.deepEqual(LISTING_VISIBILITIES,['롯데부동산','잠실살이','거래 완료','불러오지 못함']);
 });
 
 test('publication CTA uses the existing neighborhood boundary and never offers closed rows', () => {
   assert.deepEqual(publicationEligibility({address:'서울 송파구 잠실동 1',closed_at:null}),{eligible:true,reason:''});
   assert.equal(publicationEligibility({address:'서울 송파구 방이동 1'}).eligible,false);
   assert.match(publicationEligibility({address:'서울 송파구 방이동 1'}).reason,/잠실동·신천동·송파동/);
+  assert.equal(publicationEligibility({address:'서울 송파구 1'}).reason,'주소에 동 이름을 적어 주세요.');
   assert.match(publicationEligibility({address:'서울 송파구 잠실동 1',closed_at:'x'}).reason,/거래 완료/);
+});
+
+test('an exact selected listing is prepended even when it is outside the current twelve', () => {
+  const page = Array.from({length:12},(_,index)=>({id:`page-${index}`}));
+  const target = {id};
+  assert.deepEqual(listingPageWithTarget(page,target,id),[target,...page]);
+  assert.deepEqual(listingPageWithTarget([target,...page],target,id),[target,...page]);
+});
+
+test('created listing ids are accepted only from returned rows and never guessed', () => {
+  assert.equal(createdListingId([{id}]),id);
+  assert.equal(createdListingId({id}),id);
+  assert.equal(createdListingId({success:true}),'');
+  assert.equal(createdListingId([{id:'mock-123'}]),'');
 });
 
 test('search and visibility filters compose', () => {
@@ -47,6 +79,23 @@ test('search and visibility filters compose', () => {
 test('stored price unit is 만원 and transaction visibility preserves hidden values', () => {
   assert.equal(formatStoredManwon(35000),'3억 5,000만원');
   assert.deepEqual(priceFieldVisibility('매매'),{price:true,deposit:false,monthlyRent:false});
-  assert.deepEqual(priceFieldVisibility('전세'),{price:true,deposit:true,monthlyRent:false});
+  assert.deepEqual(priceFieldVisibility('전세'),{price:false,deposit:true,monthlyRent:false});
   assert.deepEqual(priceFieldVisibility('월세'),{price:false,deposit:true,monthlyRent:true});
+  assert.deepEqual(priceFieldVisibility('단기임대'),{price:true,deposit:true,monthlyRent:true});
+});
+
+test('admin list price reuses public display formatting including legacy monthly rent', () => {
+  assert.equal(formatAdminListingPrice({property_type:'월세',price:1000,description:'월세 75만원'}),'보증금 1,000만원 / 월세 75만원');
+  assert.equal(formatAdminListingPrice({property_type:'월세',price:75,deposit:1000,monthly_rent:75}),'보증금 1,000만원 / 월세 75만원');
+});
+
+test('dashboard keeps the save receipt open and performs search and filtering from its cache', () => {
+  const source=readFileSync(new URL('../public/js/admin-dashboard.js',import.meta.url),'utf8');
+  assert.match(source,/저장했습니다\. 지금은 롯데부동산에 보입니다\./);
+  assert.match(source,/저장된 매물 ID를 받지 못했습니다\. 우리 매물 목록에서 골라 주세요\./);
+  assert.doesNotMatch(source,/await wait\(1000\)/);
+  assert.match(source,/if \(!force && cachedAdminListings\) return cachedAdminListings/);
+  assert.match(source,/generation === listingsLoadGeneration/);
+  assert.match(source,/formatAdminListingPrice\(item\)/);
+  assert.match(source,/item\.visibility === '잠실살이'.*올린 내용 고치기/);
 });

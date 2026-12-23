@@ -14,6 +14,12 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const pageSize = 12;
 const failure = '저장됐는지 확인하지 못했습니다. 다시 누르기 전에 목록을 먼저 확인하세요.';
 
+export function listingPageWithTarget(rows, target, targetId) {
+  const page = Array.isArray(rows) ? rows : [];
+  if (!target || target.id !== targetId || page.some(row => row.id === targetId)) return page;
+  return [target, ...page];
+}
+
 function verification(row) {
   if (!Object.hasOwn(tiers, row.tier)) throw new Error('확인 등급을 선택해 주세요.');
   if (!Object.hasOwn(routes, row.intake_channel)) throw new Error('어떻게 연락받았는지 선택하세요.');
@@ -339,11 +345,12 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
 
   async function listings() {
     const id = 'pf-listings';
-    const [rows,ownFields] = await Promise.all([
+    const [rows,ownFields,target] = await Promise.all([
       api.list(db => range(db.rpc('admin_list_property_listings', {}).select('id,title,closed_at,created_at').is('closed_at', null).order('created_at', { ascending: false }).order('id'), id)),
-      api.rpc('pf_h1_fields_ready').then(value => value === true).catch(() => false)
+      api.rpc('pf_h1_fields_ready').then(value => value === true).catch(() => false),
+      targetListingId ? api.list(db => db.rpc('admin_list_property_listings', {}).select('id,title,closed_at,created_at').eq('id',targetListingId).is('closed_at',null).maybeSingle()).catch(() => null) : null
     ]);
-    const shown = rows.slice(0, pageSize);
+    const shown = listingPageWithTarget(rows.slice(0, pageSize),target,targetListingId);
     const history = await Promise.allSettled(shown.map(row => api.rpc('admin_list_listing_verifications', { listing_id: row.id })));
     return target => {
       if (!shown.length) { target.append(el('p', '이 페이지에 진행 중인 매물이 없습니다.')); paginate(id, rows.length); return; }
@@ -382,7 +389,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         };
         const pasteBox = el('div', '', { class: 'pf-paste' });
         pasteBox.append(label('글 붙여넣기 (선택)', paste), button('붙여넣은 글로 빈칸 채우기', fillFromPaste), pasteStatus);
-        details.append(el('summary','올릴 내용 확인하기'),pasteBox,label('확인 등급',tier),label('거래 종류',tx),fields);
+        details.append(el('summary',latest && latest.tier !== 'withdrawn' ? '올린 내용 고치기' : '올릴 내용 확인하기'),pasteBox,label('확인 등급',tier),label('거래 종류',tx),fields);
         refreshForm(); card.append(details);
         if (latest && latest.tier !== 'withdrawn') {
           const reason = input('unlist_reason','text',{maxlength:'300'});

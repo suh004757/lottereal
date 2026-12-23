@@ -53,7 +53,7 @@ test('zero requests hide the row, features not installed hide, and real failures
   refresh();
   await new Promise(done => setTimeout(done, 20));
   const shown = root.children.filter(row => !row.hidden).map(row => [row.children[0].textContent, row.children[1].textContent]);
-  assert.deepEqual(shown, [['대리 접수', '확인 못 함']]);
+  assert.deepEqual(shown, [['대리 접수', '불러오지 못함']]);
   assert.equal(root.nextElementSibling.hidden, true);
   answers.admin_count_new_intake_items = {data: 0, error: null};
   refresh();

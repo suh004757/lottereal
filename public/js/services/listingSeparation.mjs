@@ -78,6 +78,18 @@ export async function resolveLotteRealListingChannelState(client, id) {
   }
 }
 
+export async function resolveLotteRealListingChannelStates(client, listings = []) {
+  const rows = Array.isArray(listings) ? listings : [];
+  try {
+    const publicIds = new Set((await publicVerificationRows(client))
+      .filter(isJamsilsariPublicVerification)
+      .map(row => row.listing_id));
+    return rows.map(row => LISTING_ID.test(row?.id || '') && publicIds.has(row.id) ? 'jamsilsari' : 'lotte');
+  } catch {
+    return rows.map(() => 'unknown');
+  }
+}
+
 export async function resolveLotteRealListingChannel(client, id) {
   const state = await resolveLotteRealListingChannelState(client, id);
   // Public detail routing intentionally keeps its legacy fail-open behavior.
