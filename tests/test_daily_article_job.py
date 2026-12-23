@@ -1,3 +1,4 @@
+import datetime
 import hashlib
 import io
 import json
@@ -6,9 +7,24 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from scripts import daily_article_job as job
+
+
+class FixtureClock(datetime.datetime):
+    """The fixtures are dated 2026-12-22, so "today" must not follow the real calendar."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 22, 12, 0, tzinfo=tz)
+
+
+def setUpModule():
+    clock = mock.patch.object(job, "datetime", SimpleNamespace(datetime=FixtureClock))
+    clock.start()
+    unittest.addModuleCleanup(clock.stop)
 
 
 SECTIONS = (
