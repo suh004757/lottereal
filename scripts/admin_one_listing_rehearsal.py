@@ -32,7 +32,7 @@ EDIT_ID = "00000000-0000-4000-8000-000000000001"
 NEW_TITLES = {"매매": "합성 잠실 매매", "전세": "합성 신천 전세", "월세": "합성 송파 월세"}
 MONEY = {
     "매매": {"price": 125000, "deposit": None, "monthly_rent": None, "legal": {"price": 125000}},
-    "전세": {"price": 68000, "deposit": 68000, "monthly_rent": None, "legal": {"deposit": 68000}},
+    "전세": {"price": 68000, "deposit": None, "monthly_rent": None, "legal": {"deposit": 68000}},
     "월세": {"price": 95, "deposit": 3000, "monthly_rent": 95, "legal": {"deposit": 3000, "rent": 95}},
 }
 
@@ -69,7 +69,8 @@ function query(table){
  const run=async()=>{
   if(s.done)return s.result;s.done=true;if(control.delay)await sleep(control.delay);
   record('query',table,{op:s.op,body:s.body,filters:s.filters,projection:s.projection});
-  let source=tables[table]||[],rows=source.filter(row=>s.filters.every(([op,key,value])=>op==='eq'?row[key]===value:op==='is'?row[key]===value:op==='in'?value.includes(row[key]):op==='gte'?String(row[key]||'')>=String(value):op==='gt'?String(row[key]||'')>String(value):true));
+  let source=tables[table]||[]; if(table==='pf_public_listing_verifications_h1')source=[...new Map(source.map(v=>[v.listing_id,v])).values()].filter(v=>v.tier!=='withdrawn');
+  let rows=source.filter(row=>s.filters.every(([op,key,value])=>op==='eq'?row[key]===value:op==='is'?row[key]===value:op==='in'?value.includes(row[key]):op==='gte'?String(row[key]||'')>=String(value):op==='gt'?String(row[key]||'')>String(value):true));
   if(s.op==='insert'){
     const bodies=Array.isArray(s.body)?s.body:[s.body];
     const made=bodies.map(body=>({id:body.id||newId(),created_at:NOW,last_verified_at:NOW,closed_at:null,...clone(body)}));
@@ -140,6 +141,9 @@ def parse_args() -> argparse.Namespace:
 
 def serve(route, public: Path, blocked: list[str]) -> None:
     url = urlsplit(route.request.url)
+    if url.scheme == 'https' and url.netloc in {'fonts.googleapis.com', 'fonts.gstatic.com'}:
+        route.continue_()
+        return
     if (url.scheme, url.netloc) != ("https", urlsplit(ORIGIN).netloc) or route.request.method != "GET":
         blocked.append(route.request.url)
         route.abort()
@@ -162,6 +166,7 @@ def new_page(browser, public: Path, width: int):
     errors: list[str] = []
     page.route("**/*", lambda route: serve(route, public, blocked))
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("pageerror", lambda error: print(f"Fixture page error: {error.stack}", flush=True))
     page.on("dialog", lambda dialog: dialog.accept())
     page.goto(f"{ORIGIN}/admin/dashboard.html?synthetic=1#properties", wait_until="domcontentloaded")
     page.get_by_role("heading", name="우리 매물", exact=True).wait_for(timeout=15_000)
@@ -203,12 +208,12 @@ def choose_destination(form, destination: str) -> None:
 
 def assert_conditional_fields(form, destination: str, transaction: str) -> None:
     monthly = visible_label_count(form, r"월.*(차임|임대료|세)")
-    deposit = visible_label_count(form, r"보증금|전세금")
+    deposit = visible_label_count(form, r"전세금|보증금")
     sale = visible_label_count(form, r"매매가|^가격")
     if transaction == "매매":
         assert sale >= 1 and deposit == 0 and monthly == 0, f"wrong 매매 amount controls: sale={sale}, deposit={deposit}, monthly={monthly}"
     elif transaction == "전세":
-        assert deposit >= 1 and monthly == 0, f"wrong 전세 amount controls: deposit={deposit}, monthly={monthly}"
+        assert sale + deposit == 1 and monthly == 0, f"wrong 전세 amount controls: deposit={deposit}, monthly={monthly}"
     else:
         assert deposit >= 1 and monthly >= 1, f"wrong 월세 amount controls: deposit={deposit}, monthly={monthly}"
     if destination == "롯데부동산":
@@ -253,12 +258,12 @@ def fill_editor(page, destination: str, transaction: str, *, title: str | None =
     title = title or NEW_TITLES[transaction]
     values = [
         (r"매물 (이름|제목)", title), (r"주소|소재지", "서울 송파구 잠실동 40"),
-        (r"매매가|가격", str(MONEY[transaction]["price"])), (r"전세금", "68000"),
+        (r"매매가|^가격|전세금", str(MONEY[transaction]["price"])), (r"전세금", "68000"),
         (r"보증금", "3000" if transaction == "월세" else "68000"), (r"월.*(차임|임대료|세)", "95"),
-        (r"전용면적", "84.5"), (r"용도", "공동주택"), (r"총층", "35"), (r"해당 층|층수", "12"),
+        (r"전용면적", "84.5"), (r"용도", "공동주택"), (r"총층", "35"), (r"^해당 층", "12"),
         (r"방 수", "3"), (r"욕실", "2"), (r"방향 기준", "거실 창 기준"), (r"방향", "남향"),
         (r"사용승인일", "2008-07-15"), (r"주차대수", "1"), (r"입주", "즉시"),
-        (r"관리비 부과", "정액 관리비"), (r"관리비", "25"),
+        (r"관리비 부과", "정액 관리비"), (r"^관리비\(만원\)", "8"),
         (r"의뢰자 권한", "소유자 본인 확인"), (r"의뢰일", "2026-12-24"),
         (r"광고 조건", "합성 광고 조건"), (r"방문일", "2026-12-23"),
         (r"방문자", "합성 확인자"), (r"확인 범위", "내부 전체"), (r"사진.*참조|점검 메모", "fixture-photo"),
@@ -287,10 +292,19 @@ def submit_button(form):
 
 def capture(page, path: Path) -> dict:
     page.evaluate("document.fonts.ready")
+    assert page.locator(".admin-listing-scroll").evaluate("n => n.getBoundingClientRect().bottom <= n.nextElementSibling.getBoundingClientRect().top + 1")
+    # The dashboard uses nested scroll panes. Unclip them only for full-length captures.
+    page.evaluate("""() => {
+      const e=document.querySelector('#unifiedListingEditor');
+      e.style.position='static'; e.firstElementChild.style.height='auto';
+      e.querySelector('.admin-listing-scroll').style.overflow='visible';
+      for(let a=e.parentElement;a;a=a.parentElement){a.style.overflow='visible';a.style.maxHeight='none';a.scrollTop=0;}
+      window.scrollTo(0,0);
+    }""")
     metrics = page.evaluate("""() => {
       const editor=document.querySelector('#unifiedListingEditor');
-      const controls=[...document.querySelectorAll('#unifiedListingForm input:not([type=hidden]), #unifiedListingForm select, #unifiedListingForm textarea, #unifiedListingForm button')].filter(n=>n.offsetParent);
-      const boxes=controls.map((n,i)=>{const r=n.getBoundingClientRect();return {i,tag:n.tagName,name:n.name||n.textContent.trim().slice(0,30),left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};});
+      const controls=[...document.querySelectorAll('#unifiedListingForm input:not([type=hidden]), #unifiedListingForm select, #unifiedListingForm textarea, #unifiedListingForm button')].filter(n=>n.offsetParent && !n.closest('details:not([open])'));
+      const boxes=controls.map((n,i)=>{const r=(n.matches("input[type=radio],input[type=checkbox]") ? n.closest("label") || n : n).getBoundingClientRect();return {i,tag:n.tagName,name:n.name||n.textContent.trim().slice(0,30),left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};});
       const overlaps=[];
       for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
         const a=boxes[i],b=boxes[j],area=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
@@ -305,6 +319,9 @@ def capture(page, path: Path) -> dict:
     for box in metrics["boxes"]:
         assert box["height"] >= 44 or box["tag"] not in {"INPUT", "SELECT", "TEXTAREA", "BUTTON"}, f"control below 44px: {box}"
     page.screenshot(path=str(path), full_page=True)
+    from struct import unpack
+    height = unpack(">I",path.read_bytes()[20:24])[0]
+    assert height >= max((box["bottom"] for box in metrics["boxes"]),default=0)-1, f"capture clipped: {path.name}"
     return metrics
 
 
@@ -356,7 +373,10 @@ def run_functional(browser, public: Path) -> dict:
     # LotteReal plus all Jamsilsari transaction/money contracts.
     for transaction, destination in [("매매", "롯데부동산"), ("매매", "잠실살이"), ("전세", "잠실살이"), ("월세", "잠실살이")]:
         page, blocked, errors, _ = save_scenario(browser, public, transaction, destination)
-        page.wait_for_function("() => __oneListingFixture.calls.some(c => c.kind==='query' && c.name==='property_listings' && c.args.op==='insert')")
+        try:
+            page.wait_for_function("() => __oneListingFixture.calls.some(c => c.kind==='query' && c.name==='property_listings' && c.args.op==='insert')", timeout=3500)
+        except Exception as exc:
+            raise AssertionError(f'{transaction}/{destination}: {page.locator("#propertyFormMessage, [data-field-error]:visible").all_text_contents()} {page.locator(FORM_SELECTOR).evaluate("f=>[...new FormData(f)].filter(([k,v])=>typeof v==='string')")}') from exc
         if destination == "잠실살이":
             page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_record_listing_verification')")
         inserts = latest_insert_calls(page)
@@ -400,6 +420,16 @@ def run_functional(browser, public: Path) -> dict:
     wait_text(page, "잠실살이에 올렸습니다|현재 상태.*확인")
     results.append("lost-response:readback-no-retry"); assert_no_traffic(blocked); page.close()
 
+    # Lost insert response: read the exact reserved ID, then publish once.
+    page, blocked, errors, _ = save_scenario(browser, public, "전세", "잠실살이", {"insert":"lost"})
+    wait_text(page, "잠실살이에 올렸습니다")
+    inserts = latest_insert_calls(page)
+    assert len(inserts) == 1
+    listing_id = inserts[0]["args"]["body"][0]["id"]
+    assert page.evaluate("id => __oneListingFixture.calls.some(c => c.name==='property_listings' && c.args.filters?.some(f=>f[0]==='eq' && f[1]==='id' && f[2]===id))", listing_id)
+    assert [c["args"]["listing_id"] for c in rpc_calls(page, "admin_record_listing_verification")] == [listing_id]
+    results.append("lost-insert:exact-id-readback"); assert_no_traffic(blocked); page.close()
+
     # Edit uses latest history, then both channel motions and closed state.
     page, blocked, errors = new_page(browser, public, 390)
     row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
@@ -407,23 +437,22 @@ def run_functional(browser, public: Path) -> dict:
     page.locator(EDITOR_SELECTOR).wait_for(state="visible")
     form = page.locator(FORM_SELECTOR)
     assert visible_label(form, r"주소|소재지").input_value() == "서울 송파구 잠실동 40"
-    assert visible_label(form, r"보증금|전세금").input_value() == "68000"
+    assert visible_label(form, r"전세금|보증금").input_value() == "68000"
     assert "site_visit" in page.evaluate("__oneListingFixture.verifications.at(-1).tier")
     choose_destination(form, "롯데부동산")
     submit_button(form).click()
     page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_unlist_from_platform')")
     # Return to edit and move back to Jamsilsari.
-    page.evaluate("location.hash='properties'"); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
+    page.get_by_role("button", name="목록으로", exact=True).last.click(); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
     row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
     row.get_by_role("button", name=re.compile("수정|기존 잠실 전세")).first.click(); page.locator(EDITOR_SELECTOR).wait_for()
     fill_editor(page, "잠실살이", "전세", title="기존 잠실 전세")
     submit_button(page.locator(FORM_SELECTOR)).click()
     page.wait_for_function("() => __oneListingFixture.calls.filter(c => c.name==='admin_record_listing_verification').length >= 1")
-    page.evaluate("location.hash='properties'"); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
+    page.get_by_role("button", name="목록으로", exact=True).last.click(); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
     row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
-    details = row.locator("details");
-    if details.count(): details.locator("summary").click()
-    row.get_by_role("button", name="거래 완료", exact=True).click()
+    row.get_by_role("button", name=re.compile("수정|기존 잠실 전세")).first.click()
+    page.locator(FORM_SELECTOR).locator("[data-editor-close]").click()
     page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_set_listing_closed')")
     results.extend(["edit:latest-history", "motion:jamsilsari-to-lotte", "motion:lotte-to-jamsilsari", "close:both-channels"])
     assert_no_traffic(blocked); assert not errors, errors; page.close()

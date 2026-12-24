@@ -1522,9 +1522,7 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 /* One-screen listing editor */
 .admin-listing-editor {
   width: 100%;
-  margin-top: 32px;
-  border-top: 1px solid var(--admin-border);
-  padding-top: 24px;
+  margin-top: 0;
 }
 .admin-listing-editor[hidden] { display: none; }
 .admin-listing-editor > .admin-modal__content {
@@ -1551,12 +1549,16 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-channel-options span { font-size: 14px; color: var(--admin-muted); }
 .admin-channel-reason,.admin-field-error { color: var(--admin-danger); }
 .admin-short-number-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.admin-listing-editor__footer { position: sticky; bottom: 0; z-index: 2; background: var(--admin-surface); border-top: 1px solid var(--admin-border); padding: 12px 0; }
+.admin-listing-editor__footer { position: static; background: var(--admin-card); border-top: 1px solid var(--admin-border); padding: 12px 0; }
 .admin-listing-editor.request-mode { position: fixed; inset: 0; z-index: 1000; overflow: auto; margin: 0; padding: 24px; background: var(--admin-overlay); }
 .admin-listing-editor.request-mode > .admin-modal__content { position: relative; padding: 24px; border-radius: 10px; }
 @media (max-width: 600px) {
   .admin-listing-editor .admin-form-grid,.admin-short-number-grid { grid-template-columns: 1fr; }
-  .admin-listing-editor__footer { margin-inline: -16px; padding-inline: 16px; padding-bottom: max(12px,env(safe-area-inset-bottom)); }
+  .admin-listing-editor.active:not(.request-mode) { position:fixed; inset:0; z-index:1000; margin:0; padding:16px 16px 0; background:var(--admin-card); }
+  .admin-listing-editor.active:not(.request-mode) > .admin-modal__content { height:100%; display:flex; flex-direction:column; }
+  .admin-listing-editor.active:not(.request-mode) form { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .admin-listing-editor.active:not(.request-mode) .admin-listing-scroll { overflow:auto; min-height:0; flex:1; }
+  .admin-listing-editor__footer { flex:none; margin-inline: -16px; padding-inline: 16px; padding-bottom: max(12px,env(safe-area-inset-bottom)); }
 }
 .pf-admin-panel form > button { grid-column: 1 / -1; justify-self: start; min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: 6px; background: var(--admin-accent); color: var(--admin-card); font-weight: 700; cursor: pointer; }
 .pf-admin-panel form > button:disabled { background: var(--admin-border); color: var(--admin-muted); cursor: not-allowed; }
@@ -1580,3 +1582,8 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-summary { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding-block: 1rem; }
 .admin-summary div { display: flex; gap: .5rem; }
 .admin-summary dd { margin: 0; font-weight: 700; }
+
+.admin-listing-editor label.admin-check { min-height:44px; align-items:center; }
+
+#properties-section:has(> #unifiedListingEditor.active:not(.request-mode)) > :not(#unifiedListingEditor) { display:none; }
+.admin-listing-editor .admin-channel-options span { font-size:16px; }

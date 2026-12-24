@@ -56,7 +56,7 @@
       <div class="admin-section__header">
         <div>
           <h1>우리 매물</h1>
-          <p class="admin-sub">여기서 저장한 매물은 바로 롯데부동산에 보입니다. 잠실살이에도 올릴 수 있습니다.</p>
+          <p class="admin-sub">매물을 추가하거나, 이름을 눌러 게시할 곳과 매물 정보를 바꿀 수 있습니다.</p>
 
         </div>
         <button class="admin-primary" id="addPropertyBtn">
@@ -282,6 +282,7 @@
         <button type="button" class="admin-btn admin-btn--ghost" id="closeModal">목록으로</button>
       </div>
       <form id="unifiedListingForm" class="admin-form" novalidate>
+        <div class="admin-listing-scroll">
         <div class="admin-listing-form-sections">
           <fieldset><legend>1. 게시할 곳</legend>
             <div class="admin-channel-options" role="radiogroup" aria-label="게시할 곳">
@@ -298,13 +299,13 @@
           </fieldset>
           <fieldset><legend>2. 거래와 가격</legend><div class="admin-form-grid">
           <div class="admin-field">
-            <label>매물 이름</label>
-            <input type="text" name="title" placeholder="예: 송파 잠실주택 전세" required>
+            <label for="listing-title">매물 이름</label>
+            <input type="text" name="title" placeholder="예: 송파 잠실주택 전세" required id="listing-title">
             <small class="admin-field-error" data-field-error="title"></small>
           </div>
           <div class="admin-field">
-            <label>거래 종류</label>
-            <select name="transactionType" required>
+            <label for="listing-transactionType">거래 종류</label>
+            <select name="transactionType" required id="listing-transactionType">
               <option value="">선택</option>
               <option value="매매">매매</option>
               <option value="전세">전세</option>
@@ -315,51 +316,56 @@
           </div></fieldset>
           <fieldset><legend>가격</legend><div class="admin-form-grid admin-short-number-grid">
           <div id="depositField" class="admin-money-field admin-field" hidden>
-            <label>보증금 (선택)</label>
-            <span><input type="number" name="deposit" inputmode="numeric"><b>만원</b></span>
+            <label for="listing-deposit">보증금 (선택)</label>
+            <span><input type="number" name="deposit" inputmode="numeric" id="listing-deposit"><b>만원</b></span>
             <small data-money-readout="deposit"></small>
             <small class="admin-field-error" data-field-error="deposit"></small>
           </div>
           <div id="monthlyRentField" class="admin-money-field admin-field" hidden>
-            <label>월세</label>
-            <span><input type="number" name="monthlyRent" inputmode="numeric"><b>만원</b></span>
+            <label for="listing-monthlyRent">월세</label>
+            <span><input type="number" name="monthlyRent" inputmode="numeric" id="listing-monthlyRent"><b>만원</b></span>
             <small data-money-readout="monthlyRent"></small>
             <small class="admin-field-error" data-field-error="monthlyRent"></small>
           </div>
           <div id="priceField" class="admin-money-field admin-field">
-            <label>가격</label>
-            <span><input type="number" name="price" inputmode="numeric"><b>만원</b></span>
+            <label for="listing-price">가격</label>
+            <span><input type="number" name="price" inputmode="numeric" id="listing-price"><b>만원</b></span>
             <small data-money-readout="price"></small>
             <small class="admin-field-error" data-field-error="price"></small>
           </div>
           </div></fieldset>
           <fieldset><legend>3. 집 정보</legend><div class="admin-form-grid">
-          <div class="admin-field"><label>주소 <span>필수</span></label><input type="text" name="address" placeholder="예: 서울 송파구 잠실동 40, 101동"><small class="admin-field-error" data-field-error="address"></small></div>
-          <input type="hidden" name="city"><input type="hidden" name="district">
-          <div class="admin-field"><label>전용면적(㎡)</label><input type="number" name="area" step="any"></div>
-          <div class="admin-field"><label>용도</label><input type="text" name="use"></div>
-          <div class="admin-field"><label>총층수</label><input type="number" name="total_floors" step="1"></div>
-          <div class="admin-field"><label>해당 층</label><input type="number" name="floor" step="1"></div>
-          <div class="admin-field"><label>방 수</label><input type="number" name="rooms" step="1"></div>
-          <div class="admin-field"><label>욕실 수</label><input type="number" name="baths" step="1"></div>
-          <div class="admin-field"><label>방향</label><input type="text" name="direction"></div>
-          <div class="admin-field"><label>방향 기준</label><input type="text" name="direction_basis"></div>
-          <div class="admin-field"><label>사용승인일</label><input type="date" name="approved_on"></div>
-          <div class="admin-field"><label>주차대수</label><input type="number" name="parking" step="any"></div>
-          <div class="admin-field"><label>입주가능일</label><input type="text" name="move_in"></div>
+          <div class="admin-field"><label for="listing-address">주소 <span>필수</span></label><input type="text" name="address" placeholder="예: 서울 송파구 잠실동 40, 101동" id="listing-address"><small class="admin-field-error" data-field-error="address"></small></div>
+          <div data-address-parts class="admin-short-number-grid" hidden><label class="admin-field">시·도 <span>필수</span><input name="city"></label><label class="admin-field">시·군·구 <span>필수</span><input name="district"></label></div>
+          <div data-legal-house class="admin-form-grid" hidden>
+          <div class="admin-field"><label for="listing-area">전용면적(㎡)</label><input type="number" name="area" step="any" id="listing-area"></div>
+          <div class="admin-field"><label for="listing-use">용도</label><input type="text" name="use" id="listing-use"></div>
+          <div class="admin-field"><label for="listing-total_floors">총층수</label><input type="number" name="total_floors" step="1" id="listing-total_floors"></div>
+          <div class="admin-field"><label for="listing-floor">해당 층</label><input type="number" name="floor" step="1" id="listing-floor"></div>
+          <div class="admin-field"><label for="listing-rooms">방 수</label><input type="number" name="rooms" step="1" id="listing-rooms"></div>
+          <div class="admin-field"><label for="listing-baths">욕실 수</label><input type="number" name="baths" step="1" id="listing-baths"></div>
+          <div class="admin-field"><label for="listing-direction">방향</label><input type="text" name="direction" id="listing-direction"></div>
+          <div class="admin-field"><label for="listing-direction_basis">방향 기준</label><input type="text" name="direction_basis" id="listing-direction_basis"></div>
+          <div class="admin-field"><label for="listing-approved_on">사용승인일</label><input type="date" name="approved_on" id="listing-approved_on"></div>
+          <label class="admin-field">층 구분 (층 숫자 대신 선택)<select name="floor_band"><option value="">선택 안 함</option><option>저층</option><option>중층</option><option>고층</option></select></label>
+          <label class="admin-field">주차 기준 (필수)<select name="parking_basis"><option value="">선택</option><option>세대당</option><option>건축물대장상 총</option></select></label>
+          <div class="admin-field"><label for="listing-parking">주차대수</label><input type="number" name="parking" step="any" id="listing-parking"></div>
+          <div class="admin-field"><label for="listing-move_in">입주가능일</label><input type="text" name="move_in" id="listing-move_in"></div>
+          </div>
           </div></fieldset>
           <fieldset><legend>4. 사진과 설명</legend><div class="admin-form-grid">
-          <div class="admin-field" data-legacy-listing-field><label>설명</label><textarea name="description" rows="4" placeholder="매물 상세 설명"></textarea></div>
-          <div class="admin-field" data-legacy-listing-field><label>매물 이미지 (최대 10개, 각 5MB 이하)</label><input type="file" id="propertyImages" name="images" accept="image/*" multiple><div id="imagePreview" class="admin-image-preview"></div></div>
+          <div class="admin-field" data-legacy-listing-field><label for="listing-description">설명</label><textarea name="description" rows="4" placeholder="매물 상세 설명" id="listing-description"></textarea></div>
+          <div class="admin-field" data-legacy-listing-field><label for="propertyImages">매물 이미지 (최대 10개, 각 5MB 이하)</label><input type="file" id="propertyImages" name="images" accept="image/*" multiple><div id="imagePreview" class="admin-image-preview"></div></div>
           </div></fieldset>
           <fieldset data-publication-fields hidden><legend>5. 의뢰와 광고 확인</legend><div class="admin-form-grid">
-            <div class="admin-field"><label>확인 등급 <span>필수</span></label><select name="tier"><option value="">선택</option><option value="owner_listed">소유자 의뢰</option><option value="site_visit">임장 완료</option><option value="tenant_listed">임차인 의뢰</option></select><small class="admin-field-error" data-field-error="tier"></small></div>
-            <div class="admin-field"><label>의뢰 연락 경로 <span>필수</span></label><select name="intake_channel"><option value="">선택</option><option value="방문">방문</option><option value="전화">전화</option></select></div>
-            <div class="admin-field"><label>의뢰자 권한 <span>필수</span></label><input type="text" name="authority" maxlength="300"></div>
-            <div class="admin-field"><label>의뢰일 <span>필수</span></label><input type="date" name="requested_on"></div>
-            <div class="admin-field"><label>광고 조건 <span>필수</span></label><input type="text" name="advertising_terms" maxlength="300"></div>
-            <div class="admin-field"><label>관리비(만원)</label><input type="number" name="fee" step="any"></div>
-            <div class="admin-field"><label>관리비 부과 방식</label><input type="text" name="fee_basis"></div>
+            <div class="admin-field"><label for="listing-tier">확인 등급 <span>필수</span></label><select name="tier" id="listing-tier"><option value="">선택</option><option value="owner_listed">소유자 의뢰</option><option value="site_visit">임장 완료</option><option value="tenant_listed">임차인 의뢰</option></select><small class="admin-field-error" data-field-error="tier"></small></div>
+            <div class="admin-field"><label for="listing-intake_channel">의뢰 연락 경로 <span>필수</span></label><select name="intake_channel" id="listing-intake_channel"><option value="">선택</option><option value="방문">방문</option><option value="전화">전화</option></select></div>
+            <div class="admin-field"><label for="listing-authority">의뢰자 권한 <span>필수</span></label><input type="text" name="authority" maxlength="300" id="listing-authority"></div>
+            <div class="admin-field"><label for="listing-requested_on">의뢰일 <span>필수</span></label><input type="date" name="requested_on" id="listing-requested_on"></div>
+            <div class="admin-field"><label for="listing-advertising_terms">광고 조건 <span>필수</span></label><input type="text" name="advertising_terms" maxlength="300" id="listing-advertising_terms"></div>
+            <div class="admin-field"><label for="listing-fee">관리비(만원)</label><input type="number" name="fee" step="any" id="listing-fee"></div>
+            <div class="admin-field"><label for="listing-fee_basis">관리비 부과 방식</label><input type="text" name="fee_basis" id="listing-fee_basis"></div>
+            <div class="admin-form-grid" data-fee-breakdown><label class="admin-field">관리비 공용 (만원)<input type="number" name="fee_item_공용" min="0" step="any"></label><label class="admin-field">관리비 전기 (만원)<input type="number" name="fee_item_전기" min="0" step="any"></label><label class="admin-field">관리비 수도 (만원)<input type="number" name="fee_item_수도" min="0" step="any"></label><label class="admin-field">관리비 가스 (만원)<input type="number" name="fee_item_가스" min="0" step="any"></label><label class="admin-field">관리비 난방 (만원)<input type="number" name="fee_item_난방" min="0" step="any"></label><label class="admin-field">관리비 인터넷 (만원)<input type="number" name="fee_item_인터넷" min="0" step="any"></label><label class="admin-field">관리비 TV (만원)<input type="number" name="fee_item_TV" min="0" step="any"></label><label class="admin-field">관리비 기타 (만원)<input type="number" name="fee_item_기타" min="0" step="any"></label><label class="admin-check"><input type="checkbox" name="fee_unitemized"> 비목별 금액을 확인할 수 없음 (사유를 광고 조건에 적기)</label></div>
             <label class="admin-check"><input type="checkbox" name="office_verified"> 등록증과 신고 전화 일치 확인 <span>필수</span></label>
             <div data-tier-checks></div>
           </div>
@@ -367,13 +373,13 @@
           </fieldset>
           <fieldset><legend>연락처</legend><p>공개 안심번호 0507-1402-5055</p><details><summary>담당자 이름과 이메일</summary><div class="admin-form-grid">
           <div class="admin-field" data-legacy-listing-field>
-            <label>연락처 이름</label>
-            <input type="text" name="contactName" placeholder="담당자 이름">
+            <label for="listing-contactName">연락처 이름</label>
+            <input type="text" name="contactName" placeholder="담당자 이름" id="listing-contactName">
           </div>
           <input type="hidden" name="contactPhone" value="0507-1402-5055">
           <div class="admin-field" data-legacy-listing-field>
-            <label>연락처 이메일</label>
-            <input type="email" name="contactEmail" placeholder="email@example.com">
+            <label for="listing-contactEmail">연락처 이메일</label>
+            <input type="email" name="contactEmail" placeholder="email@example.com" id="listing-contactEmail">
             <small class="admin-field-error" data-field-error="contactEmail"></small>
           </div>
           </div></details></fieldset>
@@ -388,6 +394,7 @@
           <button type="button" class="admin-btn admin-btn--ghost" data-editor-confirm>거래 가능 확인</button>
           <button type="button" class="admin-btn admin-btn--ghost" data-editor-schedule>입주 일정</button>
           <button type="button" class="admin-btn admin-btn--ghost" data-editor-close>거래 완료</button>
+        </div>
         </div>
         <div class="admin-modal__footer admin-listing-editor__footer">
           <button type="button" class="admin-btn admin-btn--ghost" id="cancelModal">취소</button>

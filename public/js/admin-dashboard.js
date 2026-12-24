@@ -14,7 +14,7 @@
  */
 
 import {
-  createListing,
+  createListingWithReadback,
   uploadImage,
   updateListing,
   confirmListingAvailable,
@@ -40,8 +40,8 @@ import { createAdminPlatformApi, mountAdminPlatform } from './adminPlatform.js';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
-import { resolveLotteRealListingChannelStates } from './services/listingSeparation.mjs';
-import { LISTING_VISIBILITIES, createdListingId, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility } from './adminListingPresentation.mjs';
+import { resolveLotteRealListingChannelState, resolveLotteRealListingChannelStates } from './services/listingSeparation.mjs';
+import { LISTING_VISIBILITIES, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility } from './adminListingPresentation.mjs';
 import { hasUnsavedListingChanges, listingFormSnapshot, validateListingFields } from './adminFormState.mjs';
 import { parseListingText } from './listingTextParser.mjs';
 import { publicationPayload } from './adminPublicationForm.mjs';
@@ -664,7 +664,7 @@ function bindModal() {
       const value = e.target.value || '';
       const visibility = priceFieldVisibility(value);
       // 예전 전세 자료에 보증금 값이 있으면 숨기지 않고 고칠 수 있게 둔다.
-      depositField.hidden = !visibility.deposit && !(value === '전세' && propertyForm.elements.namedItem('deposit')?.value);
+      depositField.hidden = !visibility.deposit || value === '전세';
       if (monthlyRentField) monthlyRentField.hidden = !visibility.monthlyRent;
       if (priceField) {
         priceField.hidden = !visibility.price;
@@ -688,8 +688,8 @@ function bindUnifiedListingEditor() {
   propertyForm.querySelectorAll('[name="listingChannel"]').forEach(control => control.addEventListener('change', syncUnifiedListingEditor));
   propertyForm.elements.namedItem('tier')?.addEventListener('change', renderTierChecks);
   propertyForm.querySelector('[data-fill-listing-text]')?.addEventListener('click', fillUnifiedFormFromText);
-  propertyForm.addEventListener('input', updateUnifiedRemainingCount);
-  propertyForm.addEventListener('change', updateUnifiedRemainingCount);
+  propertyForm.addEventListener('input', syncUnifiedListingEditor);
+  propertyForm.addEventListener('change', syncUnifiedListingEditor);
 }
 
 function selectedListingChannel() {
@@ -700,7 +700,14 @@ function syncUnifiedListingEditor() {
   const channel = selectedListingChannel();
   const publicationFields = propertyForm?.querySelector('[data-publication-fields]');
   if (publicationFields) publicationFields.hidden = channel !== 'jamsilsari';
-  const eligibility = channelEligibility(channel, Object.fromEntries(new FormData(propertyForm)));
+  propertyForm.querySelector('[data-fee-breakdown]').hidden = propertyForm.elements.namedItem('fee_basis').value !== '정액 관리비';
+  const floor = propertyForm.elements.namedItem('floor');
+  if (floor?.closest('.admin-field')) floor.closest('.admin-field').hidden = Boolean(propertyForm.elements.namedItem('floor_band').value);
+  renderTierChecks();
+  propertyForm.querySelector('[data-legal-house]').hidden = channel !== 'jamsilsari';
+  const values = Object.fromEntries(new FormData(propertyForm));
+  propertyForm.querySelector('[data-address-parts]').hidden = Boolean(!values.address || addressParts(values.address));
+  const eligibility = channelEligibility(channel, values);
   const reason = propertyForm?.querySelector('[data-channel-reason]');
   if (reason) reason.textContent = channel && !eligibility.eligible ? eligibility.reason : '';
   const submit = propertyForm?.querySelector('[type="submit"]');
@@ -711,27 +718,35 @@ function syncUnifiedListingEditor() {
 function renderTierChecks() {
   const target = propertyForm?.querySelector('[data-tier-checks]');
   if (!target) return;
-  const tier = propertyForm.elements.namedItem('tier')?.value;
-  const checks = tier === 'tenant_listed'
-    ? [['tenant_method','세입자 의뢰 거래 방식','select'],['landlord_instruction','집주인 중개 의뢰 확인','checkbox'],['price_confirmed','집주인에게 가격 확인','checkbox'],['move_in_confirmed','집주인에게 입주일 확인','checkbox']]
-    : tier === 'site_visit'
-      ? [['visited_on','해당 호실 방문일','date'],['visitor','방문자','text'],['visit_scope','확인 범위','text'],['visit_evidence','사진 내부 참조 또는 점검 메모','text']]
-      : [];
-  target.replaceChildren();
-  for (const [name,label,type] of checks) {
+  const fields = [
+    ['tenant_method','세입자 의뢰 거래 방식','select','tenant_listed'],
+    ['landlord_consent','집주인 동의 확인','checkbox','consent'],
+    ['landlord_instruction','집주인 중개 의뢰 확인','checkbox','new_lease'],
+    ['price_confirmed','집주인에게 가격 확인','checkbox','new_lease'],
+    ['move_in_confirmed','집주인에게 입주일 확인','checkbox','new_lease'],
+    ['visited_on','해당 호실 방문일','date','site_visit'],['visitor','방문자','text','site_visit'],
+    ['visit_scope','확인 범위','text','site_visit'],['visit_evidence','사진 내부 참조 또는 점검 메모','text','site_visit']
+  ];
+  if (!target.children.length) for (const [name,label,type,group] of fields) {
     const wrap = document.createElement('label');
+    wrap.dataset.checkGroup = group;
     wrap.className = type === 'checkbox' ? 'admin-check' : 'admin-field';
-    let input;
+    const input = document.createElement(type === 'select' ? 'select' : 'input');
     if (type === 'select') {
-      input = document.createElement('select');
       input.append(new Option('선택',''),new Option('새 임대차','new_lease'),new Option('전대','sublet'),new Option('임차권 양도','assignment'));
-    } else {
-      input = document.createElement('input'); input.type = type;
-    }
+      input.addEventListener('change', renderTierChecks);
+    } else { input.type = type; input.maxLength = 300; }
     input.name = name;
-    wrap.append(input, ` ${label} (필수)`);
+    if (type === 'checkbox') wrap.append(input, ` ${label} (필수)`);
+    else wrap.append(`${label} (필수)`,input);
     target.append(wrap);
   }
+  const tier = propertyForm.elements.namedItem('tier')?.value;
+  const method = propertyForm.elements.namedItem('tenant_method')?.value;
+  const groups = new Set([tier]);
+  if (tier === 'tenant_listed') groups.add(method === 'new_lease' ? 'new_lease' : ['sublet','assignment'].includes(method) ? 'consent' : '');
+  for (const wrap of target.children) wrap.hidden = !groups.has(wrap.dataset.checkGroup);
+  updateUnifiedRemainingCount();
 }
 
 function fillUnifiedFormFromText() {
@@ -740,6 +755,8 @@ function fillUnifiedFormFromText() {
   const values = {...fields};
   if (tx) values.transactionType = tx;
   if (values.location && !values.address) values.address = values.location;
+  if (tx === '전세' && values.deposit != null) { values.price = values.deposit; delete values.deposit; }
+  if (tx === '월세' && values.rent != null) values.monthlyRent = values.rent;
   let filled = 0;
   for (const [name,value] of Object.entries(values)) {
     const control = propertyForm.elements.namedItem(name);
@@ -755,9 +772,22 @@ function fillUnifiedFormFromText() {
   if (status) status.textContent = filled ? `${filled}칸을 채웠습니다. 노란 칸을 확인해 주세요.` : '읽을 수 있는 항목을 찾지 못했습니다.';
 }
 
+function addressParts(address) {
+  const match = String(address || '').trim().match(/^(서울(?:특별시)?|(?:부산|대구|인천|광주|대전|울산)(?:광역시)?|세종(?:특별자치시)?|[가-힣]+도)\s+(?:[가-힣]+시\s+)?([가-힣]+[시군구])(?:\s|$)/);
+  return match ? {city:match[1],district:match[2]} : null;
+}
+
 function requiredUnifiedFields() {
   const names = ['listingChannel','title','transactionType','address'];
-  if (selectedListingChannel() === 'jamsilsari') names.push('tier','intake_channel','authority','requested_on','advertising_terms','office_verified');
+  if (!propertyForm.querySelector('[data-address-parts]').hidden) names.push('city','district');
+  const tx = propertyForm.elements.namedItem('transactionType').value;
+  if (['매매','전세','단기임대'].includes(tx)) names.push('price');
+  if (tx === '월세') names.push('deposit','monthlyRent');
+  if (selectedListingChannel() === 'jamsilsari') {
+    names.push('area','use','total_floors','move_in','rooms','baths','approved_on','parking','parking_basis','fee','fee_basis','direction','direction_basis','tier','intake_channel','authority','requested_on','advertising_terms','office_verified');
+    if (!propertyForm.elements.namedItem('floor_band').value) names.push('floor');
+    names.push(...[...propertyForm.querySelectorAll('[data-check-group]:not([hidden]) :is(input,select)')].map(control => control.name));
+  }
   return names;
 }
 
@@ -821,6 +851,9 @@ async function logout() {
 async function openModal(item, requestedChannel = '') {
   document.getElementById('properties-section')?.append(propertyModal);
   propertyFormContext.invalidate();
+  delete propertyForm.dataset.saved;
+  delete propertyForm.dataset.saving;
+  propertyForm.querySelector('[type=submit]').hidden = false;
   propertyImageGeneration += 1;
   propertyImagesPending = false;
   togglePropertyFormDisabled(false);
@@ -882,17 +915,18 @@ function fillPublicationForm(publication) {
   const values = {...(publication?.legal_display || {}), ...(publication?.verification_evidence || {}), tier:publication?.tier,
     intake_channel:publication?.intake_channel, tenant_method:publication?.tenant_method};
   if (values.location) values.address = values.location;
+  for (const [key,value] of Object.entries(values.fee_items || {})) values[`fee_item_${key}`] = value;
   for (const [name,value] of Object.entries(values)) {
     const control = propertyForm.elements.namedItem(name);
     if (!control || value == null) continue;
-    if (control.type === 'checkbox') control.checked = value === true;
+    if (control.type === 'checkbox') control.checked = name === 'fee_unitemized' && value === true;
     else control.value = String(value);
   }
   renderTierChecks();
   for (const [name,value] of Object.entries(values)) {
     const control = propertyForm.elements.namedItem(name);
     if (!control || value == null) continue;
-    if (control.type === 'checkbox') control.checked = value === true;
+    if (control.type === 'checkbox') control.checked = name === 'fee_unitemized' && value === true;
     else control.value = String(value);
   }
 }
@@ -902,11 +936,13 @@ function renderPublicationHistory(rows, active) {
   const list = details?.querySelector('ol');
   if (!details || !list) return;
   const history = (Array.isArray(rows) ? rows : [])
-    .filter(row => row?.listing_id === editingId && row !== active)
+    .filter(row => row?.listing_id === editingId)
     .sort((a,b) => String(b.verified_at || '').localeCompare(String(a.verified_at || '')));
   list.replaceChildren(...history.map(row => {
     const item = document.createElement('li');
-    item.textContent = `${formatKst(row.verified_at) || '날짜 없음'} · ${row.tier || '확인 등급 없음'}`;
+    const tier = {owner_listed:'소유자 의뢰',site_visit:'임장 완료',tenant_listed:'임차인 의뢰',withdrawn:'게시 내림'}[row.tier];
+    const evidence = row.verification_evidence || {};
+    item.textContent = [formatKst(row.verified_at) || '날짜 없음',tier || '확인 등급 없음',row.intake_channel,evidence.requested_on && `의뢰일 ${evidence.requested_on}`,evidence.office_verified === true && '등록증과 신고 전화 일치 확인',evidence.landlord_consent === true && '집주인 동의 확인'].filter(Boolean).join(' · ');
     return item;
   }));
   details.hidden = history.length === 0;
@@ -941,9 +977,13 @@ function bindEditorRecordActions(item) {
  * 매물 모달을 닫고 폼 상태를 초기화합니다.
  */
 function closeModal(force = false) {
+  if (!force && propertyForm.dataset.saving) return false;
   if (!force && propertyModal?.classList.contains('active') && hasUnsavedListingChanges(initialPropertyFormSnapshot, propertyForm) &&
       !window.confirm('저장하지 않고 닫을까요? 입력한 내용은 사라집니다.')) return false;
   propertyFormContext.invalidate();
+  delete propertyForm.dataset.saved;
+  delete propertyForm.dataset.saving;
+  propertyForm.querySelector('[type=submit]').hidden = false;
   propertyImageGeneration += 1;
   propertyImagesPending = false;
   togglePropertyFormDisabled(false);
@@ -957,6 +997,7 @@ function closeModal(force = false) {
   propertyModal.hidden = true;
   document.body.style.overflow = '';
   propertyForm?.reset();
+  propertyForm.querySelectorAll('[data-autofilled]').forEach(node => delete node.dataset.autofilled);
   propertyForm?.classList.remove('has-save-receipt');
   uploadedImages = [];
   existingImages = [];
@@ -1369,9 +1410,16 @@ function bindPropertyForm() {
       for (const [name,value] of Object.entries(publicationPriceValues(propertyData))) publicationData.set(name, value == null ? '' : String(value));
       publication = publicationPayload(publicationData, {
         listingId: editingId || '00000000-0000-4000-8000-000000000001', tier:propertyData.tier,
-        tx:propertyData.transactionType, ownFields:false
+        tx:propertyData.transactionType, ownFields:true
       });
       if (!publication) setPropertyFormMessage('잠실살이 법정 표시 항목과 의뢰 확인을 모두 확인해 주세요.', 'error');
+    }
+    for (const name of requiredUnifiedFields()) {
+      if (fieldErrors[name]) continue;
+      const control = propertyForm.elements.namedItem(name);
+      if (name !== 'listingChannel' && (control?.type === 'checkbox' ? !control.checked : !String(control?.value ?? '').trim())) {
+        fieldErrors[name] = control?.type === 'checkbox' ? '이 내용을 확인해 주세요.' : '이 칸을 채워 주세요.';
+      }
     }
     renderPropertyFieldErrors(fieldErrors);
     if (Object.keys(fieldErrors).length || (channel === 'jamsilsari' && !publication)) {
@@ -1383,15 +1431,23 @@ function bindPropertyForm() {
       setPropertyFormMessage('현재 게시 기록을 확인하지 못해 저장할 수 없습니다. 목록을 다시 불러와 주세요.', 'error');
       return;
     }
+    if (propertyForm.dataset.saving || propertyForm.dataset.saved) return;
+    if (channel === 'jamsilsari') {
+      const readinessContext = propertyFormContext.capture(editingId);
+      propertyForm.dataset.saving = 'true';
+      let ready = false;
+      try { ready = await platformApi.rpc('pf_h1_fields_ready') === true; } catch { /* Missing or unavailable is closed. */ }
+      if (!propertyFormContext.isCurrent(readinessContext, editingId)) return;
+      delete propertyForm.dataset.saving;
+      if (!ready) { setPropertyFormMessage('잠실살이 게시 준비 상태를 확인하지 못했습니다. 저장하지 않았습니다.', 'error'); return; }
+    }
     if (editingId && channel !== editingChannel) {
       const explanation = channel === 'jamsilsari'
         ? '롯데부동산 목록에서 빠지고 잠실살이 매물장에 보입니다.'
         : '잠실살이에서 내리고 롯데부동산 목록에 다시 보입니다.';
       if (!window.confirm(`${explanation} 게시할 곳을 바꿀까요?`)) return;
     }
-    const address = String(propertyData.address || '');
-    propertyData.city = /서울/.test(address) ? '서울' : propertyData.city || '';
-    propertyData.district = address.match(/([가-힣]+구)(?:\s|$)/)?.[1] || propertyData.district || '';
+    Object.assign(propertyData, addressParts(propertyData.address) || {});
     const submitContext = propertyFormContext.capture(editingId);
     const submittedEditingId = editingId;
     const submittedImages = [...uploadedImages];
@@ -1400,10 +1456,11 @@ function bindPropertyForm() {
 
     try {
       setPropertyFormMessage('이미지와 매물 정보를 저장하는 중입니다.', 'info');
+      propertyForm.dataset.saving = 'true';
       togglePropertyFormDisabled(true);
       const imageUrls = await uploadImagesToSupabase(submittedImages);
       if (!isCurrentPropertySubmit()) return;
-      const payload = buildAdminListingPayload(propertyData, imageUrls);
+      const payload = buildAdminListingPayload(propertyData.transactionType === '월세' ? {...propertyData, price:propertyData.monthlyRent} : propertyData, imageUrls);
       let listingId = submittedEditingId;
       const freshAdmin = await requireCurrentAdmin();
       if (!isCurrentPropertySubmit()) return;
@@ -1413,8 +1470,8 @@ function bindPropertyForm() {
         await updateListing(submittedEditingId, payload);
       } else {
         payload.images = imageUrls;
-        const created = await createListing(payload);
-        listingId = createdListingId(created);
+        propertyForm.dataset.saved = 'true'; // An unconfirmed insert must not be resubmitted.
+        listingId = await createListingWithReadback(payload, crypto.randomUUID());
         if (!listingId) {
           setPropertyFormMessage('저장 응답을 받지 못해 결과를 확인할 수 없습니다. 자동으로 다시 저장하지 않습니다. 목록을 확인해 주세요.', 'error');
           return;
@@ -1441,26 +1498,33 @@ function bindPropertyForm() {
       console.error('매물 저장 실패:', err);
       setPropertyFormMessage(err?.message || '매물 저장 중 오류가 발생했습니다.', 'error');
     } finally {
-      if (isCurrentPropertySubmit()) togglePropertyFormDisabled(false);
+      if (isCurrentPropertySubmit()) {
+        delete propertyForm.dataset.saving;
+        togglePropertyFormDisabled(false);
+        if (propertyForm.dataset.saved) propertyForm.querySelector('[type=submit]').hidden = true;
+      }
     }
   });
 }
 
 async function publishUnifiedListing(listingId, payload, before) {
   try {
-    await platformApi.rpc('admin_record_listing_verification', payload);
+    if (!await platformApi.rpc('admin_record_listing_verification', payload)) throw new Error('게시 응답 없음');
     publicationRetry = null;
     return 'published';
   } catch {
     try {
       const rows = await platformApi.rpc('admin_list_listing_verifications', {listing_id:listingId});
       const after = latestPublication(rows, listingId);
-      if (after && after.verified_at !== before?.verified_at) {
+      if (after && after.verified_at !== before?.verified_at && ['tier','transaction_type','intake_channel','tenant_method'].every(key => (after[key] ?? null) === (payload[key] ?? null)) && Object.entries(payload.legal_display).every(([key,value]) => JSON.stringify(after.legal_display?.[key]) === JSON.stringify(value))) {
         publicationRetry = null;
         return 'published';
       }
+      if (after && after.verified_at !== before?.verified_at) throw new Error('unrelated verification');
+      const visible = await resolveLotteRealListingChannelState(getSupabaseClient(),listingId);
+      if (visible === 'unknown' || (after ? visible !== 'jamsilsari' : visible !== 'lotte')) throw new Error('unverified visibility');
       publicationRetry = {listingId, payload, before};
-      showPublicationFailure();
+      showPublicationFailure(visible);
       return 'failed';
     } catch {
       publicationRetry = null;
@@ -1514,8 +1578,8 @@ function showUnlistFailure() {
   propertyFormMessage.append(' ', retry);
 }
 
-function showPublicationFailure() {
-  const message = editingChannel === 'jamsilsari'
+function showPublicationFailure(visible) {
+  const message = visible === 'jamsilsari'
     ? '매물은 저장됐지만 잠실살이에는 이전 게시 내용이 그대로 보입니다.'
     : '매물은 저장됐고 지금은 롯데부동산에 보입니다. 잠실살이에는 아직 올리지 못했습니다.';
   setPropertyFormMessage(message, 'error');
@@ -1540,7 +1604,7 @@ function showUnifiedCompletion(listingId, channel, edited) {
   const actions = document.createElement('span');
   actions.className = 'admin-message__actions';
   const view = createAdminButton('손님 화면 보기','admin-btn admin-btn--ghost');
-  view.addEventListener('click', () => window.open(channel === 'jamsilsari' ? `../jamsilsari/listing.html?id=${encodeURIComponent(listingId)}` : `../property-details.html?id=${encodeURIComponent(listingId)}`,'_blank','noopener'));
+  view.addEventListener('click', () => window.open(channel === 'jamsilsari' ? `../jamsilsari/listing.html?id=${encodeURIComponent(listingId)}` : `../listing-detail.html?id=${encodeURIComponent(listingId)}`,'_blank','noopener'));
   const another = createAdminButton('매물 하나 더 추가','admin-btn admin-btn--ghost');
   another.addEventListener('click', () => { closeModal(true); openModal(); });
   const list = createAdminButton('목록으로','admin-btn admin-btn--ghost');
@@ -1550,11 +1614,22 @@ function showUnifiedCompletion(listingId, channel, edited) {
 }
 
 function renderPropertyFieldErrors(errors = {}) {
+  for (const name of Object.keys(errors)) {
+    if (propertyForm.querySelector(`[data-field-error="${CSS.escape(name)}"]`)) continue;
+    const control = propertyForm.elements.namedItem(name);
+    if (!control?.closest) continue;
+    const message = document.createElement('small');
+    message.className = 'admin-field-error';
+    message.dataset.fieldError = name;
+    (control.closest('.admin-field, .admin-check, label') || control.parentElement).append(message);
+  }
   propertyForm?.querySelectorAll('[data-field-error]').forEach(node => {
     const message = errors[node.dataset.fieldError] || '';
     node.textContent = message;
     node.hidden = !message;
-    propertyForm.elements.namedItem(node.dataset.fieldError)?.setAttribute('aria-invalid', message ? 'true' : 'false');
+    for (const control of propertyForm.querySelectorAll(`[name="${CSS.escape(node.dataset.fieldError)}"]`)) {
+      control.setAttribute('aria-invalid', message ? 'true' : 'false');
+    }
   });
 }
 

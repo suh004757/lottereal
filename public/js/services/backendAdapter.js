@@ -341,6 +341,24 @@ async function createListingApi(payload) {
   return response.json();
 }
 
+// The admin editor reserves one UUID per insert attempt. A lost response may
+// be recovered by matching that UUID and the submitted public fields; never reinsert.
+export async function createListingWithReadback(payload, id) {
+  const client = getSupabaseClient();
+  if (!client || APP_CONFIG.BACKEND_PROVIDER !== 'supabase' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error('매물 저장을 시작하지 못했습니다.');
+  const body = {...mapListingPayloadToDatabase(payload), id, contact_phone: SAFE_CONTACT_PHONE};
+  try {
+    const {data,error} = await client.from('property_listings').insert([body]).select('id');
+    if (!error && Array.isArray(data) && data.length === 1 && data[0].id === id) return id;
+  } catch { /* Read only below. */ }
+  try {
+    const fields = ['id','title','description','price','deposit','monthly_rent','property_type','address','city','district','images'];
+    const {data,error} = await client.from('property_listings').select(fields.join(',')).eq('id',id).maybeSingle();
+    if (!error && data && fields.every(key => JSON.stringify(data[key] ?? null) === JSON.stringify(body[key] ?? null))) return id;
+  } catch { /* The result remains unknown. */ }
+  return null;
+}
+
 async function createListingSupabase(payload) {
   const supabase = getSupabaseClient();
   if (!supabase) {
