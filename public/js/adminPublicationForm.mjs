@@ -7,20 +7,68 @@ const numeric = new Set(['area','total_floors','floor','rooms','baths','parking'
 const prices = {매매:{price:'매매 예정가(만원)'},전세:{deposit:'보증금(만원)'},월세:{deposit:'보증금(만원)',rent:'월 차임(만원)'}};
 const visitKeys = ['visited_on','visitor','visit_scope','visit_evidence'];
 const checkKeys = method => method === 'new_lease' ? ['landlord_instruction','price_confirmed','move_in_confirmed'] : ['sublet','assignment'].includes(method) ? ['landlord_consent'] : [];
-export function publicationPayload(data,{listingId,tier,tx,ownFields=false}) {
-  const text = key => String(data.get(key) ?? '').trim();
-  const method = tier === 'tenant_listed' ? text('tenant_method') : null;
-  const terms = Object.fromEntries(Object.keys({...legal,...prices[tx]}).map(k=>[k,numeric.has(k) ? (text(k) === '' ? null : Number(text(k))) : text(k)]));
-  if (ownFields) {
-    terms.parking_basis=text('parking_basis');
-    if (text('floor_band')) { delete terms.floor; terms.floor_band=text('floor_band'); }
-    if (terms.fee_basis === '정액 관리비') {
-      const items=FEE_ITEMS.map(key=>[key,text(`fee_item_${key}`)]).filter(([,value])=>value)
-        .map(([key,value])=>[key,/^\d+(?:\.\d+)?$/.test(value)?Number(value):null]);
-      if(items.length) terms.fee_items=Object.fromEntries(items);
-      if(data.get('fee_unitemized')==='on') terms.fee_unitemized=true;
-    }
+const lot = /(잠실|신천|송파)동\s+(산\s*)?\d+(-\d+)?(?![\d-]|\s*동)/;
+const validDate = value => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+const textOf = (data,key) => String(data.get(key) ?? '').trim();
+
+function publicationTerms(data,tx,ownFields) {
+  const terms = Object.fromEntries(Object.keys({...legal,...prices[tx]}).map(key => [key,numeric.has(key) ? (textOf(data,key) === '' ? null : Number(textOf(data,key))) : textOf(data,key)]));
+  if (!ownFields) return terms;
+  terms.parking_basis = textOf(data,'parking_basis');
+  if (textOf(data,'floor_band')) { delete terms.floor; terms.floor_band = textOf(data,'floor_band'); }
+  if (terms.fee_basis === '관리비 없음') terms.fee = 0;
+  if (terms.fee_basis === '정액 관리비') {
+    const items = FEE_ITEMS.map(key => [key,textOf(data,`fee_item_${key}`)]).filter(([,value]) => value)
+      .map(([key,value]) => [key,/^\d+(?:\.\d+)?$/.test(value) ? Number(value) : null]);
+    if (items.length) terms.fee_items = Object.fromEntries(items);
+    if (data.get('fee_unitemized') === 'on') terms.fee_unitemized = true;
   }
+  return terms;
+}
+
+export function publicationFieldErrors(data,{tier,tx,ownFields=false}) {
+  const errors = {};
+  const terms = publicationTerms(data,tx,ownFields);
+  const requiredText = ['location','use','direction','direction_basis'];
+  for (const key of requiredText) {
+    if (!terms[key]) errors[key] = '이 칸을 채워 주세요.';
+    else if (terms[key].length > 160) errors[key] = '160자 이내로 적어 주세요.';
+  }
+  if (terms.location && !lot.test(terms.location)) errors.location = '잠실동·신천동·송파동의 지번까지 적고 호수는 빼 주세요.';
+  const finite = (key,min=0) => Number.isFinite(terms[key]) && terms[key] >= min;
+  for (const [key,min] of [['area',0.01],['rooms',0],['baths',0],['parking',0],['fee',0]]) if (!finite(key,min)) errors[key] = '0 이상의 올바른 숫자를 적어 주세요.';
+  if (!Number.isInteger(terms.total_floors) || terms.total_floors < 1 || terms.total_floors > 500) errors.total_floors = '1~500 사이의 총층수를 적어 주세요.';
+  if (!terms.floor_band && (!Number.isInteger(terms.floor) || terms.floor === 0 || terms.floor < -100)) errors.floor = '해당 층을 올바른 정수로 적어 주세요.';
+  if (!terms.floor_band && Number.isInteger(terms.floor) && Number.isInteger(terms.total_floors) && terms.floor > terms.total_floors) errors.floor = '해당 층은 총층수보다 클 수 없습니다.';
+  if (!(terms.move_in === '즉시' || validDate(terms.move_in))) errors.move_in = '즉시 또는 올바른 날짜를 선택해 주세요.';
+  if (!validDate(terms.approved_on)) errors.approved_on = '올바른 사용승인일을 선택해 주세요.';
+  if (ownFields && !FLOOR_BANDS.includes(terms.floor_band) && terms.floor_band) errors.floor_band = '층 구분을 다시 선택해 주세요.';
+  if (ownFields && !PARKING_BASES.includes(terms.parking_basis)) errors.parking_basis = '주차 기준을 선택해 주세요.';
+  if (ownFields && !FEE_BASES.includes(terms.fee_basis)) errors.fee_basis = '관리비 부과 방식을 선택해 주세요.';
+  if (ownFields && terms.fee_basis === '정액 관리비' && finite('fee')) {
+    const entries = Object.entries(terms.fee_items || {});
+    if (entries.some(([,value]) => !Number.isFinite(value) || value < 0)) errors.fee = '비목별 금액을 올바르게 적어 주세요.';
+    const sum = entries.reduce((total,[,value]) => total + (Number.isFinite(value) ? value : 0),0);
+    if (entries.length && Math.abs(sum - terms.fee) > 0.0001) errors.fee = `관리비 ${terms.fee}만원과 비목 합계 ${sum}만원이 일치해야 합니다.`;
+    if (!entries.length && terms.fee >= 10 && terms.fee_unitemized !== true) errors.fee_unitemized = '비목별 금액을 적거나 확인할 수 없음을 체크해 주세요.';
+  }
+  const selected = ['authority','requested_on','advertising_terms',...(tier === 'site_visit' ? visitKeys : [])];
+  for (const key of selected) {
+    const value = textOf(data,key);
+    if (!value) errors[key] = '이 칸을 채워 주세요.';
+    else if (value.length > 300) errors[key] = '300자 이내로 적어 주세요.';
+  }
+  if (!['방문','전화'].includes(textOf(data,'intake_channel'))) errors.intake_channel = '의뢰 연락 경로를 선택해 주세요.';
+  const method = tier === 'tenant_listed' ? textOf(data,'tenant_method') : null;
+  for (const key of ['office_verified',...checkKeys(method)]) if (data.get(key) !== 'on') errors[key] = '이 내용을 확인해 주세요.';
+  if (tier === 'tenant_listed' && (!tenantLabel(method) || !['월세','전세'].includes(tx))) errors.tenant_method = '세입자 의뢰 거래 방식을 확인해 주세요.';
+  return errors;
+}
+
+export function publicationPayload(data,{listingId,tier,tx,ownFields=false}) {
+  const text = key => textOf(data,key);
+  const method = tier === 'tenant_listed' ? text('tenant_method') : null;
+  const terms = publicationTerms(data,tx,ownFields);
   const selected = ['authority','requested_on','advertising_terms',...(tier === 'site_visit' ? visitKeys : [])];
   const confirmed = ['office_verified',...checkKeys(method)];
   if (!['owner_listed','site_visit','tenant_listed'].includes(tier) || !(ownFields ? memberLegalFacts(terms,tx) : legalFacts(terms,tx)) || !['방문','전화'].includes(text('intake_channel')) ||

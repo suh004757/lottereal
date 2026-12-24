@@ -2,15 +2,24 @@ const TRACKED_FIELDS = [
   'title', 'transactionType', 'price', 'deposit', 'monthlyRent', 'address', 'city',
   'district', 'contactName', 'contactPhone', 'contactEmail', 'description', 'images',
   'listingChannel', 'tier', 'intake_channel', 'authority', 'requested_on', 'advertising_terms',
-  'area', 'use', 'total_floors', 'floor', 'move_in', 'rooms', 'baths', 'approved_on',
-  'parking', 'fee', 'fee_basis', 'direction', 'direction_basis'
+  'area', 'use', 'total_floors', 'floor', 'floor_band', 'move_in', 'move_in_mode', 'move_in_date',
+  'rooms', 'baths', 'approved_on', 'parking', 'parking_basis', 'fee', 'fee_basis',
+  'direction', 'direction_basis', 'fee_unitemized', 'office_verified', 'tenant_method',
+  'landlord_consent', 'landlord_instruction', 'price_confirmed', 'move_in_confirmed',
+  'visited_on', 'visitor', 'visit_scope', 'visit_evidence',
+  'fee_item_공용', 'fee_item_전기', 'fee_item_수도', 'fee_item_가스', 'fee_item_난방',
+  'fee_item_인터넷', 'fee_item_TV', 'fee_item_기타'
 ];
+
+function readControl(control) {
+  if (!control) return '';
+  if (control instanceof RadioNodeList) return control.value;
+  return ['checkbox','radio'].includes(control.type) ? Boolean(control.checked) : control.value ?? '';
+}
 
 function readValues(source) {
   if (!source) return {};
-  if (source.elements) {
-    return Object.fromEntries(TRACKED_FIELDS.map(name => [name, source.elements.namedItem(name)?.value ?? '']));
-  }
+  if (source.elements) return Object.fromEntries(TRACKED_FIELDS.map(name => [name,readControl(source.elements.namedItem(name))]));
   return Object.fromEntries(TRACKED_FIELDS.map(name => [name, source[name] ?? '']));
 }
 

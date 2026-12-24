@@ -44,7 +44,7 @@ import { resolveLotteRealListingChannelState, resolveLotteRealListingChannelStat
 import { LISTING_VISIBILITIES, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility } from './adminListingPresentation.mjs';
 import { hasUnsavedListingChanges, listingFormSnapshot, validateListingFields } from './adminFormState.mjs';
 import { parseListingText } from './listingTextParser.mjs';
-import { publicationPayload } from './adminPublicationForm.mjs';
+import { publicationFieldErrors, publicationPayload } from './adminPublicationForm.mjs';
 import { canonicalListingValues, channelEligibility, latestPublication, publicationPriceValues, unlistReadbackStatus } from './unifiedListingEditor.mjs';
 
 let platformAdmin;
@@ -433,12 +433,12 @@ async function loadListingsAdmin(force = false) {
     const items = decorated;
     if (items.length === 0) {
       setTableMessage(listingsTbody, 4, '아직 올린 매물이 없습니다.');
-      return;
+      return true;
     }
     const shown = filterAdminListings(decorated, {query:listingSearch?.value,visibility:listingVisibilityFilter?.value,ageDays:listingAgeFilter?.value,eligibleOnly:eligibleListingFilter});
     if (!shown.length) {
       setTableMessage(listingsTbody, 4, '검색 결과가 없습니다.');
-      return;
+      return true;
     }
     listingsTbody.replaceChildren();
     shown.forEach((item) => {
@@ -513,9 +513,14 @@ async function loadListingsAdmin(force = false) {
     });
 
 
+    return true;
   } catch (err) {
     console.error('\uB9E4\uBB3C \uAD00\uB9AC \uB85C\uB4DC \uC2E4\uD328', err);
-    setTableMessage(listingsTbody, 5, '매물을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+    setTableMessage(listingsTbody, 5, '매물을 불러오지 못했습니다. 이전 목록은 표시하지 않습니다.');
+    const retry = createAdminButton('다시 불러오기', 'admin-btn admin-btn--ghost');
+    retry.addEventListener('click', () => loadListingsAdmin(true));
+    listingsTbody.querySelector('td')?.append(document.createElement('br'), retry);
+    return false;
   }
 }// ============================================
 // 문의 관리
@@ -700,8 +705,24 @@ function selectedListingChannel() {
 function syncUnifiedListingEditor() {
   const channel = selectedListingChannel();
   const publicationFields = propertyForm?.querySelector('[data-publication-fields]');
+  const feeFields = propertyForm?.querySelector('[data-publication-fee-fields]');
   if (publicationFields) publicationFields.hidden = channel !== 'jamsilsari';
-  propertyForm.querySelector('[data-fee-breakdown]').hidden = propertyForm.elements.namedItem('fee_basis').value !== '정액 관리비';
+  if (feeFields) feeFields.hidden = channel !== 'jamsilsari';
+  const feeBasis = propertyForm.elements.namedItem('fee_basis')?.value || '';
+  const feeDetails = propertyForm.querySelector('[data-fee-details]');
+  if (feeDetails) feeDetails.hidden = feeBasis !== '정액 관리비';
+  if (feeBasis === '관리비 없음') propertyForm.elements.namedItem('fee').value = '0';
+  const moveMode = propertyForm.elements.namedItem('move_in_mode');
+  const moveDate = propertyForm.elements.namedItem('move_in_date');
+  const moveValue = propertyForm.elements.namedItem('move_in');
+  if (moveMode && moveValue) {
+    if (!moveMode.value && moveValue.value) {
+      moveMode.value = moveValue.value === '즉시' ? '즉시' : 'date';
+      if (moveMode.value === 'date' && moveDate) moveDate.value = moveValue.value;
+    }
+    propertyForm.querySelector('[data-move-in-date]').hidden = moveMode.value !== 'date';
+    moveValue.value = moveMode.value === '즉시' ? '즉시' : moveMode.value === 'date' ? moveDate?.value || '' : '';
+  }
   const floor = propertyForm.elements.namedItem('floor');
   if (floor?.closest('.admin-field')) floor.closest('.admin-field').hidden = Boolean(propertyForm.elements.namedItem('floor_band').value);
   renderTierChecks();
@@ -710,7 +731,7 @@ function syncUnifiedListingEditor() {
   propertyForm.querySelector('[data-address-parts]').hidden = Boolean(!values.address || addressParts(values.address));
   const eligibility = channelEligibility(channel, values);
   const reason = propertyForm?.querySelector('[data-channel-reason]');
-  if (reason) reason.textContent = channel && !eligibility.eligible ? eligibility.reason : '';
+  if (reason) reason.textContent = channel && values.transactionType && values.address && !eligibility.eligible ? eligibility.reason : '';
   const submit = propertyForm?.querySelector('[type="submit"]');
   if (submit && !editingId) submit.textContent = channel === 'jamsilsari' ? '잠실살이에 올리기' : channel === 'lotte' ? '롯데부동산에 올리기' : '올리기';
   updateUnifiedRemainingCount();
@@ -875,7 +896,12 @@ async function openModal(item, requestedChannel = '') {
     propertyForm.querySelector(`[name="listingChannel"][value="${channel}"]`)?.click();
     propertyForm.querySelector('[type="submit"]').textContent = '수정한 내용 저장';
     if (!editingChannel) setPropertyFormMessage('현재 보이는 곳을 확인하지 못해 저장할 수 없습니다. 목록을 다시 불러와 주세요.', 'error');
-    setPropertyFormMessage('게시 기록을 확인하는 중입니다.', 'info');
+    propertyModal.hidden = false;
+    propertyModal?.classList.add('active');
+    propertyModal.scrollIntoView({block:'start'});
+    syncUnifiedListingEditor();
+    togglePropertyFormDisabled(true);
+    setPropertyFormMessage('게시 기록을 불러오는 중입니다.', 'info');
     try {
       const rows = await platformApi.rpc('admin_list_listing_verifications', {listing_id:editingId});
       if (!propertyFormContext.isCurrent(openContext, editingId)) return;
@@ -884,12 +910,15 @@ async function openModal(item, requestedChannel = '') {
       if (editingPublication) fillPublicationForm(editingPublication);
       renderPublicationHistory(rows, editingPublication);
       editingHistoryLoaded = true;
-      clearPropertyFormMessage();
+      if (item.closed_at) setPropertyFormMessage('거래가 끝난 매물입니다. 다시 공개하려면 아래의 다시 공개를 눌러 주세요.', 'info');
+      else clearPropertyFormMessage();
     } catch {
       if (!propertyFormContext.isCurrent(openContext, editingId)) return;
       editingPublication = null;
       editingHistoryLoaded = false;
       setPropertyFormMessage('게시 기록을 불러오지 못해 저장을 막았습니다. 다시 불러와 주세요.', 'error');
+    } finally {
+      if (propertyFormContext.isCurrent(openContext, editingId)) togglePropertyFormDisabled(false);
     }
     renderPropertyFieldErrors();
   } else {
@@ -1402,18 +1431,20 @@ function bindPropertyForm() {
     if (!channel) fieldErrors.listingChannel = '게시할 곳을 선택해 주세요.';
     if (!String(propertyData.address || '').trim()) fieldErrors.address = '주소를 입력해 주세요.';
     const eligibility = channelEligibility(channel, propertyData);
-    if (channel && !eligibility.eligible) fieldErrors.listingChannel = eligibility.reason;
+    if (channel && propertyData.transactionType && propertyData.address && !eligibility.eligible) fieldErrors.address = eligibility.reason;
     let publication = null;
     if (channel === 'jamsilsari') {
       if (!String(propertyData.tier || '').trim()) fieldErrors.tier = '확인 등급을 선택해 주세요.';
       const publicationData = new Map(formData.entries());
       publicationData.set('location', String(propertyData.address || '').trim());
       for (const [name,value] of Object.entries(publicationPriceValues(propertyData))) publicationData.set(name, value == null ? '' : String(value));
+      const detailed = publicationFieldErrors(publicationData, {tier:propertyData.tier,tx:propertyData.transactionType,ownFields:true});
+      for (const [name,message] of Object.entries(detailed)) fieldErrors[name === 'location' ? 'address' : name] ??= message;
       publication = publicationPayload(publicationData, {
         listingId: editingId || '00000000-0000-4000-8000-000000000001', tier:propertyData.tier,
         tx:propertyData.transactionType, ownFields:true
       });
-      if (!publication) setPropertyFormMessage('잠실살이 법정 표시 항목과 의뢰 확인을 모두 확인해 주세요.', 'error');
+      if (!publication && !Object.keys(fieldErrors).length) fieldErrors.tier = '의뢰 확인 내용을 다시 확인해 주세요.';
     }
     for (const name of requiredUnifiedFields()) {
       if (fieldErrors[name]) continue;
@@ -1423,6 +1454,10 @@ function bindPropertyForm() {
       }
     }
     renderPropertyFieldErrors(fieldErrors);
+    if (fieldErrors.fee || fieldErrors.fee_unitemized) {
+      const feeDetails = propertyForm.querySelector('[data-fee-details]');
+      if (feeDetails) feeDetails.open = true;
+    }
     if (Object.keys(fieldErrors).length || (channel === 'jamsilsari' && !publication)) {
       const first = Object.keys(fieldErrors)[0];
       (first === 'listingChannel' ? propertyForm.querySelector('[name="listingChannel"]') : propertyForm.querySelector(`[name="${first}"]`))?.focus();
@@ -1469,11 +1504,13 @@ function bindPropertyForm() {
       if (submittedEditingId) {
         payload.images = [...submittedExistingImages, ...imageUrls];
         await updateListing(submittedEditingId, payload);
+        propertyForm.dataset.saved = 'true'; // Never resubmit stale edit values after the listing write.
       } else {
         payload.images = imageUrls;
         propertyForm.dataset.saved = 'true'; // An unconfirmed insert must not be resubmitted.
         listingId = await createListingWithReadback(payload, crypto.randomUUID());
         if (!listingId) {
+          await loadListingsAdmin(true);
           setPropertyFormMessage('저장 응답을 받지 못해 결과를 확인할 수 없습니다. 자동으로 다시 저장하지 않습니다. 목록을 확인해 주세요.', 'error');
           return;
         }
@@ -1525,10 +1562,12 @@ async function publishUnifiedListing(listingId, payload, before) {
       const visible = await resolveLotteRealListingChannelState(getSupabaseClient(),listingId);
       if (visible === 'unknown' || (after ? visible !== 'jamsilsari' : visible !== 'lotte')) throw new Error('unverified visibility');
       publicationRetry = {listingId, payload, before};
+      await loadListingsAdmin(true);
       showPublicationFailure(visible);
       return 'failed';
     } catch {
       publicationRetry = null;
+      await loadListingsAdmin(true);
       setPropertyFormMessage('매물은 저장됐습니다. 잠실살이 게시 결과는 확인하지 못했습니다. 자동으로 다시 올리지 않습니다. 목록을 확인해 주세요.', 'error');
       return 'unknown';
     }
@@ -1550,12 +1589,14 @@ async function unlistUnifiedListing(listingId) {
       }
       if (status === 'not_applied') {
         unlistRetry = {listingId};
+        await loadListingsAdmin(true);
         showUnlistFailure();
         return 'failed';
       }
       throw new Error('unknown unlist state');
     } catch {
       unlistRetry = null;
+      await loadListingsAdmin(true);
       setPropertyFormMessage('매물은 저장됐습니다. 잠실살이에서 내렸는지는 확인하지 못했습니다. 자동으로 다시 처리하지 않습니다. 목록을 확인해 주세요.', 'error');
       return 'unknown';
     }

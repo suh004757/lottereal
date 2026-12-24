@@ -1527,11 +1527,12 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-listing-editor[hidden] { display: none; }
 .admin-listing-editor > .admin-modal__content {
   position: static;
+  box-sizing: border-box;
   width: min(100%, 720px);
   max-width: 720px;
   max-height: none;
   margin: 0 auto;
-  padding: 0;
+  padding: 24px;
   overflow: visible;
   box-shadow: none;
   border-radius: 0;
@@ -1539,6 +1540,12 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 }
 .admin-listing-editor .admin-listing-form-sections { display: grid; gap: 32px; }
 .admin-listing-editor .admin-form-grid { grid-template-columns: 1fr; }
+.admin-listing-editor .admin-paired-fields,
+.admin-listing-editor .admin-fee-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.admin-listing-editor [data-legal-house] { display:grid; gap:14px; }
+.admin-listing-editor .admin-required { color:var(--admin-danger); font-size:14px; font-weight:700; }
+.admin-listing-editor [data-fee-details] { margin-top:12px; }
+.admin-listing-editor [data-fee-details] > summary { color:var(--admin-accent); cursor:pointer; font-weight:700; }
 .admin-listing-editor fieldset { margin: 0; padding: 0 0 32px; border: 0; border-bottom: 1px solid var(--admin-border); }
 .admin-listing-editor legend { margin-bottom: 16px; font-size: 18px; font-weight: 700; }
 .admin-listing-editor :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea,button,summary) { min-height: 44px; font-size: 16px; }
@@ -1549,13 +1556,17 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-channel-options span { font-size: 14px; color: var(--admin-muted); }
 .admin-channel-reason,.admin-field-error { color: var(--admin-danger); }
 .admin-short-number-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.admin-listing-editor__footer { position: static; background: var(--admin-card); border-top: 1px solid var(--admin-border); padding: 12px 0; }
+.admin-listing-editor__footer { position: static; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; background: var(--admin-card); border-top: 1px solid var(--admin-border); padding: 12px 0; }
+.admin-listing-editor__footer [data-remaining-fields] { justify-self:end; color:var(--admin-muted); white-space:nowrap; }
+.admin-listing-editor__footer button { min-width:72px; padding-inline:16px; }
 .admin-listing-editor.request-mode { position: fixed; inset: 0; z-index: 1000; overflow: auto; margin: 0; padding: 24px; background: var(--admin-overlay); }
 .admin-listing-editor.request-mode > .admin-modal__content { position: relative; padding: 24px; border-radius: 10px; }
 @media (max-width: 600px) {
   .admin-listing-editor .admin-form-grid,.admin-short-number-grid { grid-template-columns: 1fr; }
-  .admin-listing-editor.active:not(.request-mode) { position:fixed; inset:0; z-index:1000; margin:0; padding:16px 16px 0; background:var(--admin-card); }
-  .admin-listing-editor.active:not(.request-mode) > .admin-modal__content { height:100%; display:flex; flex-direction:column; }
+  .admin-listing-editor .admin-paired-fields,
+  .admin-listing-editor .admin-fee-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-listing-editor.active:not(.request-mode) { position:fixed; inset:0; z-index:1000; margin:0; padding:0; background:var(--admin-card); }
+  .admin-listing-editor.active:not(.request-mode) > .admin-modal__content { height:100%; padding:16px; display:flex; flex-direction:column; }
   .admin-listing-editor.active:not(.request-mode) form { flex:1; min-height:0; display:flex; flex-direction:column; }
   .admin-listing-editor.active:not(.request-mode) .admin-listing-scroll { overflow:auto; min-height:0; flex:1; }
   .admin-listing-editor__footer { flex:none; margin-inline: -16px; padding-inline: 16px; padding-bottom: max(12px,env(safe-area-inset-bottom)); }
@@ -1592,5 +1603,5 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-listing-editor.request-mode [data-listing-image-picker] { display:none; }
 .admin-listing-editor .admin-message__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 .admin-listing-editor .admin-message__actions button,
-.admin-listing-editor__footer button { min-width:44px; padding-inline:10px; }
+.admin-listing-editor__footer button { min-width:72px; padding-inline:16px; }
 .admin-listing-editor__footer:has(button[type="submit"][hidden]) [data-remaining-fields] { display:none; }

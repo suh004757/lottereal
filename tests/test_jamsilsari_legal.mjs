@@ -17,7 +17,7 @@ test('only known and confirmed tenant methods are recognized',()=>{
   assert.equal(tenantLabel('toString'),null);
 });
 
-import {publicationPayload} from '../public/js/adminPublicationForm.mjs';
+import {publicationFieldErrors, publicationPayload} from '../public/js/adminPublicationForm.mjs';
 test('family form blocks tenant submission until required evidence exists',()=>{
  const data=new Map([...Object.entries(good).map(([k,v])=>[k,String(v)]),['intake_channel','전화'],['authority','합성'],['requested_on','2025-01-01'],['advertising_terms','합성'],['office_verified','on'],['tenant_method','new_lease'],['landlord_instruction','on'],['price_confirmed','on']]);
  const context={listingId:'fixture',tier:'tenant_listed',tx:'월세'};
@@ -46,6 +46,26 @@ test('own publication payload requires the new fields only in H1-fields mode',()
  assert.equal(publicationPayload(data,context),null);
  data.set('parking','1');
  assert.ok(publicationPayload(data,{...context,ownFields:false}));
+});
+
+test('admin publication validation explains invalid legal values beside their fields',()=>{
+ const base=new Map([...Object.entries(good).map(([k,v])=>[k,String(v)]),['location','서울 송파구 잠실동 40'],['parking','1'],['parking_basis','세대당'],['fee','12'],['fee_basis','정액 관리비'],['intake_channel','전화'],['authority','합성'],['requested_on','2025-01-01'],['advertising_terms','합성'],['office_verified','on']]);
+ const context={tier:'owner_listed',tx:'월세',ownFields:true};
+ const cases=[
+  [[['floor','9'],['total_floors','8']],'floor',/총층수/],
+  [[['location','서울 송파구 잠실동']],'location',/지번/],
+  [[['fee_item_공용','13']],'fee',/합계/],
+  [[], 'fee_unitemized',/확인할 수 없음/],
+  [[['direction_basis','가'.repeat(161)]],'direction_basis',/160자/]
+ ];
+ for(const [changes,name,reason] of cases){const data=new Map(base);for(const change of changes)data.set(...change);const errors=publicationFieldErrors(data,context);assert.match(errors[name],reason,name);}
+});
+
+test('fee basis normalization uses the shared legal values and omits incompatible items',()=>{
+ const data=new Map([...Object.entries(good).map(([k,v])=>[k,String(v)]),['location','서울 송파구 잠실동 40'],['parking','1'],['parking_basis','세대당'],['fee','25'],['fee_basis','관리비 없음'],['fee_item_공용','25'],['intake_channel','전화'],['authority','합성'],['requested_on','2025-01-01'],['advertising_terms','합성'],['office_verified','on']]);
+ const payload=publicationPayload(data,{listingId:'fixture',tier:'owner_listed',tx:'월세',ownFields:true});
+ assert.equal(payload.legal_display.fee,0);
+ assert.equal(Object.hasOwn(payload.legal_display,'fee_items'),false);
 });
 
 test('dong comes only from the legal 소재지 and covers the three service dongs', async () => {

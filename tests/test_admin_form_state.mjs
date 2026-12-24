@@ -8,6 +8,14 @@ test('dirty state compares listing values without discarding hidden prices', () 
   assert.equal(hasUnsavedListingChanges(initial,{title:'집',transactionType:'전세',deposit:'1000',monthlyRent:'80',price:'90000'}),true);
 });
 
+test('dirty state tracks listing disclosure choices and confirmation checks', () => {
+  const initial = listingFormSnapshot({floor_band:'저층',parking_basis:'세대당',fee_item_공용:'5',fee_unitemized:false,office_verified:false});
+  assert.equal(hasUnsavedListingChanges(initial,{floor_band:'중층',parking_basis:'세대당',fee_item_공용:'5',fee_unitemized:false,office_verified:false}),true);
+  assert.equal(hasUnsavedListingChanges(initial,{floor_band:'저층',parking_basis:'건축물대장상 총',fee_item_공용:'5',fee_unitemized:false,office_verified:false}),true);
+  assert.equal(hasUnsavedListingChanges(initial,{floor_band:'저층',parking_basis:'세대당',fee_item_공용:'6',fee_unitemized:false,office_verified:false}),true);
+  assert.equal(hasUnsavedListingChanges(initial,{floor_band:'저층',parking_basis:'세대당',fee_item_공용:'5',fee_unitemized:false,office_verified:true}),true);
+});
+
 test('validation returns messages beside the fields that need attention', () => {
   assert.deepEqual(validateListingFields({title:'',transactionType:'',price:'',deposit:'',monthlyRent:'',address:'',contactEmail:'bad'}),{
     title:'매물 이름을 입력해 주세요.',

@@ -18,7 +18,7 @@ class AdminReviewStage2Tests(unittest.TestCase):
         )
 
     def test_listing_form_has_numbered_groups_and_inline_errors(self):
-        for heading in ("1. 게시할 곳", "2. 거래와 가격", "3. 집 정보", "4. 사진과 설명", "5. 의뢰와 광고 확인"):
+        for heading in ("1. 게시할 곳", "2. 거래와 가격", "3. 집 정보", "4. 사진과 설명", "5. 의뢰 확인"):
             self.assertIn(heading, self.html)
         for field in ("title", "transactionType", "price", "deposit", "monthlyRent", "address", "contactEmail"):
             self.assertIn(f'data-field-error="{field}"', self.html)

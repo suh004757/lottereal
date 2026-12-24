@@ -22,19 +22,19 @@
   .admin-listings-table td { padding:4px 0; border:0; }
   .admin-listings-table td::before { content:attr(data-label); display:block; color:var(--admin-muted); font-size:14px; }
   .admin-listings-table-wrap { overflow-x:visible; border-left:0; border-right:0; }
-  #propertyModal { padding:0; }
-  #propertyModal .admin-modal__content { min-height:100dvh; max-height:100dvh; border-radius:0; padding:16px; }
-  #propertyModal .admin-modal__footer { position:sticky; bottom:0; padding:12px 0 max(12px,env(safe-area-inset-bottom)); background:var(--admin-card); }
+  #unifiedListingEditor { padding:0; }
+  #unifiedListingEditor .admin-modal__content { min-height:100dvh; max-height:100dvh; border-radius:0; padding:16px; }
+  #unifiedListingEditor .admin-modal__footer { position:sticky; bottom:0; padding:12px 0 max(12px,env(safe-area-inset-bottom)); background:var(--admin-card); }
 }
-@media (prefers-reduced-motion:reduce) { #propertyModal .admin-modal__content { animation:none; } }
+@media (prefers-reduced-motion:reduce) { #unifiedListingEditor .admin-modal__content { animation:none; } }
 
-#propertyForm.has-save-receipt > :not(#propertyFormMessage) { display:none; }
-#propertyForm.has-save-receipt .admin-message__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+#unifiedListingForm.has-save-receipt > :not(#propertyFormMessage) { display:none; }
+#unifiedListingForm.has-save-receipt .admin-message__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 
 /* 거래 종류에 맞지 않는 칸은 .admin-field의 display보다 우선해 숨긴다. */
 #unifiedListingForm [hidden], #unifiedListingForm .admin-field-error:empty { display:none !important; }
-#propertyForm .admin-field-error { color:var(--admin-danger); font-weight:600; }
-#propertyForm [aria-invalid="true"] { border-color:var(--admin-danger); }
-#propertyForm legend { padding:0 6px; font-weight:700; }
-#propertyForm .admin-btn { min-width:72px; padding:0 16px; }
+#unifiedListingForm .admin-field-error { color:var(--admin-danger); font-weight:600; }
+#unifiedListingForm [aria-invalid="true"] { border-color:var(--admin-danger); }
+#unifiedListingForm legend { padding:0 6px; font-weight:700; }
+#unifiedListingForm .admin-btn { min-width:72px; padding:0 16px; }
 .admin-listings-table td:nth-child(3) { white-space:nowrap; }
