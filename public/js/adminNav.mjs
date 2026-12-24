@@ -48,7 +48,9 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
   }
   const pendingCounts = new Map();
   function renderPreparationCount() {
-    const total = [...pendingCounts.values()].reduce((sum, value) => sum + value, 0);
+    // 위 메뉴로 옮겨진 기능은 준비 중 건수에 넣지 않는다.
+    const total = [...pendingCounts].reduce((sum, [key, value]) =>
+      preparationGroup.contains(links.get(key.split(':')[0])) ? sum + value : sum, 0);
     preparationLabel.textContent = total > 0 ? `${total}건` : '';
   }
   function setPendingCount(key, value) {
@@ -58,7 +60,7 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
   function setFeatureAvailable(key, available) {
     const link = links.get(key);
     if (!link || !preparationGroup.contains(link)) return;
-    if (available) mainGroup.append(link);
+    if (available) { mainGroup.append(link); renderPreparationCount(); }
   }
   const logout = make('button','shared-admin-nav__logout','로그아웃');
   logout.type = 'button';

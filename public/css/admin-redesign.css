@@ -30,3 +30,11 @@
 
 #propertyForm.has-save-receipt > :not(#propertyFormMessage) { display:none; }
 #propertyForm.has-save-receipt .admin-message__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+
+/* 거래 종류에 맞지 않는 칸은 .admin-field의 display보다 우선해 숨긴다. */
+#propertyForm [hidden], #propertyForm .admin-field-error:empty { display:none !important; }
+#propertyForm .admin-field-error { color:var(--admin-danger); font-weight:600; }
+#propertyForm [aria-invalid="true"] { border-color:var(--admin-danger); }
+#propertyForm legend { padding:0 6px; font-weight:700; }
+#propertyForm .admin-btn { min-width:72px; padding:0 16px; }
+.admin-listings-table td:nth-child(3) { white-space:nowrap; }

@@ -981,8 +981,8 @@ textarea {
 
 .admin-listing-form-sections {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
 }
 
 .admin-listing-form-sections fieldset {

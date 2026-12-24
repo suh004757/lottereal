@@ -673,9 +673,13 @@ function bindModal() {
     transactionTypeSelect.addEventListener('change', (e) => {
       const value = e.target.value || '';
       const visibility = priceFieldVisibility(value);
-      depositField.hidden = !visibility.deposit;
+      // 예전 전세 자료에 보증금 값이 있으면 숨기지 않고 고칠 수 있게 둔다.
+      depositField.hidden = !visibility.deposit && !(value === '전세' && propertyForm.elements.namedItem('deposit')?.value);
       if (monthlyRentField) monthlyRentField.hidden = !visibility.monthlyRent;
-      if (priceField) priceField.hidden = !visibility.price;
+      if (priceField) {
+        priceField.hidden = !visibility.price;
+        priceField.querySelector('label').textContent = value === '전세' ? '전세금' : value === '매매' ? '매매가' : '가격';
+      }
       updateMoneyReadouts();
     });
     for (const name of ['price','deposit','monthlyRent']) {
@@ -747,9 +751,12 @@ function openModal(item) {
   if (editingId) {
     document.getElementById('modalTitle').textContent = '매물 수정';
     fillForm(item);
+    renderPropertyFieldErrors();
   } else {
     document.getElementById('modalTitle').textContent = '매물 추가';
     propertyForm?.reset();
+    transactionTypeSelect?.dispatchEvent(new Event('change'));
+    renderPropertyFieldErrors();
     existingImages = [];
     uploadedImages = [];
     renderImagePreviews();
