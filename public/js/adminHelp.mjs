@@ -1,0 +1,253 @@
+const GUIDE_STORAGE_KEY = 'lr-admin-guide-seen-v1';
+
+const GUIDE_STEPS = [
+  {
+    title: '오늘 할 일',
+    body: '로그인하면 먼저 급한 업무를 확인합니다. 건수가 있는 항목만 보이며, 항목의 버튼을 누르면 해당 목록으로 이동합니다.'
+  },
+  {
+    title: '매물 올리기',
+    body: '우리 매물에서 [매물 추가]를 누르고 정보를 확인한 뒤 올립니다. 작성 중인 값은 도움말을 열어도 지워지지 않습니다.'
+  },
+  {
+    title: '손님 문의',
+    body: '새 문의부터 열어 연락처와 내용을 확인하고 상담 상태와 우리끼리 보는 메모를 남깁니다.'
+  },
+  {
+    title: '거래가 끝났을 때',
+    body: '우리 매물에서 해당 매물을 열고 [거래 완료]를 누릅니다. 다시 공개해야 할 때는 매물을 다시 열어 상태를 확인합니다.'
+  }
+];
+
+const HELP_BY_SCREEN = {
+  dashboard: {
+    title: '오늘 할 일',
+    summary: '지금 먼저 처리해야 할 관리자 업무를 확인하는 곳입니다.',
+    steps: ['건수가 표시된 항목을 위에서부터 확인합니다.', '항목의 버튼을 눌러 해당 내용만 모아 봅니다.', '처리를 마친 뒤 오늘 할 일로 돌아와 남은 건을 확인합니다.'],
+    caution: '불러오지 못함은 0건이 아니므로 다시 확인해야 합니다.'
+  },
+  properties: {
+    title: '우리 매물',
+    summary: '매물을 추가하고 공개 상태와 거래 가능 여부를 관리하는 곳입니다.',
+    steps: ['[매물 추가]를 눌러 새 매물 정보를 적습니다.', '매물 이름을 눌러 저장된 내용과 공개 상태를 확인합니다.', '거래가 끝나면 해당 매물을 열고 [거래 완료]를 누릅니다.', '저장 결과가 불확실하면 목록에서 같은 매물이 한 건인지 확인합니다.'],
+    caution: '사진과 입력값을 확인하기 전에는 같은 내용을 다시 올리지 마세요.'
+  },
+  inquiries: {
+    title: '손님 문의',
+    summary: '손님이 남긴 문의를 읽고 상담 진행 상황을 기록하는 곳입니다.',
+    steps: ['미확인 문의부터 엽니다.', '연락처와 문의 내용을 확인합니다.', '상담 상태를 바꾸고 필요한 메모를 남깁니다.'],
+    caution: '우리끼리 보는 메모에도 불필요한 개인정보를 적지 마세요.'
+  },
+  reports: {
+    title: '시장 글',
+    summary: '공개된 시장 글의 상태를 확인하는 곳입니다.',
+    steps: ['목록에서 제목과 올린 날, 상태를 확인합니다.', '[글 보기]로 공개 내용을 확인합니다.', '잘못 공개된 글은 더 보기에서 내리기를 선택하고 확인합니다.'],
+    caution: '자동 발행은 아직 사용할 수 없습니다.'
+  },
+  'pf-metrics': {
+    title: '성과',
+    summary: '광고비와 계약 성과를 월별로 확인하는 곳입니다.',
+    steps: ['이번 달 광고비와 계약 수를 먼저 확인합니다.', '최근 6개월의 광고비와 계약 수를 각각 비교합니다.', '필요할 때만 [이번 달 숫자 적기]를 열어 값을 입력합니다.'],
+    caution: '입력 없음과 0은 뜻이 다르므로 구분해서 확인하세요.'
+  },
+  'pf-requests': {
+    title: '집 내놓기 요청',
+    summary: '손님이 보낸 집 내놓기 요청을 확인하는 곳입니다.',
+    steps: ['새 요청 건수를 확인합니다.', '요청 내용을 열어 연락 방법과 매물 정보를 확인합니다.', '확인한 내용을 우리 매물 등록에 반영합니다.'],
+    caution: '요청 접수 기능은 아직 사용할 수 없습니다.'
+  },
+  'pf-contracts': {
+    title: '계약 관리',
+    summary: '계약과 회원 초대 연결을 관리하는 곳입니다.',
+    steps: ['계약 대상을 확인합니다.', '초대할 회원과 계약 정보를 다시 확인합니다.', '연결 결과를 계약 목록에서 확인합니다.'],
+    caution: '계약 기능은 아직 사용할 수 없으며 초대 링크는 자동 발송되지 않습니다.'
+  },
+  'pf-intake': {
+    title: '전화·방문 접수',
+    summary: '전화나 방문으로 받은 요청을 정리하는 곳입니다.',
+    steps: ['받은 요청의 내용을 확인합니다.', '연락처와 매물 정보를 확인합니다.', '처리할 요청을 우리 매물 등록으로 이어갑니다.'],
+    caution: '전화·방문 접수 기능은 아직 사용할 수 없습니다.'
+  },
+  'pf-offices': {
+    title: '함께하는 중개사무소',
+    summary: '함께 게시하는 중개사무소를 확인하는 곳입니다.',
+    steps: ['사무소의 기본 정보를 확인합니다.', '등록증과 사업자등록증, 대표자를 확인합니다.', '확인 결과를 목록에서 다시 확인합니다.'],
+    caution: '회원 사무소 기능은 아직 사용할 수 없습니다.'
+  },
+  'pf-member-queue': {
+    title: '확인이 필요한 매물',
+    summary: '신고나 계약 통보로 멈춘 회원 매물을 확인하는 곳입니다.',
+    steps: ['확인이 필요한 이유를 읽습니다.', '계약 여부와 현재 매물 상태를 확인합니다.', '확인 결과에 맞는 처리를 선택합니다.'],
+    caution: '회원 매물 기능은 아직 사용할 수 없습니다.'
+  }
+};
+
+export function storageHasSeenGuide(storage = globalThis.localStorage) {
+  try {
+    return storage.getItem(GUIDE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function rememberGuideSeen(storage = globalThis.localStorage) {
+  try {
+    storage.setItem(GUIDE_STORAGE_KEY, '1');
+  } catch {
+    // Storage may be disabled. Help remains usable for this visit.
+  }
+}
+
+function element(tag, className, text = '') {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+export function mountAdminHelp({root = document, firstVisit = false, storage = globalThis.localStorage} = {}) {
+  if (!root?.body || root.querySelector('[data-admin-help-dialog]')) return null;
+
+  const backdrop = element('div', 'admin-help-backdrop');
+  backdrop.dataset.adminHelpDialog = '';
+  backdrop.hidden = true;
+  const panel = element('aside', 'admin-help-panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', 'admin-help-title');
+  const header = element('header', 'admin-help-header');
+  const heading = element('h2', '', '도움말');
+  heading.id = 'admin-help-title';
+  const closeButton = element('button', 'admin-help-close', '닫기');
+  closeButton.type = 'button';
+  header.append(heading, closeButton);
+  const body = element('div', 'admin-help-body');
+  const footer = element('footer', 'admin-help-footer');
+  panel.append(header, body, footer);
+  backdrop.append(panel);
+  root.body.append(backdrop);
+
+  let returnFocus = null;
+  let guideIndex = 0;
+  let mode = 'help';
+
+  const focusable = () => [...panel.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])')];
+
+  function close() {
+    backdrop.hidden = true;
+    root.body.classList.remove('admin-help-is-open');
+    const target = returnFocus;
+    returnFocus = null;
+    target?.focus?.();
+  }
+
+  function show() {
+    backdrop.hidden = false;
+    root.body.classList.add('admin-help-is-open');
+    closeButton.focus();
+  }
+
+  function renderGuide() {
+    mode = 'guide';
+    const step = GUIDE_STEPS[guideIndex];
+    heading.textContent = '관리자 화면 안내';
+    body.replaceChildren();
+    const count = element('p', 'admin-help-step-count', `${guideIndex + 1} / ${GUIDE_STEPS.length}`);
+    const title = element('h3', '', step.title);
+    const copy = element('p', '', step.body);
+    body.append(count, title, copy);
+    footer.replaceChildren();
+    const skip = element('button', 'admin-help-secondary', '건너뛰기');
+    skip.type = 'button';
+    skip.addEventListener('click', close);
+    const controls = element('div', 'admin-help-guide-controls');
+    if (guideIndex > 0) {
+      const previous = element('button', 'admin-help-secondary', '이전');
+      previous.type = 'button';
+      previous.addEventListener('click', () => { guideIndex -= 1; renderGuide(); });
+      controls.append(previous);
+    }
+    const next = element('button', 'admin-help-primary', guideIndex === GUIDE_STEPS.length - 1 ? '안내 마치기' : '다음');
+    next.type = 'button';
+    next.addEventListener('click', () => {
+      if (guideIndex === GUIDE_STEPS.length - 1) close();
+      else { guideIndex += 1; renderGuide(); }
+    });
+    controls.append(next);
+    footer.append(skip, controls);
+  }
+
+  function renderHelp(key) {
+    mode = 'help';
+    const help = HELP_BY_SCREEN[key] || HELP_BY_SCREEN.dashboard;
+    heading.textContent = `${help.title} 도움말`;
+    body.replaceChildren();
+    const summary = element('p', 'admin-help-summary', help.summary);
+    const sequenceTitle = element('h3', '', '하는 순서');
+    const list = element('ol', 'admin-help-steps');
+    help.steps.forEach(step => list.append(element('li', '', step)));
+    const caution = element('p', 'admin-help-caution');
+    caution.append(element('strong', '', '조심할 점 '), root.createTextNode(help.caution));
+    body.append(summary, sequenceTitle, list, caution);
+    footer.replaceChildren();
+    const replay = element('button', 'admin-help-secondary', '처음 안내 다시 보기');
+    replay.type = 'button';
+    replay.addEventListener('click', () => { guideIndex = 0; renderGuide(); });
+    footer.append(replay);
+  }
+
+  function openHelp(key, opener) {
+    returnFocus = opener || root.activeElement;
+    renderHelp(key);
+    show();
+  }
+
+  function openGuide(opener, automatic = false) {
+    returnFocus = automatic ? null : (opener || root.activeElement);
+    guideIndex = 0;
+    renderGuide();
+    rememberGuideSeen(storage);
+    show();
+  }
+
+  const targets = root.querySelectorAll('.admin-section[id], #unifiedListingEditor');
+  targets.forEach(section => {
+    const key = section.id === 'unifiedListingEditor' ? 'properties' : section.id.replace(/-section$/, '');
+    if (!HELP_BY_SCREEN[key]) return;
+    const title = section.querySelector(':scope > .admin-hero h1, :scope > .admin-section__header h1, :scope > .admin-modal__content > .admin-modal__header h2');
+    if (!title || title.parentElement?.querySelector(':scope > [data-admin-help-open]')) return;
+    const button = element('button', 'admin-help-open', '도움말');
+    button.type = 'button';
+    button.dataset.adminHelpOpen = key;
+    button.addEventListener('click', () => openHelp(key, button));
+    title.insertAdjacentElement('afterend', button);
+    title.parentElement?.classList.add('admin-help-title-row');
+  });
+
+  closeButton.addEventListener('click', close);
+  backdrop.addEventListener('mousedown', event => { if (event.target === backdrop) close(); });
+  root.addEventListener('keydown', event => {
+    if (backdrop.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const items = focusable();
+    if (!items.length) return;
+    const first = items[0];
+    const last = items.at(-1);
+    if (event.shiftKey && root.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && root.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  if (firstVisit && !storageHasSeenGuide(storage)) openGuide(null, true);
+
+  return {close, openGuide, openHelp, get mode() { return mode; }};
+}

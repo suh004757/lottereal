@@ -45,6 +45,7 @@ import { hasUnsavedListingChanges, listingFormSnapshot, validateListingFields } 
 import { parseListingText } from './listingTextParser.mjs';
 import { publicationFieldErrors, publicationPayload } from './adminPublicationForm.mjs';
 import { canonicalListingValues, channelEligibility, latestPublication, publicationPriceValues, unlistReadbackStatus } from './unifiedListingEditor.mjs';
+import { mountAdminHelp } from './adminHelp.mjs';
 
 let platformAdmin;
 let memberOffices;
@@ -171,6 +172,7 @@ async function initAdminDashboard() {
     });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
+    mountAdminHelp({root: document, firstVisit: true});
     platformApi.readiness().then(available => {
       for (const section of ['pf-requests','pf-intake','pf-contracts']) navigation.setFeatureAvailable(section, available);
     }).catch(() => {});
