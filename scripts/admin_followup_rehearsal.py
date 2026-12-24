@@ -113,6 +113,7 @@ def capture(page, path: Path) -> None:
 
 def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
     page = browser.new_page(viewport={"width": width, "height": 900})
+    page.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
     blocked: list[str] = []
     errors: list[str] = []
     page.route("**/*", lambda route: serve(route, root, blocked))
@@ -175,6 +176,7 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
         clicks.append("performance-edit")
 
         empty = browser.new_page(viewport={"width": width, "height": 900})
+        empty.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
         empty.route("**/*", lambda route: serve(route, root, []))
         empty.goto(f"{ORIGIN}/admin/dashboard.html?today_empty=1#dashboard", wait_until="domcontentloaded")
         empty.get_by_text("급한 일이 없습니다.", exact=False).wait_for()
@@ -183,6 +185,7 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
         clicks.append("today-empty")
 
         failed = browser.new_page(viewport={"width": width, "height": 900})
+        failed.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
         failed.route("**/*", lambda route: serve(route, root, []))
         failed.goto(f"{ORIGIN}/admin/dashboard.html?today_fail=1#dashboard", wait_until="domcontentloaded")
         failed.locator("[data-admin-today]").get_by_text("불러오지 못함", exact=True).first.wait_for()
@@ -191,6 +194,7 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
         clicks.append("today-failure")
 
         no_data = browser.new_page(viewport={"width": width, "height": 900})
+        no_data.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
         no_data.route("**/*", lambda route: serve(route, root, []))
         no_data.goto(f"{ORIGIN}/admin/dashboard.html?metrics_empty=1#pf-metrics", wait_until="domcontentloaded")
         no_data.locator("#pf-metrics-section").wait_for(state="visible")
@@ -203,6 +207,37 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
     assert not blocked, f"unexpected requests at {width}px: {blocked}"
     page.close()
     return {"width": width, "clicks": clicks, "page_errors": errors, "blocked_requests": blocked}
+
+
+def run_help(browser, root: Path, out: Path, width: int) -> dict:
+    page = browser.new_page(viewport={"width": width, "height": 900})
+    blocked, errors = [], []
+    page.route("**/*", lambda route: serve(route, root, blocked))
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(f"{ORIGIN}/admin/dashboard.html#dashboard",wait_until="domcontentloaded")
+    guide=page.get_by_role("heading", name="관리자 화면 안내",exact=True)
+    guide.wait_for()
+    page.screenshot(path=str(out/f'{width}-first-guide.png'))
+    page.get_by_role("button",name="건너뛰기",exact=True).click()
+    page.reload(wait_until="domcontentloaded")
+    page.locator('#dashboard-section [data-admin-help-open]').wait_for()
+    assert not guide.is_visible()
+    page.evaluate("location.hash='properties'")
+    page.locator('#addPropertyBtn').click()
+    title=page.locator('#unifiedListingForm [name=title]')
+    title.fill('도움말 작성 보존 시험')
+    opener=page.locator('#unifiedListingEditor [data-admin-help-open]')
+    opener.click()
+    panel=page.locator('.admin-help-panel')
+    panel.wait_for()
+    assert panel.bounding_box()['x'] == 0 if width < 600 else panel.bounding_box()['x'] > 0
+    page.screenshot(path=str(out/f'{width}-listing-help.png'))
+    page.keyboard.press('Escape')
+    assert opener.evaluate('e => e === document.activeElement')
+    assert title.input_value() == '도움말 작성 보존 시험'
+    assert not blocked and not errors, (blocked, errors)
+    page.close()
+    return {'width':width,'checks':['first visit','return visit','editor help','focus and value retained']}
 
 
 def main() -> None:
@@ -220,13 +255,14 @@ def main() -> None:
             args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--disable-crash-reporter"],
             env={**os.environ,"HOME":home,"XDG_CACHE_HOME":f"{home}/cache","XDG_CONFIG_HOME":f"{home}/config"})
         results = [run_viewport(browser,root,args.out,width) for width in VIEWPORTS]
+        help_results = [run_help(browser,root,args.out,width) for width in VIEWPORTS]
         browser.close()
     captures = sorted(path.name for path in args.out.glob("*.png"))
-    assert len(captures) == 9, f"expected 9 captures, got {len(captures)}"
+    assert len(captures) == 15, f"expected 15 captures, got {len(captures)}"
     manifest = {"fixture":"synthetic browser backend; no live Auth, database, RPC authorization or deployment evidence",
-        "viewports":list(VIEWPORTS),"captures":captures,"results":results}
+        "viewports":list(VIEWPORTS),"captures":captures,"results":results,"help":help_results}
     (args.out / "manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    print("PASS: C/D/E synthetic click regression; 9 captures; states=tasks,empty,failure,reports-withdraw,performance-data,performance-empty,performance-edit")
+    print("PASS: C/D/E/F synthetic click regression; 15 captures; states=tasks,empty,failure,reports-withdraw,performance-data,performance-empty,performance-edit")
 
 
 if __name__ == "__main__":

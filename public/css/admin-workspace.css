@@ -102,11 +102,11 @@
 }
 
 .admin-dashboard-shell .admin-today > li:not([hidden]) {
-  display: flex;
-  min-height: 44px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  min-height: 56px;
   align-items: center;
-  gap: 4px 16px;
+  gap: 4px 8px;
   border-bottom: 1px solid var(--admin-border);
 }
 

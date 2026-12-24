@@ -68,6 +68,7 @@ class AdminHelpBrowserTests(unittest.TestCase):
               Storage.prototype.setItem = () => { throw new DOMException('blocked', 'SecurityError'); };
             }""")
         page.set_content(FIXTURE)
+        page.add_style_tag(url=f"{self.base}/css/admin-theme.css")
         page.add_style_tag(url=f"{self.base}/css/admin-help.css")
         page.evaluate("""async () => {
           const {mountAdminHelp} = await import('/js/adminHelp.mjs');
@@ -92,6 +93,7 @@ class AdminHelpBrowserTests(unittest.TestCase):
         page.goto(f"{self.base}/admin/login.html")
         page.evaluate("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
         page.set_content(FIXTURE)
+        page.add_style_tag(url=f"{self.base}/css/admin-theme.css")
         page.add_style_tag(url=f"{self.base}/css/admin-help.css")
         page.evaluate("import('/js/adminHelp.mjs').then(({mountAdminHelp}) => mountAdminHelp({root: document, firstVisit: true}))")
         title = page.locator('input[name="title"]')

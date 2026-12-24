@@ -1622,8 +1622,8 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-reports-table summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 700; color: var(--admin-accent); }
 
 @media (max-width: 640px) {
-  .admin-today > li:not([hidden]) { grid-template-columns: 1fr auto; gap: .25rem .75rem; padding-block: .5rem; }
-  .admin-today > li > :first-child { grid-column: 1 / -1; }
+  .admin-today > li:not([hidden]) { gap: .25rem .5rem; padding-block: .5rem; }
+  .admin-today > li > [role="status"] { white-space: normal; }
   .pf-performance-kpis, .pf-performance-charts { grid-template-columns: 1fr; }
   .pf-performance-bars { height: 165px; }
   .pf-performance-bar b { font-size: .875rem; }

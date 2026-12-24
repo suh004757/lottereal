@@ -24,7 +24,6 @@
   .admin-listings-table-wrap { overflow-x:visible; border-left:0; border-right:0; }
   #unifiedListingEditor { padding:0; }
   #unifiedListingEditor .admin-modal__content { min-height:100dvh; max-height:100dvh; border-radius:0; padding:16px; }
-  #unifiedListingEditor .admin-modal__footer { position:sticky; bottom:0; padding:12px 0 max(12px,env(safe-area-inset-bottom)); background:var(--admin-card); }
 }
 @media (prefers-reduced-motion:reduce) { #unifiedListingEditor .admin-modal__content { animation:none; } }
 

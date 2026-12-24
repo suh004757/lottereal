@@ -18,7 +18,7 @@
 .admin-help-primary,
 .admin-help-secondary {
   min-height: 44px;
-  border-radius: 8px;
+  border-radius: var(--admin-control-radius);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -27,17 +27,17 @@
 .admin-help-open {
   min-width: 72px;
   padding: 8px 14px;
-  border: 1px solid #bcc5d3;
-  background: #fff;
-  color: #253044;
+  border: 1px solid var(--admin-input-border);
+  background: var(--admin-card);
+  color: var(--admin-text);
 }
 
 .admin-help-open:hover,
 .admin-help-open:focus-visible,
 .admin-help-secondary:hover,
 .admin-help-secondary:focus-visible {
-  border-color: #1f45a6;
-  color: #1f45a6;
+  border-color: var(--admin-accent);
+  color: var(--admin-accent);
 }
 
 .admin-help-backdrop[hidden] {
@@ -50,7 +50,7 @@
   z-index: 12000;
   display: flex;
   justify-content: flex-end;
-  background: rgba(20, 27, 40, 0.42);
+  background: rgba(0, 0, 0, 0.42);
 }
 
 .admin-help-panel {
@@ -58,9 +58,9 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(420px, calc(100vw - 48px));
   height: 100dvh;
-  background: #fff;
-  color: #202737;
-  box-shadow: -12px 0 32px rgba(18, 28, 45, 0.16);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  box-shadow: var(--admin-floating-shadow);
 }
 
 .admin-help-header,
@@ -73,21 +73,21 @@
 }
 
 .admin-help-header {
-  border-bottom: 1px solid #dfe3ea;
+  border-bottom: 1px solid var(--admin-border);
 }
 
 .admin-help-header h2 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 22px;
   line-height: 1.35;
 }
 
 .admin-help-close,
 .admin-help-secondary {
   padding: 8px 14px;
-  border: 1px solid #bcc5d3;
-  background: #fff;
-  color: #253044;
+  border: 1px solid var(--admin-input-border);
+  background: var(--admin-card);
+  color: var(--admin-text);
 }
 
 .admin-help-body {
@@ -106,12 +106,12 @@
 }
 
 .admin-help-step-count {
-  color: #536078;
+  color: var(--admin-muted);
   font-weight: 700;
 }
 
 .admin-help-summary {
-  font-size: 1.05rem;
+  font-size: var(--admin-font-size-body);
   font-weight: 600;
 }
 
@@ -127,12 +127,12 @@
 .admin-help-caution {
   margin-top: 28px !important;
   padding: 14px 16px;
-  border-left: 4px solid #b7791f;
-  background: #fff8e8;
+  border-left: 4px solid var(--admin-warning);
+  background: var(--admin-warning-bg);
 }
 
 .admin-help-footer {
-  border-top: 1px solid #dfe3ea;
+  border-top: 1px solid var(--admin-border);
 }
 
 .admin-help-guide-controls {
@@ -143,14 +143,14 @@
 
 .admin-help-primary {
   padding: 8px 18px;
-  border: 1px solid #1f45a6;
-  background: #1f45a6;
-  color: #fff;
+  border: 1px solid var(--admin-accent);
+  background: var(--admin-accent);
+  color: var(--admin-card);
 }
 
 .admin-help-primary:hover,
 .admin-help-primary:focus-visible {
-  background: #17377f;
+  background: var(--admin-accent);
 }
 
 .admin-help-is-open {
@@ -160,7 +160,7 @@
 @media (max-width: 767px) {
   .admin-help-backdrop {
     display: block;
-    background: #fff;
+    background: var(--admin-card);
   }
 
   .admin-help-panel {

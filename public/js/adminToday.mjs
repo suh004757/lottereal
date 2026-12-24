@@ -64,7 +64,7 @@ export function mountAdminToday(root, {api, stats, listings, onListingFilter, on
   const queue = () => api.rpc('admin_member_listing_queue').then(rows => queueTasks(rows));
   const urgent = [
     ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)],'답하기',{inquiryStatus:'unread'}],
-    ['기한 있는 일','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '가장 빠른 기한은 오늘' : `가장 빠른 기한까지 ${row.remainingDays}일`],'확인하기'],
+    ['기한 있는 일','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '오늘까지' : `${row.remainingDays}일 남음`],'확인하기'],
     ['전화·방문 접수','pf-intake','intake',() => opened(() => api.rpc('admin_count_new_intake_items')),n => [checkedCount(n)],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
   ];

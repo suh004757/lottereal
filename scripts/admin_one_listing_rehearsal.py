@@ -166,6 +166,7 @@ def serve(route, public: Path, blocked: list[str]) -> None:
 
 def new_page(browser, public: Path, width: int):
     page = browser.new_page(viewport={"width": width, "height": 900})
+    page.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
     blocked: list[str] = []
     errors: list[str] = []
     page.route("**/*", lambda route: serve(route, public, blocked))
@@ -301,7 +302,8 @@ def capture(page, path: Path) -> dict:
     page.evaluate("""() => {
       const e=document.querySelector('#unifiedListingEditor');
       e.style.position='static'; e.firstElementChild.style.height='auto';
-      e.querySelector('.admin-listing-scroll').style.overflow='visible';
+      Object.assign(e.querySelector('form').style,{display:'block',height:'auto',maxHeight:'none'});
+      Object.assign(e.querySelector('.admin-listing-scroll').style,{overflow:'visible',height:'auto',maxHeight:'none',flex:'none'});
       for(let a=e.parentElement;a;a=a.parentElement){a.style.overflow='visible';a.style.maxHeight='none';a.scrollTop=0;}
       window.scrollTo(0,0);
     }""")
