@@ -101,15 +101,16 @@ test('admin list price reuses public display formatting including legacy monthly
   assert.equal(formatAdminListingPrice({property_type:'월세',price:75,deposit:1000,monthly_rent:75}),'보증금 1,000만원 / 월세 75만원');
 });
 
-test('dashboard keeps the save receipt open and performs search and filtering from its cache', () => {
+test('dashboard keeps one exact-id editor and performs search and filtering from its cache', () => {
   const source=readFileSync(new URL('../public/js/admin-dashboard.js',import.meta.url),'utf8');
-  assert.match(source,/저장했습니다\. 지금은 롯데부동산에 보입니다\./);
-  assert.match(source,/저장한 매물을 바로 열 수 없습니다\. 우리 매물 목록에서 골라 주세요\./);
+  assert.match(source,/매물은 저장됐고 지금은 롯데부동산에 보입니다\. 잠실살이에는 아직 올리지 못했습니다\./);
+  assert.match(source,/자동으로 다시 저장하지 않습니다\. 목록을 확인해 주세요\./);
   assert.doesNotMatch(source,/await wait\(1000\)/);
   assert.match(source,/if \(!force && cachedAdminListings\) return cachedAdminListings/);
   assert.match(source,/generation === listingsLoadGeneration/);
   assert.match(source,/if \(generation !== listingsLoadGeneration\) return;/);
   assert.equal(publicationEligibility({location:{address:'서울 송파구 잠실동 40'}}).eligible,true);
   assert.match(source,/formatAdminListingPrice\(item\)/);
-  assert.match(source,/item\.visibility === '잠실살이'.*올린 내용 고치기/);
+  assert.match(source,/openModal\(item, 'jamsilsari'\)/);
+  assert.match(source,/admin_list_listing_verifications/);
 });

@@ -27,6 +27,7 @@
   --admin-control-radius: 6px;
   --admin-modal-radius: 10px;
   --admin-floating-shadow: 0 12px 32px rgba(27, 36, 48, 0.18);
+  --admin-overlay: rgba(0, 0, 0, 0.75);
 }
 
 :is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) {

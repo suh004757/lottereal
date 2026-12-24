@@ -17,18 +17,18 @@ class AdminReviewStage2Tests(unittest.TestCase):
             for name in ("admin-dashboard.css", "admin-navigation.css", "admin-workspace.css")
         )
 
-    def test_listing_form_has_four_named_groups_and_inline_errors(self):
-        for legend in ("기본 정보", "가격", "설명과 사진", "연락처"):
-            self.assertIn(f">{legend}</legend>", self.html)
+    def test_listing_form_has_numbered_groups_and_inline_errors(self):
+        for heading in ("1. 게시할 곳", "2. 거래와 가격", "3. 집 정보", "4. 사진과 설명", "5. 의뢰와 광고 확인"):
+            self.assertIn(heading, self.html)
         for field in ("title", "transactionType", "price", "deposit", "monthlyRent", "address", "contactEmail"):
             self.assertIn(f'data-field-error="{field}"', self.html)
         self.assertIn("admin-listing-form-sections", self.html)
 
-    def test_dirty_listing_close_is_confirmed_and_actions_are_collapsed(self):
+    def test_dirty_listing_close_is_confirmed_and_record_actions_are_in_editor(self):
         self.assertIn("hasUnsavedListingChanges", self.dashboard)
         self.assertIn("저장하지 않고 닫을까요?", self.dashboard)
-        self.assertIn("admin-listing-more", self.dashboard)
-        self.assertIn("더 보기", self.dashboard)
+        self.assertIn("data-editor-record-actions", self.html)
+        self.assertIn("data-editor-close", self.html)
 
     def test_today_filter_and_preparation_navigation_contracts_are_visible(self):
         self.assertIn('id="listingAgeFilter"', self.html)

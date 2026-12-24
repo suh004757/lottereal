@@ -81,7 +81,8 @@ class ListingPhaseOneTests(unittest.TestCase):
     def test_admin_image_processing_and_property_dialog_are_accessible(self):
         html = (PUBLIC / "admin" / "dashboard.html").read_text(encoding="utf-8")
         js = (PUBLIC / "js" / "admin-dashboard.js").read_text(encoding="utf-8")
-        self.assertRegex(html, r'id="propertyModal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="modalTitle"')
+        self.assertRegex(html, r'id="unifiedListingEditor"[^>]*aria-labelledby="modalTitle"')
+        self.assertIn("propertyModal?.setAttribute('aria-modal', 'true')", js)
         self.assertIn("propertyImageGeneration", js)
         self.assertIn("await readFileAsDataUrl", js)
         self.assertIn("propertyModalReturnFocus", js)

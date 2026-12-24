@@ -1,6 +1,9 @@
 const TRACKED_FIELDS = [
   'title', 'transactionType', 'price', 'deposit', 'monthlyRent', 'address', 'city',
-  'district', 'contactName', 'contactPhone', 'contactEmail', 'description', 'images'
+  'district', 'contactName', 'contactPhone', 'contactEmail', 'description', 'images',
+  'listingChannel', 'tier', 'intake_channel', 'authority', 'requested_on', 'advertising_terms',
+  'area', 'use', 'total_floors', 'floor', 'move_in', 'rooms', 'baths', 'approved_on',
+  'parking', 'fee', 'fee_basis', 'direction', 'direction_basis'
 ];
 
 function readValues(source) {

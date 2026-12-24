@@ -177,7 +177,8 @@ function editingFields({ inherit = false, tenantOnly = false } = {}) {
 
 // Explicit mount-time opt-in only. The existing dashboard never supplies it.
 export function mountAdminPlatform({ api, openRequest, root = document, enableIntake = false, onAvailabilityChange, onListingPublicationChange } = {}) {
-  const views = Object.fromEntries(['pf-requests', 'pf-listings', 'pf-contracts', 'pf-metrics'].map(id => [id, root.getElementById(`${id}-body`)]));
+  const views = Object.fromEntries(['pf-requests', 'pf-listings', 'pf-contracts', 'pf-metrics']
+    .map(id => [id, root.getElementById(`${id}-body`)]).filter(([,view]) => view));
   const intakeSection = enableIntake === true ? root.getElementById('pf-intake-section') : null;
   if (intakeSection) {
     intakeSection.querySelector(':scope > p')?.remove();
@@ -218,13 +219,13 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     refresh.hidden = true;
     view.append(refresh, statusesByView[id], content[id]);
   }
-  views['pf-contracts'].insertBefore(secrets, content['pf-contracts']);
+  views['pf-contracts']?.insertBefore(secrets, content['pf-contracts']);
   const requestFilter = select('status_filter', statuses);
   requestFilter.addEventListener('change', () => { pages['pf-requests'] = 0; load('pf-requests'); });
   const filterLabel = label('요청 상태', requestFilter);
   filterLabel.hidden = true;
   count.hidden = true;
-  views['pf-requests'].insertBefore(filterLabel, statusesByView['pf-requests']);
+  views['pf-requests']?.insertBefore(filterLabel, statusesByView['pf-requests']);
 
   function message(id, text) { statusesByView[id].textContent = text; }
 

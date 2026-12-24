@@ -54,8 +54,9 @@ class AdminUploadConsolidationTest(unittest.TestCase):
 
     def test_jamsilsari_admin_flows_remain_in_navigation(self):
         nav = (PUBLIC / 'js' / 'adminNav.mjs').read_text(encoding='utf-8')
-        for label in ('집 내놓기 요청', '전화·방문 접수', '잠실살이에 올리기'):
+        for label in ('집 내놓기 요청', '전화·방문 접수'):
             self.assertIn(label, nav)
+        self.assertNotIn("['pf-listings','잠실살이에 올리기']", nav)
 
 
 if __name__ == '__main__':
