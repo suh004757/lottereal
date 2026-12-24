@@ -1235,6 +1235,10 @@ textarea {
     display: none;
 }
 
+.admin-message:not([hidden]) {
+    display: block;
+}
+
 .admin-message[data-status="info"] {
     background: var(--admin-selected);
     color: var(--admin-accent);
@@ -1585,14 +1589,45 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .pf-admin-panel .pf-ok { color: var(--admin-success); }
 .pf-admin-panel .pf-hold { color: var(--admin-warning); }
 
-/* Today: a ledger, not a grid of cards. */
+/* Today: one task, exact count and one action per row. */
 .admin-today { padding: 0; margin: 1rem 0; list-style: none; }
-.admin-today > li:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; border-bottom: 1px solid var(--admin-border, var(--admin-border)); }
-.admin-today a { display: inline-flex; align-items: center; min-height: 44px; color: var(--admin-accent); font-weight: 700; }
-.admin-today button { min-height: 44px; }
-.admin-summary { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding-block: 1rem; }
-.admin-summary div { display: flex; gap: .5rem; }
-.admin-summary dd { margin: 0; font-weight: 700; }
+.admin-today > li:not([hidden]) { display: grid; grid-template-columns: minmax(12rem,1fr) auto auto; align-items: center; gap: 0.5rem 1rem; min-height: 56px; border-bottom: 1px solid var(--admin-border, var(--admin-border)); }
+.admin-today > li > :first-child { font-weight: 700; color: var(--admin-text); }
+.admin-today > li > [role="status"] { white-space: nowrap; }
+.admin-today > li > :is(a,button) { min-height: 44px; padding-inline: 1rem; }
+.admin-today [hidden] { display: none !important; }
+.admin-today-empty { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; }
+.admin-today-empty[hidden], .admin-today-suggestions[hidden] { display: none; }
+.admin-today-empty .admin-primary { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.admin-today-suggestions { margin-block-start: 2rem; }
+.admin-today-suggestions h2 { font-size: 1.125rem; }
+
+/* Performance starts with monthly outcomes, then separate single-scale charts. */
+.pf-performance-kpis { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin-block: 1rem 1.5rem; }
+.pf-performance-kpi { min-width: 0; padding: 1rem; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-card); }
+.pf-performance-kpi h2 { margin: 0; color: var(--admin-muted); font-size: .875rem; }
+.pf-performance-kpi p { margin: .5rem 0 0; font-size: 1.5rem; font-weight: 800; overflow-wrap: anywhere; }
+.pf-performance-charts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.pf-performance-chart { min-width: 0; padding: 1rem; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-card); }
+.pf-performance-chart h2 { margin: 0 0 1rem; font-size: 1rem; }
+.pf-performance-bars { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); align-items: end; gap: .4rem; height: 180px; }
+.pf-performance-bar { display: grid; grid-template-rows: auto 1fr auto; align-items: end; gap: .25rem; height: 100%; min-width: 0; text-align: center; }
+.pf-performance-bar b { min-height: 2.5em; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.pf-performance-bar > span { display: block; width: min(2.5rem,80%); min-height: 4px; margin-inline: auto; border-radius: 6px; background: var(--admin-accent); }
+.pf-performance-bar.is-missing > span { min-height: 0; border-top: 2px dashed var(--admin-border); background: transparent; }
+.pf-performance-bar small { color: var(--admin-muted); }
+.pf-performance-table { width: 100%; margin-block: 1.25rem; border-collapse: collapse; }
+.pf-performance-table :is(th,td) { padding: .7rem; border-bottom: 1px solid var(--admin-border); text-align: left; }
+.admin-reports-table details { margin: 0; }
+.admin-reports-table summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 700; color: var(--admin-accent); }
+
+@media (max-width: 640px) {
+  .admin-today > li:not([hidden]) { grid-template-columns: 1fr auto; gap: .25rem .75rem; padding-block: .5rem; }
+  .admin-today > li > :first-child { grid-column: 1 / -1; }
+  .pf-performance-kpis, .pf-performance-charts { grid-template-columns: 1fr; }
+  .pf-performance-bars { height: 165px; }
+  .pf-performance-bar b { font-size: .875rem; }
+}
 
 .admin-listing-editor label.admin-check { min-height:44px; align-items:center; }
 

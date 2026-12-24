@@ -116,6 +116,22 @@ export async function saveReport(reportData) {
   return saveReportMock(reportData);
 }
 
+export async function withdrawReport(id) {
+  if (!id) throw new Error('시장 글을 확인할 수 없습니다.');
+  if (getProvider() !== 'supabase') {
+    const report = MOCK_REPORTS.find(item => item.id === id);
+    if (!report) throw new Error('시장 글을 확인할 수 없습니다.');
+    report.status = 'draft';
+    report.updated_at = new Date().toISOString();
+    return cloneReport(report);
+  }
+  const {data,error} = await requireSupabaseClient().from('market_reports')
+    .update({status:'draft',updated_at:new Date().toISOString()})
+    .eq('id',id).select('id,status').single();
+  if (error) throw error;
+  return data;
+}
+
 export async function listReports({ status, limit = 10, excludeSlug } = {}) {
   const provider = getProvider();
   if (provider === 'supabase') return listReportsSupabase({ status, limit, excludeSlug });

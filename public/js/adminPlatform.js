@@ -14,6 +14,31 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const pageSize = 12;
 const failure = '저장됐는지 확인하지 못했습니다. 다시 누르기 전에 목록을 먼저 확인하세요.';
 
+function monthKey(value) {
+  const key = String(value || '').slice(0,7);
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(key) ? key : '';
+}
+
+export function sixMonthKeys(currentMonth) {
+  if (!monthKey(currentMonth)) throw new Error('Current month is invalid');
+  const [year,month] = currentMonth.split('-').map(Number);
+  return Array.from({length:6},(_,index) => {
+    const date = new Date(Date.UTC(year,month - 6 + index,1));
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}`;
+  });
+}
+
+export function performanceData(rows, currentMonth) {
+  if (!Array.isArray(rows)) throw new Error('Unknown performance data');
+  const months = sixMonthKeys(currentMonth).map(month => {
+    const found = rows.filter(row => monthKey(row.month) === month);
+    return {month, spend: found.length ? found.reduce((sum,row) => sum + Number(row.ad_spend_krw || 0),0) : null,
+      contracts: found.length ? found.reduce((sum,row) => sum + Number(row.contracts || 0),0) : null};
+  });
+  const current = months.at(-1);
+  return {months,current:{...current,costPerContract:current.spend !== null && current.contracts > 0 ? Math.round(current.spend/current.contracts) : null}};
+}
+
 export function listingPageWithTarget(rows, target, targetId) {
   const page = Array.isArray(rows) ? rows : [];
   if (!target || target.id !== targetId || page.some(row => row.id === targetId)) return page;
@@ -493,35 +518,84 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
 
   async function metrics() {
     const id = 'pf-metrics';
-    const rows = await api.list(db => range(db.from('pf_channel_monthly').select('month,channel,ad_spend_krw,contracts,note').order('month', { ascending: false }).order('channel'), id));
+    const currentMonth = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'}).slice(0,7);
+    const firstMonth = sixMonthKeys(currentMonth)[0];
+    const rows = await api.list(db => db.from('pf_channel_monthly')
+      .select('month,channel,ad_spend_krw,contracts,note').gte('month',`${firstMonth}-01`)
+      .order('month', { ascending: true }).order('channel'));
+    const {months,current} = performanceData(rows,currentMonth);
+    const money = value => value === null ? '입력 없음' : `${Number(value).toLocaleString('ko-KR')}원`;
+    const countValue = value => value === null ? '입력 없음' : `${value.toLocaleString('ko-KR')}건`;
     return target => {
+      const kpis = el('div','',{class:'pf-performance-kpis'});
+      for (const [name,value] of [['이번 달 광고비',money(current.spend)],['계약 수',countValue(current.contracts)],['계약 1건당 광고비',current.contracts === 0 ? '계약 0건 · 계산하지 않음' : money(current.costPerContract)]]) {
+        const card = el('section','',{class:'pf-performance-kpi'});
+        card.append(el('h2',name),el('p',value));
+        kpis.append(card);
+      }
+      target.append(kpis);
+
+      const charts = el('div','',{class:'pf-performance-charts'});
+      const chart = (title,key,format) => {
+        const section = el('section','',{class:'pf-performance-chart'});
+        section.append(el('h2',title));
+        const max = Math.max(1,...months.map(row => row[key] ?? 0));
+        const bars = el('div','',{class:'pf-performance-bars'});
+        for (const row of months) {
+          const item = el('div','',{class:`pf-performance-bar${row[key] === null ? ' is-missing' : ''}`});
+          const bar = el('span','',{style:`height:${row[key] === null ? 0 : Math.max(4,Math.round(row[key]/max*100))}%`});
+          item.append(el('b',row[key] === null ? '입력 없음' : format(row[key])),bar,el('small',row.month.slice(5)));
+          bars.append(item);
+        }
+        section.append(bars);
+        return section;
+      };
+      charts.append(chart('최근 6개월 광고비','spend',value => `${Math.round(value/10000).toLocaleString('ko-KR')}만원`),
+        chart('최근 6개월 계약 수','contracts',value => `${value}건`));
+      target.append(charts);
+
+      const table = el('table','',{class:'pf-performance-table'});
+      const head = el('thead');
+      const headRow = el('tr');
+      ['월','광고비','계약 수'].forEach(text => headRow.append(el('th',text)));
+      head.append(headRow); table.append(head);
+      const body = el('tbody');
+      for (const row of [...months].reverse()) {
+        const tr = el('tr');
+        [row.month,money(row.spend),countValue(row.contracts)].forEach(text => tr.append(el('td',text)));
+        body.append(tr);
+      }
+      table.append(body); target.append(table);
+
       const form = sectionForm();
-      const month = input('month', 'month', { required: '', pattern: '[0-9]{4}-(0[1-9]|1[0-2])', placeholder: 'YYYY-MM' });
-      form.append(el('p', '적합 문의와 방문 약속은 아직 기록할 수 없습니다. 같은 월과 채널에 저장하면 기존 값이 갱신됩니다.'), grid(
-        label('월 (YYYY-MM, 필수)', month), label('채널', select('channel', channels)),
-        label('광고비 (원, 필수)', input('ad_spend_krw', 'number', { required: '', min: '0', max: String(Number.MAX_SAFE_INTEGER), step: '1' })),
-        label('계약 수 (필수)', input('contracts', 'number', { required: '', min: '0', max: '2147483647', step: '1' })),
-        label('메모 (개인정보 제외)', input('note', 'text', { maxlength: '1000' }))
-      ), el('button', '이번 기록 저장', { type: 'submit', class: 'admin-primary' }));
+      const month = input('month', 'month', { required: '', min:currentMonth, max:currentMonth });
+      const channel = select('channel', channels);
+      const spend = input('ad_spend_krw', 'number', { required: '', min: '0', max: String(Number.MAX_SAFE_INTEGER), step: '1' });
+      const contracts = input('contracts', 'number', { required: '', min: '0', max: '2147483647', step: '1' });
+      const note = input('note', 'text', { maxlength: '1000' });
+      month.value = currentMonth;
+      channel.value = 'zigbang';
+      const loadExisting = () => {
+        const existing = rows.find(row => monthKey(row.month) === currentMonth && row.channel === channel.value);
+        spend.value = existing?.ad_spend_krw ?? '';
+        contracts.value = existing?.contracts ?? '';
+        note.value = existing?.note ?? '';
+      };
+      channel.addEventListener('change',loadExisting);
+      loadExisting();
+      form.append(el('p', '같은 달과 채널에 저장한 값이 있으면 불러와 고칩니다. 문의 수는 월별 집계 권한이 없어 포함하지 않았습니다.'), grid(
+        label('월', month), label('채널', channel), label('광고비 (원, 필수)', spend),
+        label('계약 수 (필수)', contracts), label('메모 (개인정보 제외)', note)
+      ), el('button', '이번 달 숫자 저장', { type: 'submit', class: 'admin-primary' }));
       form.addEventListener('submit', event => {
         event.preventDefault();
-        const data = new FormData(form);
-        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month.value) || month.value.startsWith('0000')) {
-          message(id, '월을 YYYY-MM 형식으로 입력해 주세요.'); month.focus(); return;
-        }
+        if (month.value !== currentMonth) { message(id, '이번 달 숫자만 입력할 수 있습니다.'); month.focus(); return; }
         mutate(id, () => api.rpc('admin_set_channel_monthly', {
-          month: `${month.value}-01`, channel: data.get('channel'), ad_spend_krw: Number(data.get('ad_spend_krw')),
-          contracts: Number(data.get('contracts')), note: data.get('note').trim() || null
-        }), '이번 기록을 저장했습니다.');
+          month: `${currentMonth}-01`, channel: channel.value, ad_spend_krw: Number(spend.value),
+          contracts: Number(contracts.value), note: note.value.trim() || null
+        }), '이번 달 숫자를 저장했습니다.');
       });
-      if (!rows.length) target.append(el('p', '이 페이지에 저장된 지표가 없습니다.'));
-      for (const row of rows.slice(0, pageSize)) {
-        const card = panel(target, `${row.month.slice(0, 7)} · ${channels[row.channel] || '기타'}`);
-        card.append(el('p', `광고비 ${row.ad_spend_krw}원 · 계약 ${row.contracts}건`));
-        if (row.note) card.append(el('p', row.note));
-      }
-      target.append(disclosure('월별 지표 입력',form));
-      paginate(id, rows.length);
+      target.append(disclosure('이번 달 숫자 적기',form));
     };
   }
 

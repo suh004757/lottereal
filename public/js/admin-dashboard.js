@@ -30,8 +30,7 @@ import { getSupabaseClient } from './config/supabaseConfig.js';
 import { SAFE_CONTACT_PHONE } from './utils/contactPhone.mjs';
 import { summarizeInquiryMessage } from './utils/inquiryDisplay.mjs';
 import { reportStaticHref } from './utils/reportUrls.mjs';
-import { initializeReportEditor } from './reportEditorCore.js';
-import { listReports } from './services/reportAdapter.js';
+import { listReports, withdrawReport } from './services/reportAdapter.js';
 import { signOutAdmin, getCurrentSessionUser, refreshAdminSession } from './services/authService.js';
 import { buildAdminListingPayload } from './utils/adminListingPayload.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
@@ -56,39 +55,14 @@ let platformRequest = null;
 // DOM 요소 참조
 // ============================================
 
-/** @type {Object} 통계 표시 요소들 */
-const statsEls = {
-  listings: document.querySelector('[data-stat-listings]'),
-  new7d: document.querySelector('[data-stat-new7d]'),
-  inquiries: document.querySelector('[data-stat-inquiries]'),
-  unread: document.querySelector('[data-stat-unread]')
-};
 const serviceStatusEl = document.querySelector('[data-service-status]');
 let refreshToday;
 const listingsTbody = document.querySelector('[data-admin-listings]');
 const inquiriesTbody = document.querySelector('[data-admin-inquiries]');
 const inquiryActionStatus = document.getElementById('inquiryActionStatus');
 const reportsTbody = document.querySelector('[data-admin-reports]');
-const addReportBtn = document.getElementById('addReportBtn');
-const resetReportEditorBtn = document.getElementById('resetReportEditorBtn');
+const reportStatusEl = document.getElementById('dashboard-report-status');
 let navigation;
-const reportEditorTitle = document.getElementById('dashboardReportEditorTitle');
-const reportEditorRefs = {
-  titleInput: document.getElementById('dashboard-report-title'),
-  slugInput: document.getElementById('dashboard-report-slug'),
-  summaryInput: document.getElementById('dashboard-report-summary'),
-  contentInput: document.getElementById('dashboard-report-content'),
-  statusSelect: document.getElementById('dashboard-report-status-select'),
-  evidenceContainer: document.getElementById('dashboard-evidence-container'),
-  addEvidenceBtn: document.getElementById('dashboard-add-evidence-btn'),
-  saveBtn: document.getElementById('dashboard-save-report-btn'),
-  previewBtn: document.getElementById('dashboard-preview-report-btn'),
-  cancelBtn: document.getElementById('resetReportEditorBtn'),
-  previewModal: document.getElementById('dashboard-preview-modal'),
-  previewBody: document.getElementById('dashboard-preview-body'),
-  previewCloseBtn: document.getElementById('dashboard-preview-close'),
-  statusEl: document.getElementById('dashboard-report-status')
-};
 
 // Property modal / form
 const propertyModal = document.getElementById('unifiedListingEditor');
@@ -143,7 +117,6 @@ let editingId = null;
 
 /** @type {Object} 인증 객체 */
 let currentAdmin = null;
-let reportEditorController = null;
 let activeInquiryId = null;
 let inquiryCommentLoadGeneration = 0;
 let inquiryCommentSubmitGeneration = 0;
@@ -164,6 +137,7 @@ let editingChannel = '';
 let editingHistoryLoaded = false;
 let publicationRetry = null;
 let unlistRetry = null;
+let inquiryStatusFilter = '';
 
 // ============================================
 // 초기화
@@ -211,6 +185,10 @@ async function initAdminDashboard() {
         listingAgeFilter.value = filter.ageDays ? String(filter.ageDays) : '';
         loadListingsAdmin();
       },
+      onInquiryFilter(status) {
+        inquiryStatusFilter = status;
+        loadInquiriesAdmin();
+      },
       onTaskCount: (key, count) => {
         if (/^(pf-requests|pf-intake|pf-contracts|pf-offices|pf-member-queue):/.test(key)) navigation.setPendingCount(key, count);
       },
@@ -228,9 +206,7 @@ async function initAdminDashboard() {
     bindAvailabilityPanel();
     loadListingsAdmin();
     loadInquiriesAdmin();
-    initReportEditor();
     loadReportsAdmin();
-    bindReportButtons();
   } catch (err) {
     console.error('[Admin] Failed to initialize dashboard:', err);
     redirectToLogin();
@@ -367,20 +343,16 @@ function bindNav() {
 // 서비스 상태 관련
 // ============================================
 
-// 운영 요약을 채우고 미확인 문의 수를 돌려준다. 실패하면 0이 아니라 —로 남긴다.
+// 오늘 할 일에 필요한 새 문의 수만 읽는다.
 async function loadStats() {
   try {
     const response = await getDashboardStats();
     if (!response?.ok) throw new Error('Unavailable');
     const stats = response.data;
-    for (const [field, key] of Object.entries({listings:'totalListings',new7d:'newListings7d',inquiries:'totalInquiries',unread:'unreadInquiries'})) {
-      statsEls[field].textContent = Number.isSafeInteger(stats[key]) ? stats[key].toLocaleString('ko-KR') : '—';
-    }
     serviceStatusEl.textContent = '';
     return stats.unreadInquiries;
   } catch {
-    for (const cell of Object.values(statsEls)) cell.textContent = '—';
-    serviceStatusEl.textContent = '운영 요약을 확인하지 못했습니다.';
+    serviceStatusEl.textContent = '';
     throw new Error('Unavailable');
   }
 }
@@ -538,7 +510,7 @@ async function loadInquiriesAdmin() {
   setTableMessage(inquiriesTbody, 8, '불러오는 중...');
   try {
     const response = await listInquiriesAdmin({ page: 1, pageSize: 50 });
-    const inquiries = response?.data || [];
+    const inquiries = (response?.data || []).filter(inquiry => !inquiryStatusFilter || inquiry.status === inquiryStatusFilter);
     if (!response?.ok) {
       setTableMessage(inquiriesTbody, 8, `문의 불러오기 실패: ${response?.error || '알 수 없는 오류'}`);
       return;
@@ -1853,98 +1825,82 @@ function formatKst(ts) {
   }
 }
 
-function initReportEditor() {
-  if (!reportEditorRefs.titleInput || reportEditorController) return;
-  const supabaseClient = getSupabaseClient();
-  reportEditorController = initializeReportEditor({
-    refs: reportEditorRefs,
-    supabaseClient,
-    onSaved: async (report) => {
-      updateReportEditorTitle(report);
-      await loadReportsAdmin();
-
-    },
-    onCancel: () => {
-      resetInlineReportEditor();
-    }
-  });
-  updateReportEditorTitle();
-  resetReportEditorBtn?.addEventListener('click', () => {
-    resetInlineReportEditor();
-  });
-}
-
-function resetInlineReportEditor() {
-  reportEditorController?.resetEditor();
-  updateReportEditorTitle();
-}
-
-function updateReportEditorTitle(report = null) {
-  if (!reportEditorTitle) return;
-  reportEditorTitle.textContent = report?.id ? '시장 글 수정' : '시장 글 작성';
-}
-
 // ============================================
 // 시장 글 관리
 // ============================================
 
+function showReportStatus(message, kind = 'info') {
+  if (!reportStatusEl) return;
+  reportStatusEl.hidden = !message;
+  reportStatusEl.textContent = message;
+  reportStatusEl.dataset.status = kind;
+}
+
+function formatKstDate(ts) {
+  if (!ts) return '날짜 없음';
+  const date = new Date(ts);
+  if (!Number.isFinite(date.getTime())) return '날짜 없음';
+  return date.toLocaleDateString('ko-KR', {timeZone:'Asia/Seoul',year:'numeric',month:'numeric',day:'numeric'});
+}
+
 async function loadReportsAdmin() {
   if (!reportsTbody) return;
-  setTableMessage(reportsTbody, 7, '불러오는 중...');
+  setTableMessage(reportsTbody, 4, '불러오는 중...');
   try {
     const reports = await listReports({ limit: 50 });
     if (!reports || reports.length === 0) {
-      setTableMessage(reportsTbody, 7, '시장 글이 없습니다.');
+      setTableMessage(reportsTbody, 4, '시장 글이 없습니다.');
       return;
     }
 
     reportsTbody.replaceChildren();
-    reports.forEach((report, idx) => {
+    reports.forEach((report) => {
       const tr = document.createElement('tr');
-      appendTextCell(tr, idx + 1);
-      appendTextCell(tr, report.title || '');
-      appendTextCell(tr, report.slug || '', 'code');
+      appendTextCell(tr, report.title || '제목 없음');
+      appendTextCell(tr, formatKstDate(report.created_at));
       const statusCell = document.createElement('td');
       statusCell.appendChild(createStatusBadge(report.status, true));
       tr.appendChild(statusCell);
-      appendTextCell(tr, Number(report.view_count || 0).toLocaleString());
-      appendTextCell(tr, formatKst(report.updated_at) || '');
       const actionCell = document.createElement('td');
       const actions = document.createElement('div');
       actions.className = 'admin-table-actions';
-      const editButton = createAdminButton('수정', 'admin-btn admin-btn--ghost', { editReport: report.id });
-      const viewButton = createAdminButton('미리보기', 'admin-btn admin-btn--ghost', { viewReport: report.slug });
-      actions.append(editButton, viewButton);
+      const viewButton = createAdminButton('글 보기', 'admin-btn admin-btn--ghost', { viewReport: report.slug });
+      actions.append(viewButton);
+      if (report.status === 'published') {
+        const more = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = '더 보기';
+        const withdraw = createAdminButton('내리기', 'admin-btn admin-btn--ghost', { withdrawReport: report.id });
+        more.append(summary, withdraw);
+        actions.append(more);
+      }
       actionCell.appendChild(actions);
       tr.appendChild(actionCell);
       labelTableCells(reportsTbody, tr);
       reportsTbody.appendChild(tr);
     });
 
-    reportsTbody.querySelectorAll('[data-edit-report]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-edit-report');
-        const report = await reportEditorController?.hydrateReport({ id });
-        updateReportEditorTitle(report);
-      });
-    });
-
     reportsTbody.querySelectorAll('[data-view-report]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const slug = btn.getAttribute('data-view-report');
-        window.open(reportStaticHref(slug), '_blank');
+      btn.addEventListener('click', () => window.open(reportStaticHref(btn.dataset.viewReport), '_blank'));
+    });
+    reportsTbody.querySelectorAll('[data-withdraw-report]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!window.confirm('이 시장 글을 내릴까요? 글은 삭제하지 않고 초안으로 바뀝니다.')) return;
+        btn.disabled = true;
+        showReportStatus('시장 글을 내리는 중입니다.');
+        try {
+          await withdrawReport(btn.dataset.withdrawReport);
+          showReportStatus('시장 글을 내렸습니다. 초안으로 보관합니다.', 'success');
+          await loadReportsAdmin();
+        } catch (error) {
+          console.error('시장 글 내리기 실패', error);
+          showReportStatus('시장 글을 내리지 못했습니다. 다시 시도해 주세요.', 'error');
+          btn.disabled = false;
+        }
       });
     });
   } catch (err) {
     console.error('시장 글 관리 로드 실패', err);
-    setTableMessage(reportsTbody, 7, '시장 글을 불러오지 못했습니다.');
-  }
-}
-
-function bindReportButtons() {
-  if (addReportBtn) {
-    addReportBtn.addEventListener('click', () => {
-      resetInlineReportEditor();
-    });
+    setTableMessage(reportsTbody, 4, '시장 글을 불러오지 못했습니다.');
   }
 }

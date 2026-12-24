@@ -1,5 +1,5 @@
 const groups = [
-  ['', [['dashboard','오늘 할 일'],['properties','우리 매물'],['inquiries','손님 문의'],['reports','시장 글'],['pf-metrics','광고비와 계약']]],
+  ['', [['dashboard','오늘 할 일'],['properties','우리 매물'],['inquiries','손님 문의'],['reports','시장 글'],['pf-metrics','성과']]],
   ['준비 중', [['pf-requests','집 내놓기 요청'],['pf-intake','전화·방문 접수'],['pf-contracts','계약 관리'],['pf-offices','함께하는 중개사무소'],['pf-member-queue','확인이 필요한 매물']]],
 ];
 

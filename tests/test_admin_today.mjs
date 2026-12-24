@@ -74,3 +74,21 @@ test('zero requests hide the row, features not installed hide, and real failures
   assert.equal(root.nextElementSibling.hidden, false);
   assert.equal(notOpenedYet({code: '42501'}), false);
 });
+
+test('new inquiry action applies the unread filter before navigation', async t => {
+  const node = tag => ({tag, children: [], hidden: false, listeners: {}, textContent: '',
+    append(...items) { this.children.push(...items); }, setAttribute() {},
+    addEventListener(name, run) { this.listeners[name] = run; }});
+  const previous = globalThis.document;
+  globalThis.document = {createElement: node};
+  t.after(() => { globalThis.document = previous; });
+  const root = node('ul');
+  root.nextElementSibling = node('p');
+  const filters = [];
+  const api = {readiness: async () => true, rpc: async name => name === 'admin_member_listing_queue' ? [] : 0};
+  const refresh = mountAdminToday(root,{api,stats:async () => 2,onInquiryFilter:value => filters.push(value)});
+  refresh();
+  await new Promise(done => setTimeout(done,20));
+  root.children[0].children[2].listeners.click();
+  assert.deepEqual(filters,['unread']);
+});

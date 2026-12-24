@@ -1,4 +1,3 @@
-import {registryReviewReasons} from './adminMemberOffices.mjs';
 import {publicationEligibility} from './adminListingPresentation.mjs';
 
 const HOUR = 3600000;
@@ -57,80 +56,88 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, onListingFilter, onTaskCount, onFeatureAvailable} = {}) {
+export function mountAdminToday(root, {api, stats, listings, onListingFilter, onInquiryFilter, onTaskCount, onFeatureAvailable} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
   };
-  // Wrapped in an object: api.list turns a bare 0 into an empty list.
-  const count = (name,args) => api.list(async client => {
-    const {count: total,error} = await client.rpc(name,args,{count:'exact',head:true});
-    return {data:{total},error};
-  }).then(({total}) => checkedCount(total));
   const queue = () => api.rpc('admin_member_listing_queue').then(rows => queueTasks(rows));
-  const tasks = [
-    ...(listings ? [
-      ['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],{ageDays:30}],
-      ['롯데부동산에만 있는 잠실·신천·송파동 매물','properties','listings',listings,row => [listingTasks(row).lotteEligible],{visibility:'롯데부동산',eligibleOnly:true}],
-    ] : []),
-    ['계약 통보 기한','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '가장 빠른 기한은 오늘' : `가장 빠른 기한까지 ${row.remainingDays}일`]],
-    ['확인이 필요한 매물','pf-member-queue','queue',queue,row => [row.moderation]],
-    ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)]],
-    ['집 내놓기 요청','pf-requests','requests',() => opened(() => count('admin_list_listing_requests',{status_filter:'new'})),n => [checkedCount(n)]],
-    ['전화·방문 접수','pf-intake','intake',() => opened(() => api.rpc('admin_count_new_intake_items')),n => [checkedCount(n)]],
-    ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length]],
-    ['재확인할 매물','pf-member-queue','queue',queue,row => [row.reconfirm]],
+  const urgent = [
+    ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)],'답하기',{inquiryStatus:'unread'}],
+    ['기한 있는 일','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '가장 빠른 기한은 오늘' : `가장 빠른 기한까지 ${row.remainingDays}일`],'확인하기'],
+    ['전화·방문 접수','pf-intake','intake',() => opened(() => api.rpc('admin_count_new_intake_items')),n => [checkedCount(n)],'확인하기'],
+    ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
   ];
+  const suggestionBox = root.parentElement?.querySelector('[data-admin-today-suggestions]');
+  const suggestionRoot = suggestionBox?.querySelector('ul');
+  const suggestions = listings && suggestionRoot ? [
+    ['잠실살이로 옮길 수 있는 매물','properties','listings',listings,row => [listingTasks(row).lotteEligible],'살펴보기',{visibility:'롯데부동산',eligibleOnly:true}],
+  ] : [];
   const bySource = new Map();
-  for (const [label,section,key,load,result,listingFilter] of tasks) {
+  function addTask(target, task, suggested = false) {
+    const [label,section,key,load,result,actionLabel,actionFilter] = task;
     const li = document.createElement('li');
-    const link = document.createElement('a');
+    const what = document.createElement('span');
     const status = document.createElement('span');
+    const action = document.createElement('a');
     const retry = document.createElement('button');
-    link.href = `#${section}`;
-    link.textContent = label;
-    if (listingFilter) link.addEventListener('click',() => onListingFilter?.(listingFilter));
+    what.textContent = label;
     status.setAttribute('role','status');
+    action.href = `#${section}`;
+    action.className = 'admin-btn admin-btn--ghost';
+    action.textContent = actionLabel;
+    if (actionFilter?.inquiryStatus) action.addEventListener('click',() => onInquiryFilter?.(actionFilter.inquiryStatus));
+    else if (actionFilter) action.addEventListener('click',() => onListingFilter?.(actionFilter));
     retry.type = 'button';
     retry.className = 'admin-btn admin-btn--ghost';
     retry.textContent = '다시 시도';
     retry.setAttribute('aria-label',`${label} 다시 시도`);
     retry.addEventListener('click',() => refresh(key));
-    li.append(link,status,retry);
-    root.append(li);
+    li.append(what,status,action,retry);
+    target.append(li);
     if (!bySource.has(key)) bySource.set(key,{load,items:[],pending:false});
-    bySource.get(key).items.push({li,status,retry,result,section});
+    bySource.get(key).items.push({li,status,action,retry,result,section,suggested,label});
+  }
+  urgent.forEach(task => addTask(root,task));
+  suggestions.forEach(task => addTask(suggestionRoot,task,true));
+  function updateEmptyStates() {
+    root.nextElementSibling.hidden = [...root.children].some(row => !row.hidden);
+    if (suggestionBox) suggestionBox.hidden = ![...suggestionRoot.children].some(row => !row.hidden);
   }
   async function refresh(key) {
     const source = bySource.get(key);
     if (source.pending) return;
     source.pending = true;
-    for (const {li,status,retry} of source.items) {
+    for (const {li,status,action,retry} of source.items) {
       li.hidden = false;
+      action.hidden = true;
       retry.hidden = true;
       status.textContent = '불러오는 중';
     }
     try {
       const value = await source.load();
       const results = source.items.map(({result}) => result(value));
-      source.items.forEach(({li,status,section},i) => {
+      source.items.forEach(({li,status,action,retry,section,label},i) => {
         const [number,detail] = results[i];
         li.hidden = number === 0;
         status.textContent = detail ? `${number}건 (${detail})` : `${number}건`;
-        onTaskCount?.(`${section}:${i}:${status.previousElementSibling?.textContent || ''}`, number);
+        action.hidden = number === 0;
+        retry.hidden = true;
+        onTaskCount?.(`${section}:${i}:${label}`, number);
         onFeatureAvailable?.(section, true);
       });
     } catch (error) {
       const closed = notOpenedYet(error);
-      for (const {li,status,retry,section} of source.items) {
+      for (const {li,status,action,retry,section} of source.items) {
         li.hidden = closed;
         status.textContent = '불러오지 못함';
-        retry.hidden = false;
+        action.hidden = true;
+        retry.hidden = closed;
         if (closed) onFeatureAvailable?.(section, false);
       }
     } finally {
       source.pending = false;
-      root.nextElementSibling.hidden = [...root.children].some(row => !row.hidden);
+      updateEmptyStates();
     }
   }
   return () => { for (const key of bySource.keys()) void refresh(key); };
