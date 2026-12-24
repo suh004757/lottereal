@@ -132,7 +132,7 @@ const storage={from:()=>({upload:async path=>ok({path}),getPublicUrl:path=>({dat
 const client={auth,storage,from:table=>query(table),rpc:(name,args={})=>{
   if(name==='admin_list_property_listings'){record('rpc',name,args);return query('property_listings');}
   const promise=rpcValue(name,args);
-  return {then:(resolve,reject)=>promise.then(data=>resolve(ok(data)),reject),select:()=>query('__rpc__',[]),order:()=>query('__rpc__',[])};
+  return {then:(resolve,reject)=>promise.then(data=>resolve(ok(data,Array.isArray(data)?data.length:null)),reject),select:()=>query('__rpc__',[]),order:()=>query('__rpc__',[])};
 }};
 globalThis.__adminFixture={calls,listings,verifications,unavailableIds,summary:()=>({calls:clone(calls),listings:clone(listings),verifications:clone(verifications)})};
 globalThis.supabase={createClient:()=>client};

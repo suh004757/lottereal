@@ -9,7 +9,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
-from playwright.sync_api import sync_playwright
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:  # CI의 기본 Python에는 Playwright가 없다.
+    sync_playwright = None
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +33,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-@unittest.skipUnless(Path(CHROME).is_file(), "Synthetic Chromium is required")
+@unittest.skipUnless(sync_playwright and Path(CHROME).is_file(), "Synthetic Chromium is required")
 class AdminHelpBrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

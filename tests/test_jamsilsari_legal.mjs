@@ -56,9 +56,16 @@ test('admin publication validation explains invalid legal values beside their fi
   [[['location','서울 송파구 잠실동']],'location',/지번/],
   [[['fee_item_공용','13']],'fee',/합계/],
   [[], 'fee_unitemized',/확인할 수 없음/],
+  [[['fee_item_공용','5'],['fee_unitemized','on']],'fee_unitemized',/지워/],
+  [[['fee','0']],'fee',/관리비 없음/],
+  [[['rooms','1.5']],'rooms',/정수/],
+  [[['parking_basis','건축물대장상 총'],['parking','1.5']],'parking',/정수/],
   [[['direction_basis','가'.repeat(161)]],'direction_basis',/160자/]
  ];
- for(const [changes,name,reason] of cases){const data=new Map(base);for(const change of changes)data.set(...change);const errors=publicationFieldErrors(data,context);assert.match(errors[name],reason,name);}
+ for(const [changes,name,reason] of cases){const data=new Map(base);for(const change of changes)data.set(...change);const errors=publicationFieldErrors(data,context);assert.match(errors[name],reason,name);assert.equal(publicationPayload(data,{listingId:'fixture',...context}),null,name);}
+ const partial=new Map(base).set('fee_item_공용','5');
+ assert.deepEqual(publicationFieldErrors(partial,context),{});
+ assert.ok(publicationPayload(partial,{listingId:'fixture',...context}));
 });
 
 test('fee basis normalization uses the shared legal values and omits incompatible items',()=>{

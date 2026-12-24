@@ -31,15 +31,17 @@ test('dashboard removes report authoring and exposes the reduced report list', (
   for (const label of ['제목','올린 날','상태','작업']) assert.match(reports,new RegExp(`<th>${label}</th>`));
   for (const removed of ['<th>#</th>','<th>글 주소</th>','<th>조회수</th>']) assert.ok(!reports.includes(removed));
   assert.match(dashboard,/글 보기/);
-  assert.match(dashboard,/글은 삭제하지 않고 초안으로 바뀝니다/);
-  assert.match(dashboard,/withdrawReport/);
+  // 초안으로만 바꾸면 공개 페이지는 남고 다음 글 내보내기가 멈춘다. 둘 다 처리하기 전에는 내리기를 두지 않는다.
+  assert.doesNotMatch(dashboard,/withdrawReport|시장 글을 내렸습니다/);
 });
 
-test('today surface has only the four urgent categories in required order and separates suggestions', () => {
+test('today surface keeps the urgent categories in required order and separates suggestions', () => {
   const labels = ['새 문의','기한 있는 일','전화·방문 접수','확인한 지 30일 지난 매물'];
   const positions = labels.map(label => today.indexOf(`['${label}'`));
   assert.ok(positions.every(position => position >= 0));
   assert.deepEqual([...positions].sort((a,b) => a-b),positions);
+  for (const label of ['집 내놓기 요청','신고나 통보로 멈춘 매물','사무소 사람 확인']) assert.ok(today.includes(label),label);
+  assert.match(html,/data-show-all-inquiries/);
   assert.match(html,/급한 일이 없습니다/);
   assert.match(html,/해 보면 좋은 일/);
   assert.match(today,/잠실살이로 옮길 수 있는 매물/);

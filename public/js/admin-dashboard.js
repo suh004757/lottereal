@@ -30,7 +30,7 @@ import { getSupabaseClient } from './config/supabaseConfig.js';
 import { SAFE_CONTACT_PHONE } from './utils/contactPhone.mjs';
 import { summarizeInquiryMessage } from './utils/inquiryDisplay.mjs';
 import { reportStaticHref } from './utils/reportUrls.mjs';
-import { listReports, withdrawReport } from './services/reportAdapter.js';
+import { listReports } from './services/reportAdapter.js';
 import { signOutAdmin, getCurrentSessionUser, refreshAdminSession } from './services/authService.js';
 import { buildAdminListingPayload } from './utils/adminListingPayload.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
@@ -62,7 +62,6 @@ const listingsTbody = document.querySelector('[data-admin-listings]');
 const inquiriesTbody = document.querySelector('[data-admin-inquiries]');
 const inquiryActionStatus = document.getElementById('inquiryActionStatus');
 const reportsTbody = document.querySelector('[data-admin-reports]');
-const reportStatusEl = document.getElementById('dashboard-report-status');
 let navigation;
 
 // Property modal / form
@@ -329,6 +328,7 @@ function bindNav() {
       const section = item.getAttribute('data-section');
       if (!section) return;
       event.preventDefault();
+      if (section === 'inquiries' && inquiryStatusFilter) showAllInquiries();
       if (window.location.hash === `#${section}`) {
         activateSection(section);
       } else {
@@ -336,6 +336,7 @@ function bindNav() {
       }
     });
   });
+  document.querySelector('[data-show-all-inquiries]')?.addEventListener('click', showAllInquiries);
   window.addEventListener('hashchange', activateSectionFromHash);
   if (window.location.hash === '#properties') activateSection('properties');
   else activateSectionFromHash();
@@ -507,8 +508,15 @@ async function loadListingsAdmin(force = false) {
  * @async
  * @throws {Error} 문의 로드 실패 시
  */
+function showAllInquiries() {
+  inquiryStatusFilter = '';
+  loadInquiriesAdmin();
+}
+
 async function loadInquiriesAdmin() {
   if (!inquiriesTbody) return;
+  const filterNote = document.querySelector('[data-inquiry-filter]');
+  if (filterNote) filterNote.hidden = !inquiryStatusFilter;
   setTableMessage(inquiriesTbody, 8, '불러오는 중...');
   try {
     const response = await listInquiriesAdmin({ page: 1, pageSize: 50 });
@@ -518,7 +526,7 @@ async function loadInquiriesAdmin() {
       return;
     }
     if (inquiries.length === 0) {
-      setTableMessage(inquiriesTbody, 8, '문의가 없습니다.');
+      setTableMessage(inquiriesTbody, 8, inquiryStatusFilter ? '새 문의가 없습니다.' : '문의가 없습니다.');
       return;
     }
     inquiriesTbody.replaceChildren();
@@ -892,7 +900,11 @@ async function openModal(item, requestedChannel = '') {
       editingHistoryLoaded = false;
       setPropertyFormMessage('게시 기록을 불러오지 못해 저장을 막았습니다. 다시 불러와 주세요.', 'error');
     } finally {
-      if (propertyFormContext.isCurrent(openContext, editingId)) togglePropertyFormDisabled(false);
+      if (propertyFormContext.isCurrent(openContext, editingId)) {
+        togglePropertyFormDisabled(false);
+        // 거래가 끝난 매물은 다시 공개한 뒤에만 고친다.
+        propertyForm.querySelector('[type="submit"]').hidden = Boolean(item.closed_at);
+      }
     }
     renderPropertyFieldErrors();
   } else {
@@ -1831,13 +1843,6 @@ function formatKst(ts) {
 // 시장 글 관리
 // ============================================
 
-function showReportStatus(message, kind = 'info') {
-  if (!reportStatusEl) return;
-  reportStatusEl.hidden = !message;
-  reportStatusEl.textContent = message;
-  reportStatusEl.dataset.status = kind;
-}
-
 function formatKstDate(ts) {
   if (!ts) return '날짜 없음';
   const date = new Date(ts);
@@ -1868,14 +1873,6 @@ async function loadReportsAdmin() {
       actions.className = 'admin-table-actions';
       const viewButton = createAdminButton('글 보기', 'admin-btn admin-btn--ghost', { viewReport: report.slug });
       actions.append(viewButton);
-      if (report.status === 'published') {
-        const more = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = '더 보기';
-        const withdraw = createAdminButton('내리기', 'admin-btn admin-btn--ghost', { withdrawReport: report.id });
-        more.append(summary, withdraw);
-        actions.append(more);
-      }
       actionCell.appendChild(actions);
       tr.appendChild(actionCell);
       labelTableCells(reportsTbody, tr);
@@ -1884,22 +1881,6 @@ async function loadReportsAdmin() {
 
     reportsTbody.querySelectorAll('[data-view-report]').forEach((btn) => {
       btn.addEventListener('click', () => window.open(reportStaticHref(btn.dataset.viewReport), '_blank'));
-    });
-    reportsTbody.querySelectorAll('[data-withdraw-report]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (!window.confirm('이 시장 글을 내릴까요? 글은 삭제하지 않고 초안으로 바뀝니다.')) return;
-        btn.disabled = true;
-        showReportStatus('시장 글을 내리는 중입니다.');
-        try {
-          await withdrawReport(btn.dataset.withdrawReport);
-          showReportStatus('시장 글을 내렸습니다. 초안으로 보관합니다.', 'success');
-          await loadReportsAdmin();
-        } catch (error) {
-          console.error('시장 글 내리기 실패', error);
-          showReportStatus('시장 글을 내리지 못했습니다. 다시 시도해 주세요.', 'error');
-          btn.disabled = false;
-        }
-      });
     });
   } catch (err) {
     console.error('시장 글 관리 로드 실패', err);

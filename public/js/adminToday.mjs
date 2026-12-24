@@ -1,3 +1,4 @@
+import {registryReviewReasons} from './adminMemberOffices.mjs';
 import {publicationEligibility} from './adminListingPresentation.mjs';
 
 const HOUR = 3600000;
@@ -61,12 +62,21 @@ export function mountAdminToday(root, {api, stats, listings, onListingFilter, on
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
   };
+  // 값을 객체로 감싼다: api.list는 0을 빈 목록으로 바꾼다.
+  const count = (name,args) => api.list(async client => {
+    const {count: total,error} = await client.rpc(name,args,{count:'exact',head:true});
+    return {data:{total},error};
+  }).then(({total}) => checkedCount(total));
   const queue = () => api.rpc('admin_member_listing_queue').then(rows => queueTasks(rows));
   const urgent = [
     ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)],'답하기',{inquiryStatus:'unread'}],
     ['기한 있는 일','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '오늘까지' : `${row.remainingDays}일 남음`],'확인하기'],
     ['전화·방문 접수','pf-intake','intake',() => opened(() => api.rpc('admin_count_new_intake_items')),n => [checkedCount(n)],'확인하기'],
+    ['집 내놓기 요청','pf-requests','requests',() => opened(() => count('admin_list_listing_requests',{status_filter:'new'})),n => [checkedCount(n)],'확인하기'],
+    ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
+    ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
+    ['다시 확인할 회원 매물','pf-member-queue','queue',queue,row => [row.reconfirm],'확인하기'],
   ];
   const suggestionBox = root.parentElement?.querySelector('[data-admin-today-suggestions]');
   const suggestionRoot = suggestionBox?.querySelector('ul');

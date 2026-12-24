@@ -37,3 +37,14 @@
 #unifiedListingForm legend { padding:0 6px; font-weight:700; }
 #unifiedListingForm .admin-btn { min-width:72px; padding:0 16px; }
 .admin-listings-table td:nth-child(3) { white-space:nowrap; }
+
+/* 짝이 되는 짧은 칸은 휴대폰에서도 나란히 둔다. */
+.admin-listing-form-sections fieldset :is(.admin-paired-fields,.admin-fee-grid,.admin-short-number-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.admin-listing-form-sections fieldset :is(.admin-paired-fields,.admin-fee-grid) > * { min-width:0; align-content:start; }
+.admin-listing-form-sections .admin-fee-grid > :is(.admin-check,small) { grid-column:1 / -1; }
+.admin-listing-form-sections fieldset > .admin-form-grid + * { margin-top:14px; }
+#unifiedListingEditor #closeModal { min-width:88px; padding:0 16px; white-space:nowrap; }
+[data-fill-listing-text] { margin-top:8px; }
+.admin-dashboard-shell .admin-help-title-row { flex-direction:row; align-items:center; justify-content:flex-start; text-align:left; }
+.admin-dashboard-shell .admin-help-title-row > .admin-help-open { min-height:44px; }
+[data-inquiry-filter]:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }

@@ -49,9 +49,14 @@ export function publicationFieldErrors(data,{tier,tx,ownFields=false}) {
     const entries = Object.entries(terms.fee_items || {});
     if (entries.some(([,value]) => !Number.isFinite(value) || value < 0)) errors.fee = '비목별 금액을 올바르게 적어 주세요.';
     const sum = entries.reduce((total,[,value]) => total + (Number.isFinite(value) ? value : 0),0);
-    if (entries.length && Math.abs(sum - terms.fee) > 0.0001) errors.fee = `관리비 ${terms.fee}만원과 비목 합계 ${sum}만원이 일치해야 합니다.`;
+    // 일부 비목만 알면 나머지는 손님 화면에 '비목 미확인'으로 표시된다(memberLegalFacts와 같은 규칙).
+    if (sum - terms.fee > 0.0001) errors.fee = `비목 합계 ${Math.round(sum * 10000) / 10000}만원이 관리비 ${terms.fee}만원보다 큽니다.`;
+    if (entries.length && terms.fee_unitemized) errors.fee_unitemized = '비목별 금액을 적었다면 확인할 수 없음 표시를 지워 주세요.';
     if (!entries.length && terms.fee >= 10 && terms.fee_unitemized !== true) errors.fee_unitemized = '비목별 금액을 적거나 확인할 수 없음을 체크해 주세요.';
   }
+  if (ownFields && terms.fee === 0 && ['정액 관리비','사용량에 따라 부과'].includes(terms.fee_basis)) errors.fee = '관리비가 0이면 부과 방식을 관리비 없음으로 골라 주세요.';
+  if (ownFields && terms.parking_basis === '건축물대장상 총' && finite('parking') && !Number.isInteger(terms.parking)) errors.parking = '총 주차대수는 정수로 적어 주세요.';
+  for (const key of ['rooms','baths']) if (finite(key) && !Number.isInteger(terms[key])) errors[key] = '정수로 적어 주세요.';
   const selected = ['authority','requested_on','advertising_terms',...(tier === 'site_visit' ? visitKeys : [])];
   for (const key of selected) {
     const value = textOf(data,key);

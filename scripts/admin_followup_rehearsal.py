@@ -123,8 +123,9 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
 
     today = page.locator("[data-admin-today]")
     today.get_by_text("새 문의", exact=True).wait_for()
+    page.wait_for_function("![...document.querySelectorAll('[data-admin-today] li')].some(li => !li.hidden && li.textContent.includes('불러오는 중'))")
     visible = today.locator("li:visible")
-    assert visible.count() == 4
+    assert visible.count() == 4, today.inner_text()
     assert [visible.nth(i).locator(":scope > span").first.inner_text() for i in range(4)] == [
         "새 문의", "기한 있는 일", "전화·방문 접수", "확인한 지 30일 지난 매물"]
     assert "2건" in visible.nth(0).inner_text()
@@ -153,16 +154,16 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
         page.locator("[data-admin-inquiries] tr").nth(1).wait_for()
         assert page.locator("[data-admin-inquiries] tr").count() == 2
         assert page.locator("[data-admin-inquiries] tr").filter(has_text="읽은 문의자").count() == 0
+        page.get_by_role("button", name="전체 문의 보기", exact=True).click()
+        page.locator("[data-admin-inquiries] tr").filter(has_text="읽은 문의자").wait_for()
+        assert not page.locator("[data-inquiry-filter]").is_visible()
         clicks.append("today-filter")
 
         open_section(page, "reports")
         published = rows.filter(has_text="합성 공개 시장 글")
-        published.locator("summary").click()
-        published.get_by_role("button", name="내리기", exact=True).click()
-        page.get_by_text("시장 글을 내렸습니다. 초안으로 보관합니다.", exact=True).wait_for()
-        assert "초안" in rows.filter(has_text="합성 공개 시장 글").inner_text()
-        assert page.evaluate("__adminFixture.tables.market_reports.find(row=>row.slug==='synthetic-published').status") == "draft"
-        clicks.append("report-withdraw")
+        assert published.get_by_role("button", name="글 보기", exact=True).is_visible()
+        assert published.get_by_role("button", name="내리기", exact=True).count() == 0
+        clicks.append("reports-read-only")
 
         open_section(page, "pf-metrics")
         page.get_by_text("이번 달 숫자 적기", exact=True).click()
@@ -170,9 +171,19 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
         assert form.locator('[name="channel"]').input_value() == "zigbang"
         assert form.locator('[name="ad_spend_krw"]').input_value() == "330000"
         form.locator('[name="ad_spend_krw"]').fill("440000")
-        form.get_by_role("button", name="이번 달 숫자 저장", exact=True).click()
+        form.get_by_role("button", name="숫자 저장", exact=True).click()
         page.get_by_text("이번 달 숫자를 저장했습니다.", exact=True).wait_for()
         assert page.evaluate("__adminFixture.tables.pf_channel_monthly.find(row=>row.month==='2026-12-01'&&row.channel==='zigbang').ad_spend_krw") == 440000
+        page.get_by_text("이번 달 숫자 적기", exact=True).click()
+        form = page.locator("#pf-metrics-body form")
+        form.locator('[name="month"]').fill("2026-09")
+        form.locator('[name="month"]').dispatch_event("change")
+        assert form.locator('[name="ad_spend_krw"]').input_value() == "220000"
+        form.locator('[name="ad_spend_krw"]').fill("250000")
+        form.get_by_role("button", name="숫자 저장", exact=True).click()
+        page.get_by_text("2026-09 숫자를 저장했습니다.", exact=True).wait_for()
+        assert page.evaluate("__adminFixture.tables.pf_channel_monthly.find(row=>row.month==='2026-12-01'&&row.channel==='zigbang').ad_spend_krw") == 440000
+        assert page.evaluate("__adminFixture.tables.pf_channel_monthly.find(row=>row.month==='2026-09-01').ad_spend_krw") == 250000
         clicks.append("performance-edit")
 
         empty = browser.new_page(viewport={"width": width, "height": 900})
@@ -262,7 +273,7 @@ def main() -> None:
     manifest = {"fixture":"synthetic browser backend; no live Auth, database, RPC authorization or deployment evidence",
         "viewports":list(VIEWPORTS),"captures":captures,"results":results,"help":help_results}
     (args.out / "manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    print("PASS: C/D/E/F synthetic click regression; 15 captures; states=tasks,empty,failure,reports-withdraw,performance-data,performance-empty,performance-edit")
+    print("PASS: C/D/E/F synthetic click regression; 15 captures; states=tasks,empty,failure,reports-read-only,performance-data,performance-empty,performance-edit")
 
 
 if __name__ == "__main__":

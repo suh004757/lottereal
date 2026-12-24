@@ -568,7 +568,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       table.append(body); target.append(table);
 
       const form = sectionForm();
-      const month = input('month', 'month', { required: '', min:currentMonth, max:currentMonth });
+      const month = input('month', 'month', { required: '', min:firstMonth, max:currentMonth });
       const channel = select('channel', channels);
       const spend = input('ad_spend_krw', 'number', { required: '', min: '0', max: String(Number.MAX_SAFE_INTEGER), step: '1' });
       const contracts = input('contracts', 'number', { required: '', min: '0', max: '2147483647', step: '1' });
@@ -576,24 +576,26 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       month.value = currentMonth;
       channel.value = 'zigbang';
       const loadExisting = () => {
-        const existing = rows.find(row => monthKey(row.month) === currentMonth && row.channel === channel.value);
+        const existing = rows.find(row => monthKey(row.month) === month.value && row.channel === channel.value);
         spend.value = existing?.ad_spend_krw ?? '';
         contracts.value = existing?.contracts ?? '';
         note.value = existing?.note ?? '';
       };
       channel.addEventListener('change',loadExisting);
+      month.addEventListener('change',loadExisting);
       loadExisting();
-      form.append(el('p', '같은 달과 채널에 저장한 값이 있으면 불러와 고칩니다. 문의 수는 월별 집계 권한이 없어 포함하지 않았습니다.'), grid(
+      form.append(el('p', '전에 적은 값이 있으면 불러옵니다. 지난달 숫자는 월을 바꿔서 적으세요.'), grid(
         label('월', month), label('채널', channel), label('광고비 (원, 필수)', spend),
         label('계약 수 (필수)', contracts), label('메모 (개인정보 제외)', note)
-      ), el('button', '이번 달 숫자 저장', { type: 'submit', class: 'admin-primary' }));
+      ), el('button', '숫자 저장', { type: 'submit', class: 'admin-primary' }));
       form.addEventListener('submit', event => {
         event.preventDefault();
-        if (month.value !== currentMonth) { message(id, '이번 달 숫자만 입력할 수 있습니다.'); month.focus(); return; }
+        const chosen = month.value;
+        if (!months.some(row => row.month === chosen)) { message(id, '최근 6개월 안의 월을 골라 주세요.'); month.focus(); return; }
         mutate(id, () => api.rpc('admin_set_channel_monthly', {
-          month: `${currentMonth}-01`, channel: channel.value, ad_spend_krw: Number(spend.value),
+          month: `${chosen}-01`, channel: channel.value, ad_spend_krw: Number(spend.value),
           contracts: Number(contracts.value), note: note.value.trim() || null
-        }), '이번 달 숫자를 저장했습니다.');
+        }), chosen === currentMonth ? '이번 달 숫자를 저장했습니다.' : `${chosen} 숫자를 저장했습니다.`);
       });
       target.append(disclosure('이번 달 숫자 적기',form));
     };
