@@ -678,6 +678,7 @@ function bindModal() {
     }
   }
 
+  propertyForm?.querySelector('[data-listing-image-picker]')?.addEventListener('click', () => propertyImagesInput?.click());
   if (propertyImagesInput) {
     propertyImagesInput.addEventListener('change', onImagesSelected);
   }

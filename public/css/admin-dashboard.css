@@ -1587,3 +1587,10 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 
 #properties-section:has(> #unifiedListingEditor.active:not(.request-mode)) > :not(#unifiedListingEditor) { display:none; }
 .admin-listing-editor .admin-channel-options span { font-size:16px; }
+
+.admin-listing-editor:not(.request-mode) .admin-listing-image-input { display:none; }
+.admin-listing-editor.request-mode [data-listing-image-picker] { display:none; }
+.admin-listing-editor .admin-message__actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.admin-listing-editor .admin-message__actions button,
+.admin-listing-editor__footer button { min-width:44px; padding-inline:10px; }
+.admin-listing-editor__footer:has(button[type="submit"][hidden]) [data-remaining-fields] { display:none; }
