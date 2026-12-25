@@ -24,5 +24,24 @@ export function conditionsText(params, complexes) {
 export async function prefillJamsilsari(form,params) {
   const field = form.elements.message;
   const catalog = params.has('complex') ? await loadComplexes().catch(() => null) : null;
-  if (!field.value && document.activeElement !== field) field.value = conditionsText(params,catalog?.complexes ?? []);
+  if (field.value || document.activeElement === field) return;
+  const text = conditionsText(params,catalog?.complexes ?? []);
+  const lines = text.split('\n').slice(1);
+  if (!lines.length) return;
+  field.value = text;
+  const summary = document.createElement('section');
+  summary.className = 'lr-jamsilsari-prefill';
+  summary.setAttribute('aria-labelledby','jamsilsari-prefill-title');
+  const title = document.createElement('h3');
+  title.id = 'jamsilsari-prefill-title';
+  title.textContent = '잠실살이에서 고른 조건을 적어 두었습니다';
+  const list = document.createElement('ul');
+  for (const line of lines) {
+    const item = document.createElement('li');
+    item.textContent = line;
+    list.append(item);
+  }
+  summary.append(title,list);
+  form.before(summary);
+  if (location.hash === '#inquiry-options' && !form.contains(document.activeElement)) summary.scrollIntoView({block:'start'});
 }

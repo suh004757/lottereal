@@ -1,3 +1,5 @@
+import {wonFromManwon as money} from './displayMoney.mjs';
+
 export const STAMP_NOTE = '확인일은 광고주 사무소가 매물 상태를 마지막으로 확인한 날입니다. 방문 표시는 표시된 사무소가 해당 날짜에 방문한 기록으로, 잠실살이의 공식 인증이나 현재 거래 가능성·권리관계의 보증이 아닙니다.';
 export const BROKER_FEE = '중개보수는 거래 유형·금액에 따른 법정 상한 이내에서 협의합니다.';
 const tenant = Object.freeze({sublet:['세입자가 다시 빌려주는 집','집주인 동의 확인'],assignment:['지금 계약을 이어받는 집','집주인 동의 확인'],new_lease:['세입자가 나가고 집주인과 새로 계약하는 집','집주인 의뢰 확인']});
@@ -9,7 +11,7 @@ const text = x => typeof x === 'string' && x === x.trim() && x.length > 0 && x.l
 const number = (x,min=0,max=100000000000) => typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max;
 const integer = (x,min=0,max=100000) => Number.isInteger(x) && number(x,min,max);
 const date = x => typeof x === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(x) && Number.isFinite(Date.parse(x)) && new Date(x).toISOString().slice(0,10) === x;
-const money = x => `${x.toLocaleString('ko-KR',{maximumFractionDigits:4})}만원`;
+
 // Member and enhanced own ads share these exact disclosure rules and copy.
 export const FEE_BASES = ['정액 관리비','사용량에 따라 부과','관리비 없음'];
 export const FEE_ITEMS = ['공용','전기','수도','가스','난방','인터넷','TV','기타'];

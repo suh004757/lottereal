@@ -127,6 +127,9 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 #filter-sheet {position:fixed; inset:auto 0 0; margin:0; width:100%; max-width:none; max-height:85dvh; color:var(--ink); border:0; border-top:1px solid var(--line); padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom))}
 #filter-sheet::backdrop {background:#17233a77}
 .sheet-head {display:flex; align-items:center; justify-content:space-between; margin-bottom:.6rem}
+.sheet-type {display:block; margin-bottom:.75rem}
+.amount-help {display:block; margin-top:.2rem}
+.amount-help:empty {display:none}
 .check.ready {display:flex; align-items:center; min-height:46px}
 @media (max-width:69rem) {.more-filters {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:69.001rem) {
@@ -178,7 +181,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .empty-ledger {display:grid; gap:1.5rem; padding:2.5rem 0; border-bottom:1px solid var(--line)}
 .empty-ledger h2 {font-size:clamp(1.5rem,4vw,2rem)}
 .empty-ledger p {max-width:34rem; color:var(--muted)}
-.detail-layout aside .panel .button {width:100%; justify-content:flex-start; margin-top:.4rem; border-color:var(--line)}
+.detail-layout aside .panel .button {width:100%; justify-content:center; margin-top:.4rem; border-color:var(--line)}
 .contact-slip .actions .button,.contact-slip .actions button {width:auto}
 
 /* 동네 자료 */
@@ -199,6 +202,14 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .price-ledger {width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums}
 .price-ledger caption {text-align:left; color:var(--muted)}
 .price-ledger :is(th,td) {border-bottom:1px solid var(--line); padding:.55rem .45rem; vertical-align:top}
+.area-ledger :is(th,td,time,.trade-number) {white-space:nowrap}
+.area-ledger time,.area-ledger .trade-number {display:block}
+.area-ledger time {font-size:.85em; color:var(--muted)}
+.area-unit {font-family:var(--text)}
+@media (max-width:40rem) {
+  .area-ledger .price-ledger {font-size:.875rem}
+  .area-ledger :is(th,td) {padding-inline:.26rem}
+}
 .comparison :is(th,td) {min-width:10rem}
 .comparison tr > :first-child {position:sticky; left:0; min-width:5rem; background:var(--paper); border-right:1px solid var(--line)}
 .saved-entry {padding:.6rem 0 1rem; border-bottom:1px solid var(--line)}

@@ -1,4 +1,5 @@
 import {dongOf} from './legalListing.mjs';
+import {wonFromManwon} from './displayMoney.mjs';
 
 export const complexHref = slug => `complex.html?id=${encodeURIComponent(slug)}`;
 export const factsOf = row => row.legalDisplay ?? row.legal_display ?? {};
@@ -40,7 +41,7 @@ export function listingFacts(row) {
     '전용면적':n(d.area) ? `${d.area}㎡ (${(d.area / 3.305785).toFixed(1)}평)` : '',
     '층':d.floor_band || (n(d.floor) ? d.floor < 0 ? `지하 ${-d.floor}층` : `${d.floor}층` : ''),
     '방·욕실':[n(d.rooms) && `방 ${d.rooms}개`,n(d.baths) && `욕실 ${d.baths}개`].filter(Boolean).join(' / '),
-    '관리비':n(d.fee) ? `관리비 ${money(d.fee)}` : '',
+    '관리비':n(d.fee) ? wonFromManwon(d.fee) : '',
     '입주일':d.move_in === '즉시' ? '바로 입주' : /^\d{4}-\d{2}-\d{2}$/.test(d.move_in ?? '') ? `${d.move_in} 입주` : ''
   };
 }

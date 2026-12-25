@@ -1,4 +1,5 @@
 import {$,el,link} from './shared.mjs';
+import {wonFromManwon} from './displayMoney.mjs';
 import {TYPES,transactionType} from './platformListings.mjs';
 import {SERVICE_DONGS} from './legalListing.mjs';
 import {complexHref,factsOf,matchComplex,searchComplexes} from './complexData.mjs';
@@ -72,6 +73,12 @@ export function bindFilters(complexes, render) {
   const mobile = matchMedia('(max-width: 69rem)'), active = $('#applied-filters');
   const control = name => form.elements.namedItem(name);
   const type = control('type');
+  const sheetType = $('#sheet-type');
+  const amountStatus = new Map(amountKeys.map(key => {
+    const input = control(key), status = el('span',null,{id:`${key}-help`,class:'fine amount-help','aria-live':'polite'});
+    input.setAttribute('aria-describedby',status.id);input.after(status);
+    return [key,status];
+  }));
   for (const c of complexes) control('complex').append(el('option',c.name,{value:c.slug}));
   for (const dong of SERVICE_DONGS) control('district').append(el('option',dong,{value:dong}));
   const moveFields = () => {
@@ -79,13 +86,14 @@ export function bindFilters(complexes, render) {
     (mobile.matches ? $('#sheet-fields') : $('#wide-fields')).append(fields);
   };
   moveFields(); mobile.addEventListener('change',moveFields);
-  const syncMoney = () => {
-    $('#price-min-label').textContent = type.value === '월세' || type.value === '전세' ? '보증금 최소' : '가격 최소';
-    $('#price-max-label').textContent = type.value === '월세' || type.value === '전세' ? '보증금 최대' : '가격 최대';
+  const syncMoney = (kind = type.value) => {
+    $('#price-min-label').textContent = kind === '월세' || kind === '전세' ? '보증금 최소' : '가격 최소';
+    $('#price-max-label').textContent = kind === '월세' || kind === '전세' ? '보증금 최대' : '가격 최대';
     for (const key of amountKeys) {
       const rent = key.endsWith('Rent'), input = control(key);
-      input.disabled = !type.value || (rent && type.value !== '월세');
-      if (rent) input.closest('label').hidden = type.value !== '월세';
+      input.disabled = !kind || (rent && kind !== '월세');
+      if (rent) input.closest('label').hidden = kind !== '월세';
+      amountStatus.get(key).textContent = !kind ? '거래 유형을 먼저 고르세요' : input.value && input.validity.valid && !input.disabled ? wonFromManwon(Number(input.value)) : '';
     }
   };
   function syncControls(opts) {
@@ -93,6 +101,7 @@ export function bindFilters(complexes, render) {
       if (key === 'ready') control(key).checked = Boolean(opts[key]);
       else control(key).value = opts[key] ?? '';
     }
+    sheetType.value = type.value;
     syncMoney();
   }
   function paint(opts) {
@@ -114,6 +123,11 @@ export function bindFilters(complexes, render) {
     paint(opts);
   }
   trigger.addEventListener('click',() => {syncControls(fromURL());$('#filter-error').textContent = '';dialog.showModal();});
+  sheetType.addEventListener('change',() => {
+    for (const key of amountKeys) control(key).value = '';
+    syncMoney(sheetType.value);
+  });
+  for (const key of amountKeys) control(key).addEventListener('input',() => syncMoney(dialog.open ? sheetType.value : type.value));
   $('#close-conditions').addEventListener('click',() => dialog.close());
   dialog.addEventListener('close',() => {if (mobile.matches) trigger.focus();});
   $('#clear-conditions').addEventListener('click',() => {const {sort} = fromURL();apply(sort ? {sort} : {});if (dialog.open) dialog.close();});
@@ -127,6 +141,7 @@ export function bindFilters(complexes, render) {
   form.addEventListener('submit',event => {
     event.preventDefault();
     const params = new URLSearchParams(new FormData(form));
+    if (dialog.open) params.set('type',sheetType.value);
     for (const [min,max] of [['minPrice','maxPrice'],['minRent','maxRent']]) {
       if (params.get(min) && params.get(max) && +params.get(min) > +params.get(max)) {
         $('#filter-error').textContent = '최소 금액이 최대 금액보다 큽니다.';control(min).focus();return;

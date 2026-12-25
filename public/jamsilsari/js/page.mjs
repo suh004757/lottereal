@@ -46,5 +46,8 @@ init().catch(() => {
   setMessage(page === 'login' ? '로그인을 시작할 수 없습니다.' : page === 'complex' ? '단지 시세를 불러오지 못했습니다.' : '매물을 불러오지 못했습니다.');
   const retry = el('button','다시 불러오기',{type:'button'});
   retry.addEventListener('click',() => location.reload());
-  $('#message').after(retry, ' ', link('매물 목록으로','index.html','button'));
+  if (page === 'index') {
+    $('#filters').hidden = true;
+    $('#message').after(retry, ' ', link('단지 시세 보기','#towns','button'));
+  } else $('#message').after(retry, ' ', link('매물 목록으로','index.html','button'));
 });

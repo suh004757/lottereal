@@ -36,7 +36,9 @@ function table(caption,heads,rows,compact = false) {
 function chart({area,monthly:months},kind) {
   const section = el('section',null,{class:'complex-section'});
   const label = `전용 ${area}㎡ 월별 ${kind} 흐름${kind === '전세' ? ' (신규 계약)' : ''}`;
-  section.append(el('h2',label),el('p','거래가 3건 미만인 달은 선을 잇지 않습니다.',{class:'fine'}));
+  const heading = el('h2');
+  heading.append(`전용 ${area}`,el('span','㎡',{class:'area-unit'}),label.slice(`전용 ${area}㎡`.length));
+  section.append(heading,el('p','거래가 3건 미만인 달은 선을 잇지 않습니다.',{class:'fine'}));
   const points = months.flatMap(([_,value,count],i) => value == null || count < 3 ? [] : [[i,value]]);
   if (points.length) {
     const ns = 'http://www.w3.org/2000/svg';

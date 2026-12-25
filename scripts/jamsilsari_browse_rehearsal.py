@@ -106,7 +106,9 @@ def run(args):
 
                 def snap(name):
                     assert page.evaluate('document.documentElement.scrollWidth === innerWidth'), (width, name, 'horizontal overflow')
-                    page.screenshot(path=out / f'{width}-{name}.png', animations='disabled')
+                    # Pin the sticky header to the document top, not the last clicked row.
+                    page.evaluate('scrollTo(0,0)')
+                    page.screenshot(path=out / f'{width}-{name}.png', animations='disabled', full_page=True)
 
                 page.goto(root + 'index.html')
                 expect(page.locator('#count')).to_have_text('28건')
@@ -122,13 +124,27 @@ def run(args):
                 search.fill('잠실 엘스');search.press('ArrowDown');snap('search');search.press('Enter')
                 expect(page.get_by_role('heading', name='잠실엘스', exact=True)).to_be_visible()
                 expect(page.locator('.complex-section .card')).to_have_count(7)
+                expect(page.get_by_role('heading', name='전용 84㎡ 월별 매매 흐름')).to_be_visible()
+                page.get_by_text('월별 거래 표 보기').click()
                 snap('complex')
+                page.get_by_role('tab',name='전세').click()
+                expect(page.get_by_role('heading',name='전용 84㎡ 월별 전세 흐름 (신규 계약)')).to_be_visible()
+                assert page.locator('.area-ledger').evaluate('(n) => n.scrollWidth <= n.clientWidth')
+                assert page.locator('.area-ledger tbody tr').first.locator('td').last.locator('span').count() == 2
+                assert page.locator('.area-ledger time').first.inner_text().count('.') == 2
+                assert page.locator('.area-ledger th').first.evaluate('(n) => getComputedStyle(n).whiteSpace') == 'nowrap'
+                page.get_by_text('월별 거래 표 보기').click();snap('jeonse')
+                page.get_by_role('tab',name='매매').click()
                 page.locator('.complex-section .card a').first.click()
                 expect(page.get_by_text('10장 중 1번째')).to_be_visible()
                 page.get_by_role('button', name='다음 사진').click();expect(page.get_by_text('10장 중 2번째')).to_be_visible()
                 page.locator('.photo-open').click();expect(page.get_by_role('dialog')).to_be_visible();page.keyboard.press('Escape')
                 expect(page.locator('.photo-open')).to_be_focused()
                 page.locator('.detail-actions .fav').click();expect(page.locator('.detail-actions .fav')).to_have_attribute('aria-pressed', 'true')
+                expect(page.locator('.legal-info').get_by_text('33억 4,000만원',exact=True)).to_be_visible()
+                if width == 1280:
+                    for label in ('전화 문의','중개보수 계산기','단지 시세 보기'):
+                        assert page.locator('#detail').get_by_role('link',name=label,exact=True).evaluate('(n) => getComputedStyle(n).justifyContent') == 'center'
                 snap('listing')
                 page.goto(root + 'index.html?' + urlencode({'type':'매매','complex':'jamsil-els','area':'medium','sort':'price'}))
                 expect(page.locator('#count')).to_have_text('7건')
@@ -147,11 +163,15 @@ def run(args):
                 page.get_by_role('link',name='찜한 매물',exact=True).click()
                 page.locator('#favorites [data-compare]').first.click();page.locator('#favorites [data-compare]').nth(1).click()
                 expect(page.locator('.comparison table tbody tr')).to_have_count(7)
+                expect(page.locator('.comparison').get_by_text('23만원',exact=True)).to_have_count(2)
                 page.locator('.comparison').scroll_into_view_if_needed();snap('compare')
                 page.goto(root + 'complex.html?id=jamsil-els');page.get_by_role('tab',name='월세').click()
+                expect(page.locator('#complex-trend')).to_be_empty();snap('wolse')
                 page.get_by_label('찾는 전용면적').select_option('84');page.get_by_label('보증금 상한 (만원)').fill('20000')
                 page.get_by_role('link',name='조건 알려주기').click()
                 expect(page.locator('textarea[name=message]')).to_have_value('잠실살이에서 찾는 조건\n단지: 잠실엘스\n거래 유형: 월세\n전용면적: 84㎡\n보증금: 최대 20,000만원')
+                expect(page.get_by_role('heading',name='잠실살이에서 고른 조건을 적어 두었습니다')).to_be_in_viewport()
+                expect(page.locator('[data-inquiry-mvp-form]')).to_be_in_viewport()
                 expect(page.locator('input[name=phone]')).to_have_value('');expect(page.locator('input[name=name]')).to_have_value('')
                 snap('contact')
                 if width == 390:
@@ -169,9 +189,20 @@ def run(args):
                     expect(page.get_by_text('최소 금액이 최대 금액보다 큽니다.')).to_be_visible()
                     minimum.fill('0');page.get_by_role('button',name='조건 적용').click()
                     expect(page.get_by_text('조건에 맞는 매물이 없습니다')).to_be_visible()
+                    page.goto(root + 'index.html');expect(page.locator('#count')).to_have_text('28건')
+                    page.get_by_role('button',name='조건',exact=True).click()
+                    expect(page.locator('[name=minPrice]')).to_be_disabled()
+                    expect(page.locator('#minPrice-help')).to_have_text('거래 유형을 먼저 고르세요')
+                    page.locator('#sheet-type').select_option('매매');page.locator('[name=minPrice]').fill('334000')
+                    expect(page.locator('#minPrice-help')).to_have_text('33억 4,000만원')
+                    page.get_by_role('button',name='조건 적용').click();expect(page.locator('#count')).to_have_text('1건')
                     mode = 'empty';page.goto(root + 'index.html');expect(page.get_by_text('매물장을 채우는 중입니다')).to_be_visible()
                     page.get_by_role('link',name='조건 알려주기').scroll_into_view_if_needed();snap('empty')
-                    page.add_init_script('window.fixtureFailure = true;');page.reload();expect(page.get_by_text('매물을 불러오지 못했습니다.')).to_be_visible();snap('failure')
+                page.add_init_script('window.fixtureFailure = true;')
+                page.goto(root + 'index.html');expect(page.get_by_text('매물을 불러오지 못했습니다.')).to_be_visible()
+                expect(page.locator('#filters')).to_be_hidden()
+                expect(page.get_by_role('button',name='다시 불러오기')).to_be_visible()
+                expect(page.get_by_role('link',name='단지 시세 보기')).to_have_attribute('href','#towns');snap('failure')
                 assert not writes, (width, 'Unexpected browser writes', writes)
                 assert not issues, (width, issues)
                 print(f'{width}px: verified browser flow, 0 horizontal overflow, 0 console errors', flush=True)

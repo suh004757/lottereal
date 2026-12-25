@@ -75,7 +75,7 @@ export function card(row, account, level = 'h2') {
   const heading = el(level);
   heading.append(link(row.title || '매물 상세',listingLink(row.id)));
   body.append(kind,heading,el('p',listingPrice(row),{class:'price'}));
-  const facts = Object.values(listingFacts(row)).filter(Boolean);
+  const facts = Object.entries(listingFacts(row)).filter(([,value]) => value).map(([label,value]) => label === '관리비' ? `${label} ${value}` : value);
   if (facts.length) body.append(el('p',facts.join(' · '),{class:'fine'}));
   body.append(checkedAt(row.status),tags(row.status,row.tenantMethod));
   const aside = el('div',null,{class:'card-aside'});
@@ -102,7 +102,9 @@ function noListings(filtered, opts) {
 }
 export async function browseRows(repo) {
   const {listings,verifications} = await repo.all();
-  const members = repo.allMembers ? (await repo.allMembers()).map(publicMemberRow).filter(Boolean) : [];
+  let members = [];
+  try {if (repo.allMembers) members = (await repo.allMembers()).map(publicMemberRow).filter(Boolean);}
+  catch { /* Member inventory does not take the main listing ledger down. */ }
   return {active:[...selectListings(listings,verifications),...members],verifications};
 }
 export const browseCard = (row,account,level) => row.legal ? memberPublicCard(row) : card(row,account,level);

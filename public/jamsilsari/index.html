@@ -47,10 +47,10 @@
 <label>전용면적<select name="area"><option value="">전체</option><option value="small">60㎡ 미만</option><option value="medium">60~85㎡ 미만</option><option value="large">85㎡ 이상</option></select></label>
 <label>방 수<select name="rooms"><option value="">전체</option><option>0</option><option>1</option><option>2</option><option>3</option><option value="4+">4개 이상</option></select></label>
 <label class="check ready"><input name="ready" type="checkbox" value="1">바로 입주</label>
-</div><p class="fine">금액을 찾으려면 거래 유형을 먼저 고르세요. 월세 가격순은 월 납부액 기준입니다.</p><p id="filter-error" role="alert"></p>
+</div><p class="fine">월세 가격순은 월 납부액 기준입니다.</p><p id="filter-error" role="alert"></p>
 <div class="actions"><button type="submit">조건 적용</button><button type="button" id="clear-conditions">조건 지우기</button></div>
 </div></div>
-<dialog id="filter-sheet" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">찾는 조건</h2><button type="button" id="close-conditions">닫기</button></div><div id="sheet-fields"></div></dialog>
+<dialog id="filter-sheet" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">찾는 조건</h2><button type="button" id="close-conditions">닫기</button></div><label class="sheet-type">거래 유형<select id="sheet-type"><option value="">전체</option><option>매매</option><option>전세</option><option>월세</option><option>단기임대</option></select></label><div id="sheet-fields"></div></dialog>
 <div id="applied-filters" aria-label="적용된 조건"></div></form>
 <button id="map-button" type="button" aria-controls="map" aria-expanded="false" hidden>지도 보기</button>
 <section id="map" class="map" aria-label="동별 매물 위치" aria-live="polite" hidden></section>
