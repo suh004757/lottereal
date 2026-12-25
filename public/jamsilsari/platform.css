@@ -303,6 +303,13 @@ body[data-page=complex] #main {padding-bottom:2rem}
 /* 상세 */
 .page-intro {padding:1.6rem 0 1rem}
 .page-intro h1 {font-size:clamp(1.7rem,5vw,2.6rem)}
+.share-dialog {box-sizing:border-box; width:min(28rem,calc(100% - 2rem)); padding:1rem; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:.75rem}
+.share-dialog::backdrop {background:rgb(15 26 48 / .55)}
+.share-dialog > button {float:right}
+.share-dialog h2 {margin:.35rem 0 1rem}
+.share-options {clear:both; display:grid; gap:.5rem}
+.share-dialog [role=status]:empty {margin:0}
+.share-dialog input {width:100%}
 .back {display:inline-flex; align-items:center; min-height:44px; font-size:.94rem; color:var(--muted); text-decoration:none}
 .back:hover {color:var(--ink); text-decoration:underline}
 .detail-top {display:flex; gap:1.25rem; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; margin-bottom:1.2rem}

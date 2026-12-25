@@ -3,6 +3,7 @@ import {complexHref,loadComplexes,matchComplex,money,typeKey} from './complexDat
 import {browseRows,browseCard} from './browsePage.mjs';
 import {filterRows} from './browseFilters.mjs';
 import {STAMP_NOTE} from './legalListing.mjs';
+import {complexShare,shareButton} from './publicShare.mjs';
 
 export function conditionLink(values = {}) {
   const params = new URLSearchParams({from:'jamsilsari',...values});
@@ -99,6 +100,7 @@ export async function showComplex(repo,account) {
   if (!c) {$('#complex-detail').append(el('p','찾는 단지가 없습니다.'),link('전체 단지 보기','index.html#towns','button'));return;}
   $('#complex-title').textContent = c.name;
   $('#complex-meta').textContent = `${c.dong}${c.buildYear ? ` · ${c.buildYear}년 준공` : ''}`;
+  $('#complex-meta').after(shareButton(complexShare(c,location.href)));
   const target = $('#complex-detail'), kinds = Object.keys(typeKey);
   const tabs = el('div',null,{class:'complex-tabs',role:'tablist','aria-label':'거래 유형'});
   const panel = el('section',null,{class:'complex-section',id:'area-prices',role:'tabpanel',tabindex:'0'});

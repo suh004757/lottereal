@@ -4,7 +4,8 @@ import {BROKER_FEE,STAMP_NOTE,memberLegalFacts,dongOf} from './legalListing.mjs'
 import {MEMBER_INQUIRY_ROUTING_ENABLED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {factLine,money} from './complexData.mjs';
-import {gallery,shareButton,detailActions} from './detailTools.mjs';
+import {gallery,detailActions} from './detailTools.mjs';
+import {listingShare,shareButton} from './publicShare.mjs';
 
 export function memberInquiryRoute(coBrokerage, enabled = MEMBER_INQUIRY_ROUTING_ENABLED) {
   return enabled === true && coBrokerage === true ? 'operator' : 'office';
@@ -51,7 +52,9 @@ export function memberPublicCard(row) {
 
 export function memberPublicDetail(target,row,reportListing,extra = {}) {
   const top = el('div',null,{class:'detail-top'}), summary = el('div');
-  summary.append(kindLine(row),el('p',priceOf(row),{class:'price'}),el('p',factLine(row).join(' · ')),confirmedLine(row),el('p',STAMP_NOTE,{class:'stamp-note'}),shareButton(row.id,true));
+  const share = listingShare({id:row.id,member:true,complex:extra.complex,type:row.transaction_type,price:priceOf(row),
+    dong:row.dong,area:row.legal_display.area,images:row.images,confirmed:row.last_confirmed_at},location.href);
+  summary.append(kindLine(row),el('p',priceOf(row),{class:'price'}),el('p',factLine(row).join(' · ')),confirmedLine(row),el('p',STAMP_NOTE,{class:'stamp-note'}),shareButton(share));
   summary.append(el('p','운영 잠실살이(롯데부동산)',{class:'fine'}));
   top.append(summary);
   const section = el('section',null,{class:'panel contact-slip'});

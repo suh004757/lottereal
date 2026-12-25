@@ -40,8 +40,17 @@ MAP_CSP = STANDARD_CSP.replace(
     "script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net; ",
     "script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net; ",
 ).replace("supabase.co https://www.google", "supabase.co https://dapi.kakao.com https://www.google")
-MAP_HTML = {PUBLIC / 'jamsilsari' / 'index.html', PUBLIC / 'jamsilsari' / 'listing.html'}
-ALERT_CSP = {
+def _share_csp(base):
+    return (base
+            .replace("https://wcs.naver.com;", "https://wcs.naver.com https://kapi.kakao.com/v2/api/kakaolink/talk/template/default;")
+            .replace("form-action 'self';", "form-action 'self' https://sharer.kakao.com/picker/link;"))
+
+
+PAGE_CSP = {
+    PUBLIC / 'jamsilsari' / 'index.html': MAP_CSP,
+    PUBLIC / 'jamsilsari' / 'listing.html': _share_csp(MAP_CSP),
+    PUBLIC / 'jamsilsari' / 'complex.html': _share_csp(STANDARD_CSP.replace(
+        'https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js;')),
     PUBLIC / 'admin' / 'alert-connect.html': (
         "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
         "style-src 'self'; img-src 'self'; connect-src https://itcztvceelfvppjwhmvl.supabase.co; form-action 'none'"),
@@ -91,8 +100,7 @@ class ResidualSecurityHardeningTest(unittest.TestCase):
                 self.assertIn("form-action 'none'", source)
                 self.assertIn('<meta name="referrer" content="no-referrer">', source)
                 continue
-            alert_csp = ALERT_CSP.get(html)
-            expected_csp = alert_csp if alert_csp else ADMIN_CSP if html.parent == PUBLIC / 'admin' else MAP_CSP if html in MAP_HTML else STANDARD_CSP
+            expected_csp = PAGE_CSP.get(html) or (ADMIN_CSP if html.parent == PUBLIC / 'admin' else STANDARD_CSP)
             self.assertIn(
                 f'<meta http-equiv="Content-Security-Policy" content="{expected_csp}">',
                 source,

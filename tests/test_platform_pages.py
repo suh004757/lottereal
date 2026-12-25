@@ -17,7 +17,11 @@ class PlatformPagesTest(unittest.TestCase):
                 self.assertIn('<meta name="robots" content="noindex,nofollow">', text)
                 expected = existing
                 if name in ('index.html', 'listing.html'):  # Kakao Map script hosts, map pages only.
-                    expected = existing.replace('https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net;', 1).replace('.supabase.co ', '.supabase.co https://dapi.kakao.com ', 1)
+                    expected = expected.replace('https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net;', 1).replace('.supabase.co ', '.supabase.co https://dapi.kakao.com ', 1)
+                if name in ('listing.html', 'complex.html'):  # KakaoTalk sharing.
+                    if name == 'complex.html':
+                        expected = expected.replace('https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js;', 1)
+                    expected = expected.replace('https://wcs.naver.com;', 'https://wcs.naver.com https://kapi.kakao.com/v2/api/kakaolink/talk/template/default;', 1).replace("form-action 'self';", "form-action 'self' https://sharer.kakao.com/picker/link;", 1)
                 self.assertEqual(CSP.search(text).group(1), expected)
                 for field in ('롯데공인중개사사무소', '11710-2018-00141', '서봉현', '백제고분로27길 27', '0507-1402-5055'):
                     self.assertIn(field, text)

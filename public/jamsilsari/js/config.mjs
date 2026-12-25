@@ -10,6 +10,6 @@ export const ENABLE_REQUESTS = true; // Owner approved 2026-12-25; needs 041 on 
 export const MEMBER_LISTINGS_ENABLED = true; // Owner approved 2026-12-25; needs P2-M1 on the database. No office is invited yet.
 export const MEMBER_INQUIRY_ROUTING_ENABLED = false; // P2-H4: owner-gated, no contact sharing.
 export const MEMBER_PHOTOS_ENABLED = false; // Owner-gated: requires private SQL + member-photo Edge verification first.
-// Public JavaScript key: Kakao accepts it only from https://lottes.co.kr.
-export const KAKAO_MAP_JS_KEY = '9174cdd18ed7d19310f149f060474d4c';
+// Public JavaScript key for the map and sharing: Kakao accepts it only from https://lottes.co.kr.
+export const KAKAO_JS_KEY = '9174cdd18ed7d19310f149f060474d4c';
 export const MAP_CSP_APPROVED = true; // index.html and listing.html allow the two Kakao script hosts.

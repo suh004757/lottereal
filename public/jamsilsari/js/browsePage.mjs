@@ -2,10 +2,11 @@ import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing
 import {$,el,link,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
 import {loadComplexes,factLine,matchComplex,complexHref} from './complexData.mjs';
-import {gallery,tradePanel,detailActions,shareButton,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
+import {gallery,tradePanel,detailActions,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
+import {listingShare,shareButton} from './publicShare.mjs';
 import {bindFilters,filterRows,initSearch,confirmed} from './browseFilters.mjs';
 import {paintTowns,conditionLink} from './complexPage.mjs';
-import {KAKAO_MAP_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
+import {KAKAO_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
@@ -95,7 +96,7 @@ function noListings(filtered, opts) {
   text.append(el('h2','아직 올라온 매물이 없습니다'),
     el('p','찾는 조건을 알려 주시면 맞는 매물이 나오는 대로 연락드려요.'));
   const actions = el('div',null,{class:'actions'});
-  const contact = conditionLink();contact.classList.add('primary');
+  const contact = conditionLink(values);contact.classList.add('primary');
   actions.append(contact,link('집 내놓기','request.html','button'));
   wrap.append(text,actions);
   return wrap;
@@ -138,11 +139,9 @@ export async function showIndex(repo, account) {
     seal.firstChild.textContent = '최근 확인';
     seal.querySelector('[data-latest]').textContent = stampDate(latest);
   }
-  if (active.length) bindFilters(complexes,render);
-  else {
-    $('#listings').hidden = form.hidden = true;
+  bindFilters(complexes,render);
+  if (!active.length) {
     $('.lake-hero').classList.add('compact');
-    results.append(noListings(false,{}));
     const jump = $('a[href="#listings"]');
     jump.textContent = '단지 시세 보기';jump.href = '#towns';
   }
@@ -153,9 +152,9 @@ export async function showIndex(repo, account) {
     section.append(el('h2','거래완료'),...done.map(row => link('거래완료',listingLink(row.id),'button badge complete')));
     section.hidden = false;
   }
-  if (active.length && mapEnabled({key:KAKAO_MAP_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
+  if (active.length && mapEnabled({key:KAKAO_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
     const {enableMap} = await import('./platformMap.mjs');
-    enableMap(() => current.filter(row => !row.legal), KAKAO_MAP_JS_KEY);
+    enableMap(() => current.filter(row => !row.legal), KAKAO_JS_KEY);
   }
 }
 const locality = [
@@ -217,19 +216,23 @@ export async function showDetail(repo,account) {
   const catalog = await loadComplexes().catch(() => null);
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
-  if (repo.fetchMember && params.get('source') === 'member') {
-    const member = publicMemberRow(await repo.fetchMember(id));
-    if (!member) { target.append(unavailable(),link('단지 시세 보기','index.html#towns','button')); return; }
+  const complexes = catalog?.complexes ?? [];
+  function showRemoved(row) {
+    $('h1').textContent = '거래가 끝났거나 내려간 매물입니다';
+    const c = (row && matchComplex(row,complexes)) || complexes.find(item => item.slug === params.get('complex')) || previousComplex(complexes);
+    target.append(el('p','다른 매물이나 단지 실거래를 살펴보세요.'),link('같은 동네 매물 보기',c ? complexHref(c.slug) : 'index.html','button'));
+  }
+  if (params.get('source') === 'member') {
+    const member = publicMemberRow(await repo.fetchMember?.(id));
+    if (!member) {showRemoved();return;}
     saveIds('recent',[id,...readIds('recent').filter(x => x !== id)].slice(0,20));
     $('h1').textContent = member.title;
-    memberPublicDetail(target,member,repo.reportMember,{favorite:favorite(member,null),comparison:tradePanel(member,catalog,transactionType(member))});
+    memberPublicDetail(target,member,repo.reportMember,{favorite:favorite(member,null),comparison:tradePanel(member,catalog,transactionType(member)),complex:matchComplex(member,complexes)?.slug});
     return;
   }
   const row = await loadDetail(repo,id);
   if (!row || row.unavailable || row.status?.completed) {
-    target.append(el('p',row?.status?.completed ? '거래가 끝난 매물입니다.' : '공개가 끝났거나 현재 게시되지 않은 매물입니다.'));
-    const c = catalog && (row && matchComplex(row,catalog.complexes) || previousComplex(catalog.complexes));
-    target.append(c ? link('같은 단지 보기',complexHref(c.slug),'button') : link('단지 시세 보기','index.html#towns','button'));
+    showRemoved(row);
     return;
   }
   const display = ownLegalFacts(row.legalDisplay,transactionType(row));
@@ -241,7 +244,9 @@ export async function showDetail(repo,account) {
   const top = el('div',null,{class:'detail-top'}), facts = el('div');
   const kind = el('p',null,{class:'card-kind'});
   kind.append(el('strong',transactionType(row) || '매물'),el('span',regions(row)));
-  facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',factLine(row).join(' · ')),checkedAt(row.status),el('p',STAMP_NOTE,{class:'stamp-note'}),tags(row.status,row.tenantMethod),shareButton(id));
+  const share = listingShare({id,complex:matchComplex(row,complexes)?.slug,type:transactionType(row),price:listingPrice(row),
+    dong:row.dong,area:row.legalDisplay.area,images:row.images,confirmed:row.status.verifiedAt},location.href);
+  facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',factLine(row).join(' · ')),checkedAt(row.status),el('p',STAMP_NOTE,{class:'stamp-note'}),tags(row.status,row.tenantMethod),shareButton(share));
   top.append(facts,stamp(row.status));
   target.append(top);
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});
@@ -263,8 +268,8 @@ export async function showDetail(repo,account) {
   if (['매매','전세'].includes(type)) contact.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
   for (const panel of [tradePanel(row,catalog,type),costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
   layout.append(media,aside); target.append(layout);
-  if (mapEnabled({key:KAKAO_MAP_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
+  if (mapEnabled({key:KAKAO_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
     const {enableMap} = await import('./platformMap.mjs');
-    enableMap(() => [row],KAKAO_MAP_JS_KEY);
+    enableMap(() => [row],KAKAO_JS_KEY);
   }
 }

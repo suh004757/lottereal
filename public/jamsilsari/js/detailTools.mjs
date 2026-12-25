@@ -60,19 +60,6 @@ export function detailActions(phone,favorite) {
   actions.append(favorite,link('전화 문의',phone,'button primary'));
   document.body.classList.add('has-detail-actions');return actions;
 }
-export function shareButton(id,member = false) {
-  const button = el('button','공유',{type:'button'}), feedback = el('span',null,{role:'status'});
-  const group = el('div',null,{class:'actions'});group.append(button,feedback);
-  button.addEventListener('click',async () => {
-    const url = new URL(`listing.html?id=${encodeURIComponent(id)}${member ? '&source=member' : ''}`,location.href).href;
-    if (navigator.share) {try {await navigator.share({title:document.title,url});return;} catch (error) {if (error.name === 'AbortError') return;}}
-    try {await navigator.clipboard.writeText(url);feedback.textContent = '주소를 복사했습니다.';}
-    catch {
-      feedback.textContent = '아래 주소를 선택해 복사할 수 있습니다.';
-      const input = el('input',null,{readonly:'',value:url,'aria-label':'공유 주소'});group.append(input);input.select();button.disabled = true;
-    }
-  });return group;
-}
 export function backToResults() {
   const a = $('.page-intro .back');
   try {

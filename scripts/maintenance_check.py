@@ -85,6 +85,22 @@ ALERT_PAGE_CSP = {
 }
 
 
+def _share_csp(base):
+    return (base
+            .replace("https://wcs.naver.com;", "https://wcs.naver.com https://kapi.kakao.com/v2/api/kakaolink/talk/template/default;")
+            .replace("form-action 'self';", "form-action 'self' https://sharer.kakao.com/picker/link;"))
+
+
+# The complex page has no map, so it may load only the pinned sharing SDK file.
+PAGE_CSP = {
+    'jamsilsari/index.html': MAP_CSP,
+    'jamsilsari/listing.html': _share_csp(MAP_CSP),
+    'jamsilsari/complex.html': _share_csp(PUBLIC_CSP.replace(
+        'https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js;')),
+    **ALERT_PAGE_CSP,
+}
+
+
 class LinkParser(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -306,10 +322,9 @@ def check_html_security_policy() -> list[str]:
             if "default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'" not in source:
                 errors.append(f"redirect CSP missing or weakened: {relative}")
         else:
-            map_pages = {PUBLIC / "jamsilsari" / name for name in ("index.html", "listing.html")}
-            expected = ALERT_PAGE_CSP.get(relative.as_posix().removeprefix('public/'))
+            expected = PAGE_CSP.get(html.relative_to(PUBLIC).as_posix()) if html.is_relative_to(PUBLIC) else None
             if expected is None:
-                expected = ADMIN_CSP if html.parent == PUBLIC / "admin" else MAP_CSP if html in map_pages else PUBLIC_CSP
+                expected = ADMIN_CSP if html.parent == PUBLIC / "admin" else PUBLIC_CSP
             marker = f'<meta http-equiv="Content-Security-Policy" content="{expected}">'
             first_script = re.search(r"<script\b", source, re.IGNORECASE)
             first_external = re.search(
