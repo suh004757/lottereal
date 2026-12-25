@@ -32,6 +32,7 @@ DATA = REPO / "data" / "songpa-apt-trades.v1.json"
 PUBLIC = REPO / "public"
 PAGES = PUBLIC / "apartments"
 HUB = PUBLIC / "songpa-apartment-prices.html"
+JAMSILSARI = PUBLIC / "jamsilsari" / "data" / "complexes.json"
 SITEMAP = PUBLIC / "Sitemap.xml"
 SITE = "https://lottes.co.kr"
 HUB_NAME = "songpa-apartment-prices.html"
@@ -572,6 +573,46 @@ def update_sitemap(text: str, entries: list[tuple[str, str]], loc_pattern: str =
     return re.sub(r"\s*</urlset>\s*$", f"{block}\n</urlset>\n", text)
 
 
+def jamsilsari_data(data: dict, config: dict) -> dict:
+    months = data["months"]
+    complexes = []
+    for c in config["complexes"]:
+        if c["umd"] not in {"잠실동", "신천동", "송파동"}:
+            continue
+        if not SAFE_SLUG.fullmatch(c["slug"]):
+            raise ValueError("Invalid apartment slug")
+        slot = data["complexes"].get(c["slug"], {})
+        trades, rents = slot.get("trades", []), slot.get("rents", [])
+        sales = summarize(trades, months)
+        areas = {b["band"]: {"sale": {"count": b["count"], "latest": b["latest"][:4],
+                                       "median": b["median"] if b["count"] >= 3 else None}}
+                 for b in sales["bands"]}
+        rentals = defaultdict(list)
+        monthly = defaultdict(list)
+        for row in rents:
+            rentals[area_band(row[1]), "jeonse" if row[4] == 0 else "wolse"].append(row)
+        for row in trades:
+            monthly[row[0][:7].replace("-", "")].append(row[3])
+        for b in summarize_rents(rents)["bands"]:
+            band = b["band"]
+            for kind in ("jeonse", "wolse"):
+                rows = rentals[band, kind]
+                if not rows:
+                    continue
+                mid = b["jeonse_median"] if kind == "jeonse" else [b["wolse_deposit"], b["wolse_monthly"]]
+                areas.setdefault(band, {})[kind] = {"count": len(rows), "latest": rows[0][:5],
+                                                   "median": mid if len(rows) >= 3 else None}
+                if kind == "jeonse":
+                    areas[band][kind]["basis"] = b["jeonse_basis"]
+        complexes.append({"slug": c["slug"], "name": c["name"], "dong": c["umd"],
+                          "officialName": c["apt_nm"], "buildYear": int(slot["build_year"]) if slot.get("build_year") else None,
+                          "areas": [{"area": band, **values} for band, values in sorted(areas.items())],
+                          "monthly": [[ym, int(statistics.median(monthly[ym])) if count >= 3 else None,
+                                       count, next((r[:4] for r in trades if r[0][:7].replace("-", "") == ym), None)
+                                       if 0 < count < 3 else None] for ym, count in sales["monthly"]]})
+    return {"asOf": data["collected_at"][:10], "source": data["source"], "months": len(months), "complexes": complexes}
+
+
 def build_site(data: dict, config: dict) -> dict[Path, str]:
     """Pure: data + config -> {path: content} for every generated file."""
     months = data["months"]
@@ -601,6 +642,12 @@ def build_site(data: dict, config: dict) -> dict[Path, str]:
         entries.append((f"{SITE}/apartments/{c['slug']}.html", last_contract(slot)))
     outputs[HUB] = render_hub(rows, months, as_of)
     outputs[SITEMAP] = update_sitemap(SITEMAP.read_text(encoding="utf-8"), entries)
+    # Some synthetic/legacy callers only supply the page-rendering fields.
+    if "collected_at" in data and "source" in data:
+        payload = json.dumps(jamsilsari_data(data, config), ensure_ascii=False, separators=(",", ":")) + "\n"
+        if len(payload.encode("utf-8")) > 100_000:
+            raise ValueError("Jamsilsari complex data exceeds 100 KB")
+        outputs[JAMSILSARI] = payload
     return outputs
 
 
@@ -614,6 +661,7 @@ def write_outputs(outputs: dict[Path, str]) -> list[str]:
             changed.append(str(stale.relative_to(REPO)))
     for path, content in outputs.items():
         if not path.exists() or path.read_text(encoding="utf-8") != content:
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
             changed.append(str(path.relative_to(REPO)))
     return changed
