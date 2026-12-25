@@ -2,8 +2,8 @@
 export const ENABLE_SIGN_IN = true; // Owner approved 2026-12-25; needs 039, 040 and 042 on the database.
 // Off until a mail service is connected: the built-in sender allows 2 messages an hour.
 export const ENABLE_EMAIL_SIGN_IN = false;
-// Off until the Kakao provider has been checked end to end.
-export const ENABLE_KAKAO_SIGN_IN = false;
+// Needs apply-046 and the Kakao provider. To stop, turn the provider off first, then this.
+export const ENABLE_KAKAO_SIGN_IN = true;
 // Both versions must match the database check (040/046).
 export const GOOGLE_CONSENT_VERSION = '2026-12-25';
 export const KAKAO_CONSENT_VERSION = '2026-12-25-kakao';

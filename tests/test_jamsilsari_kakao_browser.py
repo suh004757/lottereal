@@ -1,5 +1,6 @@
 """Local browser coverage for consent and OAuth handoff; does not contact an Auth server."""
 import os
+import re
 import unittest
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -38,9 +39,9 @@ class KakaoLoginBrowserTest(unittest.TestCase):
             def route_request(route):
                 url = urlsplit(route.request.url)
                 if route.request.url.startswith(origin + '/'):
-                    if enabled and url.path.endswith('/js/config.mjs'):
+                    if url.path.endswith('/js/config.mjs'):
                         response = route.fetch()
-                        source = response.text().replace('ENABLE_KAKAO_SIGN_IN = false', 'ENABLE_KAKAO_SIGN_IN = true')
+                        source = re.sub(r'ENABLE_KAKAO_SIGN_IN = \w+;', f'ENABLE_KAKAO_SIGN_IN = {str(enabled).lower()};', response.text())
                         route.fulfill(response=response, body=source)
                     else:
                         route.continue_()
