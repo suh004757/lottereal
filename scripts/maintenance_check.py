@@ -74,6 +74,17 @@ ADMIN_CSP = (
 )
 
 
+ALERT_PAGE_CSP = {
+    'admin/alert-connect.html': (
+        "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; "
+        "script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; "
+        "connect-src https://itcztvceelfvppjwhmvl.supabase.co; form-action 'none'"
+    ),
+    'admin/alert-recipients.html': ADMIN_CSP.replace("img-src 'self' data: blob: https:", "img-src 'self' data:")
+        .replace("style-src 'self' 'unsafe-inline'", "style-src 'self'"),
+}
+
+
 class LinkParser(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -182,6 +193,7 @@ def check_vendor_integrity() -> list[str]:
 
 
 NO_REFERRER_PAGES = {
+    "admin/alert-connect.html",
     "404.html",
     "redirect/zigbang-inquiry.html",
     "jamsilsari/dashboard.html",
@@ -295,7 +307,9 @@ def check_html_security_policy() -> list[str]:
                 errors.append(f"redirect CSP missing or weakened: {relative}")
         else:
             map_pages = {PUBLIC / "jamsilsari" / name for name in ("index.html", "listing.html")}
-            expected = ADMIN_CSP if html.parent == PUBLIC / "admin" else MAP_CSP if html in map_pages else PUBLIC_CSP
+            expected = ALERT_PAGE_CSP.get(relative.as_posix().removeprefix('public/'))
+            if expected is None:
+                expected = ADMIN_CSP if html.parent == PUBLIC / "admin" else MAP_CSP if html in map_pages else PUBLIC_CSP
             marker = f'<meta http-equiv="Content-Security-Policy" content="{expected}">'
             first_script = re.search(r"<script\b", source, re.IGNORECASE)
             first_external = re.search(

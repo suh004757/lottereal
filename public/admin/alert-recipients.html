@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>카카오 알림 받는 사람 | 롯데부동산 관리자</title>
+  <link rel="stylesheet" href="../css/admin-theme.css">
+  <link rel="stylesheet" href="../css/admin-navigation.css">
+  <link rel="stylesheet" href="../css/admin-alert-recipients.css">
+</head>
+<body class="admin-shell alert-admin-shell">
+  <aside class="alert-admin-nav">
+    <div class="alert-admin-brand"><strong>롯데부동산</strong><span>관리자</span></div>
+    <div class="shared-admin-nav" data-admin-navigation><a href="dashboard.html#dashboard">관리자 대시보드로</a></div>
+  </aside>
+  <main class="alert-admin-main">
+    <header class="alert-admin-heading">
+      <h1>카카오 알림 받는 사람</h1>
+      <p class="admin-sub">잠실살이 새 접수 알림을 받을 사람을 초대하고 연결 상태를 확인합니다.</p>
+    </header>
+
+    <section class="alert-admin-section" aria-labelledby="invite-title">
+      <h2 id="invite-title">받는 사람 초대</h2>
+      <form class="invite-form" data-invite-form>
+        <label for="recipient-name">받는 사람 이름</label>
+        <div class="invite-form__row"><input id="recipient-name" name="name" maxlength="80" autocomplete="off" required><button class="admin-primary" type="submit">연결 링크 만들기</button></div>
+      </form>
+      <div class="invite-reveal" data-invite-reveal hidden>
+        <label for="invite-url">초대 링크</label>
+        <div class="invite-form__row"><input id="invite-url" data-invite-url autocomplete="off" readonly><button class="admin-btn" data-copy-invite type="button">링크 복사</button></div>
+        <p class="admin-meta">링크는 한 번만 사용할 수 있고 24시간 뒤 만료됩니다. 이 화면을 벗어나면 다시 표시되지 않습니다.</p>
+      </div>
+      <p class="admin-message" data-page-status role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="alert-admin-section" aria-labelledby="list-title">
+      <h2 id="list-title">연결 현황</h2>
+      <p data-recipient-empty hidden>아직 초대한 사람이 없습니다.</p>
+      <ul class="recipient-list" data-recipient-list aria-live="polite"></ul>
+    </section>
+  </main>
+  <script type="module" src="../js/admin-alert-recipients.js"></script>
+</body>
+</html>

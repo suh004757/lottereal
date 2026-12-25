@@ -189,7 +189,9 @@ class ManyRecipientsTest(unittest.TestCase):
         self.net.events = [(NOW - 2, 'listing')]
         self.assertEqual(self.run_watch(), 0)
         self.assertTrue(self.state_entries()['bad']['disconnected'])
-        warning = '카카오 알림 연결이 끊긴 사람이 있습니다(bad)'
+        warning = watch._warning(['bad'])
+        self.assertIn('1명', warning)
+        self.assertNotIn('bad', warning)
         self.assertEqual(self.net.messages[1][1]['text'], warning)
         self.net.now += 300
         self.assertEqual(self.run_watch(), 0)
@@ -208,7 +210,8 @@ class ManyRecipientsTest(unittest.TestCase):
         self.connect(soon=record('soon', NOW - 10, watch.WEEK + 10), staff=record('staff'))
         self.assertEqual(self.run_watch(), 0)
         self.assertEqual(self.labels(), ['staff'])
-        self.assertIn('(soon)', self.net.messages[0][1]['text'])
+        self.assertIn('1명', self.net.messages[0][1]['text'])
+        self.assertEqual(self.net.messages[0][1]['link']['web_url'], watch.RECIPIENTS_URL)
         self.net.now += watch.DAY
         self.net.fail_send = {'staff'}
         with redirect_stderr(io.StringIO()) as err, mock.patch.object(watch.time, 'time', return_value=self.net.now):

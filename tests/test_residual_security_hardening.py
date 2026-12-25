@@ -41,6 +41,15 @@ MAP_CSP = STANDARD_CSP.replace(
     "script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net; ",
 ).replace("supabase.co https://www.google", "supabase.co https://dapi.kakao.com https://www.google")
 MAP_HTML = {PUBLIC / 'jamsilsari' / 'index.html', PUBLIC / 'jamsilsari' / 'listing.html'}
+ALERT_CSP = {
+    PUBLIC / 'admin' / 'alert-connect.html': (
+        "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
+        "style-src 'self'; img-src 'self'; connect-src https://itcztvceelfvppjwhmvl.supabase.co; form-action 'none'"),
+    PUBLIC / 'admin' / 'alert-recipients.html': (
+        "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
+        "style-src 'self' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; "
+        "connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; form-action 'self'; upgrade-insecure-requests"),
+}
 EXCLUDED_HTML = {
     PUBLIC / 'naver8cf28dd9c8569f7f73da84b1adf5a2fb.html',
     PUBLIC / 'redirect' / 'zigbang-inquiry.html',
@@ -82,13 +91,14 @@ class ResidualSecurityHardeningTest(unittest.TestCase):
                 self.assertIn("form-action 'none'", source)
                 self.assertIn('<meta name="referrer" content="no-referrer">', source)
                 continue
-            expected_csp = ADMIN_CSP if html.parent == PUBLIC / 'admin' else MAP_CSP if html in MAP_HTML else STANDARD_CSP
+            alert_csp = ALERT_CSP.get(html)
+            expected_csp = alert_csp if alert_csp else ADMIN_CSP if html.parent == PUBLIC / 'admin' else MAP_CSP if html in MAP_HTML else STANDARD_CSP
             self.assertIn(
                 f'<meta http-equiv="Content-Security-Policy" content="{expected_csp}">',
                 source,
                 str(html.relative_to(ROOT)),
             )
-            referrer = 'no-referrer' if html in JAMSILSARI_NO_REFERRER else 'strict-origin-when-cross-origin'
+            referrer = 'no-referrer' if html in JAMSILSARI_NO_REFERRER or html == PUBLIC / 'admin' / 'alert-connect.html' else 'strict-origin-when-cross-origin'
             self.assertIn(
                 f'<meta name="referrer" content="{referrer}">',
                 source,

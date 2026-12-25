@@ -31,6 +31,7 @@ INITIAL_CURSOR = '1970-01-01T00:00:00Z'
 STATE_VERSION = 2
 REQUESTS_URL = 'https://lottes.co.kr/admin/dashboard.html#pf-requests'
 MEMBERS_URL = 'https://lottes.co.kr/admin/dashboard.html'
+RECIPIENTS_URL = 'https://lottes.co.kr/admin/alert-recipients.html'
 
 
 class CountSnapshot(TypedDict):
@@ -199,13 +200,8 @@ def _recipient_states(previous: dict | None, recipients: dict[str, Recipient],
 
 
 def _warning(labels: list[str]) -> str:
-    prefix = '카카오 알림 연결이 끊긴 사람이 있습니다'
-    for count in range(min(len(labels), 90), 0, -1):
-        suffix = f' 외 {len(labels) - count}명' if count < len(labels) else ''
-        message = f'{prefix}({", ".join(labels[:count])}{suffix})'
-        if len(message) <= 200:
-            return message
-    raise AssertionError('no warning labels')
+    return (f'카카오 알림 연결이 끊겼거나 곧 끊기는 사람이 {len(labels)}명 있습니다.\n'
+            "관리자 화면의 '카카오 알림 받는 사람'에서 다시 연결해 주세요.")
 
 
 def process(values: dict[str, str], state_path: Path, recipients_path: Path, env_path: Path, *,
@@ -347,7 +343,7 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
                 continue
             if recent:
                 warned = True
-            elif deliver(label, _warning(others), MEMBERS_URL):
+            elif deliver(label, _warning(others), RECIPIENTS_URL):
                 entries[label]['warned_at'] = now
                 checkpoint()
                 warned = True
