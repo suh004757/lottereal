@@ -5,6 +5,7 @@ import {
   signOutAdmin,
   getCurrentSessionUser
 } from './services/authService.js';
+import { consumeAdminDeepLink } from './adminDeepLinks.mjs';
 
 const googleLoginButton = document.getElementById('googleLoginButton');
 const googleLoginButtonText = document.getElementById('googleLoginButtonText');
@@ -25,7 +26,7 @@ async function init() {
     const existingUser = await getCurrentSessionUser();
     if (existingUser?.app_metadata?.role === 'admin') {
       setMessage('관리자 확인 완료. 관리 화면으로 이동합니다.', 'success');
-      window.location.href = './dashboard.html#dashboard';
+      window.location.href = `./dashboard.html${consumeAdminDeepLink()}`;
       return;
     }
     if (existingUser) {

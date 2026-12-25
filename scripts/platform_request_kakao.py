@@ -178,8 +178,11 @@ def refresh(values: dict[str, str], recipient: Recipient, *, opener=urlopen) -> 
     return body
 
 
-def send_message(access_token: str, message: str, destination: str, *, opener=urlopen) -> None:
-    template = {'object_type': 'text', 'text': message, 'button_title': '관리자 화면 열기',
+def send_message(access_token: str, message: str, destination: str, *, opener=urlopen,
+                 button_title='관리자 화면 열기') -> None:
+    if not 0 < len(message.encode('utf-16-le')) <= 400:
+        raise ValueError('Kakao text template length invalid')
+    template = {'object_type': 'text', 'text': message, 'button_title': button_title,
                 'link': {'web_url': destination, 'mobile_web_url': destination}}
     request = Request(
         'https://kapi.kakao.com/v2/api/talk/memo/default/send',

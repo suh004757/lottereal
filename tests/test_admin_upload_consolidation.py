@@ -24,7 +24,9 @@ class AdminUploadConsolidationTest(unittest.TestCase):
         nav = (PUBLIC / 'js' / 'adminNav.mjs').read_text(encoding='utf-8')
         dashboard = (PUBLIC / 'admin' / 'dashboard.html').read_text(encoding='utf-8')
 
-        self.assertIn("window.location.href = './dashboard.html#dashboard'", login)
+        self.assertIn('window.location.href = `./dashboard.html${consumeAdminDeepLink()}`', login)
+        deep_links = (PUBLIC / 'js' / 'adminDeepLinks.mjs').read_text(encoding='utf-8')
+        self.assertIn("return parseAdminDeepLink(hash) ? hash : '#dashboard'", deep_links)
         for retired in ('intake.html', 'family-listings.html'):
             self.assertNotIn(retired, nav)
             self.assertNotIn(f'href="{retired}"', dashboard)

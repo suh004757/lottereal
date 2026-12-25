@@ -223,6 +223,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
   let loadGeneration = 0;
   let pendingReload = false;
   let targetListingId = '';
+  let targetRequestId = '';
   const pages = { 'pf-requests': 0, 'pf-listings': 0, 'pf-contracts': 0, 'pf-metrics': 0, 'pf-intake': 0 };
   const statusesByView = {};
   const content = {};
@@ -336,21 +337,24 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     const id = 'pf-requests';
     const filter = requestFilter.value;
     // Query new rows separately for an exact count, independent of pagination.
-    const [newCount, rows, intakeSummary] = await Promise.all([
+    const [newCount, pageRows, targeted, intakeSummary] = await Promise.all([
       api.list(async db => {
         const { count: total, error } = await db.rpc('admin_list_listing_requests', { status_filter: 'new' }, { count: 'exact', head: true });
         return { data: total, error };
       }),
       api.list(db => range(db.rpc('admin_list_listing_requests', { status_filter: filter }).order('created_at', { ascending: false }).order('id'), id)),
+      targetRequestId ? api.list(db => db.rpc('admin_list_listing_requests', { status_filter: null }).eq('id', targetRequestId).maybeSingle()).catch(() => null) : null,
       intakeSection ? api.rpc('admin_count_new_intake_items').then(total =>
         Number.isSafeInteger(total) && total >= 0 ? `전화·방문 접수 ${total}건` : '전화·방문 접수 건수를 불러오지 못함'
       ).catch(() => '전화·방문 접수 건수를 불러오지 못함') : intakeUnavailable
     ]);
+    const rows = listingPageWithTarget(pageRows, targeted, targetRequestId);
     return target => {
       count.textContent = `새 요청 ${Number.isInteger(newCount) ? `${newCount}건` : '미확인'} · ${intakeSummary}`;
       if (!rows.length) target.append(el('p', '이 페이지에 등록 요청이 없습니다.'));
       for (const row of rows.slice(0, pageSize)) {
         const card = panel(target, `${row.district} · ${row.transaction_type} · ${statuses[row.status] || '상태 미확인'}`);
+        card.dataset.requestId = row.id;
         card.append(el('p', row.property_type || ''));
         const contact = el('div');
         for (const value of [row.address_text,row.owner_role,row.owner_name,row.owner_phone,row.description].filter(Boolean)) contact.append(el('p',value));
@@ -373,6 +377,14 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         card.append(disclosure('요청 닫기',reject));
       }
       paginate(id, rows.length);
+      const selected = target.querySelector(`[data-request-id="${targetRequestId}"]`);
+      if (selected) {
+        const details = selected.querySelector('details');
+        if (details) details.open = true;
+        selected.scrollIntoView({block:'start'});
+        (details?.querySelector('summary') || selected).focus?.();
+      }
+      targetRequestId = '';
     };
   }
 
@@ -659,6 +671,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       return load(id);
     },
     refreshRequests: () => load('pf-requests'),
+    selectRequest(id) { targetRequestId = uuid.test(id) ? id : ''; },
     selectListing(id) { targetListingId = uuid.test(id) ? id : ''; },
     prepareRequestFields(container, ownerRole) {
       const fields = editingFields({ tenantOnly: true });

@@ -46,6 +46,7 @@ import { parseListingText } from './listingTextParser.mjs';
 import { publicationFieldErrors, publicationPayload } from './adminPublicationForm.mjs';
 import { canonicalListingValues, channelEligibility, latestPublication, publicationPriceValues, unlistReadbackStatus } from './unifiedListingEditor.mjs';
 import { mountAdminHelp } from './adminHelp.mjs';
+import { parseAdminDeepLink, rememberAdminDeepLink } from './adminDeepLinks.mjs';
 
 let platformAdmin;
 let memberOffices;
@@ -138,6 +139,8 @@ let editingHistoryLoaded = false;
 let publicationRetry = null;
 let unlistRetry = null;
 let inquiryStatusFilter = '';
+let targetInquiryId = '';
+let targetWithdrawalId = '';
 
 // ============================================
 // 초기화
@@ -215,6 +218,7 @@ async function initAdminDashboard() {
 }
 
 function redirectToLogin() {
+  rememberAdminDeepLink();
   window.location.href = './login.html';
 }
 
@@ -315,6 +319,16 @@ function activateSection(section) {
 }
 
 function activateSectionFromHash() {
+  const deepLink = parseAdminDeepLink(window.location.hash);
+  if (deepLink) {
+    targetInquiryId = deepLink.kind === 'site-inquiry' ? deepLink.id : '';
+    targetWithdrawalId = deepLink.kind === 'member-withdrawal' ? deepLink.id : '';
+    if (deepLink.kind === 'listing-request') platformAdmin?.selectRequest(deepLink.id);
+    activateSection(deepLink.section);
+    if (deepLink.section === 'inquiries') loadInquiriesAdmin();
+    if (deepLink.section === 'member-withdrawals') loadMemberWithdrawals();
+    return;
+  }
   const requestedHash = window.location.hash.replace(/^#/, '') || 'dashboard';
   const requested = requestedHash === 'pf-listings' ? 'properties' : requestedHash;
   if (requestedHash === 'pf-listings') window.history.replaceState(null, '', '#properties');
@@ -520,13 +534,21 @@ async function loadInquiriesAdmin() {
   setTableMessage(inquiriesTbody, 8, '불러오는 중...');
   try {
     const response = await listInquiriesAdmin({ page: 1, pageSize: 50 });
-    const inquiries = (response?.data || []).filter(inquiry => !inquiryStatusFilter || inquiry.status === inquiryStatusFilter);
+    let inquiries = (response?.data || []).filter(inquiry => !inquiryStatusFilter || inquiry.status === inquiryStatusFilter);
+    if (targetInquiryId && !inquiries.some(inquiry => `${inquiry.id}`.toLowerCase() === targetInquiryId)) {
+      const { data } = await getSupabaseClient().from('inquiries').select('*').eq('id', targetInquiryId).maybeSingle();
+      if (data) inquiries = [data, ...inquiries];
+    }
     if (!response?.ok) {
       setTableMessage(inquiriesTbody, 8, `문의 불러오기 실패: ${response?.error || '알 수 없는 오류'}`);
       return;
     }
     if (inquiries.length === 0) {
       setTableMessage(inquiriesTbody, 8, inquiryStatusFilter ? '새 문의가 없습니다.' : '문의가 없습니다.');
+      if (targetInquiryId) {
+        setInquiryActionStatus('연결된 문의를 찾지 못했습니다. 전체 문의에서 확인해 주세요.', 'error');
+        targetInquiryId = '';
+      }
       return;
     }
     inquiriesTbody.replaceChildren();
@@ -620,9 +642,56 @@ async function loadInquiriesAdmin() {
         }
       });
     });
+    if (targetInquiryId) {
+      const selected = inquiries.find(inquiry => `${inquiry.id}`.toLowerCase() === targetInquiryId);
+      if (selected) openInquiryModal(selected);
+      else setInquiryActionStatus('연결된 문의를 찾지 못했습니다. 전체 문의에서 확인해 주세요.', 'error');
+      targetInquiryId = '';
+    }
   } catch (err) {
     console.error('\uBB38\uC758 \uAD00\uB9AC \uB85C\uB4DC \uC2E4\uD328', err);
     setTableMessage(inquiriesTbody, 8, '문의 불러오기 실패했습니다.');
+  }
+}
+
+async function loadMemberWithdrawals() {
+  const root = document.querySelector('[data-member-withdrawals]');
+  if (!root) return;
+  root.setAttribute('aria-busy', 'true');
+  root.textContent = '불러오는 중...';
+  try {
+    let query = getSupabaseClient().from('pf_members')
+      .select('user_id,deletion_requested_at')
+      .not('deletion_requested_at', 'is', null)
+      .order('deletion_requested_at', { ascending: true })
+      .limit(100);
+    if (targetWithdrawalId) query = query.eq('user_id', targetWithdrawalId);
+    const { data, error } = await query;
+    if (error) throw error;
+    root.replaceChildren();
+    for (const member of data || []) {
+      const card = document.createElement('article');
+      card.className = 'pf-ledger-row';
+      card.dataset.withdrawalId = member.user_id;
+      card.tabIndex = -1;
+      const heading = document.createElement('h2');
+      heading.textContent = '회원 탈퇴 요청';
+      const requested = document.createElement('p');
+      requested.textContent = `요청 시각: ${formatKst(member.deletion_requested_at) || '확인 필요'}`;
+      const identifier = document.createElement('p');
+      identifier.textContent = `처리 대상 ID: ${member.user_id}`;
+      const instruction = document.createElement('p');
+      instruction.textContent = '활성 계약과 공유 역할을 확인한 뒤 소유자 전용 삭제 절차에서 처리하세요. 이 화면에서는 삭제하지 않습니다.';
+      card.append(heading, requested, identifier, instruction);
+      root.append(card);
+    }
+    if (!root.childElementCount) root.textContent = targetWithdrawalId ? '연결된 탈퇴 요청을 찾지 못했습니다.' : '대기 중인 회원 탈퇴 요청이 없습니다.';
+    root.querySelector('[data-withdrawal-id]')?.focus();
+  } catch {
+    root.textContent = '회원 탈퇴 요청을 불러오지 못했습니다. 다시 로그인한 뒤 확인해 주세요.';
+  } finally {
+    root.removeAttribute('aria-busy');
+    targetWithdrawalId = '';
   }
 }
 // ============================================

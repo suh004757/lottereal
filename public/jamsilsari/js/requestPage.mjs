@@ -23,6 +23,7 @@ export function showRequest(getAnonymousClient) {
   privacy.append(...['필수: 거래 유형, 매물 종류, 동, 매물 주소, 거래 유형별 필수 금액, 의뢰인 구분, 이름, 전화번호',
     '선택: 면적, 입주 희망일, 전할 내용, 단기임대 금액',
     '보유기간: 접수일부터 최대 30일. 게시·거절·철회로 처리가 끝나면 지체 없이 삭제합니다.',
+    '접수 확인을 위해 사장님이 지정한 관리자에게 카카오톡으로 거래 유형·매물 종류·동 단위 지역·금액, 면적·대략적인 입주 시기(입력한 경우), 정해진 요청 유형 또는 확인 안내, 관리자 화면 링크를 보낼 수 있습니다. 이름·연락처·상세주소·전할 내용 원문은 보내지 않습니다. 알림 보관은 카카오 정책과 관리자 채팅 설정에 따릅니다.',
     '동의를 거부할 수 있습니다. 필수 정보에 동의하지 않으면 온라인 접수가 어렵지만, 선택 정보는 적지 않아도 접수됩니다.',
     '열람·정정·삭제와 동의 철회는 0507-1402-5055로 요청해 주세요.'].map(text => el('li',text)));
   form.append(summary,
@@ -43,7 +44,7 @@ export function showRequest(getAnonymousClient) {
       privacy,
       fields('privacy_consent','필수 정보의 수집·이용에 동의합니다 (필수).','input',{...required,type:'checkbox'}),
       fields('optional_consent','선택 정보의 수집·이용에 동의합니다 (선택).','input',{type:'checkbox'}),
-      fields('brokerage_consent','이 매물의 중개를 롯데공인중개사사무소에 의뢰하며, 거래 조건과 광고 권한을 확인한 뒤 매물 정보를 광고하는 데 동의합니다. 이름과 전화번호는 광고에 공개하지 않습니다 (필수).','input',{...required,type:'checkbox'})));
+      fields('brokerage_consent','롯데공인중개사사무소에 이 매물의 중개를 의뢰하고, 거래 조건과 광고 권한을 확인해 달라고 요청합니다. 확인이 끝난 뒤 매물 정보를 광고하는 데 동의합니다. 이름과 전화번호는 광고에 공개하지 않습니다 (필수).','input',{...required,type:'checkbox'})));
   const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary'});
   form.append(submit);
   const submitCopy = submit.textContent;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Count-only platform request watcher; dry-run unless --send is explicit."""
+"""Private platform request watcher; dry-run unless --send is explicit."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import re
 import sys
 import time
 from typing import TypedDict
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -19,6 +20,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from lottereal_supabase import load_env
+from platform_request_content import TITLES, render_counts, render_detail
 from platform_request_kakao import (
     DAY, WEEK, DEFAULT_RECIPIENTS_PATH, PREFIX, ChangedRecipient, InvalidGrant,
     InvalidRecipients, LockBusy, Recipient, env_owner, file_lock, read_recipients, refresh,
@@ -32,6 +34,60 @@ STATE_VERSION = 2
 REQUESTS_URL = 'https://lottes.co.kr/admin/dashboard.html#pf-requests'
 MEMBERS_URL = 'https://lottes.co.kr/admin/dashboard.html'
 RECIPIENTS_URL = 'https://lottes.co.kr/admin/alert-recipients.html'
+CONTENT_SINCE = 'LOTTEREAL_KAKAO_CONTENT_SINCE'
+
+
+def _watch_rpc(values, name, payload, opener):
+    base = values.get('SUPABASE_URL', '').rstrip('/')
+    key = values.get('SUPABASE_SECRET_KEY') or values.get('SUPABASE_SERVICE_ROLE_KEY')
+    if not base.startswith(('https://', 'http://127.0.0.1:', 'http://localhost:')) or not key:
+        raise RuntimeError('Supabase service configuration unavailable')
+    request = Request(f'{base}/rest/v1/rpc/{name}', data=json.dumps(payload).encode('ascii'),
+                      headers={'apikey': key, 'Authorization': f'Bearer {key}',
+                               'Content-Type': 'application/json', 'Accept': 'application/json'})
+    with opener(request, timeout=30) as response:
+        return json.load(response)
+
+
+def _connections(values, opener, *, required):
+    try:
+        rows = _watch_rpc(values, 'alert_watch_connections', {}, opener)
+    except HTTPError as exc:
+        with exc:
+            if exc.code == 404 and not required and json.load(exc).get('code') == 'PGRST202':
+                return None  # 043-only installation (or a completed 047 rollback).
+        raise
+    if not isinstance(rows, list):
+        raise ValueError('invalid connection response')
+    result = {}
+    for row in rows:
+        label = row['label']
+        if not valid_label(label) or label in result:
+            raise ValueError('invalid connection label')
+        connected = row['connected_at']
+        result[label] = None if label == 'owner' and connected is None else _timestamp(_parse_timestamp(connected))
+    return result
+
+
+def _fetch_batch(values, cursor, cutoff, label, opener):
+    body = _watch_rpc(values, 'pf_request_watch_batch',
+                      {'p_since': cursor, 'p_content_since': cutoff, 'p_label': label}, opener)
+    counts, details = body['counts'], body['details']
+    fence = _parse_timestamp(body['fence_at'])
+    last = _parse_timestamp(cursor)
+    if (not isinstance(counts, dict) or set(counts) != set(TITLES)
+            or any(type(n) is not int or n < 0 for n in counts.values())
+            or not isinstance(details, list) or len(details) > 3 or fence < last
+            or (fence == last and (details or any(counts.values())))):
+        raise ValueError('invalid alert batch')
+    rendered = []
+    for row in details:
+        stamp = _parse_timestamp(row['event_at'])
+        if not cutoff or not max(last, _parse_timestamp(cutoff)) < stamp <= fence:
+            raise ValueError('invalid alert event stamp')
+        last = stamp
+        rendered.append((_timestamp(stamp), *render_detail(row)))
+    return _timestamp(fence), rendered, counts
 
 
 class CountSnapshot(TypedDict):
@@ -221,8 +277,12 @@ def process(values: dict[str, str], state_path: Path, recipients_path: Path, env
     if not send:
         if entries:
             cursor = min((entry['cursor'] for entry in entries.values()), key=_parse_timestamp)
-            snapshot = fetch_counts(values, cursor, opener=opener)
-            message = build_alert(snapshot['listing_count'], snapshot['withdrawal_count'])
+            if _connections(values, opener, required=False) is None:
+                snapshot = fetch_counts(values, cursor, opener=opener)
+                message = build_alert(snapshot['listing_count'], snapshot['withdrawal_count'])
+            else:
+                _, _, counts = _fetch_batch(values, cursor, None, next(iter(entries)), opener)
+                message, _ = render_counts(counts)
             if message:
                 print(message)
         return 0
@@ -244,6 +304,15 @@ def _health(entry: RecipientState, remaining: int | None) -> str:
 
 def _deliver(values, state_path, recipients_path, env_path, now, previous, recipients,
              entries, from_file, opener, sender) -> int:
+    cutoff = values.get(CONTENT_SINCE, '').strip() or None
+    if cutoff:
+        cutoff = _timestamp(_parse_timestamp(cutoff))
+    connections = _connections(values, opener, required=bool(cutoff))
+    # A local credential can outlive a stop/reconnect request in the owner UI.
+    # The legacy owner entry remains eligible for counts only if not registered.
+    if connections is not None:
+        recipients = {label: item for label, item in recipients.items()
+                      if connections.get(label) or (label == 'owner' and label not in connections)}
     state = {'version': STATE_VERSION, 'recipients': entries}
 
     def checkpoint():
@@ -255,6 +324,20 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
     access: dict[str, str | None] = {}
     snapshots: dict[str, CountSnapshot | None] = {}
     failed = False
+
+    def sync_disconnect(label):
+        nonlocal failed
+        if not connections or not connections.get(label):
+            return
+        try:
+            if from_file:
+                latest = read_recipients(recipients_path)
+                if (latest or {}).get(label) != recipients.get(label):
+                    return
+            _watch_rpc(values, 'alert_watch_disconnect',
+                       {'p_label': label, 'p_connected_at': connections[label]}, opener)
+        except Exception:
+            failed = True
 
     def get_access(label):
         nonlocal failed
@@ -281,27 +364,61 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
                 access[label] = token['access_token']
         return access[label]
 
-    def deliver(label, message, destination):
+    def deliver(label, message, destination, *, detail=False):
         access_token = get_access(label)
         if access_token is None:
             return False
         try:
-            sender(access_token, message, destination, opener=opener)
+            if connections and connections.get(label):
+                # Confirm the same connection generation before releasing an alert.
+                current = _connections(values, opener, required=True)
+                if not current or current.get(label) != connections[label]:
+                    return False
+            if detail:
+                sender(access_token, message, destination, opener=opener, button_title='요청 열기')
+            else:
+                sender(access_token, message, destination, opener=opener)
         except Exception:
             return False
         return True
 
-    for label, entry in entries.items():
-        recipient = recipients[label]
+    for label in sorted(set(connections or {}) - set(recipients)):
+        sync_disconnect(label)
+    for label, recipient in recipients.items():
+        entry = entries[label]
         if _health(entry, remaining_seconds(recipient, now)) in {'expired', 'disconnected'}:
+            sync_disconnect(label)
             continue
         owner_unsynced = (label == 'owner' and from_file
                           and values.get(PREFIX + 'REFRESH_TOKEN') != recipient['refresh_token'])
         if not entry['checked_at'] or now - entry['checked_at'] >= WEEK or owner_unsynced:
             get_access(label)
         if entry['disconnected']:
+            sync_disconnect(label)
             continue
         cursor = entry['cursor']
+        if connections is not None:
+            try:
+                recipient_cutoff = cutoff if label in connections else None
+                fence, batch, counts = _fetch_batch(values, cursor, recipient_cutoff, label, opener)
+                for event_at, message, destination in batch:
+                    if not deliver(label, message, destination, detail=True):
+                        failed = True
+                        break
+                    entry['cursor'] = event_at
+                    checkpoint()
+                else:
+                    message, destination = render_counts(counts, overflow=bool(batch))
+                    if message and not deliver(label, message, destination):
+                        failed = True
+                    else:
+                        entry['cursor'] = fence
+                        checkpoint()
+            except Exception:
+                failed = True
+            if entry['disconnected']:
+                sync_disconnect(label)
+            continue
         if cursor not in snapshots:
             try:
                 snapshots[cursor] = fetch_counts(values, cursor, opener=opener)
@@ -320,14 +437,15 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
         checkpoint()  # Persist the successful recipient before attempting another send.
 
     def affected_labels():
-        return {label for label, entry in entries.items()
-                if _health(entry, remaining_seconds(recipients[label], now))
+        return {label for label, recipient in recipients.items()
+                if _health(entries[label], remaining_seconds(recipient, now))
                 in {'disconnected', 'expired', 'expiring'}}
 
     affected = affected_labels()
     if affected:
         candidates = []
-        for label, entry in entries.items():
+        for label in recipients:
+            entry = entries[label]
             if (not affected - {label}
                     or _health(entry, remaining_seconds(recipients[label], now)) in {'expired', 'disconnected'}):
                 continue
@@ -359,7 +477,7 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description='Watch new platform requests (dry-run by default).')
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--send', action='store_true', help='refresh connections and send count-only Kakao alerts')
+    mode.add_argument('--send', action='store_true', help='refresh connections and send Kakao alerts')
     mode.add_argument('--status', action='store_true', help='show recipient labels, remaining days and connection status')
     return parser
 
