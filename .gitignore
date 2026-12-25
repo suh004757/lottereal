@@ -27,3 +27,17 @@ docs/traffic-growth-plan-2026-10-31.md
 # Explicit reviewed-public-artifact boundary for intentional downloads.
 !public/downloads/
 !public/downloads/**
+
+# This repository is public. Legal questions, runbooks and status notes live outside it.
+docs/platform/legal-questions-*.md
+docs/platform/h6-packet/
+docs/platform/*RUNBOOK.md
+docs/platform/*-runbook.md
+docs/platform/*-steps.md
+docs/platform/STATUS.md
+docs/platform/SDD*.md
+docs/platform/db-review.md
+docs/platform/portal-posting.md
+docs/platform/launch-rehearsal.md
+docs/platform/member-cleanup.md
+docs/platform/*-draft.md
