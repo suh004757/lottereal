@@ -1,11 +1,12 @@
 """Build the admin design pages: python build.py. Sample data only."""
 from pathlib import Path
 H=Path(__file__).parent
+CSP='''<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://wcs.naver.com; form-action 'self'; upgrade-insecure-requests">'''
 NAV=[('',[('오늘 할 일',''),]),('매물',[('우리 매물',''),('집 내놓기 요청','2')]),('손님',[('손님 문의','1')]),('기록',[('성과',''),('시장 글','')]),('설정',[('알림 받는 사람',''),('함께하는 중개사무소','')])]
 def page(name,title,cur,body,foot=''):
     nav=''.join((f'<p>{g}</p>' if g else '')+''.join(f'<a href="#"{" aria-current=page" if t==cur else ""}>{t}{f"<b>{n}</b>" if n else ""}</a>' for t,n in i) for g,i in NAV)
     mob=''.join(f'<a href="#"{" aria-current=page" if t==cur else ""}>{s}{f"<b>{n}</b>" if n else ""}</a>' for t,s,n in [('오늘 할 일','오늘',''),('우리 매물','매물',''),('집 내놓기 요청','요청','2'),('손님 문의','문의','1'),('더보기','더보기','')])
-    (H/name).write_text(f'<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{title}</title><link rel="stylesheet" href="ui.css"><body><aside class="side"><strong>롯데부동산</strong><nav>{nav}</nav><div class="who">관리자 계정<button>로그아웃</button></div></aside><main>{body}</main>{foot}<nav class="tabs">{mob}</nav></body></html>',encoding='utf-8')
+    (H/name).write_text(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>{title}</title>{CSP}<meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="ui.css"></head><body><aside class="side"><strong>롯데부동산</strong><nav>{nav}</nav><div class="who">관리자 계정<button>로그아웃</button></div></aside><main>{body}</main>{foot}<nav class="tabs">{mob}</nav></body></html>',encoding='utf-8')
 page('01-home.html','오늘 할 일','오늘 할 일','''<header class="top"><div><h1>오늘 할 일</h1><p>처리할 일이 4건 있습니다.</p></div><a class="btn main" href="#">+ 매물 올리기</a></header>
 <ul class="todo"><li><span class="tag red">새 요청 2</span><div><strong>집을 내놓겠다는 손님이 있습니다</strong><p>가장 오래 기다린 요청: 3시간 전</p></div><a class="btn" href="#">요청 보기</a></li>
 <li><span class="tag red">새 문의 1</span><div><strong>답하지 않은 손님 문의가 있습니다</strong><p>어제 오후 5시 20분</p></div><a class="btn" href="#">문의 보기</a></li>

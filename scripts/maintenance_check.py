@@ -61,6 +61,10 @@ PUBLIC_CSP = (
     "img-src 'self' data: blob: https:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co "
     "https://www.google-analytics.com https://region1.google-analytics.com https://wcs.naver.com; form-action 'self'; upgrade-insecure-requests"
 )
+# Only the two pages that draw the neighbourhood map may load the Kakao Maps SDK.
+MAP_CSP = PUBLIC_CSP.replace(
+    "https://wcs.pstatic.net;", "https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net;"
+).replace("supabase.co ", "supabase.co https://dapi.kakao.com ")
 ADMIN_CSP = (
     "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; "
     "script-src 'self'; script-src-attr 'none'; "
@@ -290,7 +294,8 @@ def check_html_security_policy() -> list[str]:
             if "default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'" not in source:
                 errors.append(f"redirect CSP missing or weakened: {relative}")
         else:
-            expected = ADMIN_CSP if html.parent == PUBLIC / "admin" else PUBLIC_CSP
+            map_pages = {PUBLIC / "jamsilsari" / name for name in ("index.html", "listing.html")}
+            expected = ADMIN_CSP if html.parent == PUBLIC / "admin" else MAP_CSP if html in map_pages else PUBLIC_CSP
             marker = f'<meta http-equiv="Content-Security-Policy" content="{expected}">'
             first_script = re.search(r"<script\b", source, re.IGNORECASE)
             first_external = re.search(

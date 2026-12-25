@@ -36,6 +36,11 @@ ADMIN_CSP = (
     "form-action 'self'; "
     "upgrade-insecure-requests"
 )
+MAP_CSP = STANDARD_CSP.replace(
+    "script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net; ",
+    "script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net; ",
+).replace("supabase.co https://www.google", "supabase.co https://dapi.kakao.com https://www.google")
+MAP_HTML = {PUBLIC / 'jamsilsari' / 'index.html', PUBLIC / 'jamsilsari' / 'listing.html'}
 EXCLUDED_HTML = {
     PUBLIC / 'naver8cf28dd9c8569f7f73da84b1adf5a2fb.html',
     PUBLIC / 'redirect' / 'zigbang-inquiry.html',
@@ -77,7 +82,7 @@ class ResidualSecurityHardeningTest(unittest.TestCase):
                 self.assertIn("form-action 'none'", source)
                 self.assertIn('<meta name="referrer" content="no-referrer">', source)
                 continue
-            expected_csp = ADMIN_CSP if html.parent == PUBLIC / 'admin' else STANDARD_CSP
+            expected_csp = ADMIN_CSP if html.parent == PUBLIC / 'admin' else MAP_CSP if html in MAP_HTML else STANDARD_CSP
             self.assertIn(
                 f'<meta http-equiv="Content-Security-Policy" content="{expected_csp}">',
                 source,
@@ -190,6 +195,22 @@ class ResidualSecurityHardeningTest(unittest.TestCase):
             with patch.object(module, 'REPO', temp_root), patch.object(module, 'PUBLIC', temp_root), patch.object(module, 'VENDOR_SHA256', {}):
                 errors = module.check_vendor_integrity()
         self.assertTrue(any('jsDelivr' in error for error in errors), errors)
+
+    def test_map_policy_is_refused_outside_the_two_map_pages(self):
+        module = load_maintenance_module()
+        self.assertEqual(module.MAP_CSP, MAP_CSP)
+        with tempfile.TemporaryDirectory() as directory:
+            temp_root = Path(directory)
+            (temp_root / 'jamsilsari').mkdir()
+            for name in ('index.html', 'request.html'):
+                (temp_root / 'jamsilsari' / name).write_text(
+                    f'<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="{MAP_CSP}">'
+                    '<meta name="referrer" content="strict-origin-when-cross-origin"></head></html>', encoding='utf-8')
+            with patch.object(module, 'REPO', temp_root), patch.object(module, 'PUBLIC', temp_root):
+                errors = module.check_html_security_policy()
+        changed = [error for error in errors if 'CSP missing or changed' in error]
+        self.assertEqual(len(changed), 1, errors)
+        self.assertIn('request.html', changed[0])
 
     def test_csp_gate_detects_uppercase_script_before_policy(self):
         module = load_maintenance_module()
