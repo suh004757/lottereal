@@ -1,0 +1,73 @@
+/* Claude design reference 2026-12-25. Move these rules into platform.css; they replace the old filter/chart/form rules. */
+
+/* 필터: 두 줄. 모든 칸은 이름표 1.35rem + 입력칸 46px, 도움말은 줄 안에 넣지 않는다. */
+.filter-bar {display:grid; gap:1rem; padding:1.1rem 0 1.25rem; border-bottom:1px solid var(--line)}
+.filter-top {display:flex; align-items:center; justify-content:space-between; gap:1rem}
+.filter-top .types {padding:3px 0}
+.filter-side {display:flex; align-items:center; gap:.9rem}
+.sort {display:flex; align-items:center; gap:.5rem; white-space:nowrap; font-weight:500; color:var(--muted)}
+.sort select {width:auto; margin:0; border-color:var(--line)}
+.filter-row {display:flex; flex-wrap:wrap; gap:.9rem .75rem; align-items:flex-start}
+.field {display:grid; grid-template-rows:1.35rem 46px; gap:.3rem; min-width:0; border:0; padding:0; margin:0; flex:1 1 6.25rem}
+.field > :is(label,.name) {font-size:.875rem; line-height:1.35rem; font-weight:600; white-space:nowrap}
+.field select,.field input {width:100%; margin:0; height:46px}
+.field.wide {flex-grow:1.5; flex-basis:9rem}
+.field.money {flex:2 1 12.5rem}
+.range {display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:.4rem}
+.range input {text-align:right; font-variant-numeric:tabular-nums}
+.toggle {position:relative; display:inline-flex; align-items:center; justify-content:center; gap:.5rem; height:46px; padding:0 .95rem; border:1px solid #8d97a6; border-radius:.5rem; white-space:nowrap; cursor:pointer}
+.toggle:has(:checked) {background:var(--ink); border-color:var(--ink); color:#fff}
+.toggle:has(:focus-visible) {outline:3px solid var(--pen); outline-offset:3px}
+.toggle input {position:absolute; opacity:0}
+.applied {display:flex; flex-wrap:wrap; align-items:center; gap:.4rem}
+.applied button {min-height:44px; padding:.2rem .8rem; border:0; border-radius:999px; background:var(--lake); font-size:.875rem; font-weight:500}
+.applied button:hover {background:var(--lake-deep)}
+.applied .clear {background:none; color:var(--pen); text-decoration:underline; text-underline-offset:.22em}
+.list-note {margin:.9rem 0 0}
+
+/* 매물 0건: 필터 없이 안내 한 줄 + 바로 단지 시세 */
+.lake-hero.compact {min-height:clamp(20rem,46vh,27rem)}
+.open-soon {display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:1rem 2rem; padding:1.75rem 0; border-bottom:1px solid var(--line)}
+.open-soon h2,.open-soon p {margin:0}
+.open-soon p {margin-top:.3rem; color:var(--muted)}
+.open-soon .actions {margin:0}
+.open-soon + .towns {padding-top:1.9rem}
+.town-list a {justify-content:flex-start}
+.town-list .deal {display:grid; grid-template-columns:2.4rem 1fr; font-size:.9rem; color:var(--ink); font-variant-numeric:tabular-nums}
+.town-list .deal i {font-style:normal; color:var(--muted)}
+
+/* 단지 시세 그래프 */
+.chart {margin:.8rem 0 0}
+.chart svg {display:block; width:100%; height:auto; overflow:visible}
+.chart .grid {stroke:var(--line); stroke-width:1}
+.chart .line {fill:none; stroke:var(--pen); stroke-width:2; stroke-linejoin:round}
+.chart .dot {fill:var(--pen); stroke:var(--paper); stroke-width:2}
+.chart text {fill:var(--muted); font:500 13px var(--text); font-variant-numeric:tabular-nums}
+.chart .tip rect {fill:var(--ink)} .chart .tip text {fill:#fff; font-weight:600}
+.ask-row {display:flex; flex-wrap:wrap; align-items:flex-start; gap:.75rem}
+.ask-row .field {flex:0 1 14rem}
+.ask-row .button {margin-top:1.65rem; height:46px}
+
+/* 집 내놓기 */
+.request-layout {display:grid; gap:2rem; align-items:start; padding-bottom:1rem}
+.request-layout .form-stack {max-width:none}
+.pair {display:grid; gap:.9rem 1rem; align-items:start}
+.next {padding:1.4rem 1.5rem; border-radius:.75rem; background:var(--lake)}
+.next h2 {font-size:1.2rem; margin-bottom:1rem}
+.next ol {list-style:none; margin:0 0 1.2rem; padding:0; border-inline-start:2px solid var(--seal)}
+.next li {padding:0 0 1rem 1rem} .next li:last-child {padding-bottom:0}
+.next li strong {display:block} .next li span {color:var(--muted); font-size:.94rem}
+.next .button {width:100%}
+
+/* 로그인·찜 */
+.narrow {width:min(100% - 2rem,32rem); margin-inline:auto}
+.blank {padding:1.75rem 0 2.5rem; border-top:1px solid var(--line); max-width:none}
+
+@media (min-width:62rem) {
+  .request-layout {grid-template-columns:minmax(0,1.7fr) minmax(16rem,1fr); gap:2.5rem}
+  .pair {grid-template-columns:1fr 1fr}
+  .next {position:sticky; top:84px}
+}
+@media (max-width:43.999rem) {
+  .open-soon {grid-template-columns:1fr}
+}

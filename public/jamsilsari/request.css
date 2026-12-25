@@ -1,9 +1,9 @@
 .request-intro {max-width:42rem}
+
 .request-form {margin-bottom:2rem; padding:clamp(1rem,4vw,1.5rem)}
 .request-form fieldset {padding-top:1.1rem; border-top:1px solid var(--line)}
 .request-form fieldset:first-of-type {padding-top:0; border-top:0}
-.request-form legend {display:flex; align-items:center; gap:.55rem; width:100%; font-size:1.25rem}
-.step-number {display:inline-grid; place-items:center; width:2rem; height:2rem; flex:none; border-radius:50%; background:var(--ink); color:#fff; font-family:var(--body); font-size:1rem}
+.request-form legend {width:100%; font-size:1.25rem}
 .step-help,.amount-live {margin:-.1rem 0 .15rem; color:var(--muted); font-size:.92rem; font-weight:400}
 .amount-live {min-height:1.5em; margin:.25rem 0 0; color:var(--ink); font-size:1rem; font-weight:700}
 .amount-live:empty {display:none}

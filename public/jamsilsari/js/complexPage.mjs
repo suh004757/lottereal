@@ -12,9 +12,13 @@ export function paintTowns(complexes) {
   $('.town-list').replaceChildren(...complexes.map(c => {
     const area = c.areas.find(x => x.area === 84) ?? [...c.areas].sort((a,b) => (b.sale?.count ?? 0) - (a.sale?.count ?? 0) || (b.jeonse?.count ?? 0) - (a.jeonse?.count ?? 0))[0];
     const a = link(null,complexHref(c.slug));
-    const stat = (name,item) => item?.median != null ? `${name} ${money(item.median)}` : item?.latest ? `${name} 최근 ${money(item.latest[3])}` : `${name} 자료 없음`;
+    const stat = (name,item) => {
+      const line = el('span',null,{class:'deal'});
+      line.append(el('i',name),item?.median != null ? money(item.median) : item?.latest ? `최근 ${money(item.latest[3])}` : '자료 없음');
+      return line;
+    };
     a.append(el('strong',c.name),el('span',`${c.dong}${area ? ` · 전용 ${area.area}㎡` : ''}`),
-      ...(area ? [el('span',stat('매매',area.sale)),el('span',stat('전세',area.jeonse))] : []));
+      ...(area ? [stat('매매',area.sale),stat('전세',area.jeonse)] : []));
     const li = el('li');li.append(a);return li;
   }));
 }
@@ -38,20 +42,52 @@ function chart({area,monthly:months},kind) {
   const label = `전용 ${area}㎡ 월별 ${kind} 흐름${kind === '전세' ? ' (신규 계약)' : ''}`;
   const heading = el('h2');
   heading.append(`전용 ${area}`,el('span','㎡',{class:'area-unit'}),label.slice(`전용 ${area}㎡`.length));
-  section.append(heading,el('p','거래가 3건 미만인 달은 선을 잇지 않습니다.',{class:'fine'}));
+  section.append(heading,el('p','그 달에 신고된 거래의 중간값입니다. 거래가 3건 미만인 달은 선을 잇지 않습니다.',{class:'fine'}));
   const points = months.flatMap(([_,value,count],i) => value == null || count < 3 ? [] : [[i,value]]);
   if (points.length) {
     const ns = 'http://www.w3.org/2000/svg';
     const make = (tag,attrs) => {const node = document.createElementNS(ns,tag);for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);return node;};
     const max = Math.max(...points.map(p => p[1])), min = Math.min(...points.map(p => p[1]));
-    const xy = points.map(([i,v]) => [14 + i * 292 / Math.max(1,months.length - 1),96 - (max === min ? .5 : (v-min)/(max-min)) * 82]);
-    const svg = make('svg',{viewBox:'0 0 320 110',class:'trade-chart','aria-hidden':'true'});
+    const step = Math.max(1,10 ** Math.floor(Math.log10(Math.max(1,(max-min)/2))));
+    const low = Math.max(0,Math.floor((min-1)/step)*step), high = Math.ceil((max+1)/step)*step;
+    const xFor = i => months.length === 1 ? 50 : i * 100 / (months.length-1);
+    const yFor = value => (high-value)*100/(high-low);
+    const xy = points.map(([i,v]) => [xFor(i),yFor(v)]);
+    const figure = el('div',null,{class:'trade-chart'}), axis = el('div',null,{class:'trade-axis','aria-hidden':'true'});
+    const plot = el('div',null,{class:'trade-plot'}), monthsAxis = el('div',null,{class:'trade-months','aria-hidden':'true'});
+    const svg = make('svg',{viewBox:'0 0 100 100',preserveAspectRatio:'none','aria-hidden':'true'});
+    for (const value of [high, Math.round((low+high)/2), low]) {
+      const y = yFor(value), tick = el('span',money(value));
+      tick.style.top = `${y}%`;axis.append(tick);
+      svg.append(make('line',{x1:0,x2:100,y1:y,y2:y,class:'chart-rule','vector-effect':'non-scaling-stroke'}));
+    }
     const path = xy.map(([x,y],i) => `${i && points[i][0] === points[i-1][0] + 1 ? 'L' : 'M'}${x},${y}`).join(' ');
-    svg.append(make('path',{d:path,fill:'none',stroke:'currentColor','stroke-width':2}));
-    for (const [x,y] of xy) svg.append(make('circle',{cx:x,cy:y,r:3.4,fill:'currentColor'}));
-    const axis = el('p',null,{class:'chart-labels fine'});
-    axis.append(el('span',monthLabel(months[0][0])),el('span',monthLabel(months.at(-1)[0])));
-    section.append(svg,axis,el('p',`표시 범위 ${money(min)} ~ ${money(max)}`,{class:'fine'}));
+    svg.append(make('path',{d:path,fill:'none',stroke:'currentColor','stroke-width':2,'vector-effect':'non-scaling-stroke'}));
+    plot.append(svg);
+    const readout = el('span',null,{class:'chart-readout',hidden:'','aria-hidden':'true'});
+    xy.forEach(([x,y],i) => {
+      const [index,value] = points[i], label = `${monthLabel(months[index][0])} · ${money(value)}`;
+      const point = el('button',null,{class:'trade-point',type:'button','aria-label':label});
+      point.style.left = `${x}%`;point.style.top = `${y}%`;
+      const show = () => {
+        readout.textContent = label;readout.hidden = false;
+        readout.style.left = `clamp(${readout.offsetWidth / 2}px, ${x}%, calc(100% - ${readout.offsetWidth / 2}px))`;
+        readout.style.top = `${y}%`;
+      };
+      for (const event of ['pointerenter','focus','click']) point.addEventListener(event,show);
+      point.addEventListener('blur',() => {readout.hidden = true;});
+      point.addEventListener('pointerleave',() => {if (document.activeElement !== point) readout.hidden = true;});
+      point.addEventListener('keydown',event => {if (event.key === 'Escape') readout.hidden = true;});
+      plot.append(point);
+    });
+    for (let i = 0; i < months.length; i++) {
+      if (i !== months.length-1 && (i % 2 || i === months.length-2)) continue;
+      const tick = el('span',`${+months[i][0].slice(4)}월`);
+      tick.style.left = `${xFor(i)}%`;
+      tick.className = i === 0 && months.length > 1 ? 'first' : i === months.length-1 && months.length > 1 ? 'last' : '';
+      monthsAxis.append(tick);
+    }
+    plot.append(readout);figure.append(axis,plot,monthsAxis);section.append(figure);
   } else section.append(el('p','중간값을 그릴 만큼 거래가 모이지 않았습니다.'));
   const details = el('details');
   details.append(el('summary','월별 거래 표 보기'),table(label,['월','중간값 또는 최근 거래','건수'],months.map(([ym,v,n,last]) => [monthLabel(ym),v != null ? money(v) : last ? `최근 ${money(last[3])}` : '—',`${n}건`])));
@@ -67,18 +103,20 @@ export async function showComplex(repo,account) {
   const tabs = el('div',null,{class:'complex-tabs',role:'tablist','aria-label':'거래 유형'});
   const panel = el('section',null,{class:'complex-section',id:'area-prices',role:'tabpanel',tabindex:'0'});
   const active = el('section',null,{class:'complex-section'}), rowsBox = el('div'), note = el('p',STAMP_NOTE,{class:'stamp-note'});
-  const status = el('p','매물을 불러오는 중입니다.',{role:'status'}), actions = el('div',null,{class:'actions'});
+  const status = el('p','매물을 불러오는 중입니다.',{role:'status'}), ask = el('div',null,{class:'ask-row'});
   const areas = el('select',null,{'aria-label':'찾는 전용면적'});
   areas.append(el('option','면적 전체',{value:''}),...c.areas.map(({area}) => el('option',`${area}㎡`,{value:area})));
   const inquiry = el('section',null,{class:'complex-section inquiry-conditions'});
   const areaLabel = el('label','찾는 전용면적');areaLabel.append(areas);
   const capLabel = el('label','예산 상한 (만원)'), cap = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});capLabel.append(cap);
   const rentLabel = el('label','월세 상한 (만원)'), rent = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});rentLabel.append(rent);
-  inquiry.append(el('h2','찾는 조건을 알려주세요'),el('p','고른 조건을 문의에 미리 적어 드립니다. 바로 전송하지 않습니다.'),areaLabel,capLabel,rentLabel,actions);
+  inquiry.append(el('h2','찾는 조건을 알려주세요'),el('p','고른 조건을 문의에 미리 적어 드립니다. 바로 전송하지 않습니다.'),ask);
   active.append(el('h2','이 단지의 지금 매물'),note,status,rowsBox);
   const trend = el('div',null,{id:'complex-trend'});
-  target.append(tabs,panel,trend,active,inquiry,
-    link('전체 실거래 보기',`../apartments/${c.slug}.html`,'button'));
+  const allTrades = link('전체 실거래 보기',`../apartments/${c.slug}.html`,'button');
+  const inquiryButton = conditionLink();inquiryButton.classList.add('primary');
+  ask.append(areaLabel,capLabel,rentLabel,inquiryButton,allTrades);
+  target.append(tabs,panel,trend,active,inquiry);
   let kind = kinds.includes(params.get('type')) ? params.get('type') : '매매', rows = null;
   const buttons = kinds.map((name,i) => {
     const b = el('button',name,{type:'button',id:`trade-tab-${i}`,role:'tab','aria-controls':panel.id});
@@ -95,8 +133,7 @@ export async function showComplex(repo,account) {
     if (areas.value) values.area = areas.value;
     if (amount(cap.value)) values.maxPrice = cap.value;
     if (kind === '월세' && amount(rent.value)) values.maxRent = rent.value;
-    const next = conditionLink(values);
-    if (actions.firstElementChild) actions.firstElementChild.href = next.href;else actions.append(next);
+    inquiryButton.href = conditionLink(values).href;
   }
   function paintRows() {
     if (rows === null) return;

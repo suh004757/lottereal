@@ -1,5 +1,5 @@
 import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing.mjs';
-import {$,el,link,callLink,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
+import {$,el,link,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
 import {loadComplexes,factLine,matchComplex,complexHref} from './complexData.mjs';
 import {gallery,tradePanel,detailActions,shareButton,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
@@ -84,7 +84,7 @@ export function card(row, account, level = 'h2') {
   return wrap;
 }
 function noListings(filtered, opts) {
-  const wrap = el('section',null,{class:'empty-ledger'});
+  const wrap = el('section',null,{class:filtered ? 'empty-ledger' : 'open-soon'});
   const text = el('div');
   const values = Object.fromEntries(['complex','type','area','minPrice','maxPrice','minRent','maxRent'].filter(key => opts[key] != null).map(key => [key,opts[key]]));
   if (filtered) {
@@ -93,11 +93,11 @@ function noListings(filtered, opts) {
     return wrap;
   }
   text.append(el('h2','매물장을 채우는 중입니다'),
-    el('p','확인을 마친 매물부터 하나씩 올리고 있어요. 찾는 조건을 알려 주시면 맞는 매물이 나오는 대로 연락드려요.'));
+    el('p','찾는 조건을 알려 주시면 맞는 매물이 나오는 대로 연락드려요.'));
   const actions = el('div',null,{class:'actions'});
-  actions.append(conditionLink(values),callLink('조건 전화로 말하기'),link('집 내놓기','request.html','button'));
-  text.append(actions);
-  wrap.append(text);
+  const contact = conditionLink();contact.classList.add('primary');
+  actions.append(contact,link('집 내놓기','request.html','button'));
+  wrap.append(text,actions);
   return wrap;
 }
 export async function browseRows(repo) {
@@ -131,17 +131,24 @@ export async function showIndex(repo, account) {
       $('#map-button').textContent = '지도 보기';
     }
   }
-  form.after(el('p',STAMP_NOTE,{class:'stamp-note'}));
+  if (active.length) form.after(el('p',STAMP_NOTE,{class:'fine list-note stamp-note'}));
   const seal = $('#hero-seal');
   if (seal && active.length) {
     const latest = Math.max(...active.map(confirmed));
     seal.firstChild.textContent = '최근 확인';
     seal.querySelector('[data-latest]').textContent = stampDate(latest);
   }
-  bindFilters(complexes,render);
+  if (active.length) bindFilters(complexes,render);
+  else {
+    $('#listings').hidden = form.hidden = true;
+    $('.lake-hero').classList.add('compact');
+    results.append(noListings(false,{}));
+    const jump = $('a[href="#listings"]');
+    jump.textContent = '단지 시세 보기';jump.href = '#towns';
+  }
   rememberScroll(results);
   const done = completedListings(verifications);
-  if (done.length) {
+  if (active.length && done.length) {
     const section = $('#completed');
     section.append(el('h2','거래완료'),...done.map(row => link('거래완료',listingLink(row.id),'button badge complete')));
     section.hidden = false;
