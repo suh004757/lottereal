@@ -1,7 +1,7 @@
 import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing.mjs';
 import {$,el,link,callLink,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
-import {loadComplexes,listingFacts,matchComplex,complexHref} from './complexData.mjs';
+import {loadComplexes,factLine,matchComplex,complexHref} from './complexData.mjs';
 import {gallery,tradePanel,detailActions,shareButton,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
 import {bindFilters,filterRows,initSearch,confirmed} from './browseFilters.mjs';
 import {paintTowns,conditionLink} from './complexPage.mjs';
@@ -75,7 +75,7 @@ export function card(row, account, level = 'h2') {
   const heading = el(level);
   heading.append(link(row.title || '매물 상세',listingLink(row.id)));
   body.append(kind,heading,el('p',listingPrice(row),{class:'price'}));
-  const facts = Object.entries(listingFacts(row)).filter(([,value]) => value).map(([label,value]) => label === '관리비' ? `${label} ${value}` : value);
+  const facts = factLine(row);
   if (facts.length) body.append(el('p',facts.join(' · '),{class:'fine'}));
   body.append(checkedAt(row.status),tags(row.status,row.tenantMethod));
   const aside = el('div',null,{class:'card-aside'});
@@ -234,7 +234,7 @@ export async function showDetail(repo,account) {
   const top = el('div',null,{class:'detail-top'}), facts = el('div');
   const kind = el('p',null,{class:'card-kind'});
   kind.append(el('strong',transactionType(row) || '매물'),el('span',regions(row)));
-  facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',Object.values(listingFacts(row)).filter(Boolean).join(' · ')),checkedAt(row.status),el('p',STAMP_NOTE,{class:'stamp-note'}),tags(row.status,row.tenantMethod),shareButton(id));
+  facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',factLine(row).join(' · ')),checkedAt(row.status),el('p',STAMP_NOTE,{class:'stamp-note'}),tags(row.status,row.tenantMethod),shareButton(id));
   top.append(facts,stamp(row.status));
   target.append(top);
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});

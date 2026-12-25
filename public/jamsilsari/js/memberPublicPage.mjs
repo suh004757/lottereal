@@ -3,7 +3,7 @@ import {SAFE_CONTACT_PHONE,SAFE_CONTACT_TEL} from '../../js/utils/contactPhone.m
 import {BROKER_FEE,STAMP_NOTE,memberLegalFacts,dongOf} from './legalListing.mjs';
 import {MEMBER_INQUIRY_ROUTING_ENABLED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
-import {listingFacts,money} from './complexData.mjs';
+import {factLine,money} from './complexData.mjs';
 import {gallery,shareButton,detailActions} from './detailTools.mjs';
 
 export function memberInquiryRoute(coBrokerage, enabled = MEMBER_INQUIRY_ROUTING_ENABLED) {
@@ -43,7 +43,7 @@ export function memberPublicCard(row) {
   tags.append(el('li',`광고주 ${row.office_name}`,{class:'tag'}));
   const visited = validDate(row.operator_visited_on);
   if (visited) tags.append(el('li',`${visited} 롯데부동산 현장방문`,{class:'tag only'}));
-  body.append(kindLine(row),title,el('p',priceOf(row),{class:'price'}),el('p',Object.values(listingFacts(row)).filter(Boolean).join(' · '),{class:'fine'}),confirmedLine(row),tags,
+  body.append(kindLine(row),title,el('p',priceOf(row),{class:'price'}),el('p',factLine(row).join(' · '),{class:'fine'}),confirmedLine(row),tags,
     el('p',[row.office_name,`개업공인중개사 ${row.representative}`,`등록번호 ${row.registration_no}`,row.office_address,row.registered_phone].join(' · '),{class:'fine office-line'}));
   article.append(photo,body);
   return article;
@@ -51,7 +51,7 @@ export function memberPublicCard(row) {
 
 export function memberPublicDetail(target,row,reportListing,extra = {}) {
   const top = el('div',null,{class:'detail-top'}), summary = el('div');
-  summary.append(kindLine(row),el('p',priceOf(row),{class:'price'}),el('p',Object.values(listingFacts(row)).filter(Boolean).join(' · ')),confirmedLine(row),el('p',STAMP_NOTE,{class:'stamp-note'}),shareButton(row.id,true));
+  summary.append(kindLine(row),el('p',priceOf(row),{class:'price'}),el('p',factLine(row).join(' · ')),confirmedLine(row),el('p',STAMP_NOTE,{class:'stamp-note'}),shareButton(row.id,true));
   summary.append(el('p','운영 잠실살이(롯데부동산)',{class:'fine'}));
   top.append(summary);
   const section = el('section',null,{class:'panel contact-slip'});

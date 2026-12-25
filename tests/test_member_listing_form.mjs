@@ -61,3 +61,8 @@ test('apartments name the building and metered fees name what they cover',()=>{
   const f=new FormData();for(const [k,v] of Object.entries({fee_basis:'사용량에 따라 부과',fee_include_수도:'on'})) f.set(k,v);
   assert.deepEqual(listingDraftFromForm(f).legal_display.fee_includes,['수도']);
 });
+test('card facts name the management fee',async()=>{
+  const {factLine}=await import('../public/jamsilsari/js/complexData.mjs');
+  const line=factLine({legal_display:{...base.legal_display,fee:25},legal:[]});
+  assert.ok(line.includes('관리비 25만원'),line.join());
+});
