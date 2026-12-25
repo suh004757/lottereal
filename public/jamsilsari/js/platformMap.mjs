@@ -56,7 +56,7 @@ export function enableMap(getRows,key) {
       for (const hit of found) {
         const position = point(hit);
         // A circle, not a pin: the page knows the neighbourhood, not the building.
-        new maps.Circle({map,center:position,radius:450,strokeWeight:2,strokeColor:'#1d47b2',strokeOpacity:.8,fillColor:'#1d47b2',fillOpacity:.12});
+        new maps.Circle({map,center:position,radius:450,strokeWeight:2,strokeColor:'#23558f',strokeOpacity:.8,fillColor:'#1d47b2',fillOpacity:.12});
         new maps.CustomOverlay({map,position,content:el('span',hit.query.split(' ').at(-1),{class:'map-label'})});
         bounds.extend(position);
       }
