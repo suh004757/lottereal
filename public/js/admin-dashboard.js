@@ -40,13 +40,15 @@ import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
 import { resolveLotteRealListingChannelState, resolveLotteRealListingChannelStates } from './services/listingSeparation.mjs';
-import { LISTING_VISIBILITIES, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility } from './adminListingPresentation.mjs';
+import { DELETED_LISTINGS, LISTING_VISIBILITIES, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility } from './adminListingPresentation.mjs';
 import { hasUnsavedListingChanges, listingFormSnapshot, validateListingFields } from './adminFormState.mjs';
 import { parseListingText } from './listingTextParser.mjs';
 import { publicationFieldErrors, publicationPayload } from './adminPublicationForm.mjs';
 import { canonicalListingValues, channelEligibility, latestPublication, publicationPriceValues, unlistReadbackStatus } from './unifiedListingEditor.mjs';
 import { mountAdminHelp } from './adminHelp.mjs';
 import { parseAdminDeepLink, rememberAdminDeepLink } from './adminDeepLinks.mjs';
+import { mountListingSteps } from './adminListingSteps.mjs';
+import { fetchPublicMemberListings } from '../jamsilsari/js/publicMemberListings.mjs';
 
 let platformAdmin;
 let memberOffices;
@@ -59,6 +61,7 @@ let platformRequest = null;
 
 const serviceStatusEl = document.querySelector('[data-service-status]');
 let refreshToday;
+let listingSteps;
 const listingsTbody = document.querySelector('[data-admin-listings]');
 const inquiriesTbody = document.querySelector('[data-admin-inquiries]');
 const inquiryActionStatus = document.getElementById('inquiryActionStatus');
@@ -168,20 +171,17 @@ async function initAdminDashboard() {
     platformAdmin = mountAdminPlatform({
       api: platformApi,
       openRequest: openPlatformRequest,
-      enableIntake: true,
       onListingPublicationChange: () => loadListingsAdmin(true),
-      onAvailabilityChange: (section, available) => navigation?.setFeatureAvailable(section, available)
     });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
     mountAdminHelp({root: document, firstVisit: true});
-    platformApi.readiness().then(available => {
-      for (const section of ['pf-requests','pf-intake','pf-contracts']) navigation.setFeatureAvailable(section, available);
-    }).catch(() => {});
+
     refreshToday = mountAdminToday(document.querySelector('[data-admin-today]'), {
       api:platformApi,
       stats:loadStats,
       listings:loadTodayListings,
+      siteCounts:loadTodaySiteCounts,
       onListingFilter(filter) {
         listingSearch.value = '';
         eligibleListingFilter = filter.eligibleOnly === true;
@@ -193,18 +193,20 @@ async function initAdminDashboard() {
         inquiryStatusFilter = status;
         loadInquiriesAdmin();
       },
-      onTaskCount: (key, count) => {
-        if (/^(pf-requests|pf-intake|pf-contracts|pf-offices|pf-member-queue):/.test(key)) navigation.setPendingCount(key, count);
-      },
-      onFeatureAvailable: (section, available) => navigation.setFeatureAvailable(section, available)
+      onTaskCount: (key, count) => navigation.setPendingCount(key, count),
     });
+    refreshToday();
     bindNav();
     bindModal();
     bindPropertyForm();
     bindUnifiedListingEditor();
     syncListingVisibilityFilter();
     listingSearch?.addEventListener('input', () => loadListingsAdmin());
-    listingVisibilityFilter?.addEventListener('change', () => { eligibleListingFilter = false; loadListingsAdmin(); });
+    listingVisibilityFilter?.addEventListener('change', () => {
+      eligibleListingFilter = false;
+      if (listingVisibilityFilter.value === DELETED_LISTINGS) listingAgeFilter.value = '';
+      loadListingsAdmin();
+    });
     listingAgeFilter?.addEventListener('change', () => loadListingsAdmin());
     bindInquiryModal();
     bindAvailabilityPanel();
@@ -303,17 +305,16 @@ function createStatusBadge(status, publishedLabels = false) {
 function activateSection(section) {
   const navItems = document.querySelectorAll('.admin-nav__item');
   const sections = document.querySelectorAll('.admin-section');
-  const targetItem = Array.from(navItems).find((item) => item.getAttribute('data-section') === section);
   const target = document.getElementById(`${section}-section`);
-  if (!targetItem || !target) return false;
-  navItems.forEach((item) => item.classList.remove('active'));
+  if (!target || !target.classList.contains('admin-section')) return false;
+  navItems.forEach((item) => item.classList.toggle('active',item.dataset.section === section));
   sections.forEach((item) => item.classList.remove('active'));
-  targetItem.classList.add('active');
+
   navigation.select(section);
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') refreshToday?.();
-  platformAdmin?.activate(section);
+  if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);
   memberOffices?.activate(section);
   return true;
 }
@@ -332,7 +333,12 @@ function activateSectionFromHash() {
   const requestedHash = window.location.hash.replace(/^#/, '') || 'dashboard';
   const requested = requestedHash === 'pf-listings' ? 'properties' : requestedHash;
   if (requestedHash === 'pf-listings') window.history.replaceState(null, '', '#properties');
-  if (!activateSection(requested)) activateSection('dashboard');
+  const notice = document.querySelector('[data-legacy-section-notice]');
+  notice.hidden = true;
+  if (!activateSection(requested)) {
+    activateSection('dashboard');
+    notice.hidden = false;
+  }
 }
 
 function bindNav() {
@@ -381,16 +387,20 @@ async function loadStats() {
  * @async
  * @throws {Error} 매물 로드 실패 시
  */
-function syncListingVisibilityFilter() {
+function syncListingVisibilityFilter(canDelete = false) {
   if (!listingVisibilityFilter) return;
   const selected = listingVisibilityFilter.value;
-  listingVisibilityFilter.replaceChildren(new Option('전체',''),...LISTING_VISIBILITIES.map(value => new Option(value,value)));
-  listingVisibilityFilter.value = LISTING_VISIBILITIES.includes(selected) ? selected : '';
+  const filters = canDelete ? [...LISTING_VISIBILITIES, DELETED_LISTINGS] : LISTING_VISIBILITIES;
+  if (listingVisibilityFilter.options.length !== filters.length + 1) {
+    listingVisibilityFilter.replaceChildren(new Option('전체',''),...filters.map(value => new Option(value,value)));
+  }
+  listingVisibilityFilter.value = filters.includes(selected) ? selected : '';
 }
 
 async function getAdminListings(force = false) {
   if (!force && listingsLoadPromise) return listingsLoadPromise;
   if (!force && cachedAdminListings) return cachedAdminListings;
+  if (force) cachedAdminListings = null;
   const generation = ++listingsLoadGeneration;
   const request = (async () => {
     const rows = await loadAllListingPages(listListingsAdmin, 1000);
@@ -408,40 +418,115 @@ async function getAdminListings(force = false) {
 }
 
 async function loadTodayListings() {
-  return getAdminListings();
+  return getAdminListings(true);
+}
+
+async function loadTodaySiteCounts() {
+  const [own, partners] = await Promise.allSettled([getAdminListings(),fetchPublicMemberListings(getSupabaseClient())]);
+  if (own.status !== 'fulfilled' || own.value.some(row => row.visibility === '불러오지 못함')) return {};
+  return {
+    lotte: own.value.filter(row => row.visibility === '롯데부동산').length,
+    jamsilsari: partners.status === 'fulfilled' ? own.value.filter(row => row.visibility === '잠실살이').length + partners.value.length : null,
+  };
+}
+
+function listingRemovalButton(item, status) {
+  const removing = !item.admin_deleted_at;
+  const button = createAdminButton(removing ? '삭제' : '복구', 'admin-btn admin-btn--ghost');
+  button.addEventListener('click', async () => {
+    const question = removing
+      ? '두 사이트와 기본 목록에서 숨깁니다. 삭제한 매물에서 다시 복구할 수 있습니다. 삭제할까요?'
+      : '삭제하기 전 상태로 돌아갑니다. 당시 공개된 매물은 다시 보일 수 있습니다. 복구할까요?';
+    if (!window.confirm(question)) return;
+    button.disabled = true;
+    try { await platformApi.rpc('admin_set_listing_deleted',{p_listing_id:item.id,p_deleted:removing}); }
+    catch { /* Read current state instead of repeating an uncertain write. */ }
+    if (!await loadListingsAdmin(true)) return;
+    const row = cachedAdminListings?.find(row => row.id === item.id);
+    const verified = row && Object.hasOwn(row,'admin_deleted_at') && Boolean(row.admin_deleted_at) === removing;
+    status.textContent = verified ? (removing ? '삭제했습니다. 삭제한 매물에서 복구할 수 있습니다.' : '복구했습니다. 전체 목록에서 확인할 수 있습니다.')
+      : '변경을 확인하지 못했습니다. 목록에서 현재 상태를 확인해 주세요.';
+    status.focus();
+  });
+  return button;
 }
 
 async function loadListingsAdmin(force = false) {
   if (!listingsTbody) return;
-  if (force || !cachedAdminListings) setTableMessage(listingsTbody, 4, '불러오는 중...');
+  const status = document.querySelector('[data-listing-list-status]');
+  if (force || !cachedAdminListings) {
+    listingsTbody.replaceChildren();
+    status.textContent = '불러오는 중...';
+  }
+  const request = getAdminListings(force);
+  const generation = listingsLoadGeneration;
   try {
-    const request = getAdminListings(force);
-    const generation = listingsLoadGeneration;
     const decorated = await request;
     if (generation !== listingsLoadGeneration) return;
     const items = decorated;
+    syncListingVisibilityFilter(items.some(item => Object.hasOwn(item,'admin_deleted_at')));
+    listingAgeFilter.disabled = listingVisibilityFilter.value === DELETED_LISTINGS;
     if (items.length === 0) {
-      setTableMessage(listingsTbody, 4, '아직 올린 매물이 없습니다.');
+      listingsTbody.replaceChildren();
+      status.textContent = '아직 올린 매물이 없습니다.';
       return true;
     }
     const shown = filterAdminListings(decorated, {query:listingSearch?.value,visibility:listingVisibilityFilter?.value,ageDays:listingAgeFilter?.value,eligibleOnly:eligibleListingFilter});
     if (!shown.length) {
-      setTableMessage(listingsTbody, 4, '검색 결과가 없습니다.');
+      listingsTbody.replaceChildren();
+      status.textContent = listingVisibilityFilter.value === DELETED_LISTINGS && !listingSearch.value ? '삭제한 매물이 없습니다.' : '검색 결과가 없습니다.';
       return true;
     }
+    status.textContent = `${shown.length}건`;
     listingsTbody.replaceChildren();
+    const stale = new Set(filterAdminListings(shown,{ageDays:30}));
     shown.forEach((item) => {
-      const tr = document.createElement('tr');
-      const identity = document.createElement('td');
-      const open = createAdminButton(item.title || '이름 없는 매물', 'admin-listing-title', {edit:item.id});
-      identity.append(open, document.createElement('br'), Object.assign(document.createElement('small'), {textContent:item.address || '주소 없음'}));
-      tr.append(identity);
-      appendTextCell(tr, formatAdminListingPrice(item));
-      appendTextCell(tr, item.visibility);
-      appendTextCell(tr, item.last_verified_at ? formatKst(item.last_verified_at) : '아직 확인 안 함');
-
-      labelTableCells(listingsTbody, tr);
-      listingsTbody.appendChild(tr);
+      const card = document.createElement('li');
+      const detail = document.createElement('div');
+      const text = (tag, value, className = '') => Object.assign(document.createElement(tag),{textContent:value,className});
+      detail.append(
+        text('span',item.visibility,'admin-listing-site'),
+        text('h2',item.title || '이름 없는 매물'),
+        text('strong',formatAdminListingPrice(item)),
+        text('p',item.address || '주소 없음'),
+        text('p',item.last_verified_at ? `마지막 확인: ${formatKstDate(item.last_verified_at)}` : '아직 확인 안 함'),
+      );
+      const actions = document.createElement('div');
+      actions.className = 'admin-listing-actions';
+      if (item.admin_deleted_at) {
+        actions.append(listingRemovalButton(item,status));
+        card.append(detail,actions);
+        listingsTbody.append(card);
+        return;
+      }
+      const edit = createAdminButton('수정','admin-btn admin-btn--ghost',{edit:item.id});
+      const more = document.createElement('details');
+      more.append(text('summary','더보기'));
+      if (stale.has(item)) {
+        actions.append(createAdminButton('아직 있음','admin-primary',{confirm:item.id}));
+        more.append(edit);
+      } else actions.append(edit);
+      more.append(createAdminButton('입주 일정','admin-btn admin-btn--ghost',{schedule:item.id}));
+      more.append(createAdminButton(item.closed_at ? '다시 공개' : '거래 완료','admin-btn admin-btn--ghost',{close:item.id,closed:Boolean(item.closed_at)}));
+      if (item.visibility === '잠실살이') {
+        const unlist = createAdminButton('잠실살이에서 내리기','admin-btn admin-btn--ghost');
+        unlist.addEventListener('click',async () => {
+          if (!window.confirm('잠실살이에서 내리면 롯데부동산 목록에 다시 보입니다. 내릴까요?')) return;
+          unlist.disabled = true;
+          try {
+            await platformApi.rpc('admin_unlist_from_platform',{listing_id:item.id,reason:'게시할 곳 변경'});
+            await loadListingsAdmin(true);
+          } catch {
+            await loadListingsAdmin(true);
+            status.textContent = '잠실살이에서 내렸는지 확인하지 못했습니다. 목록에서 보이는 곳을 확인해 주세요.';
+          }
+        });
+        more.append(unlist);
+      }
+      if (Object.hasOwn(item,'admin_deleted_at')) more.append(listingRemovalButton(item,status));
+      actions.append(more);
+      card.append(detail,actions);
+      listingsTbody.append(card);
     });
 
     // Re-confirming keeps the public page out of the "거래 가능 여부 확인 필요" state for 30 days
@@ -505,10 +590,13 @@ async function loadListingsAdmin(force = false) {
     return true;
   } catch (err) {
     console.error('\uB9E4\uBB3C \uAD00\uB9AC \uB85C\uB4DC \uC2E4\uD328', err);
-    setTableMessage(listingsTbody, 5, '매물을 불러오지 못했습니다. 이전 목록은 표시하지 않습니다.');
+    if (generation !== listingsLoadGeneration) return;
+    cachedAdminListings = null;
+    listingsTbody.replaceChildren();
+    status.textContent = '매물을 불러오지 못했습니다. 이전 목록은 표시하지 않습니다.';
     const retry = createAdminButton('다시 불러오기', 'admin-btn admin-btn--ghost');
     retry.addEventListener('click', () => loadListingsAdmin(true));
-    listingsTbody.querySelector('td')?.append(document.createElement('br'), retry);
+    status.append(document.createElement('br'), retry);
     return false;
   }
 }// ============================================
@@ -706,11 +794,16 @@ async function loadMemberWithdrawals() {
  */
 function bindModal() {
   if (addPropertyBtn) addPropertyBtn.addEventListener('click', () => openModal());
+  document.querySelector('[data-today-add-listing]')?.addEventListener('click', () => {
+    window.history.replaceState(null, '', '#properties');
+    activateSection('properties');
+    openModal();
+  });
   if (closeModalBtn) closeModalBtn.addEventListener('click', () => closeModal());
   if (cancelModalBtn) cancelModalBtn.addEventListener('click', () => closeModal());
   if (modalOverlay) modalOverlay.addEventListener('click', () => closeModal());
   document.addEventListener('keydown', (e) => {
-    if (!propertyModal?.classList.contains('active')) return;
+    if (e.defaultPrevented || !propertyModal?.classList.contains('active')) return;
     if (e.key === 'Escape') closeModal();
     else trapModalFocus(e, propertyModal);
   });
@@ -742,11 +835,19 @@ function bindModal() {
 
 function bindUnifiedListingEditor() {
   if (!propertyForm) return;
+  listingSteps = mountListingSteps(propertyForm);
   propertyForm.querySelectorAll('[name="listingChannel"]').forEach(control => control.addEventListener('change', syncUnifiedListingEditor));
   propertyForm.elements.namedItem('tier')?.addEventListener('change', renderTierChecks);
   propertyForm.querySelector('[data-fill-listing-text]')?.addEventListener('click', fillUnifiedFormFromText);
   propertyForm.addEventListener('input', syncUnifiedListingEditor);
   propertyForm.addEventListener('change', syncUnifiedListingEditor);
+  propertyForm.addEventListener('input', event => {
+    const name = event.target.name;
+    if (!name) return;
+    const error = propertyForm.querySelector(`[data-field-error="${CSS.escape(name)}"]`);
+    if (error) { error.hidden = true; error.textContent = ''; }
+    for (const control of propertyForm.querySelectorAll(`[name="${CSS.escape(name)}"]`)) control.removeAttribute('aria-invalid');
+  });
 }
 
 function selectedListingChannel() {
@@ -758,6 +859,7 @@ function syncUnifiedListingEditor() {
   const publicationFields = propertyForm?.querySelector('[data-publication-fields]');
   const feeFields = propertyForm?.querySelector('[data-publication-fee-fields]');
   if (publicationFields) publicationFields.hidden = channel !== 'jamsilsari';
+  propertyForm.querySelector('[data-lotte-final]').hidden = channel === 'jamsilsari';
   if (feeFields) feeFields.hidden = channel !== 'jamsilsari';
   const feeBasis = propertyForm.elements.namedItem('fee_basis')?.value || '';
   const feeDetails = propertyForm.querySelector('[data-fee-details]');
@@ -786,6 +888,7 @@ function syncUnifiedListingEditor() {
   const submit = propertyForm?.querySelector('[type="submit"]');
   if (submit && !editingId) submit.textContent = channel === 'jamsilsari' ? '잠실살이에 올리기' : channel === 'lotte' ? '롯데부동산에 올리기' : '올리기';
   updateUnifiedRemainingCount();
+  listingSteps.update({...values,...addressParts(values.address)});
 }
 
 function renderTierChecks() {
@@ -871,7 +974,7 @@ function updateUnifiedRemainingCount() {
     return control?.type === 'checkbox' ? !control.checked : !String(control?.value || '').trim();
   }).length;
   const node = propertyForm?.querySelector('[data-remaining-fields]');
-  if (node) node.textContent = missing ? `${missing}칸 남음` : '입력 완료';
+  if (node) node.textContent = missing ? `필수 ${missing}칸 남음` : '필수 입력 완료';
 }
 
 function updateMoneyReadouts() {
@@ -922,6 +1025,7 @@ async function logout() {
  * @param {Array<string>} item.images - 이미지 URL 배열
  */
 async function openModal(item, requestedChannel = '') {
+  listingSteps.show(0);
   if (platformRequest) {
     platformRequest = null;
     setPlatformModalMode(false);
@@ -979,10 +1083,12 @@ async function openModal(item, requestedChannel = '') {
         propertyForm.querySelector('[type="submit"]').hidden = Boolean(item.closed_at);
       }
     }
+    if (!propertyFormContext.isCurrent(openContext, editingId)) return;
     renderPropertyFieldErrors();
   } else {
-    document.getElementById('modalTitle').textContent = '매물 추가';
+    document.getElementById('modalTitle').textContent = '매물 올리기';
     propertyForm?.reset();
+    propertyForm.elements.namedItem('contactPhone').value = SAFE_CONTACT_PHONE;
     transactionTypeSelect?.dispatchEvent(new Event('change'));
     renderPropertyFieldErrors();
     existingImages = [];
@@ -997,7 +1103,8 @@ async function openModal(item, requestedChannel = '') {
   propertyModal?.classList.add('active');
   propertyModal.scrollIntoView({block:'start'});
   syncUnifiedListingEditor();
-  propertyForm?.querySelector('input, select, textarea, button')?.focus();
+  if (!editingId) listingSteps.show(0,true);
+  else if (!propertyModal.contains(document.activeElement)) document.getElementById('closeModal')?.focus();
 }
 
 function fillPublicationForm(publication) {
@@ -1456,6 +1563,7 @@ function bindPropertyForm() {
   if (!propertyForm) return;
   propertyForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!listingSteps.isFinal()) return;
     if (propertyImagesPending) {
       setPropertyFormMessage('이미지 처리가 끝날 때까지 기다려 주세요.', 'info');
       return;
@@ -1496,8 +1604,7 @@ function bindPropertyForm() {
       if (feeDetails) feeDetails.open = true;
     }
     if (Object.keys(fieldErrors).length || (channel === 'jamsilsari' && !publication)) {
-      const first = Object.keys(fieldErrors)[0];
-      (first === 'listingChannel' ? propertyForm.querySelector('[name="listingChannel"]') : propertyForm.querySelector(`[name="${first}"]`))?.focus();
+      listingSteps.focusError(fieldErrors);
       return;
     }
     if (editingId && (!editingChannel || !editingHistoryLoaded || (editingChannel === 'jamsilsari' && !editingPublication))) {

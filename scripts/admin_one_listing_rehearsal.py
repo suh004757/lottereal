@@ -60,7 +60,7 @@ const verifications=[
  {id:'00000000-0000-4000-8000-000000000101',listing_id:EDIT_ID,tier:'owner_listed',transaction_type:'매매',intake_channel:'전화',listing_scope:'unknown',note:null,legal_display:{location:'오래된 주소',price:120000},verification_evidence:{authority:'오래된 기록'},tenant_method:null,verified_at:'2026-12-21T01:00:00.000Z'},
  {id:'00000000-0000-4000-8000-000000000102',listing_id:EDIT_ID,tier:'site_visit',transaction_type:'전세',intake_channel:'방문',listing_scope:'shared',note:null,legal_display:{location:'서울 송파구 잠실동 40',area:84.5,use:'공동주택',total_floors:35,floor:12,rooms:3,baths:2,direction:'남향',direction_basis:'거실 창 기준',approved_on:'2008-07-15',parking:1,move_in:'즉시',deposit:68000,fee:25,fee_basis:'정액 관리비'},verification_evidence:{authority:'소유자 본인 확인',requested_on:'2026-12-23',advertising_terms:'합성 광고 조건',visited_on:'2026-12-23',visitor:'합성 확인자',visit_scope:'내부 전체',visit_evidence:'fixture-photo',office_verified:true},tenant_method:null,verified_at:'2026-12-23T02:03:04.000Z'}
 ];
-const tables={property_listings:listings,pf_public_listing_verifications_h1:verifications,inquiries:[],inquiry_comments:[],market_reports:[],pf_tenancies:[],pf_channel_monthly:[]};
+const tables={property_listings:listings,pf_public_listing_verifications_h1:verifications,inquiries:[],inquiry_comments:[],market_reports:[],pf_tenancies:[],pf_channel_monthly:[],fixture_requests:[]};
 function record(kind,name,args={}){const row={seq:calls.length+1,kind,name,args:clone(args)};calls.push(row);return row;}
 function newId(){return `00000000-0000-4000-8000-${String(serial++).padStart(12,'0')}`;}
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -69,6 +69,7 @@ function query(table){
  const run=async()=>{
   if(s.done)return s.result;s.done=true;if(control.delay)await sleep(control.delay);
   record('query',table,{op:s.op,body:s.body,filters:s.filters,projection:s.projection});
+  if(table==='property_listings' && s.op==='read' && control.listRead==='fail')return s.result=err('synthetic listing read failure');
   let source=tables[table]||[]; if(table==='pf_public_listing_verifications_h1')source=[...new Map(source.map(v=>[v.listing_id,v])).values()].filter(v=>v.tier!=='withdrawn');
   let rows=source.filter(row=>s.filters.every(([op,key,value])=>op==='eq'?row[key]===value:op==='is'?row[key]===value:op==='in'?value.includes(row[key]):op==='gte'?String(row[key]||'')>=String(value):op==='gt'?String(row[key]||'')>String(value):true));
   if(s.op==='insert'){
@@ -118,15 +119,28 @@ async function rpc(name,args={}){
    const row=listings.find(x=>x.id===args.listing_id);if(row)row.closed_at=args.closed?NOW:null;return ok(clone(row));
  }
  if(name==='admin_confirm_listing_available'){const row=listings.find(x=>x.id===args.listing_id);if(row)row.last_verified_at=NOW;return ok(clone(row));}
+ if(name==='admin_set_listing_deleted'){
+   const row=listings.find(x=>x.id===args.p_listing_id);
+   if(!row || !Object.hasOwn(row,'admin_deleted_at'))return err('fixture archive unavailable');
+   if(control.archive==='fail')return err('fixture archive rejected');
+   if(args.p_deleted && !row.admin_deleted_at){row.previous_closed_at=row.closed_at;row.closed_at ||= NOW;row.admin_deleted_at=NOW;}
+   else if(!args.p_deleted && row.admin_deleted_at){row.admin_deleted_at=null;row.closed_at=row.previous_closed_at;}
+   return control.archive==='lost' ? err('fixture archive response lost') : ok(args.p_deleted);
+ }
  if(name==='admin_count_new_intake_items')return ok(0);
+ if(name==='pf_admin_link_listing_request')return control.link==='fail' ? err('synthetic request link failure') : ok(true);
  if(['admin_member_listing_queue','admin_list_offices','admin_list_intake_items'].includes(name))return ok([]);
  return ok([]);
 }
 const auth={getUser:async()=>ok({user}),getSession:async()=>ok({session}),refreshSession:async()=>ok({session}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>ok(null)};
 const storage={from:()=>({upload:async path=>ok({path}),getPublicUrl:path=>({data:{publicUrl:`${location.origin}/storage/${path}`}})})};
-const client={auth,storage,from:table=>query(table),rpc:(name,args={})=>name==='admin_list_property_listings'?(record('rpc',name,args),query('property_listings')):rpc(name,args)};
+const client={auth,storage,from:table=>query(table),rpc:(name,args={},options={})=>{
+ if(name==='admin_list_property_listings'){record('rpc',name,args);return query('property_listings');}
+ if(name==='admin_list_listing_requests')return options.head ? Promise.resolve(ok(null,tables.fixture_requests.length)) : query('fixture_requests');
+ return rpc(name,args);
+}};
 globalThis.__oneListingFixture={
- calls,listings,verifications,control,
+ calls,listings,verifications,control,requests:tables.fixture_requests,
  set(next={}){Object.assign(control,next);},
  clearCalls(){calls.splice(0);},
  summary(){return clone({calls,listings,verifications,control});}
@@ -140,6 +154,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--repo", type=Path, required=True, help="Integrated repository/worktree to exercise")
     parser.add_argument("--chromium", type=Path, required=True, help="Chromium/Chrome executable")
     parser.add_argument("--out", type=Path, required=True, help="PNG and manifest output directory")
+    parser.add_argument("--phase", choices=("all", "functional", "visual"), default="all")
+    parser.add_argument("--width", type=int, choices=VIEWPORTS, action="append", help="Only run the chosen visual widths")
     return parser.parse_args()
 
 
@@ -166,7 +182,7 @@ def serve(route, public: Path, blocked: list[str]) -> None:
 
 def new_page(browser, public: Path, width: int):
     page = browser.new_page(viewport={"width": width, "height": 900})
-    page.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
+    page.add_init_script("localStorage.setItem('lr-admin-guide-seen-v2', '1')")
     blocked: list[str] = []
     errors: list[str] = []
     page.route("**/*", lambda route: serve(route, public, blocked))
@@ -179,13 +195,13 @@ def new_page(browser, public: Path, width: int):
 
 
 def open_new_editor(page) -> None:
-    page.get_by_role("button", name=re.compile("매물.*추가")).click()
+    page.get_by_role("button", name="매물 올리기", exact=True).click()
     try:
         page.locator(EDITOR_SELECTOR).wait_for(state="visible", timeout=3_000)
         page.locator(FORM_SELECTOR).wait_for(state="visible", timeout=3_000)
     except Exception as exc:
         raise AssertionError(
-            "unified editor contract missing after clicking 매물 추가: expected visible "
+            "unified editor contract missing after clicking 매물 올리기: expected visible "
             f"{EDITOR_SELECTOR} and {FORM_SELECTOR}. Adapt only these documented mount selectors if the implementation renamed them."
         ) from exc
 
@@ -205,6 +221,7 @@ def visible_label_count(form, pattern: str) -> int:
 
 
 def choose_destination(form, destination: str) -> None:
+    choose_step(form, 1)
     option = form.get_by_role("radio", name=re.compile(destination)).first
     if not option.count():
         option = visible_label(form, destination)
@@ -226,11 +243,16 @@ def assert_conditional_fields(form, destination: str, transaction: str) -> None:
 
 
 def select_transaction(form, transaction: str) -> None:
+    choose_step(form, 2)
     control = visible_label(form, r"거래 (종류|유형)")
     if control.evaluate("node => node.tagName === 'SELECT'"):
         control.select_option(label=transaction)
     else:
         form.get_by_role("radio", name=transaction, exact=True).check()
+
+
+def choose_step(form, step: int) -> None:
+    form.locator('[data-listing-steps] button').nth(step - 1).click()
 
 
 def set_if_visible(form, label_pattern: str, value: str) -> bool:
@@ -274,22 +296,25 @@ def fill_editor(page, destination: str, transaction: str, *, title: str | None =
         (r"방문자", "합성 확인자"), (r"확인 범위", "내부 전체"), (r"사진.*참조|점검 메모", "fixture-photo"),
         (r"설명", "운영 자료가 아닌 합성 브라우저 리허설 매물입니다."),
     ]
-    for pattern, value in values:
-        set_if_visible(form, pattern, value)
-    # Required selects/checkboxes are explicit user decisions, never defaults.
-    for select in form.locator("select:visible").all():
-        if not select.input_value() and select.get_attribute("name") != "floor_band":
-            options = select.locator("option").evaluate_all("nodes => nodes.map(n => n.value).filter(Boolean)")
-            if options:
-                select.select_option(options[0])
-    for checkbox in form.locator('input[type="checkbox"]:visible').all():
-        if checkbox.is_enabled():
-            checkbox.check()
+    for step in (2, 3, 4, 5):
+        choose_step(form, step)
+        for pattern, value in values:
+            set_if_visible(form, pattern, value)
+        # Required selects/checkboxes are explicit user decisions, never defaults.
+        for select in form.locator("select:visible").all():
+            if not select.input_value() and select.get_attribute("name") != "floor_band":
+                options = select.locator("option").evaluate_all("nodes => nodes.map(n => n.value).filter(Boolean)")
+                if options:
+                    select.select_option(options[0])
+        for checkbox in form.locator('input[type="checkbox"]:visible').all():
+            if checkbox.is_enabled():
+                checkbox.check()
     form.dispatch_event("input")
     form.dispatch_event("change")
 
 
 def submit_button(form):
+    choose_step(form, 5)
     button = form.get_by_role("button", name=re.compile("(롯데부동산에 올리기|잠실살이에 올리기|수정한 내용 저장)"))
     assert button.count() == 1, f"expected exactly one workflow save button, got {button.count()}"
     return button
@@ -377,7 +402,7 @@ def wait_text(page, pattern: str, timeout: int = 15_000):
 def return_to_list_and_assert_once(page, title: str) -> None:
     page.get_by_role("button", name="목록으로", exact=True).first.click()
     page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
-    rows = page.locator("[data-admin-listings] tr").filter(has_text=title)
+    rows = page.locator("[data-admin-listings] > li").filter(has_text=title)
     assert rows.count() == 1, f"expected exactly one refreshed listing row for {title}, got {rows.count()}"
 
 
@@ -407,6 +432,7 @@ def run_functional(browser, public: Path) -> dict:
         "over-160": lambda: visible_label(form, r"방향 기준").fill("거실 창 기준"),
     }
     for slug, mutate, error_name, reason in invalid_cases:
+        choose_step(form, 2 if error_name.startswith('fee') else 3)
         mutate(); submit_button(form).click()
         message = form.locator(f'[data-field-error="{error_name}"]')
         message.wait_for(state="visible")
@@ -421,7 +447,9 @@ def run_functional(browser, public: Path) -> dict:
     page, blocked, errors = new_page(browser, public, 390)
     open_new_editor(page); fill_editor(page, "잠실살이", "월세", title="합성 선택값 계약")
     form = page.locator(FORM_SELECTOR)
+    choose_step(form, 2)
     visible_label(form, r"관리비 부과").select_option(label="관리비 없음")
+    choose_step(form, 3)
     visible_label(form, r"입주가능일").select_option("date")
     visible_label(form, r"입주 날짜").fill("2027-01-15")
     submit_button(form).click(); wait_text(page, "잠실살이에 올렸습니다")
@@ -508,9 +536,9 @@ def run_functional(browser, public: Path) -> dict:
 
     # Failed unlist also refreshes the one saved listing before returning to the list.
     page, blocked, errors = new_page(browser, public, 390)
-    row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
-    row.get_by_role("button", name=re.compile("수정|기존 잠실 전세")).first.click()
-    page.locator(FORM_SELECTOR).locator('input[name="title"]:not(:disabled)').wait_for()
+    row = page.locator("[data-admin-listings] > li").filter(has_text="기존 잠실 전세")
+    edit_from_card(row)
+    page.locator(FORM_SELECTOR).locator('[data-listing-steps] button:not(:disabled)').first.wait_for()
     choose_destination(page.locator(FORM_SELECTOR), "롯데부동산")
     page.evaluate("__oneListingFixture.set({unlist:'fail'})")
     submit_button(page.locator(FORM_SELECTOR)).click(); wait_text(page, "이전 내용이 그대로 보입니다")
@@ -521,15 +549,16 @@ def run_functional(browser, public: Path) -> dict:
     # Edit uses latest history, then both channel motions and closed state.
     page, blocked, errors = new_page(browser, public, 390)
     page.evaluate("__oneListingFixture.set({delay:250})")
-    row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
-    row.get_by_role("button", name=re.compile("수정|기존 잠실 전세")).first.click()
+    row = page.locator("[data-admin-listings] > li").filter(has_text="기존 잠실 전세")
+    edit_from_card(row)
     page.locator(EDITOR_SELECTOR).wait_for(state="visible")
     wait_text(page, "게시 기록을 불러오는 중입니다")
     assert page.locator(FORM_SELECTOR).locator("input:disabled, select:disabled, textarea:disabled").count() > 0
     page.evaluate("__oneListingFixture.set({delay:0})")
     form = page.locator(FORM_SELECTOR)
-    form.locator('input[name="title"]:not(:disabled)').wait_for()
+    choose_step(form, 3)
     assert visible_label(form, r"주소|소재지").input_value() == "서울 송파구 잠실동 40"
+    choose_step(form, 2)
     assert visible_label(form, r"전세금|보증금").input_value() == "68000"
     assert "site_visit" in page.evaluate("__oneListingFixture.verifications.at(-1).tier")
     choose_destination(form, "롯데부동산")
@@ -537,24 +566,29 @@ def run_functional(browser, public: Path) -> dict:
     page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_unlist_from_platform')")
     # Return to edit and move back to Jamsilsari.
     page.get_by_role("button", name="목록으로", exact=True).last.click(); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
-    row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
-    row.get_by_role("button", name=re.compile("수정|기존 잠실 전세")).first.click(); page.locator(EDITOR_SELECTOR).wait_for()
+    edit_from_card(row); page.locator(EDITOR_SELECTOR).wait_for()
     fill_editor(page, "잠실살이", "전세", title="기존 잠실 전세")
     submit_button(page.locator(FORM_SELECTOR)).click()
     page.wait_for_function("() => __oneListingFixture.calls.filter(c => c.name==='admin_record_listing_verification').length >= 1")
     page.get_by_role("button", name="목록으로", exact=True).last.click(); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
-    row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
-    row.get_by_role("button", name=re.compile("수정|기존 잠실 전세")).first.click()
-    page.locator(FORM_SELECTOR).locator("[data-editor-close]").click()
+    row.locator('summary').click()
+    row.locator('[data-close]').click()
     page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_set_listing_closed')")
     page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
-    row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
-    row.get_by_role("button", name=re.compile("수정|기존 잠실 전세")).first.click()
+    edit_from_card(row)
     wait_text(page, "거래가 끝난 매물입니다")
     assert page.get_by_role("button", name="다시 공개", exact=True).is_visible()
     results.extend(["edit:latest-history", "motion:jamsilsari-to-lotte", "motion:lotte-to-jamsilsari", "close:both-channels", "closed:reason-and-reopen"])
     assert_no_traffic(blocked); assert not errors, errors; page.close()
     return {"checks": results, "count": len(results)}
+
+
+def edit_from_card(row):
+    button = row.locator('[data-edit]')
+    button.wait_for(state='attached')
+    if not button.is_visible():
+        row.locator('summary').click()
+    button.click()
 
 
 def open_state(browser, public: Path, width: int, destination: str, filled: bool):
@@ -565,9 +599,9 @@ def open_state(browser, public: Path, width: int, destination: str, filled: bool
     return page, blocked, errors
 
 
-def run_visual_matrix(browser, public: Path, out: Path) -> list[dict]:
+def run_visual_matrix(browser, public: Path, out: Path, widths=VIEWPORTS) -> list[dict]:
     manifest = []
-    for width in VIEWPORTS:
+    for width in widths:
         states = []
         for slug, destination, filled in [
             ("lotte-empty", "롯데부동산", False), ("lotte-filled", "롯데부동산", True),
@@ -578,6 +612,7 @@ def run_visual_matrix(browser, public: Path, out: Path) -> list[dict]:
             states.append({"state": slug, "file": path.name, "metrics": metrics}); assert_no_traffic(blocked); page.close()
 
         page, blocked, errors = open_state(browser, public, width, "잠실살이", True)
+        choose_step(page.locator(FORM_SELECTOR), 3)
         visible_label(page.locator(FORM_SELECTOR), r"^해당 층").fill("36")
         submit_button(page.locator(FORM_SELECTOR)).click()
         page.locator(f'{FORM_SELECTOR} [data-field-error="floor"]').wait_for(state="visible")
@@ -594,8 +629,8 @@ def run_visual_matrix(browser, public: Path, out: Path) -> list[dict]:
         path = out / f"{width}-complete.png"; states.append({"state":"complete","file":path.name,"metrics":capture(page,path)}); assert_no_traffic(blocked); page.close()
 
         page, blocked, errors = new_page(browser, public, width)
-        row = page.locator("[data-admin-listings] tr").filter(has_text="기존 잠실 전세")
-        row.get_by_role("button", name=re.compile("수정|기존 잠실 전세")).first.click(); page.locator(EDITOR_SELECTOR).wait_for(state="visible")
+        row = page.locator("[data-admin-listings] > li").filter(has_text="기존 잠실 전세")
+        edit_from_card(row); page.locator(EDITOR_SELECTOR).wait_for(state="visible")
         path = out / f"{width}-edit-latest.png"; states.append({"state":"edit-latest","file":path.name,"metrics":capture(page,path)}); assert_no_traffic(blocked); page.close()
         manifest.append({"width": width, "states": states})
     return manifest
@@ -616,14 +651,16 @@ def main() -> None:
     from playwright.sync_api import sync_playwright
     with TemporaryDirectory(prefix="admin-one-listing-") as home, sync_playwright() as tooling:
         browser = tooling.chromium.launch(executable_path=str(args.chromium), headless=True, args=list(CHROME_ARGS), env={**os.environ,"HOME":home,"XDG_CACHE_HOME":f"{home}/cache","XDG_CONFIG_HOME":f"{home}/config"})
-        functional = run_functional(browser, public)
-        visual = run_visual_matrix(browser, public, args.out)
+        widths = tuple(args.width or VIEWPORTS) if args.phase != "functional" else ()
+        functional = run_functional(browser, public) if args.phase != "visual" else None
+        visual = run_visual_matrix(browser, public, args.out, widths)
         browser.close()
-    captures = sorted(path.name for path in args.out.glob("*.png"))
-    assert len(captures) == len(VIEWPORTS) * 8, f"expected 24 captures, got {len(captures)}"
-    manifest = {"repo":str(args.repo.resolve()),"fixture":"synthetic in-browser auth/Supabase; no backend, authorization, database, or deployment evidence","selector_adaptation":{"editor":EDITOR_SELECTOR,"form":FORM_SELECTOR},"viewports":list(VIEWPORTS),"functional":functional,"visual":visual,"captures":captures}
-    (args.out / "manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    print(f"PASS: {functional['count']} functional checks; {len(captures)} screenshots; widths={VIEWPORTS}; no backend traffic")
+    captures = sorted(state['file'] for group in visual for state in group['states'])
+    assert len(captures) == len(widths) * 8 and all((args.out / file).is_file() for file in captures)
+    manifest = {"fixture":"synthetic in-browser auth/Supabase; no backend, authorization, database, or deployment evidence","selector_adaptation":{"editor":EDITOR_SELECTOR,"form":FORM_SELECTOR},"viewports":list(widths),"functional":functional,"visual":visual,"captures":captures}
+    suffix = '' if args.phase == 'all' else '-' + args.phase + ''.join(f'-{width}' for width in widths)
+    (args.out / f"manifest{suffix}.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(f"PASS: {functional['count'] if functional else 0} functional checks; {len(captures)} screenshots; widths={widths}; no backend traffic")
 
 
 if __name__ == "__main__":

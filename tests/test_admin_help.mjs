@@ -11,12 +11,12 @@ test('dashboard boots the isolated help surface and styles it separately', () =>
   assert.match(dashboard, /admin-help\.css/);
   assert.match(boot, /mountAdminHelp/);
   assert.match(boot, /firstVisit: true/);
-  assert.match(help, /lr-admin-guide-seen-v1/);
+  assert.match(help, /lr-admin-guide-seen-v2/);
   assert.match(css, /@media \(max-width: 767px\)/);
 });
 
 test('guide stays within four named steps and help uses real action labels', () => {
-  for (const label of ['오늘 할 일', '매물 추가', '손님 문의', '거래 완료']) {
+  for (const label of ['오늘 할 일', '매물 올리기', '손님 문의', '거래 완료']) {
     assert.ok(help.includes(label), label);
     assert.ok(dashboard.includes(label), `dashboard action missing: ${label}`);
   }

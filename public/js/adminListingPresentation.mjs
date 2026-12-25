@@ -3,8 +3,10 @@ import {formatListingDisplayPrice, formatManwonAmount} from './utils/propertyPri
 const PUBLIC_NEIGHBORHOODS = ['잠실동', '신천동', '송파동'];
 const LISTING_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export const LISTING_VISIBILITIES = Object.freeze(['롯데부동산', '잠실살이', '거래 완료', '불러오지 못함']);
+export const DELETED_LISTINGS = '삭제한 매물';
 
 export function listingVisibility(listing, channelState) {
+  if (listing?.admin_deleted_at) return DELETED_LISTINGS;
   if (listing?.closed_at) return '거래 완료';
   if (channelState === 'jamsilsari') return '잠실살이';
   if (channelState === 'lotte') return '롯데부동산';
@@ -12,6 +14,7 @@ export function listingVisibility(listing, channelState) {
 }
 
 export function publicationEligibility(listing = {}) {
+  if (listing.admin_deleted_at) return {eligible:false,reason:'삭제한 매물은 복구한 뒤 올릴 수 있습니다.'};
   if (listing.closed_at) return {eligible:false,reason:'거래 완료한 매물은 게시할 수 없습니다.'};
   const location = `${listing.address ?? listing.location?.address ?? ''} ${listing.district ?? listing.location?.district ?? ''}`;
   if (!PUBLIC_NEIGHBORHOODS.some(name => location.includes(name))) {
@@ -25,6 +28,7 @@ export function filterAdminListings(rows, {query='',visibility='',ageDays=0,elig
   const needle = String(query).trim().toLocaleLowerCase('ko-KR');
   const cutoff = Number(ageDays) > 0 ? now - Number(ageDays) * 24 * 60 * 60 * 1000 : null;
   return rows.filter(row => {
+    if (Boolean(row.admin_deleted_at) !== (visibility === DELETED_LISTINGS)) return false;
     const verifiedAt = Date.parse(row.last_verified_at || '');
     const isOld = cutoff === null || (!row.closed_at && (!Number.isFinite(verifiedAt) || verifiedAt <= cutoff));
     return (!needle || String(row.title || '').toLocaleLowerCase('ko-KR').includes(needle)) &&

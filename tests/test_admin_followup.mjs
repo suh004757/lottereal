@@ -36,7 +36,8 @@ test('dashboard removes report authoring and exposes the reduced report list', (
 });
 
 test('today surface keeps the urgent categories in required order and separates suggestions', () => {
-  const labels = ['새 문의','기한 있는 일','전화·방문 접수','확인한 지 30일 지난 매물'];
+  const labels = ['새 문의','기한 있는 일','집 내놓기 요청','확인한 지 30일 지난 매물'];
+  assert.doesNotMatch(today,/\['전화·방문 접수'/);
   const positions = labels.map(label => today.indexOf(`['${label}'`));
   assert.ok(positions.every(position => position >= 0));
   assert.deepEqual([...positions].sort((a,b) => a-b),positions);

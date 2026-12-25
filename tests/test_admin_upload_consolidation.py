@@ -56,8 +56,11 @@ class AdminUploadConsolidationTest(unittest.TestCase):
 
     def test_jamsilsari_admin_flows_remain_in_navigation(self):
         nav = (PUBLIC / 'js' / 'adminNav.mjs').read_text(encoding='utf-8')
-        for label in ('집 내놓기 요청', '전화·방문 접수'):
-            self.assertIn(label, nav)
+        self.assertIn('집 내놓기 요청', nav)
+        self.assertNotIn('전화·방문 접수', nav)
+        dashboard = (PUBLIC / 'admin' / 'dashboard.html').read_text(encoding='utf-8')
+        self.assertIn('id="pf-intake-section"', dashboard)
+        self.assertIn('아직 전화·방문 접수 화면을 열 수 없습니다.', dashboard)
         self.assertNotIn("['pf-listings','잠실살이에 올리기']", nav)
 
 

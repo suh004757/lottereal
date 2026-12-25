@@ -35,14 +35,16 @@ class AdminReviewStage2Tests(unittest.TestCase):
         self.assertIn('value="30"', self.html)
         self.assertIn("onListingFilter", self.dashboard)
         self.assertIn("setPendingCount", self.nav)
-        self.assertIn("setFeatureAvailable", self.nav)
-        self.assertIn("data-admin-preparation-count", self.nav)
-        self.assertIn("group.open = false", self.nav)
+        self.assertIn("shared-admin-nav__tabs", self.nav)
+        self.assertIn("Number.isSafeInteger(value)", self.nav)
+        self.assertIn("aria-expanded", self.nav)
+        self.assertNotIn("pf-intake", self.nav)
+        self.assertNotIn("pf-contracts", self.nav)
 
     def test_only_unopened_preparation_screens_describe_opening_condition(self):
         for section in ("pf-intake", "pf-contracts"):
             self.assertIn(f'data-feature-description="{section}"', self.html)
-            self.assertIn("기능이 열리면", self.html[self.html.index(f'data-feature-description="{section}"'):])
+            self.assertRegex(self.html, rf'data-feature-description="{section}">아직 [^<]+열 수 없습니다')
         for section in ("pf-requests", "pf-offices", "pf-member-queue"):
             start = self.html.index(f'data-feature-description="{section}"')
             description = self.html[start:self.html.index("</p>", start)]
@@ -61,7 +63,7 @@ class AdminReviewStage2Tests(unittest.TestCase):
         self.assertIn(".admin-today a", self.css)
         self.assertIn("text-decoration", self.css)
         self.assertNotIn(".admin-nav__item.active", self.css)
-        self.assertIn("[aria-current=\"page\"]", self.css)
+        self.assertIn(".admin-nav__item[aria-current]", self.css)
 
 
 if __name__ == "__main__":

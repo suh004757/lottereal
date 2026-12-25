@@ -54,8 +54,7 @@ test('zero requests hide the row, features not installed hide, and real failures
   const missing = {data: null, error: {code: 'PGRST202'}};
   const answers = {
     pf_admin_m1_ready: {data: true, error: null},
-    admin_list_listing_requests: {data: null, count: 0, error: null},
-    admin_count_new_intake_items: {data: null, error: {code: '42501'}},
+    admin_list_listing_requests: {data: null, error: {code: '42501'}},
     admin_list_offices: missing, admin_member_listing_queue: missing,
   };
   const root = node('ul');
@@ -64,10 +63,10 @@ test('zero requests hide the row, features not installed hide, and real failures
   const refresh = mountAdminToday(root, {api, stats: async () => 0});
   refresh();
   await new Promise(done => setTimeout(done, 20));
-  const shown = root.children.filter(row => !row.hidden).map(row => [row.children[0].textContent, row.children[1].textContent]);
-  assert.deepEqual(shown, [['전화·방문 접수', '불러오지 못함']]);
+  const shown = root.children.filter(row => !row.hidden).map(row => [row.children[0].children[0].textContent, row.children[1].textContent]);
+  assert.deepEqual(shown, [['집 내놓기 요청', '불러오지 못함']]);
   assert.equal(root.nextElementSibling.hidden, true);
-  answers.admin_count_new_intake_items = {data: 0, error: null};
+  answers.admin_list_listing_requests = {data: null, count: 0, error: null};
   refresh();
   await new Promise(done => setTimeout(done, 20));
   assert.ok(root.children.every(row => row.hidden));

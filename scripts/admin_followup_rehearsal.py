@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 import admin_ui_rehearsal as base
+from admin_one_listing_rehearsal import choose_step
 
 ORIGIN = base.ORIGIN
 VIEWPORTS = (360, 390, 1280)
@@ -47,7 +48,8 @@ def fixture_sdk() -> str:
   if(name==='admin_count_new_intake_items') return 0;
   return [];"""
     new_rpc = """const params=new URLSearchParams(location.search);
-  if(params.has('today_fail') && ['admin_member_listing_queue','admin_count_new_intake_items'].includes(name)) throw new Error('synthetic today failure');
+  if(params.has('today_fail') && ['admin_member_listing_queue','admin_list_listing_requests'].includes(name)) throw new Error('synthetic today failure');
+  if(name==='admin_list_listing_requests') return params.has('today_empty')?[]:[{status:'new'}];
   if(name==='admin_member_listing_queue') return params.has('today_empty')?[]:[{status:'paused',notice_received_at:'2026-12-22T00:00:00Z',open_reports:0,last_confirmed_at:'2026-12-22T00:00:00Z'}];
   if(name==='admin_list_offices') return [];
   if(name==='admin_count_new_intake_items') return params.has('today_empty')?0:1;
@@ -113,7 +115,7 @@ def capture(page, path: Path) -> None:
 
 def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
     page = browser.new_page(viewport={"width": width, "height": 900})
-    page.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
+    page.add_init_script("localStorage.setItem('lr-admin-guide-seen-v2', '1')")
     blocked: list[str] = []
     errors: list[str] = []
     page.route("**/*", lambda route: serve(route, root, blocked))
@@ -126,8 +128,10 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
     page.wait_for_function("![...document.querySelectorAll('[data-admin-today] li')].some(li => !li.hidden && li.textContent.includes('불러오는 중'))")
     visible = today.locator("li:visible")
     assert visible.count() == 4, today.inner_text()
-    assert [visible.nth(i).locator(":scope > span").first.inner_text() for i in range(4)] == [
-        "새 문의", "기한 있는 일", "전화·방문 접수", "확인한 지 30일 지난 매물"]
+    assert visible.locator(":scope > div > strong").all_inner_texts() == [
+        "새 문의", "기한 있는 일", "집 내놓기 요청", "확인한 지 30일 지난 매물"]
+    assert all(visible.nth(i).locator(":scope > div > p").inner_text().strip() for i in range(4))
+    assert page.locator('[data-site-count]').count() == 2
     assert "2건" in visible.nth(0).inner_text()
     assert page.get_by_text("해 보면 좋은 일", exact=True).is_visible()
     capture(page, out / f"{width}-today.png")
@@ -187,7 +191,7 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
         clicks.append("performance-edit")
 
         empty = browser.new_page(viewport={"width": width, "height": 900})
-        empty.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
+        empty.add_init_script("localStorage.setItem('lr-admin-guide-seen-v2', '1')")
         empty.route("**/*", lambda route: serve(route, root, []))
         empty.goto(f"{ORIGIN}/admin/dashboard.html?today_empty=1#dashboard", wait_until="domcontentloaded")
         empty.get_by_text("급한 일이 없습니다.", exact=False).wait_for()
@@ -196,7 +200,7 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
         clicks.append("today-empty")
 
         failed = browser.new_page(viewport={"width": width, "height": 900})
-        failed.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
+        failed.add_init_script("localStorage.setItem('lr-admin-guide-seen-v2', '1')")
         failed.route("**/*", lambda route: serve(route, root, []))
         failed.goto(f"{ORIGIN}/admin/dashboard.html?today_fail=1#dashboard", wait_until="domcontentloaded")
         failed.locator("[data-admin-today]").get_by_text("불러오지 못함", exact=True).first.wait_for()
@@ -205,7 +209,7 @@ def run_viewport(browser, root: Path, out: Path, width: int) -> dict:
         clicks.append("today-failure")
 
         no_data = browser.new_page(viewport={"width": width, "height": 900})
-        no_data.add_init_script("localStorage.setItem('lr-admin-guide-seen-v1', '1')")
+        no_data.add_init_script("localStorage.setItem('lr-admin-guide-seen-v2', '1')")
         no_data.route("**/*", lambda route: serve(route, root, []))
         no_data.goto(f"{ORIGIN}/admin/dashboard.html?metrics_empty=1#pf-metrics", wait_until="domcontentloaded")
         no_data.locator("#pf-metrics-section").wait_for(state="visible")
@@ -235,6 +239,7 @@ def run_help(browser, root: Path, out: Path, width: int) -> dict:
     assert not guide.is_visible()
     page.evaluate("location.hash='properties'")
     page.locator('#addPropertyBtn').click()
+    choose_step(page.locator('#unifiedListingForm'), 3)
     title=page.locator('#unifiedListingForm [name=title]')
     title.fill('도움말 작성 보존 시험')
     opener=page.locator('#unifiedListingEditor [data-admin-help-open]')

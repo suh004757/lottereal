@@ -76,8 +76,8 @@ def content_type(path: Path) -> str | None:
 
 def serve(route, public: Path, admin_sdk: str, blocked: list[str]) -> None:
     url = urlsplit(route.request.url)
-    if url.scheme == "https" and url.netloc == "fonts.googleapis.com" and route.request.method == "GET":
-        route.fulfill(content_type="text/css", body="")
+    if url.scheme == "https" and url.netloc in {"fonts.googleapis.com", "fonts.gstatic.com"} and route.request.method == "GET":
+        route.continue_()
         return
     if (url.scheme, url.netloc) != ("https", "request-fixture.invalid") or route.request.method != "GET":
         blocked.append(route.request.url)
@@ -199,7 +199,7 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     page.goto(f"{ORIGIN}/admin/dashboard.html?synthetic=1#pf-requests", wait_until="domcontentloaded")
     page.locator("#pf-requests-section").wait_for(state="visible", timeout=15_000)
     help_close = page.locator("[data-admin-help-dialog] .admin-help-close")
-    if help_close.is_visible():
+    if page.locator('[data-admin-help-dialog]:not([hidden])').count():
         help_close.click()
     card = page.locator("#pf-requests-body fieldset.pf-ledger-row").filter(has_text="잠실동 · 매매")
     card.wait_for(timeout=15_000)
@@ -210,9 +210,10 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     card.get_by_role("button", name="매물로 만들기").click()
     title = page.locator("#modalTitle")
     title.wait_for(state="visible")
-    assert title.text_content() == "매물 추가"
+    assert title.text_content() == "매물 올리기"
     editor_visible = title.is_visible()
     form = page.locator("#unifiedListingForm")
+    steps = form.locator('[data-listing-steps] button')
     assert form.locator('[name="district"]').input_value() == "잠실동"
     assert form.locator('[name="transactionType"]').input_value() == "매매"
     assert form.locator('[name="price"]').input_value() == "334000"
@@ -220,16 +221,22 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     capture = out / f"admin-request-link-error-{width}.png"
     title_input = form.locator('[name="title"]')
     form.locator('[name="listingChannel"][value="lotte"]').check()
+    steps.nth(2).click()
     title_input.fill("")
     submit = form.locator('button[type="submit"]')
     before = page.evaluate("__adminFixture.listings.length")
+    steps.nth(4).click()
     submit.click()
     assert title_input.evaluate("node => !node.checkValidity() || node.getAttribute('aria-invalid') === 'true'")
+    assert title_input.evaluate('node => node === document.activeElement')
     assert page.evaluate("__adminFixture.listings.length") == before
     assert "합성 의뢰인" not in form.inner_text()
     assert not form.locator('input').evaluate_all("nodes=>nodes.some(n=>/합성 의뢰인|010-?1234-?5678/.test(n.value))")
-    for name, value in (("title", "합성 접수 연결 매물"), ("address", "서울 송파구 올림픽로 135"), ("description", "합성 시험 매물입니다.")):
+    for name, value in (("title", "합성 접수 연결 매물"), ("address", "서울 송파구 올림픽로 135")):
         form.locator(f'[name="{name}"]').fill(value)
+    steps.nth(3).click()
+    form.locator('[name="description"]').fill('합성 시험 매물입니다.')
+    steps.nth(4).click()
     page.evaluate("sessionStorage.setItem('link-fail','yes')")
     submit.click()
     retry = page.locator('[data-retry-request-link]')
@@ -242,6 +249,7 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     assert page.evaluate("__adminFixture.listings.length") == before + 1
     assert page.evaluate("JSON.parse(localStorage.getItem('request-fixture-row')).status") == "reviewing"
     retry.scroll_into_view_if_needed()
+    page.evaluate("document.fonts.ready")
     page.screenshot(path=str(capture))
     page.evaluate("sessionStorage.removeItem('link-fail')")
     retry.click()

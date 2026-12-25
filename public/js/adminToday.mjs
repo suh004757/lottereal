@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, onListingFilter, onInquiryFilter, onTaskCount, onFeatureAvailable} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -71,7 +71,7 @@ export function mountAdminToday(root, {api, stats, listings, onListingFilter, on
   const urgent = [
     ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)],'답하기',{inquiryStatus:'unread'}],
     ['기한 있는 일','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '오늘까지' : `${row.remainingDays}일 남음`],'확인하기'],
-    ['전화·방문 접수','pf-intake','intake',() => opened(() => api.rpc('admin_count_new_intake_items')),n => [checkedCount(n)],'확인하기'],
+
     ['집 내놓기 요청','pf-requests','requests',() => opened(() => count('admin_list_listing_requests',{status_filter:'new'})),n => [checkedCount(n)],'확인하기'],
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
@@ -84,14 +84,25 @@ export function mountAdminToday(root, {api, stats, listings, onListingFilter, on
     ['잠실살이로 옮길 수 있는 매물','properties','listings',listings,row => [listingTasks(row).lotteEligible],'살펴보기',{visibility:'롯데부동산',eligibleOnly:true}],
   ] : [];
   const bySource = new Map();
+  const reasons = {
+    inquiries:'아직 읽지 않은 문의를 확인하고 답해 주세요.',
+    requests:'손님이 집을 내놓고 싶다고 요청했어요.',
+    listings:'아직 거래할 수 있는 매물인지 확인해 주세요.',
+    offices:'등록 정보나 사무소 사람을 확인해 주세요.',
+    queue:'확인할 이유와 기한을 살펴보고 필요한 처리를 해 주세요.',
+  };
   function addTask(target, task, suggested = false) {
     const [label,section,key,load,result,actionLabel,actionFilter] = task;
     const li = document.createElement('li');
-    const what = document.createElement('span');
+    const what = document.createElement('div');
+    const title = document.createElement('strong');
+    const reason = document.createElement('p');
     const status = document.createElement('span');
     const action = document.createElement('a');
     const retry = document.createElement('button');
-    what.textContent = label;
+    title.textContent = label;
+    reason.textContent = suggested ? '잠실살이에 올릴 수 있는지 살펴보세요.' : reasons[key];
+    what.append(title,reason);
     status.setAttribute('role','status');
     action.href = `#${section}`;
     action.className = 'admin-btn admin-btn--ghost';
@@ -106,7 +117,8 @@ export function mountAdminToday(root, {api, stats, listings, onListingFilter, on
     li.append(what,status,action,retry);
     target.append(li);
     if (!bySource.has(key)) bySource.set(key,{load,items:[],pending:false});
-    bySource.get(key).items.push({li,status,action,retry,result,section,suggested,label});
+    const badge = ['inquiries','requests'].includes(key) ? section : null;
+    bySource.get(key).items.push({li,status,action,retry,result,badge});
   }
   urgent.forEach(task => addTask(root,task));
   suggestions.forEach(task => addTask(suggestionRoot,task,true));
@@ -118,37 +130,57 @@ export function mountAdminToday(root, {api, stats, listings, onListingFilter, on
     const source = bySource.get(key);
     if (source.pending) return;
     source.pending = true;
-    for (const {li,status,action,retry} of source.items) {
+    for (const {li,status,action,retry,badge} of source.items) {
+      if (badge) onTaskCount?.(badge,null);
       li.hidden = false;
       action.hidden = true;
       retry.hidden = true;
       status.textContent = '불러오는 중';
     }
+    updateEmptyStates();
     try {
       const value = await source.load();
       const results = source.items.map(({result}) => result(value));
-      source.items.forEach(({li,status,action,retry,section,label},i) => {
+      source.items.forEach(({li,status,action,retry,badge},i) => {
         const [number,detail] = results[i];
         li.hidden = number === 0;
         status.textContent = detail ? `${number}건 (${detail})` : `${number}건`;
         action.hidden = number === 0;
         retry.hidden = true;
-        onTaskCount?.(`${section}:${i}:${label}`, number);
-        onFeatureAvailable?.(section, true);
+        if (badge) onTaskCount?.(badge,number);
       });
     } catch (error) {
       const closed = notOpenedYet(error);
-      for (const {li,status,action,retry,section} of source.items) {
+      for (const {li,status,action,retry} of source.items) {
         li.hidden = closed;
         status.textContent = '불러오지 못함';
         action.hidden = true;
         retry.hidden = closed;
-        if (closed) onFeatureAvailable?.(section, false);
+
       }
     } finally {
       source.pending = false;
       updateEmptyStates();
     }
   }
-  return () => { for (const key of bySource.keys()) void refresh(key); };
+  let sitesPending = false;
+  async function refreshSites() {
+    if (!siteCounts || sitesPending) return;
+    sitesPending = true;
+    const nodes = [...root.parentElement.querySelectorAll('[data-site-count]')];
+    for (const node of nodes) node.textContent = '불러오는 중';
+    try {
+      const counts = await siteCounts();
+      for (const node of nodes) {
+        const count = counts[node.dataset.siteCount];
+        node.textContent = Number.isSafeInteger(count) && count >= 0 ? `${count}건` : '수를 확인하지 못했습니다.';
+      }
+    } catch {
+      for (const node of nodes) node.textContent = '수를 확인하지 못했습니다.';
+    } finally { sitesPending = false; }
+  }
+  return () => {
+    for (const key of bySource.keys()) void refresh(key);
+    void refreshSites();
+  };
 }

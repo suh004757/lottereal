@@ -325,6 +325,8 @@ def check_html_security_policy() -> list[str]:
             expected = PAGE_CSP.get(html.relative_to(PUBLIC).as_posix()) if html.is_relative_to(PUBLIC) else None
             if expected is None:
                 expected = ADMIN_CSP if html.parent == PUBLIC / "admin" else PUBLIC_CSP
+                if html in {PUBLIC / "jamsilsari" / name for name in ("index.html", "listing.html")}:
+                    expected = expected.replace("https://wcs.pstatic.net;", "https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net;").replace("supabase.co ", "supabase.co https://dapi.kakao.com ")
             marker = f'<meta http-equiv="Content-Security-Policy" content="{expected}">'
             first_script = re.search(r"<script\b", source, re.IGNORECASE)
             first_external = re.search(

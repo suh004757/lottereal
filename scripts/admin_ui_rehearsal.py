@@ -10,15 +10,18 @@ import argparse
 import json
 import mimetypes
 import os
-import re
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
+from admin_one_listing_rehearsal import FORM_SELECTOR, choose_step, edit_from_card, fill_editor, submit_button
+
 ORIGIN = "https://admin-fixture.invalid"
 VIEWPORTS = (360, 390, 1280)
 NEW_TITLE = "합성 저장 직후 매물"
-NEW_ADDRESS = "서울 송파구 잠실동 40"
+
+CARDS = "[data-admin-listings] > li"
 
 SDK = r"""
 const FIXED_NOW='2026-12-23T00:30:00.000Z';
@@ -176,7 +179,7 @@ def serve_fixture(route, root: Path, blocked: list[str]) -> None:
 def goto_properties(page) -> None:
     page.goto(f"{ORIGIN}/admin/dashboard.html?synthetic=1#properties", wait_until="domcontentloaded")
     page.locator("#properties-section").wait_for(state="visible")
-    page.locator("[data-admin-listings] tr").nth(29).wait_for(timeout=15_000)
+    page.locator(CARDS).nth(29).wait_for(timeout=15_000)
 
 
 def capture(page, path: Path) -> None:
@@ -186,96 +189,19 @@ def capture(page, path: Path) -> None:
     page.screenshot(path=str(path), full_page=True)
 
 
-def fill_listing_form(page, title: str = NEW_TITLE) -> None:
-    form = page.locator("#propertyForm")
-    values = {
-        "title": title, "address": NEW_ADDRESS, "city": "서울", "district": "송파구",
-        "contactName": "합성 담당자", "contactEmail": "fixture@example.invalid",
-        "description": "실제 운영 자료가 아닌 브라우저 리허설용 합성 매물입니다.",
-    }
-    for name, value in values.items():
-        control = form.locator(f'[name="{name}"]')
-        if control.count():
-            control.fill(value)
-    tx = form.locator('[name="transactionType"]')
-    tx.select_option(label="월세")
-    for name, value in (("price", "77777"), ("deposit", "3000"), ("monthlyRent", "95")):
-        control = form.locator(f'[name="{name}"]')
-        if control.count() and control.is_visible():
-            control.fill(value)
-
-
-def open_publish_for_listing(page, title: str, allow_fallback: bool = False) -> str:
-    modal = page.locator("#propertyModal.active")
-    immediate = modal.get_by_role("button", name=re.compile("잠실살이에 올리기"))
-    if modal.count() and immediate.count() and immediate.first.is_visible():
-        immediate.first.click()
-    else:
-        if modal.count():
-            close = page.get_by_role("button", name="닫기", exact=True)
-            (close.last if close.count() else page.locator("#cancelModal")).click()
-        page.evaluate("location.hash='properties'")
-        page.locator("#properties-section").wait_for(state="visible")
-        row = page.locator("[data-admin-listings] tr").filter(has_text=title)
-        row.get_by_role("button", name="잠실살이에 올리기", exact=True).click()
-    page.locator("#pf-listings-section").wait_for(state="visible")
-    selected = page.locator('[data-listing-id]').filter(has_text=title)
-    try:
-        selected.wait_for(timeout=3_000 if allow_fallback else 15_000)
-        return title
-    except Exception:
-        if not allow_fallback:
-            raise
-        first = page.locator('[data-listing-id]').first
-        first.wait_for(timeout=15_000)
-        return first.locator('legend').inner_text()
-
-
-def fill_publication_form(page, title: str) -> None:
-    card = page.locator("[data-listing-id]").filter(has_text=title)
-    details = card.locator("details")
-    if not details.evaluate("node => node.open"):
-        details.locator("summary").click()
-    form = details.locator("form").last
-    values = {
-        "location": NEW_ADDRESS, "area": "84.5", "use": "공동주택", "total_floors": "35",
-        "floor": "12", "rooms": "3", "baths": "2", "direction": "남향", "direction_basis": "거실 창 기준",
-        "approved_on": "2008-07-15", "parking": "1", "move_in": "즉시", "deposit": "3000", "rent": "95",
-        "price": "95000", "fee": "25", "fee_basis": "정액 관리비", "authority": "소유자 본인 전화 확인",
-        "requested_on": "2026-12-23", "advertising_terms": "합성 리허설 조건", "visited_on": "2026-12-22",
-        "visitor": "합성 확인자", "visit_scope": "내부 전체", "visit_evidence": "fixture-photo-1",
-    }
-    for name, value in values.items():
-        control = form.locator(f'[name="{name}"]')
-        if control.count() and control.first.is_visible() and control.first.evaluate("node => node.matches('input, textarea')"):
-            control.first.fill(value)
-    for select in form.locator("select").all():
-        if select.is_visible() and not select.input_value():
-            options = select.locator("option").evaluate_all("nodes => nodes.map(n => n.value).filter(Boolean)")
-            if options:
-                select.select_option(options[0])
-    for checkbox in form.locator('input[type="checkbox"]').all():
-        if checkbox.is_visible():
-            checkbox.check()
-    form.dispatch_event("input")
-
-
 def click_more_if_needed(row, action_name: str) -> None:
     button = row.get_by_role("button", name=action_name, exact=True)
     if button.count() and button.first.is_visible():
         button.first.click()
         return
-    more = row.get_by_role("button", name=re.compile("더 보기"))
-    if not more.count():
-        more = row.locator('summary').filter(has_text='더 보기')
-    if more.count():
-        more.first.click()
+    row.locator('summary').click()
     button = row.get_by_role("button", name=action_name, exact=True)
     button.first.click()
 
 
 def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> dict:
     page = browser.new_page(viewport={"width": width, "height": 900})
+    page.add_init_script("localStorage.setItem('lr-admin-guide-seen-v2', '1')")
     blocked: list[str] = []
     page.route("**/*", lambda route: serve_fixture(route, root, blocked))
     page.on("dialog", lambda dialog: dialog.accept())
@@ -284,9 +210,9 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
     gaps: list[str] = []
 
     goto_properties(page)
-    rows = page.locator("[data-admin-listings] tr")
+    rows = page.locator(CARDS)
     assert rows.count() == 30, f"expected 30 synthetic rows at {width}px, got {rows.count()}"
-    matrix = rows.evaluate_all("nodes => nodes.map(row => [...row.cells].map(cell => cell.innerText.trim()))")
+    matrix = rows.evaluate_all("nodes => nodes.map(row => ['h2','strong','.admin-listing-site'].map(s => row.querySelector(s).textContent.trim()))")
     types = {kind for cells in matrix for kind in ("매매", "전세", "월세") if kind in cells[1]}
     visibilities = {cells[2] for cells in matrix}
     assert types == {"매매", "전세", "월세"}, f"missing transaction types at {width}px: {types}"
@@ -303,23 +229,24 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
         if not legacy_price_ok:
             gaps.append("base revision does not format legacy monthly rent as deposit / rent")
     capture(page, out / f"{width}-01-list-30-states.png")
-    if width < 768:
-        page.get_by_role("button", name="메뉴", exact=True).click()
-    active_nav = page.locator('[data-admin-navigation] [aria-current="page"]:visible')
+    if width <= 1024:
+        page.locator('.shared-admin-nav__toggle').click()
+        assert page.locator('.shared-admin-nav__tabs [aria-current="page"]:visible').inner_text() == '매물'
+    active_nav = page.locator('.shared-admin-nav__panel [aria-current="page"]:visible')
     assert active_nav.count() == 1 and "우리 매물" in active_nav.inner_text()
     capture(page, out / f"{width}-07-active-navigation.png")
-    if width < 768:
+    if width <= 1024:
         page.keyboard.press("Escape")
 
     initial_list_calls = page.evaluate("__adminFixture.calls.filter(c => c.name === 'admin_list_property_listings').length")
     page.locator("#listingSearch").fill("아주 긴 이름의")
-    page.locator("[data-admin-listings] tr").filter(has_text="아주 긴 이름의").wait_for(timeout=15_000)
+    rows.filter(has_text="아주 긴 이름의").wait_for(timeout=15_000)
     page.locator("#listingSearch").fill("")
-    page.locator("[data-admin-listings] tr").nth(29).wait_for(timeout=15_000)
+    rows.nth(29).wait_for(timeout=15_000)
     page.locator("#listingVisibilityFilter").select_option(label="거래 완료")
-    page.locator("[data-admin-listings] tr").filter(has_text="거래 완료").first.wait_for(timeout=15_000)
+    rows.filter(has_text="거래 완료").first.wait_for(timeout=15_000)
     page.locator("#listingVisibilityFilter").select_option(value="")
-    page.locator("[data-admin-listings] tr").nth(29).wait_for(timeout=15_000)
+    rows.nth(29).wait_for(timeout=15_000)
     filtered_list_calls = page.evaluate("__adminFixture.calls.filter(c => c.name === 'admin_list_property_listings').length")
     if strict:
         assert initial_list_calls == 1, f"listing data was fetched {initial_list_calls} times during initial render"
@@ -328,106 +255,71 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
         gaps.append("base revision reloads listings for client-side search/filter")
 
     offpage_title = "합성 전세 매물 20"
-    offpage_row = page.locator("[data-admin-listings] tr").filter(has_text=offpage_title)
-    click_more_if_needed(offpage_row, "잠실살이에 올리기")
-    page.locator("#pf-listings-section").wait_for(state="visible")
-    try:
-        page.locator("[data-listing-id]").filter(has_text=offpage_title).wait_for(timeout=2_000 if not strict else 15_000)
-    except Exception:
-        if strict:
-            raise
-        gaps.append("base revision cannot open a selected listing outside the first 12 platform rows")
-    page.evaluate("location.hash='properties'")
-    page.locator("#properties-section").wait_for(state="visible")
+    form = page.locator(FORM_SELECTOR)
+    edit_from_card(rows.filter(has_text=offpage_title))
+    choose_step(form, 3)
+    title = form.locator('[name="title"]')
+    assert title.input_value() == offpage_title
+    page.locator('#closeModal').click()
 
-    page.locator("#addPropertyBtn").click()
-    page.locator("#propertyModal.active").wait_for()
-    fill_listing_form(page)
+    page.locator('#addPropertyBtn').click()
+    fill_editor(page, '롯데부동산', '월세', title=NEW_TITLE)
+    choose_step(form, 2)
     capture(page, out / f"{width}-02-add-listing.png")
 
-    # Deliberately submit a required-field error and retain the visible invalid field.
-    title = page.locator('#propertyForm [name="title"]')
-    title.fill("")
-    page.locator('#propertyForm button[type="submit"]').click()
-    assert title.evaluate("node => !node.checkValidity() || node.getAttribute('aria-invalid') === 'true'")
+    choose_step(form, 3)
+    title.fill('')
+    submit_button(form).click()
+    assert title.get_attribute('aria-invalid') == 'true'
+    assert title.evaluate('node => node === document.activeElement')
     capture(page, out / f"{width}-03-validation-error.png")
     title.fill(NEW_TITLE)
 
-    before = page.evaluate("__adminFixture.listings.length")
-    page.locator('#propertyForm button[type="submit"]').click()
-    page.wait_for_function("before => __adminFixture.listings.length === before + 1", arg=before, timeout=15_000)
-    success = page.get_by_text("저장했습니다. 지금은 롯데부동산에 보입니다.", exact=False)
-    reviewed_success = success.count() > 0 and success.first.is_visible()
-    if strict:
-        assert reviewed_success, "post-save confirmation with publish and close actions is missing"
-        assert page.get_by_role("button", name="잠실살이에 올리기", exact=True).count(), "post-save publish action is missing"
-        assert page.get_by_role("button", name="닫기", exact=True).count(), "post-save close action is missing"
-        page.wait_for_timeout(1_200)
-        assert page.locator("#propertyModal.active").count(), "post-save confirmation closed automatically"
-    elif not reviewed_success:
-        gaps.append("reviewed post-save confirmation is not present at base revision")
-        page.wait_for_timeout(1100)
-        page.evaluate("location.hash='properties'")
-        page.locator("[data-admin-listings]").get_by_text(NEW_TITLE, exact=True).wait_for(timeout=15_000)
+    before = page.evaluate('__adminFixture.listings.length')
+    submit_button(form).click()
+    page.wait_for_function('before => __adminFixture.listings.length === before + 1', arg=before)
+    form.get_by_text('롯데부동산에 올렸습니다.', exact=False).wait_for()
+    completion_list = form.get_by_role('button', name='목록으로', exact=True)
+    assert form.get_by_role('button', name='손님 화면 보기', exact=True).is_visible()
+    assert completion_list.is_visible()
+    page.wait_for_timeout(1200)
+    assert form.is_visible(), 'post-save confirmation closed automatically'
     capture(page, out / f"{width}-04-after-save.png")
+    completion_list.click()
 
-    publication_title = open_publish_for_listing(page, NEW_TITLE, allow_fallback=not strict)
-    if publication_title != NEW_TITLE:
-        gaps.append("selected listing outside the first platform page could not be opened at base revision")
-    fill_publication_form(page, publication_title)
+    row = rows.filter(has_text=NEW_TITLE)
+    edit_from_card(row)
+    fill_editor(page, '잠실살이', '월세', title=NEW_TITLE)
     capture(page, out / f"{width}-05-jamsilsari-form.png")
 
     lifecycle = []
     if width == 390:
-        card = page.locator("[data-listing-id]").filter(has_text=publication_title)
-        publish = card.get_by_role("button", name="잠실살이에 올리기", exact=True)
-        assert publish.is_enabled(), "synthetic publication form did not become valid"
+        publish = submit_button(form)
+        assert publish.is_enabled(), 'synthetic publication form did not become valid'
         publish.click()
-        page.wait_for_function("() => __adminFixture.calls.some(c => c.name === 'admin_record_listing_verification')", timeout=15_000)
-        lifecycle.append("publish")
-        page.locator("#pf-listings-section").get_by_text("잠실살이에 올렸습니다", exact=False).first.wait_for(timeout=15_000)
-        page.evaluate("location.hash='properties'")
-        page.locator("#properties-section").wait_for(state="visible")
-        row = page.locator("[data-admin-listings] tr").filter(has_text=publication_title)
-        row.wait_for(timeout=15_000)
-        try:
-            row.get_by_text("잠실살이", exact=True).wait_for(timeout=2_000 if not strict else 15_000)
-        except Exception:
-            if strict:
-                raise
-            page.locator("#listingSearch").dispatch_event("input")
-            row = page.locator("[data-admin-listings] tr").filter(has_text=publication_title)
-            row.get_by_text("잠실살이", exact=True).wait_for(timeout=15_000)
-        lifecycle.append("visibility:jamsilsari")
-        edit_publication = row.get_by_role("button", name=re.compile("잠실살이에 올리기|올린 내용 고치기"))
-        click_more_if_needed(row, '올린 내용 고치기' if strict else edit_publication.first.inner_text().strip())
-        page.locator("#pf-listings-section").wait_for(state="visible")
-        page.locator(f'[data-listing-id]').filter(has_text=publication_title).wait_for(timeout=15_000)
-        unpublish = page.locator(f'[data-listing-id]').filter(has_text=publication_title).get_by_role("button", name="잠실살이에서 내리기", exact=True)
-        unpublish.click()
-        page.wait_for_function("() => __adminFixture.calls.some(c => c.name === 'admin_unlist_from_platform')", timeout=15_000)
-        lifecycle.append("unpublish")
-        page.evaluate("location.hash='properties'")
-        page.locator("#properties-section").wait_for(state="visible")
-        row = page.locator("[data-admin-listings] tr").filter(has_text=publication_title)
-        row.wait_for(timeout=15_000)
-        try:
-            row.get_by_text("롯데부동산", exact=True).wait_for(timeout=2_000 if not strict else 15_000)
-        except Exception:
-            if strict:
-                raise
-            page.locator("#listingSearch").dispatch_event("input")
-            row = page.locator("[data-admin-listings] tr").filter(has_text=publication_title)
-            row.get_by_text("롯데부동산", exact=True).wait_for(timeout=15_000)
-        lifecycle.append("visibility:lotte")
-        click_more_if_needed(row, "거래 완료")
-        page.wait_for_function("() => __adminFixture.calls.some(c => c.name === 'admin_set_listing_closed')", timeout=15_000)
-        lifecycle.append("close")
-        page.wait_for_function("title => __adminFixture.listings.find(x => x.title === title)?.closed_at", arg=publication_title, timeout=15_000)
+        page.wait_for_function("__adminFixture.calls.some(c => c.name === 'admin_record_listing_verification')")
+        lifecycle.append('publish')
+        form.get_by_text('수정한 내용을 저장했습니다.', exact=False).wait_for()
+        completion_list.click()
+        row.get_by_text('잠실살이', exact=True).wait_for()
+        lifecycle.append('visibility:jamsilsari')
+        edit_from_card(row)
+        choose_step(form, 1)
+        assert form.locator('[name=listingChannel][value=jamsilsari]').is_checked()
+        page.locator('#closeModal').click()
+        click_more_if_needed(row, '잠실살이에서 내리기')
+        page.wait_for_function("__adminFixture.calls.some(c => c.name === 'admin_unlist_from_platform')")
+        lifecycle.append('unpublish')
+        row.get_by_text('롯데부동산', exact=True).wait_for()
+        lifecycle.append('visibility:lotte')
+        click_more_if_needed(row, '거래 완료')
+        page.wait_for_function("__adminFixture.calls.some(c => c.name === 'admin_set_listing_closed')")
+        lifecycle.append('close')
+        page.wait_for_function('title => __adminFixture.listings.find(x => x.title === title)?.closed_at', arg=NEW_TITLE)
 
-    fixture = page.evaluate("__adminFixture.summary()")
+    fixture = page.evaluate('__adminFixture.summary()')
     page.evaluate("location.href=location.pathname+'?verification_fail#properties'")
-    page.locator('[data-admin-listings] td').get_by_text('불러오지 못함', exact=True).first.wait_for(state='visible')
+    rows.get_by_text('불러오지 못함', exact=True).first.wait_for(state='visible')
     capture(page, out / f'{width}-06-channel-error.png')
     if strict and errors:
         raise AssertionError(f"page errors at {width}px: {errors}")
