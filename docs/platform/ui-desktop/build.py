@@ -1,6 +1,10 @@
 """Writes the static design reference pages. All listings and amounts are made up."""
 from pathlib import Path
+from re import findall
+PUBLIC_HEAD = (Path(__file__).resolve().parents[3] / 'public/jamsilsari/index.html').read_text(encoding='utf-8')
+SECURITY_META = '\n'.join(findall(r'<meta (?:http-equiv="Content-Security-Policy"|name="referrer")[^>]*>', PUBLIC_HEAD))
 HEAD='''<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>시안 · {t}</title>
+{security}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../../../public/jamsilsari/platform.css"><link rel="stylesheet" href="ui.css">
 <style>.lake-hero{{background-image:url('../../../public/img/bg-img/slide1.jpg')}}</style></head><body>
@@ -9,7 +13,7 @@ FOOT='''</main><footer><div class="wrap"><strong>롯데공인중개사사무소<
 NAV=['매물 찾기','단지 시세','찜한 매물','집 내놓기','로그인']
 def page(name,title,cur,body):
     nav=''.join(f'<a href="#"{" aria-current=page" if n==cur else ""}>{n}</a>' for n in NAV)
-    Path(name).write_text(HEAD.format(t=title,n=nav)+body+FOOT,encoding='utf-8',newline='\n')
+    Path(__file__).with_name(name).write_text(HEAD.format(t=title,n=nav,security=SECURITY_META)+body+FOOT,encoding='utf-8',newline='\n')
 def hero(c=''): return f'''<section class="lake-hero{c}"><div class="wrap"><h1>잠실에서 살 집,<br> 누가 언제 확인했는지 적어 둡니다</h1><div class="complex-search"><label>단지로 집 찾기</label><input type="search" placeholder="예: 엘스, 주공5, 파크리오"></div><div class="actions"><a class="button primary">{'단지 시세 보기' if c else '매물 보기'}</a><a class="button">원하는 조건 전화로 말하기</a></div></div></section>'''
 def types(on): return '<div class="types">'+''.join(f'<label><input type="radio" name="t"{" checked" if t==on else ""}><span>{t}</span></label>' for t in ['전체','매매','전세','월세','단기임대'])+'</div>'
 def sel(n,v='전체',c=''): return f'<div class="field {c}"><label>{n}</label><select><option>{v}</option></select></div>'

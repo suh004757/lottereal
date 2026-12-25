@@ -4,7 +4,7 @@ import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 
 export function gallery(images) {
   const urls = (Array.isArray(images) ? images : []).map(safeImageUrl).filter(Boolean);
-  if (!urls.length) return el('p','등록된 사진이 없습니다.',{class:'fine'});
+  if (!urls.length) return el('p','등록된 사진이 없습니다.',{class:'fine photo-missing'});
   const section = el('section',null,{class:'gallery','aria-label':'매물 사진'});
   const thumb = el('button',null,{type:'button',class:'photo-open'});
   const image = el('img',null,{referrerpolicy:'no-referrer'});thumb.append(image);

@@ -134,7 +134,13 @@ export async function showMe(repo,account,memberClient) {
   const fav = $('#favorites'), recent = $('#recent');
   const lists = {favorites:fav,recent};
   const empty = {favorites:'찜한 매물이 없습니다.',recent:'최근 본 매물이 없습니다.'};
-  const showEmpty = () => {for (const [key,target] of Object.entries(lists)) target.textContent = empty[key];};
+  const sections = Object.values(lists).map(target => target.closest('section'));
+  const emptyState = el('section',null,{class:'blank',hidden:''});
+  const emptyText = el('div'), emptyActions = el('div',null,{class:'actions'});
+  emptyActions.append(link('매물 보러 가기','index.html','button primary'),link('단지 시세 보기','index.html#towns','button'));
+  emptyText.append(el('h2','아직 찜한 매물이 없어요'),el('p','마음에 드는 매물에서 찜하기를 누르면 여기에 모입니다.'),emptyActions);
+  emptyState.append(emptyText);sections[0].before(emptyState);
+  const showEmpty = (show = true) => {emptyState.hidden = !show;for (const section of sections) section.hidden = show;};
   const currentIds = kind => kind === 'favorites' && account ? [...new Set([...account.ids,...readIds(kind)])] : readIds(kind);
   if (account) {
     const section = $('#account');
@@ -205,6 +211,7 @@ export async function showMe(repo,account,memberClient) {
   }
   const render = () => {
     const visibleIds = new Set([...currentIds('favorites'),...currentIds('recent')]);
+    showEmpty(!visibleIds.size);compare.hidden = !visibleIds.size;
     for (const id of picked) if (!visibleIds.has(id)) picked.delete(id);
     for (const [key,target] of Object.entries(lists)) {
       const ids = currentIds(key);
@@ -227,7 +234,7 @@ export async function showMe(repo,account,memberClient) {
   render();
   $('#main').addEventListener('favorite-change',() => {
     render();
-    const next = fav.querySelector('button') || recent.querySelector('button') || $('h1');
+    const next = emptyState.hidden ? fav.querySelector('button') || recent.querySelector('button') || $('h1') : emptyActions.firstElementChild;
     if (next.tagName === 'H1') next.tabIndex = -1;
     next.focus();
   });

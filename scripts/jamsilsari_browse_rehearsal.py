@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from threading import Thread
 from time import monotonic
-from urllib.parse import urlencode, urlparse
+from urllib.parse import unquote, urlencode, urlparse
 
 PUBLIC = Path(__file__).resolve().parents[1] / 'public'
 
@@ -43,7 +43,7 @@ def fixtures():
 
 def synthetic_client(data):
     return 'const rows = ' + json.dumps(data, ensure_ascii=False) + ''';
-    export function getClient() {return {from(name) {
+    export function getClient() {return {auth:{getSession:async()=>({data:{session:null},error:null})},from(name) {
       let records = [...(rows[name] || [])], single = false;
       return {select(){return this}, order(){return this},limit(n){records=records.slice(0,n);return this},
         gt(k,v){records=records.filter(x=>x[k]>v);return this},eq(k,v){records=records.filter(x=>x[k]===v);return this},
@@ -62,16 +62,30 @@ def run(args):
     began = monotonic()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=PUBLIC))
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=args.public))
     Thread(target=server.serve_forever, daemon=True).start()
     origin = f'http://127.0.0.1:{server.server_port}'
     root = origin + '/jamsilsari/'
     data = fixtures()
+    small = {key: rows[:3] for key, rows in data.items()}
+    member = dict(id=listing_id(100), title='회원 사무소 검증용 매물', office_name='잠실 검증 공인중개사사무소',
+                  office_address='서울 송파구 잠실동 100', registration_no='11710-2026-00001', representative='검증용',
+                  registered_phone='02-1234-5678', transaction_type='매매', last_confirmed_at=datetime.now(timezone.utc).isoformat(),
+                  legal_display=dict(data['pf_public_listing_verifications_h1'][0]['legal_display'],
+                                     location='서울 송파구 잠실동 100 잠실엘스 101동', parking_basis='세대당', fee_items={'공용': 23}))
+    thirty = {key: list(rows) for key, rows in data.items()}
+    for i in (30, 31):
+        thirty['property_listings'].append(dict(data['property_listings'][0], id=listing_id(i)))
+        thirty['pf_public_listing_verifications_h1'].append(dict(data['pf_public_listing_verifications_h1'][0], listing_id=listing_id(i)))
+    scenarios = dict(full=data, small=small, thirty=thirty, empty={}, member={'pf_public_member_listings':[member]})
+    catalog = json.loads((args.public / 'jamsilsari/data/complexes.json').read_text())
+    catalog['complexes'][-1]['name'] = '아주 긴 아파트 단지 이름의 표시를 확인하는 잠실 복합주거단지'
+    public = args.public.resolve()
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=str(args.chromium), args=['--no-sandbox', '--disable-dev-shm-usage'])
-            for width in (360, 390, 1280):
-                context = browser.new_context(viewport={'width': width, 'height': 844}, reduced_motion='reduce')
+            browser = pw.chromium.launch(executable_path=str(args.chromium), ignore_default_args=['--disable-dev-shm-usage'], args=['--disable-gpu'])
+            for width in args.widths:
+                context = browser.new_context(viewport={'width': width, 'height': 800}, reduced_motion='reduce')
                 mode = 'full'
                 issues, writes = [], []
 
@@ -83,9 +97,15 @@ def run(args):
                         route.fulfill(status=204)
                     elif request.url.startswith(origin + '/'):
                         if parsed.path == '/jamsilsari/js/client.mjs':
-                            route.fulfill(body=synthetic_client(data if mode == 'full' else {}), content_type='text/javascript')
+                            route.fulfill(body=synthetic_client(scenarios[mode]), content_type='text/javascript')
+                        elif parsed.path == '/jamsilsari/data/complexes.json':
+                            route.fulfill(json=catalog)
                         else:
-                            route.continue_()
+                            asset = (public / unquote(parsed.path).lstrip('/')).resolve()
+                            if asset.is_relative_to(public) and asset.is_file():
+                                route.fulfill(path=asset, content_type='text/javascript' if asset.suffix == '.mjs' else None)
+                            else:
+                                route.continue_()
                     elif args.site_fonts and parsed.netloc in {'fonts.googleapis.com', 'fonts.gstatic.com'}:
                         route.continue_()
                     elif request.resource_type == 'stylesheet':
@@ -104,11 +124,46 @@ def run(args):
                 page.on('pageerror', lambda error: issues.append(str(error)))
                 page.on('console', lambda message: issues.append(message.text) if message.type == 'error' else None)
 
-                def snap(name):
-                    assert page.evaluate('document.documentElement.scrollWidth === innerWidth'), (width, name, 'horizontal overflow')
+                def snap(name, section=None):
+                    if urlparse(page.url).path.startswith('/jamsilsari/'):
+                        assert page.evaluate('document.documentElement.scrollWidth === innerWidth'), (width, name, 'horizontal overflow')
                     # Pin the sticky header to the document top, not the last clicked row.
                     page.evaluate('scrollTo(0,0)')
-                    page.screenshot(path=out / f'{width}-{name}.png', animations='disabled', full_page=True)
+                    if section:
+                        page.locator(section).evaluate("n => {scrollBy(0,n.getBoundingClientRect().top - 125)}")
+                    page.screenshot(path=out / f'{width}-{name}.png', animations='disabled')
+
+                def aligned(selector):
+                    boxes = page.locator(selector).evaluate_all('(nodes) => nodes.map(n => n.getBoundingClientRect().toJSON())')
+                    assert len(boxes) > 1, (width, selector, boxes)
+                    for edge in ('top', 'bottom'):
+                        coords = [r[edge] for r in boxes]
+                        assert max(coords) - min(coords) <= 1, (width, selector, edge, coords)
+                    assert all(min(b['width'], b['height']) >= 44 for b in boxes), (width, selector, boxes)
+
+                page.goto(root + 'me.html')
+                if not args.baseline:
+                    expect(page.locator('#main').get_by_role('link',name='매물 보러 가기')).to_be_visible()
+                    expect(page.locator('#main').get_by_role('link',name='단지 시세 보기')).to_be_visible()
+                    expect(page.locator('#favorites')).to_be_hidden()
+                else:
+                    expect(page.locator('#favorites')).to_contain_text('찜한 매물이 없습니다.')
+                snap('saved-empty')
+                page.goto(root + 'request.html');expect(page.locator('#request-form')).to_be_visible()
+                page.locator('[name=transaction_type]').select_option('월세');snap('request')
+                if not args.baseline and width >= 1104:
+                    aligned('#request-form :is([name=transaction_type],[name=property_type])')
+                    aligned('#request-form :is([name=deposit_manwon],[name=monthly_rent_manwon])')
+                    guide = page.locator('.request-guide')
+                    page.evaluate('scrollBy(0, 550)');expect(guide).to_be_in_viewport()
+                page.goto(root + 'login.html');expect(page.locator('#login-controls')).to_be_visible();snap('login')
+                if not args.baseline:
+                    box = page.locator('#login-controls').bounding_box()
+                    assert abs(box['x'] + box['width']/2 - width/2) <= 1
+                mode = 'member'
+                page.goto(root + f'listing.html?id={listing_id(100)}&source=member')
+                expect(page.get_by_role('heading',name='광고주와 문의')).to_be_visible();snap('member')
+                mode = 'full'
 
                 page.goto(root + 'index.html')
                 expect(page.locator('#count')).to_have_text('28건')
@@ -126,14 +181,25 @@ def run(args):
                 expect(page.locator('.complex-section .card')).to_have_count(7)
                 expect(page.get_by_role('heading', name='전용 84㎡ 월별 매매 흐름')).to_be_visible()
                 page.get_by_text('월별 거래 표 보기').click()
-                snap('complex')
+                snap('complex','#complex-trend')
+                if not args.baseline:
+                    points = page.locator('.trade-point')
+                    assert points.count() > 1
+                    for point in points.all():
+                        month, amount = point.get_attribute('aria-label').split(' · ')
+                        expect(page.locator('#complex-trend tbody tr').filter(has_text=month).locator('td').first).to_have_text(amount)
+                    first = points.first; first.hover();expect(page.locator('.chart-readout')).to_have_text(first.get_attribute('aria-label'))
+                    first.focus();page.keyboard.press('Tab');expect(points.nth(1)).to_be_focused()
+                    expect(page.locator('.chart-readout')).to_have_text(points.nth(1).get_attribute('aria-label'))
+                    assert page.locator('.trade-axis span').count() == 3
+                    snap('complex','#complex-trend')
                 page.get_by_role('tab',name='전세').click()
                 expect(page.get_by_role('heading',name='전용 84㎡ 월별 전세 흐름 (신규 계약)')).to_be_visible()
                 assert page.locator('.area-ledger').evaluate('(n) => n.scrollWidth <= n.clientWidth')
                 assert page.locator('.area-ledger tbody tr').first.locator('td').last.locator('span').count() == 2
                 assert page.locator('.area-ledger time').first.inner_text().count('.') == 2
                 assert page.locator('.area-ledger th').first.evaluate('(n) => getComputedStyle(n).whiteSpace') == 'nowrap'
-                page.get_by_text('월별 거래 표 보기').click();snap('jeonse')
+                page.get_by_text('월별 거래 표 보기').click();snap('jeonse','#complex-trend')
                 page.get_by_role('tab',name='매매').click()
                 page.locator('.complex-section .card a').first.click()
                 expect(page.get_by_text('10장 중 1번째')).to_be_visible()
@@ -146,9 +212,15 @@ def run(args):
                     for label in ('전화 문의','중개보수 계산기','단지 시세 보기'):
                         assert page.locator('#detail').get_by_role('link',name=label,exact=True).evaluate('(n) => getComputedStyle(n).justifyContent') == 'center'
                 snap('listing')
+                page.goto(root + 'listing.html?id=' + listing_id(2));expect(page.get_by_text('등록된 사진이 없습니다.')).to_be_visible();snap('listing-no-photo')
                 page.goto(root + 'index.html?' + urlencode({'type':'매매','complex':'jamsil-els','area':'medium','sort':'price'}))
                 expect(page.locator('#count')).to_have_text('7건')
-                if width < 1000:
+                if width <= (1104 if args.baseline else 1103):
+                    if not args.baseline and width >= 768:
+
+                        assert page.locator('.types').bounding_box()['x'] < page.locator('#open-conditions').bounding_box()['x'] < page.locator('[name=sort]').bounding_box()['x']
+                        assert abs(page.locator('.types span').first.bounding_box()['y'] - page.locator('[name=sort]').bounding_box()['y']) <= 2
+                    snap('browse-fields','#filters')
                     page.get_by_role('button',name='조건',exact=True).click()
                     snap('filters')
                     page.keyboard.press('Escape')
@@ -164,9 +236,10 @@ def run(args):
                 page.locator('#favorites [data-compare]').first.click();page.locator('#favorites [data-compare]').nth(1).click()
                 expect(page.locator('.comparison table tbody tr')).to_have_count(7)
                 expect(page.locator('.comparison').get_by_text('23만원',exact=True)).to_have_count(2)
-                page.locator('.comparison').scroll_into_view_if_needed();snap('compare')
+                snap('compare','.comparison')
                 page.goto(root + 'complex.html?id=jamsil-els');page.get_by_role('tab',name='월세').click()
                 expect(page.locator('#complex-trend')).to_be_empty();snap('wolse')
+                snap('complex-inquiry','.inquiry-conditions')
                 page.get_by_label('찾는 전용면적').select_option('84');page.get_by_label('보증금 상한 (만원)').fill('20000')
                 page.get_by_role('link',name='조건 알려주기').click()
                 expect(page.locator('textarea[name=message]')).to_have_value('잠실살이에서 찾는 조건\n단지: 잠실엘스\n거래 유형: 월세\n전용면적: 84㎡\n보증금: 최대 20,000만원')
@@ -174,7 +247,7 @@ def run(args):
                 expect(page.locator('[data-inquiry-mvp-form]')).to_be_in_viewport()
                 expect(page.locator('input[name=phone]')).to_have_value('');expect(page.locator('input[name=name]')).to_have_value('')
                 snap('contact')
-                if width == 390:
+                if width == 390 and not args.baseline:
                     page.goto(root + 'listing.html?id=' + listing_id(2));expect(page.get_by_text('등록된 사진이 없습니다.')).to_be_visible()
                     page.goto(root + 'listing.html?id=' + listing_id(1));expect(page.get_by_text('1장 중 1번째')).to_be_visible()
                     page.goto(root + 'listing.html?id=' + listing_id(29));expect(page.get_by_text('공개가 끝났거나 현재 게시되지 않은 매물입니다.')).to_be_visible()
@@ -196,8 +269,39 @@ def run(args):
                     page.locator('#sheet-type').select_option('매매');page.locator('[name=minPrice]').fill('334000')
                     expect(page.locator('#minPrice-help')).to_have_text('33억 4,000만원')
                     page.get_by_role('button',name='조건 적용').click();expect(page.locator('#count')).to_have_text('1건')
-                    mode = 'empty';page.goto(root + 'index.html');expect(page.get_by_text('매물장을 채우는 중입니다')).to_be_visible()
-                    page.get_by_role('link',name='조건 알려주기').scroll_into_view_if_needed();snap('empty')
+                for mode, count in [('thirty', 30), ('small', 3)]:
+                    page.goto(root + 'index.html');expect(page.locator('#count')).to_have_text(f'{count}건')
+                    snap(f'{count}-listings','#filters')
+                if not args.baseline and width >= 1104:
+                    fields = '#wide-fields .more-filters :is(select,input[type=text]):visible'
+                    aligned(fields);expect(page.locator('#price-range')).to_be_hidden()
+                    expect(page.locator('#clear-conditions')).to_be_hidden()
+                    expect(page.get_by_role('button',name='조건 적용')).to_be_hidden()
+                    page.get_by_role('radio',name='월세').check();expect(page.locator('#count')).to_have_text('1건')
+                    aligned(fields);expect(page.locator('#sort-note')).to_be_hidden()
+                    page.locator('[name=sort]').select_option('price');expect(page.locator('#sort-note')).to_be_visible()
+
+                    minimum, maximum = (page.locator(f'[name={key}]') for key in ('minPrice','maxPrice'))
+                    minimum.fill('20000');maximum.fill('10000');maximum.press('Enter')
+                    expect(page.locator('#filter-error')).to_contain_text('최소 금액이 최대 금액보다 큽니다.')
+                    minimum.fill('10000');maximum.fill('20000');maximum.press('Enter');expect(page.locator('#count')).to_have_text('1건')
+                    expect(page.get_by_role('button',name='보증금 1억원~2억원 지우기')).to_be_visible()
+                    snap('rent-filters','#filters')
+                    page.locator('[name=maxRent]').fill('100');page.keyboard.press('Tab');expect(page.locator('#count')).to_have_text('0건')
+                    page.go_back();expect(page.locator('#count')).to_have_text('1건')
+                    long_option = catalog['complexes'][-1]['slug']
+                    page.locator('[name=complex]').select_option(long_option);expect(page.locator('#count')).to_have_text('0건')
+                    aligned(fields);snap('long-complex','#filters')
+                    page.locator('#clear-conditions').click();expect(page.locator('#count')).to_have_text('3건')
+                page.goto(root + 'index.html?rooms=4%2B');expect(page.get_by_text('조건에 맞는 매물이 없습니다')).to_be_visible()
+                expect(page.locator('#filters')).to_be_visible();snap('filtered-empty','#filters')
+                mode = 'empty';page.goto(root + 'index.html');expect(page.get_by_text('매물장을 채우는 중입니다')).to_be_visible()
+                if not args.baseline:
+                    expect(page.locator('#filters')).to_be_hidden();expect(page.locator('#count')).to_be_hidden()
+                    expect(page.locator('.stamp-note')).to_have_count(0)
+                    if width == 1280:
+                        assert page.locator('#towns .town-list').bounding_box()['y'] <= 820
+                snap('empty')
                 page.add_init_script('window.fixtureFailure = true;')
                 page.goto(root + 'index.html');expect(page.get_by_text('매물을 불러오지 못했습니다.')).to_be_visible()
                 expect(page.locator('#filters')).to_be_hidden()
@@ -218,5 +322,8 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--chromium', required=True, type=Path)
     cli.add_argument('--output', required=True, type=Path)
+    cli.add_argument('--public', default=PUBLIC, type=Path, help='Override the local static tree for before captures')
+    cli.add_argument('--baseline', action='store_true', help='Capture the old layout without asserting the new design')
+    cli.add_argument('--widths', nargs='+', type=int, default=[390,768,1024,1104,1280,1440,1920])
     cli.add_argument('--site-fonts', action='store_true', help='Allow the existing Google Font requests for visual review')
     run(cli.parse_args())

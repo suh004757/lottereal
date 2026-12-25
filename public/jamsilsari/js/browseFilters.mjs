@@ -70,10 +70,12 @@ export function initSearch(complexes) {
 }
 export function bindFilters(complexes, render) {
   const form = $('#filters'), fields = $('#filter-fields'), dialog = $('#filter-sheet'), trigger = $('#open-conditions');
-  const mobile = matchMedia('(max-width: 69rem)'), active = $('#applied-filters');
+  const mobile = matchMedia('(width < 1104px)'), active = $('#applied-filters');
+  const error = $('#filter-error'), clear = $('#clear-conditions'), sheetClear = $('#sheet-clear');
   const control = name => form.elements.namedItem(name);
   const type = control('type');
   const sheetType = $('#sheet-type');
+  const ready = $('#ready-toggle');
   const amountStatus = new Map(amountKeys.map(key => {
     const input = control(key), status = el('span',null,{id:`${key}-help`,class:'fine amount-help','aria-live':'polite'});
     input.setAttribute('aria-describedby',status.id);input.after(status);
@@ -84,16 +86,21 @@ export function bindFilters(complexes, render) {
   const moveFields = () => {
     if (!mobile.matches && dialog.open) dialog.close();
     (mobile.matches ? $('#sheet-fields') : $('#wide-fields')).append(fields);
+    if (mobile.matches) $('.more-filters',fields).append(ready);
+    else $('.sort',form).before(ready);
+    syncControls(fromURL());
   };
-  moveFields(); mobile.addEventListener('change',moveFields);
+
   const syncMoney = (kind = type.value) => {
-    $('#price-min-label').textContent = kind === '월세' || kind === '전세' ? '보증금 최소' : '가격 최소';
-    $('#price-max-label').textContent = kind === '월세' || kind === '전세' ? '보증금 최대' : '가격 최대';
+    const priceLabel = kind === '월세' || kind === '전세' ? '보증금' : '가격';
+    $('#price-label').textContent = `${priceLabel}(만원)`;
+    $('#price-range').hidden = !kind && !mobile.matches;
+    $('#rent-range').hidden = kind !== '월세';
     for (const key of amountKeys) {
       const rent = key.endsWith('Rent'), input = control(key);
       input.disabled = !kind || (rent && kind !== '월세');
-      if (rent) input.closest('label').hidden = kind !== '월세';
-      amountStatus.get(key).textContent = !kind ? '거래 유형을 먼저 고르세요' : input.value && input.validity.valid && !input.disabled ? wonFromManwon(Number(input.value)) : '';
+      input.setAttribute('aria-label',`${key.startsWith('min') ? '최소' : '최대'} ${rent ? '월세' : priceLabel}(만원)`);
+      amountStatus.get(key).textContent = !mobile.matches ? '' : !kind ? (key === 'minPrice' ? '거래 유형을 먼저 고르세요' : '') : input.value && input.validity.valid && !input.disabled ? wonFromManwon(Number(input.value)) : '';
     }
   };
   function syncControls(opts) {
@@ -106,11 +113,19 @@ export function bindFilters(complexes, render) {
   }
   function paint(opts) {
     syncControls(opts);
-    active.replaceChildren(...Object.entries(opts).filter(([key]) => key !== 'sort').map(([key,value]) => {
+    error.textContent = '';
+    clear.hidden = sheetClear.hidden = !Object.keys(opts).some(key => key !== 'sort');
+    $('#sort-note').hidden = opts.type !== '월세' || opts.sort !== 'price';
+    const chipKeys = Object.keys(opts).filter(key => key !== 'sort' && (!key.startsWith('max') || opts[key.replace('max','min')] == null));
+    active.replaceChildren(...chipKeys.map(key => {
+      const value = opts[key];
+      const pair = amountKeys.includes(key) ? (key.endsWith('Rent') ? ['minRent','maxRent'] : ['minPrice','maxPrice']) : [key];
+      const [min,max] = pair.map(k => opts[k]);
+      const money = pair.length === 2 ? `${key.endsWith('Rent') ? '월세' : type.value === '월세' || type.value === '전세' ? '보증금' : '가격'} ${min != null && max != null ? `${wonFromManwon(+min)}~${wonFromManwon(+max)}` : min != null ? `${wonFromManwon(+min)}부터` : `${wonFromManwon(+max)}까지`}` : null;
       const caption = key === 'area' ? control(key).selectedOptions[0].textContent : key === 'complex' ? complexes.find(c => c.slug === value).name :
-        key === 'rooms' ? `방 ${value}개` : key === 'ready' ? '바로 입주' : amountKeys.includes(key) ? `${key.endsWith('Rent') ? '월세' : type.value === '월세' || type.value === '전세' ? '보증금' : '가격'} ${key.startsWith('min') ? '최소' : '최대'} ${value}만원` : value;
-      const button = el('button',`${caption} 지우기`,{type:'button'});
-      button.addEventListener('click',() => {delete opts[key];apply(readFilters(new URLSearchParams(opts),complexes));(active.querySelector('button') || trigger.offsetParent && trigger || control('complex')).focus();});
+        key === 'rooms' ? `방 ${value}개` : key === 'ready' ? '바로 입주' : money ?? value;
+      const button = el('button',`${caption} ×`,{type:'button','aria-label':`${caption} 지우기`});
+      button.addEventListener('click',() => {for (const k of pair) delete opts[k];apply(readFilters(new URLSearchParams(opts),complexes));(active.querySelector('button') || trigger.offsetParent && trigger || control('complex')).focus();});
       return button;
     }));
     render(opts);
@@ -130,7 +145,10 @@ export function bindFilters(complexes, render) {
   for (const key of amountKeys) control(key).addEventListener('input',() => syncMoney(dialog.open ? sheetType.value : type.value));
   $('#close-conditions').addEventListener('click',() => dialog.close());
   dialog.addEventListener('close',() => {if (mobile.matches) trigger.focus();});
-  $('#clear-conditions').addEventListener('click',() => {const {sort} = fromURL();apply(sort ? {sort} : {});if (dialog.open) dialog.close();});
+  for (const button of [clear,sheetClear]) button.addEventListener('click',() => {
+    const {sort} = fromURL();apply(sort ? {sort} : {});
+    if (dialog.open) dialog.close();else (mobile.matches ? trigger : control('complex')).focus();
+  });
   type.forEach(radio => radio.addEventListener('change',() => {
     const opts = fromURL();for (const key of amountKeys) delete opts[key];
     delete opts.type;
@@ -138,18 +156,32 @@ export function bindFilters(complexes, render) {
     apply(opts);
   }));
   control('sort').addEventListener('change',() => apply(readFilters(new URLSearchParams({...fromURL(),sort:control('sort').value}),complexes)));
-  form.addEventListener('submit',event => {
-    event.preventDefault();
+  function commit(focus = false) {
+    const invalid = amountKeys.map(control).find(input => !input.disabled && !input.validity.valid);
+    if (invalid) {error.textContent = '금액은 만원 단위 숫자로 입력해 주세요.';if (focus) invalid.focus();return;}
     const params = new URLSearchParams(new FormData(form));
     if (dialog.open) params.set('type',sheetType.value);
     for (const [min,max] of [['minPrice','maxPrice'],['minRent','maxRent']]) {
       if (params.get(min) && params.get(max) && +params.get(min) > +params.get(max)) {
-        $('#filter-error').textContent = '최소 금액이 최대 금액보다 큽니다.';control(min).focus();return;
+        error.textContent = '최소 금액이 최대 금액보다 큽니다.';if (focus) control(min).focus();return;
       }
     }
-    $('#filter-error').textContent = '';
     apply(readFilters(params,complexes));if (dialog.open) dialog.close();
+  }
+  fields.addEventListener('change',event => {
+    if (!mobile.matches && !amountKeys.includes(event.target.name)) commit();
   });
+  ready.addEventListener('change',() => {if (!mobile.matches) commit();});
+  for (const key of amountKeys) control(key).addEventListener('blur',() => {
+    if (!mobile.matches && control(key).value !== (fromURL()[key] ?? '')) commit();
+  });
+  form.addEventListener('submit',event => {event.preventDefault();commit(true);});
+  fields.addEventListener('keydown',event => {
+    if (!mobile.matches && event.key === 'Enter' && !event.isComposing && amountKeys.includes(event.target.name)) {
+      event.preventDefault();commit(true);
+    }
+  });
+  moveFields();mobile.addEventListener('change',moveFields);
   window.addEventListener('popstate',() => {if (dialog.open) dialog.close();paint(fromURL());});
   paint(fromURL());
 }

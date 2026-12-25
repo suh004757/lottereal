@@ -10,13 +10,13 @@ export function showRequest(getAnonymousClient) {
     const input = el(Array.isArray(options) ? 'select' : options === 'textarea' ? 'textarea' : 'input',null,{name,...attrs});
     if (Array.isArray(options)) input.append(el('option','선택해 주세요',{value:''}),...options.map(text => el('option',text)));
     if (attrs.type === 'checkbox') {wrap.className = 'check';wrap.prepend(input);} else wrap.append(input);
-    const box = el('div');
+    const box = el('div',null,{class:['address_text','description','owner_role'].includes(name) ? 'request-wide-field' : 'request-field'});
     const error = el('span',null,{class:'field-error',id:`error-${name}`});
     box.append(wrap,error); input.setAttribute('aria-describedby',error.id);
     controls.set(name,{label:wrap,input,error,box});
     return box;
   };
-  const group = (number,title,help,...children) => {const fieldset = el('fieldset');const legend=el('legend');legend.append(el('span',String(number),{class:'step-number','aria-hidden':'true'}),title);fieldset.append(legend,el('p',help,{class:'step-help'}),...children);return fieldset;};
+  const group = (number,title,help,...children) => {const fieldset = el('fieldset');fieldset.append(el('legend',`${number}. ${title}`),el('p',help,{class:'step-help'}),...children);return fieldset;};
   const required = {required:''};
   const agentNote = el('p','소유자 본인이 아니면 소유자의 중개 의뢰와 광고 동의를 따로 확인합니다. 확인이 끝나기 전에는 광고를 올리지 않습니다.',{class:'step-help',hidden:''});
   const privacy = el('ul',null,{class:'consent-facts'});
