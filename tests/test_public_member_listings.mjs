@@ -59,9 +59,8 @@ test('photo metadata is requested and converted to proxy URLs only under the str
 });
 
 test('mixed inventory is ordered by confirmation time only, without a boost for visits or our own office',async()=>{
-  const {readFile}=await import('node:fs/promises');
-  const page=await readFile(new URL('../public/jamsilsari/js/browsePage.mjs',import.meta.url),'utf8');
-  const mix=page.slice(page.indexOf('const mix ='),page.indexOf('const active =',page.indexOf('const mix =')));
-  assert.match(mix,/at\(b\) - at\(a\) \|\| a\.id\.localeCompare\(b\.id\)/);
-  assert.doesNotMatch(mix,/visited_on|site_visit|is_operator/);
+  const {filterRows}=await import('../public/jamsilsari/js/browseFilters.mjs');
+  const operator={id:'a',status:{tier:'site_visit',verifiedAt:'2026-11-20'},legalDisplay:{price:350000,area:59},transaction_type:'매매'};
+  const member={id:'b',last_confirmed_at:'2026-11-21',legal_display:{price:330000,area:84},transaction_type:'매매'};
+  for (const sort of [undefined,'price','area']) assert.deepEqual(filterRows([operator,member],{sort},[]),[member,operator]);
 });

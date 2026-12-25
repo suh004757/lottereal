@@ -5,8 +5,8 @@ import {filterRows} from './browseFilters.mjs';
 import {STAMP_NOTE} from './legalListing.mjs';
 
 export function conditionLink(values = {}) {
-  const params = new URLSearchParams({from:'jamsilsari',intent:'general',...values});
-  return link('조건 알려주기',`../contact.html?${params}#inquiry`,'button');
+  const params = new URLSearchParams({from:'jamsilsari',...values});
+  return link('조건 알려주기',`../contact.html?${params}#inquiry-options`,'button');
 }
 export function paintTowns(complexes) {
   $('.town-list').replaceChildren(...complexes.map(c => {
@@ -60,8 +60,11 @@ export async function showComplex(repo,account) {
   const status = el('p','매물을 불러오는 중입니다.',{role:'status'}), actions = el('div',null,{class:'actions'});
   const areas = el('select',null,{'aria-label':'찾는 전용면적'});
   areas.append(el('option','면적 전체',{value:''}),...c.areas.map(({area}) => el('option',`${area}㎡`,{value:area})));
-  const inquiry = el('section',null,{class:'complex-section'});
-  inquiry.append(el('h2','찾는 조건을 알려주세요'),el('p','고른 단지와 거래 유형을 문의에 미리 적어 드립니다. 예산은 문의 화면에서 더 적을 수 있습니다.'),areas,actions);
+  const inquiry = el('section',null,{class:'complex-section inquiry-conditions'});
+  const areaLabel = el('label','찾는 전용면적');areaLabel.append(areas);
+  const capLabel = el('label','예산 상한 (만원)'), cap = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});capLabel.append(cap);
+  const rentLabel = el('label','월세 상한 (만원)'), rent = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});rentLabel.append(rent);
+  inquiry.append(el('h2','찾는 조건을 알려주세요'),el('p','고른 조건을 문의에 미리 적어 드립니다. 바로 전송하지 않습니다.'),areaLabel,capLabel,rentLabel,actions);
   active.append(el('h2','이 단지의 지금 매물'),note,status,rowsBox);
   target.append(tabs,panel,chart(c.monthly),active,inquiry,
     link('전체 실거래 보기',`../apartments/${c.slug}.html`,'button'));
@@ -75,7 +78,15 @@ export async function showComplex(repo,account) {
     });return b;
   });
   tabs.append(...buttons);
-  function inquiryLink() {actions.replaceChildren(conditionLink({complex:c.slug,type:kind,...(areas.value ? {area:areas.value} : {})}));}
+  function inquiryLink() {
+    const values = {complex:c.slug,type:kind};
+    const amount = v => /^\d{1,9}(\.\d{1,4})?$/.test(v);
+    if (areas.value) values.area = areas.value;
+    if (amount(cap.value)) values.maxPrice = cap.value;
+    if (kind === '월세' && amount(rent.value)) values.maxRent = rent.value;
+    const next = conditionLink(values);
+    if (actions.firstElementChild) actions.firstElementChild.href = next.href;else actions.append(next);
+  }
   function paintRows() {
     if (rows === null) return;
     const current = filterRows(rows,{type:kind},complexes);
@@ -83,7 +94,10 @@ export async function showComplex(repo,account) {
     rowsBox.replaceChildren(...current.map(row => browseCard(row,account,'h3')));
   }
   function choose(name) {
+    if (kind !== name) {cap.value = '';rent.value = '';}
     kind = name;const key = typeKey[kind];
+    capLabel.firstChild.textContent = kind === '매매' ? '예산 상한 (만원)' : '보증금 상한 (만원)';
+    rentLabel.hidden = kind !== '월세';
     buttons.forEach((b,i) => {b.setAttribute('aria-selected',String(kinds[i] === kind));b.tabIndex = kinds[i] === kind ? 0 : -1;});
     panel.setAttribute('aria-labelledby',buttons[kinds.indexOf(kind)].id);
     const values = c.areas.flatMap(({area,[key]:s}) => !s ? [] : [[`${area}㎡`,s.median == null ? '—' : `${tradePrice(s.median,key)}${s.basis === '신규' ? ' (신규)' : ''}`,
@@ -93,7 +107,8 @@ export async function showComplex(repo,account) {
       values.length ? table('전용면적별 신고 거래',['전용면적','중간값','최근 거래','건수'],values) : el('p','이 거래 유형의 신고 자료가 없습니다.'));
     inquiryLink();paintRows();
   }
-  areas.addEventListener('change',inquiryLink);choose(kind);
+  for (const field of [areas,cap,rent]) field.addEventListener('input',inquiryLink);
+  choose(kind);
   async function loadRows() {
     status.textContent = '매물을 불러오는 중입니다.';rowsBox.replaceChildren();
     try {rows = (await browseRows(repo)).active.filter(row => matchComplex(row,complexes)?.slug === c.slug);paintRows();}

@@ -83,6 +83,15 @@ export function backToResults() {
     a.addEventListener('click',event => {if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && history.length > 1) {event.preventDefault();history.back();}});
   } catch { /* Direct visits use the normal listing link. */ }
 }
+export function previousComplex(complexes) {
+  try {
+    const url = new URL(document.referrer);
+    if (url.origin !== location.origin) return null;
+    const slug = url.pathname.endsWith('/jamsilsari/complex.html') ? url.searchParams.get('id') :
+      /\/jamsilsari\/(?:index\.html)?$/.test(url.pathname) ? url.searchParams.get('complex') : null;
+    return complexes.find(c => c.slug === slug) ?? null;
+  } catch {return null;}
+}
 export function rememberScroll(target) {
   const key = `jamsilsari:scroll:${location.pathname}${location.search}`;
   target.addEventListener('click',e => {

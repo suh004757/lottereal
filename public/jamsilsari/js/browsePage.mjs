@@ -2,7 +2,7 @@ import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing
 import {$,el,link,callLink,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
 import {loadComplexes,listingFacts,matchComplex,complexHref} from './complexData.mjs';
-import {gallery,tradePanel,detailActions,shareButton,backToResults,rememberScroll} from './detailTools.mjs';
+import {gallery,tradePanel,detailActions,shareButton,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
 import {bindFilters,filterRows,initSearch,confirmed} from './browseFilters.mjs';
 import {paintTowns,conditionLink} from './complexPage.mjs';
 import {KAKAO_MAP_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
@@ -83,18 +83,19 @@ export function card(row, account, level = 'h2') {
   wrap.append(photo,body,aside);
   return wrap;
 }
-function noListings(filtered) {
+function noListings(filtered, opts) {
   const wrap = el('section',null,{class:'empty-ledger'});
   const text = el('div');
+  const values = Object.fromEntries(['complex','type','area','minPrice','maxPrice','minRent','maxRent'].filter(key => opts[key] != null).map(key => [key,opts[key]]));
   if (filtered) {
     text.append(el('h2','조건에 맞는 매물이 없습니다'),el('p','거래 유형이나 가격 조건을 바꾸거나, 조건을 지우고 다시 찾아보세요.'));
-    wrap.append(text);
+    text.append(conditionLink(values));wrap.append(text);
     return wrap;
   }
   text.append(el('h2','매물장을 채우는 중입니다'),
     el('p','확인을 마친 매물부터 하나씩 올리고 있어요. 찾는 조건을 알려 주시면 맞는 매물이 나오는 대로 연락드려요.'));
   const actions = el('div',null,{class:'actions'});
-  actions.append(conditionLink(),callLink('조건 전화로 말하기'),link('집 내놓기','request.html','button'));
+  actions.append(conditionLink(values),callLink('조건 전화로 말하기'),link('집 내놓기','request.html','button'));
   text.append(actions);
   wrap.append(text);
   return wrap;
@@ -120,7 +121,7 @@ export async function showIndex(repo, account) {
   active = rows;
   function render(opts) {
     current = filterRows(active,opts,complexes);
-    results.replaceChildren(...(current.length ? current.map(row => row.legal ? memberPublicCard(row) : card(row,account)) : [noListings(Boolean(active.length))]));
+    results.replaceChildren(...(current.length ? current.map(row => browseCard(row,account)) : [noListings(Boolean(active.length),opts)]));
     $('#count').textContent = `${current.length}건`;
     if (!$('#map').hidden) {
       $('#map').hidden = true;
@@ -218,7 +219,7 @@ export async function showDetail(repo,account) {
   const row = await loadDetail(repo,id);
   if (!row || row.unavailable || row.status?.completed) {
     target.append(el('p',row?.status?.completed ? '거래가 끝난 매물입니다.' : '공개가 끝났거나 현재 게시되지 않은 매물입니다.'));
-    const c = catalog && row && matchComplex(row,catalog.complexes);
+    const c = catalog && (row && matchComplex(row,catalog.complexes) || previousComplex(catalog.complexes));
     target.append(c ? link('같은 단지 보기',complexHref(c.slug),'button') : link('단지 시세 보기','index.html#towns','button'));
     return;
   }

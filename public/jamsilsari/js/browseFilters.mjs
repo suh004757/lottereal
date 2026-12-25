@@ -88,12 +88,15 @@ export function bindFilters(complexes, render) {
       if (rent) input.closest('label').hidden = type.value !== '월세';
     }
   };
-  function paint(opts) {
+  function syncControls(opts) {
     for (const key of [...Object.keys(choices),'complex',...amountKeys]) {
       if (key === 'ready') control(key).checked = Boolean(opts[key]);
       else control(key).value = opts[key] ?? '';
     }
     syncMoney();
+  }
+  function paint(opts) {
+    syncControls(opts);
     active.replaceChildren(...Object.entries(opts).filter(([key]) => key !== 'sort').map(([key,value]) => {
       const caption = key === 'area' ? control(key).selectedOptions[0].textContent : key === 'complex' ? complexes.find(c => c.slug === value).name :
         key === 'rooms' ? `방 ${value}개` : key === 'ready' ? '바로 입주' : amountKeys.includes(key) ? `${key.endsWith('Rent') ? '월세' : type.value === '월세' || type.value === '전세' ? '보증금' : '가격'} ${key.startsWith('min') ? '최소' : '최대'} ${value}만원` : value;
@@ -110,9 +113,9 @@ export function bindFilters(complexes, render) {
     if (search !== location.search) history.pushState(null,'',`${location.pathname}${search}${location.hash}`);
     paint(opts);
   }
-  trigger.addEventListener('click',() => {paint(fromURL());dialog.showModal();});
+  trigger.addEventListener('click',() => {syncControls(fromURL());$('#filter-error').textContent = '';dialog.showModal();});
   $('#close-conditions').addEventListener('click',() => dialog.close());
-  dialog.addEventListener('close',() => {paint(fromURL());if (mobile.matches) trigger.focus();});
+  dialog.addEventListener('close',() => {if (mobile.matches) trigger.focus();});
   $('#clear-conditions').addEventListener('click',() => {const {sort} = fromURL();apply(sort ? {sort} : {});if (dialog.open) dialog.close();});
   type.forEach(radio => radio.addEventListener('change',() => {
     const opts = fromURL();for (const key of amountKeys) delete opts[key];

@@ -40,7 +40,7 @@ nav a[aria-current] {background:var(--ink); color:#fff}
 @media (max-width:40rem) {
   .head-row {flex-wrap:wrap; gap:0; padding-top:.25rem}
   nav {margin-left:0; width:100%; justify-content:space-between; padding-bottom:.35rem}
-  nav a {padding-inline:.6rem; font-size:.9rem}
+  nav a {padding-inline:.3rem; font-size:.875rem; white-space:nowrap}
 }
 
 /* 버튼·입력 */
@@ -85,9 +85,9 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
   .lake-hero h1 {font-size:clamp(1.5rem,5.7vw,2rem); max-width:100%; text-wrap:initial}
   .lake-hero .wrap > p:not(.stamp) {display:none}
   .lake-hero .actions a {font-size:.85rem}
-  .stamp.hero-seal {top:auto; right:0; bottom:.35rem; --size:3.5rem}
-  .lake-hero .actions {padding-right:3.5rem}
-  .types span {padding-inline:.65rem}
+  .stamp.hero-seal {top:auto; right:0; bottom:.35rem; --size:3.75rem; font-size:.72rem; white-space:nowrap}
+  .lake-hero .actions {padding-right:3.75rem}
+
 }
 @media (prefers-reduced-motion:no-preference) {
   .hero-seal {animation:press .55s cubic-bezier(.2,.9,.25,1.2) .35s both}
@@ -114,6 +114,10 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .types span {display:inline-flex; align-items:center; min-height:44px; padding:0 1.05rem; border:1px solid var(--line); border-radius:999px; font-weight:600; background:var(--paper)}
 .types input:checked + span {background:var(--ink); border-color:var(--ink); color:#fff}
 .types input:focus-visible + span {outline:3px solid var(--pen); outline-offset:2px}
+@media (max-width:40rem) {
+  .types {gap:.3rem; padding-inline:3px}
+  .types span {min-width:44px; justify-content:center; padding-inline:.43rem}
+}
 .more-filters {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; align-items:end}
 .more-filters p {grid-column:1/-1; margin:0}
 @media (min-width:48rem) {.more-filters {grid-template-columns:1fr 1fr 1fr auto} .more-filters p {grid-column:auto / span 4}}
@@ -141,6 +145,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .card-photo {position:relative; margin:0; aspect-ratio:4/3; border-radius:.6rem; overflow:hidden; background:var(--lake)}
 .card-photo img {width:100%; height:100%; object-fit:cover}
 .card-photo.none {display:grid; place-items:center; color:var(--muted); font-family:var(--display); font-size:1.2rem}
+@media (max-width:40rem) {.card-photo.none {aspect-ratio:auto; min-height:5.7rem}}
 .card .stamp {position:absolute; right:.6rem; top:.6rem; --size:4.6rem}
 .card-body {min-width:0}
 .card-kind {font-size:.875rem; color:var(--muted); margin-bottom:.15rem; display:flex; gap:.6rem}
@@ -208,11 +213,12 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .lightbox img {margin-top:.65rem; max-height:74dvh; object-fit:contain}
 @media (max-width:43.999rem) {
   body.has-detail-actions {padding-bottom:calc(70px + env(safe-area-inset-bottom))}
-  body.has-detail-actions {scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
-  .contact-slip .detail-actions {position:fixed; z-index:11; inset:auto 0 0; display:grid; grid-template-columns:1fr 1fr; margin:0; padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom)); background:var(--paper); border-top:1px solid var(--line)}
-  .contact-slip .detail-actions :is(button,.button) {margin:0; width:100%; justify-content:center}
+  html:has(body.has-detail-actions) {scroll-padding-block:7rem calc(80px + env(safe-area-inset-bottom))}
+  .contact-slip .detail-actions {position:fixed; z-index:11; inset:auto 0 0; display:grid; grid-template-columns:1fr 1fr; margin:0; padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom)); background:var(--ink); border-top:1px solid var(--line)}
+  .detail-layout aside .panel .detail-actions :is(button,.button) {margin:0; width:100%; justify-content:center}
 }
 .chart-labels {display:flex; justify-content:space-between}
+.inquiry-conditions > label {display:inline-block; width:min(100%,14rem); margin:.25rem .55rem .25rem 0}
 .complex-section summary {cursor:pointer; min-height:44px; padding-block:.5rem}
 body[data-page=complex] #main {padding-bottom:2rem}
 

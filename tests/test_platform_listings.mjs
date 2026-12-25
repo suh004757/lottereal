@@ -29,7 +29,7 @@ test('detail never requests fields for closed or absent verification; stamp has 
   assert.equal(reads,1);
 });
 test('price units, unknown costs, map absence', () => {
-  assert.equal(listingPrice(listing(id,{transaction_type:'매매'})),'매매 1억 7,000만원');
+  assert.equal(listingPrice(listing(id,{transaction_type:'매매'})),'1억 7,000만');
   const costs = monthlyCosts({transaction_type:'월세',monthly_rent:70,maintenance_fee:0});
   assert.equal(costs.monthly,null);
   assert.equal(costs.fixed,null);

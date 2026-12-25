@@ -15,7 +15,7 @@ async function init() {
   if (page === 'login') {if (ENABLE_SIGN_IN) await showLogin((await getClient())(true));return;}
   if (page === 'request') {showRequest(asyncAnonymous());return;}
   const browse = ['index','listing','complex'].includes(page);
-  if (browse) setMessage('매물을 불러오는 중입니다.');
+  if (browse || page === 'me') setMessage(page === 'complex' ? '단지 시세를 불러오는 중입니다.' : '매물을 불러오는 중입니다.');
   // Defer the database client until a route actually needs it.
   const repo = Object.fromEntries(['all','fetchVerification','fetchListing'].map(name => [name,async (...args) => {
     const create = await getClient();
@@ -43,7 +43,7 @@ async function init() {
 }
 function asyncAnonymous() {return async () => (await getClient())();}
 init().catch(() => {
-  setMessage(page === 'login' ? '로그인을 시작할 수 없습니다.' : '매물을 불러오지 못했습니다.');
+  setMessage(page === 'login' ? '로그인을 시작할 수 없습니다.' : page === 'complex' ? '단지 시세를 불러오지 못했습니다.' : '매물을 불러오지 못했습니다.');
   const retry = el('button','다시 불러오기',{type:'button'});
   retry.addEventListener('click',() => location.reload());
   $('#message').after(retry, ' ', link('매물 목록으로','index.html','button'));

@@ -1,4 +1,5 @@
 import { createInquiry } from './services/backendAdapter.js';
+import {prefillJamsilsari} from './jamsilsariInquiry.mjs';
 import {
   buildInquiryPayload,
   buildInquiryAnalyticsEvent,
@@ -52,6 +53,11 @@ function syncListingReference() {
 
 function applyQueryPrefill() {
   const params = new URLSearchParams(window.location.search);
+  if (params.get('from') === 'jamsilsari') {
+    form.querySelector('input[name="inquiryType"][value="consultation"]').checked = true;
+    void prefillJamsilsari(form,params);
+    return;
+  }
   const source = params.get('source');
   const listing = params.get('listing');
   const intent = normalizeInquiryIntent(params.get('intent'));

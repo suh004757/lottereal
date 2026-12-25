@@ -15,6 +15,8 @@ export function listingLink(id) { return `listing.html?id=${encodeURIComponent(i
 export function shell() {
   $('[data-brand]').textContent = BRAND_NAME;
   document.title = `${document.title || $('h1').textContent} | ${BRAND_NAME}`;
+  const nav = $('.site-head nav'), first = nav?.querySelector('a[href="index.html"]');
+  if (first && !nav.querySelector('a[href="index.html#towns"]')) first.after(link('단지 시세','index.html#towns'));
   const authLink = $('[data-auth-link]');
   if (authLink && ENABLE_SIGN_IN && document.body.dataset.page !== 'login') {
     const target = location.pathname + location.search;
