@@ -40,7 +40,7 @@ class MetricsReportTests(unittest.TestCase):
         self.assertEqual([line for line in report.splitlines() if line.startswith('## ')],
                          ['## 행동 신호', '## 공급', '## 문의', '## 결과'])
         for row in ('| 전화 버튼 클릭 | — | 27 |', '| 등록 요청 | — | 15 |',
-                    '| 임장 확인 비율 | — | 50.0% (2/4) |',
+                    '| 방문 확인 비율 | — | 50.0% (2/4) |',
                     '| 직방 메일 알림 건수 | 91 | — |', '| 실제 통화 | 미확인 | 5 |',
                     '| 승인된 저장 폼 | — | 8 |', '| 확인된 중복 제거 문의 | 미확인 | 11 |',
                     '| 문의당 비용 (원) | 미확인 | 31 |', '| 계약당 비용 (원) | 300 | 115 |'):
@@ -67,7 +67,7 @@ class MetricsReportTests(unittest.TestCase):
         self.assertIn('채널 간 비교 불가', report)
         self.assertIn('| 문의당 비용 (원) | 미확인 | 미확인 |', report)
         self.assertIn('| 계약당 비용 (원) | 0 | 50 |', report)
-        self.assertIn('| 임장 확인 비율 | — | 미확인 |', report)
+        self.assertIn('| 방문 확인 비율 | — | 미확인 |', report)
         self.assertIn('채널 간 비교 미확인', self.report())
 
     def test_unknown_spend_with_positive_denominator_is_unavailable(self):

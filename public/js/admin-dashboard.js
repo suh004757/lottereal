@@ -960,7 +960,7 @@ function renderPublicationHistory(rows, active) {
     .sort((a,b) => String(b.verified_at || '').localeCompare(String(a.verified_at || '')));
   list.replaceChildren(...history.map(row => {
     const item = document.createElement('li');
-    const tier = {owner_listed:'소유자 의뢰',site_visit:'임장 완료',tenant_listed:'임차인 의뢰',withdrawn:'게시 내림'}[row.tier];
+    const tier = {owner_listed:'소유자 의뢰',site_visit:'방문 확인',tenant_listed:'임차인 의뢰',withdrawn:'게시 내림'}[row.tier];
     const evidence = row.verification_evidence || {};
     item.textContent = [formatKst(row.verified_at) || '날짜 없음',tier || '확인 등급 없음',row.intake_channel,evidence.requested_on && `의뢰일 ${evidence.requested_on}`,evidence.office_verified === true && '등록증과 신고 전화 일치 확인',evidence.landlord_consent === true && '집주인 동의 확인'].filter(Boolean).join(' · ');
     return item;
@@ -1447,7 +1447,7 @@ function bindPropertyForm() {
     }
     if (editingId && channel !== editingChannel) {
       const explanation = channel === 'jamsilsari'
-        ? '롯데부동산 목록에서 빠지고 잠실살이 매물장에 보입니다.'
+        ? '롯데부동산 목록에서 빠지고 잠실살이 매물 목록에 보입니다.'
         : '잠실살이에서 내리고 롯데부동산 목록에 다시 보입니다.';
       if (!window.confirm(`${explanation} 게시할 곳을 바꿀까요?`)) return;
     }

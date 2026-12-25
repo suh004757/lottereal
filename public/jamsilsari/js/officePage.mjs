@@ -65,7 +65,7 @@ async function init() {
   actor = session.user.id;
   const {data:rows,error:failed} = await officeInviteClient(session.access_token).rpc('member_list_my_listings');
   if (!active) return;
-  if (failed?.code === '42501') { message.textContent = '소속 사무소가 확인된 계정만 매물장을 볼 수 있습니다.'; return; }
+  if (failed?.code === '42501') { message.textContent = '소속 사무소가 확인된 계정만 매물 목록을 볼 수 있습니다.'; return; }
   if (failed || !Array.isArray(rows)) throw Error('Office list unavailable');
   let contextResult = null;
   try {
@@ -122,7 +122,7 @@ async function init() {
     if (!window.confirm(editTarget ? '이 매물의 수정 내용을 저장할까요?' : '확인한 내용으로 매물을 게시할까요?')) return;
     run(command,result,() => {
       draftSaved = true;
-      result.replaceChildren(editTarget ? '수정 내용을 저장했습니다. ' : '매물을 게시했습니다. ',el('a','매물장 새로 불러오기',{href:'office.html'}));
+      result.replaceChildren(editTarget ? '수정 내용을 저장했습니다. ' : '매물을 게시했습니다. ',el('a','매물 목록 새로 불러오기',{href:'office.html'}));
     }, files.length ? async (getScopedClient) => {
       let prepared;
       try { prepared = await prepareMemberPhotos(files); }
@@ -200,4 +200,4 @@ async function init() {
   if (rows.length) list.append(ledger);
   list.append(pastePreview(draft.fillBlanks),draft.form);
 }
-init().catch(() => {if (active) message.textContent = '매물장을 불러오지 못했습니다. 다시 불러와 주세요.';});
+init().catch(() => {if (active) message.textContent = '매물 목록을 불러오지 못했습니다. 다시 불러와 주세요.';});

@@ -295,7 +295,7 @@ def run(args):
                     page.locator('#clear-conditions').click();expect(page.locator('#count')).to_have_text('3건')
                 page.goto(root + 'index.html?rooms=4%2B');expect(page.get_by_text('조건에 맞는 매물이 없습니다')).to_be_visible()
                 expect(page.locator('#filters')).to_be_visible();snap('filtered-empty','#filters')
-                mode = 'empty';page.goto(root + 'index.html');expect(page.get_by_text('매물장을 채우는 중입니다')).to_be_visible()
+                mode = 'empty';page.goto(root + 'index.html');expect(page.get_by_text('아직 올라온 매물이 없습니다')).to_be_visible()
                 if not args.baseline:
                     expect(page.locator('#filters')).to_be_hidden();expect(page.locator('#count')).to_be_hidden()
                     expect(page.locator('.stamp-note')).to_have_count(0)

@@ -12,7 +12,7 @@ import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPubli
 const formatter = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
 const shortDate = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
 const regions = row => [row.district,row.dong].filter(Boolean).join(' ') || row.city || '';
-const STAMP_LABEL = {site_visit:'임장 확인',owner_listed:'소유자 의뢰',tenant_listed:'임차인 의뢰'};
+const STAMP_LABEL = {site_visit:'방문 확인',owner_listed:'소유자 의뢰',tenant_listed:'임차인 의뢰'};
 export const stampDate = iso => shortDate.formatToParts(new Date(iso)).filter(part => part.type === 'month' || part.type === 'day').map(part => part.value).join('.');
 // The stamp is decorative; tags and the date line carry the same facts as text.
 function stamp(status) {
@@ -92,7 +92,7 @@ function noListings(filtered, opts) {
     text.append(conditionLink(values));wrap.append(text);
     return wrap;
   }
-  text.append(el('h2','매물장을 채우는 중입니다'),
+  text.append(el('h2','아직 올라온 매물이 없습니다'),
     el('p','찾는 조건을 알려 주시면 맞는 매물이 나오는 대로 연락드려요.'));
   const actions = el('div',null,{class:'actions'});
   const contact = conditionLink();contact.classList.add('primary');

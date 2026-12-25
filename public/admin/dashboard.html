@@ -216,7 +216,7 @@
           <fieldset><legend>1. 게시할 곳</legend>
             <div class="admin-channel-options" role="radiogroup" aria-label="게시할 곳">
               <label><input type="radio" name="listingChannel" value="lotte"> <strong>롯데부동산</strong><span>롯데부동산 매물 목록과 상세 화면에 보입니다.</span></label>
-              <label><input type="radio" name="listingChannel" value="jamsilsari"> <strong>잠실살이</strong><span>잠실살이 매물장에 보이고 롯데부동산 목록에서는 빠집니다.</span></label>
+              <label><input type="radio" name="listingChannel" value="jamsilsari"> <strong>잠실살이</strong><span>잠실살이 매물 목록에 보이고 롯데부동산 목록에서는 빠집니다.</span></label>
             </div>
             <small class="admin-field-error" data-field-error="listingChannel"></small>
             <p class="admin-channel-reason" data-channel-reason role="status"></p>
@@ -284,7 +284,7 @@
           <div class="admin-field" data-legacy-listing-field><label for="propertyImages">매물 이미지 (최대 10개, 각 5MB 이하)</label><input class="admin-listing-image-input" type="file" id="propertyImages" name="images" accept="image/*" multiple><button type="button" class="admin-btn admin-btn--ghost" data-listing-image-picker>사진 선택</button><div id="imagePreview" class="admin-image-preview"></div></div>
           </div></fieldset>
           <fieldset data-publication-fields hidden><legend>5. 의뢰 확인</legend><div class="admin-form-grid">
-            <div class="admin-field"><label for="listing-tier">확인 등급 <span class="admin-required">필수</span></label><select name="tier" id="listing-tier"><option value="">선택</option><option value="owner_listed">소유자 의뢰</option><option value="site_visit">임장 완료</option><option value="tenant_listed">임차인 의뢰</option></select><small class="admin-field-error" data-field-error="tier"></small></div>
+            <div class="admin-field"><label for="listing-tier">확인 등급 <span class="admin-required">필수</span></label><select name="tier" id="listing-tier"><option value="">선택</option><option value="owner_listed">소유자 의뢰</option><option value="site_visit">방문 확인</option><option value="tenant_listed">임차인 의뢰</option></select><small class="admin-field-error" data-field-error="tier"></small></div>
             <div class="admin-field"><label for="listing-intake_channel">의뢰 연락 경로 <span class="admin-required">필수</span></label><select name="intake_channel" id="listing-intake_channel"><option value="">선택</option><option value="방문">방문</option><option value="전화">전화</option></select></div>
             <div class="admin-field"><label for="listing-authority">의뢰자 권한 <span class="admin-required">필수</span></label><input type="text" name="authority" maxlength="300" placeholder="예: 소유자 본인 확인" id="listing-authority"></div>
             <div class="admin-field"><label for="listing-requested_on">의뢰일 <span class="admin-required">필수</span></label><input type="date" name="requested_on" id="listing-requested_on"></div>

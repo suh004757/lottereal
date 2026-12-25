@@ -1,9 +1,9 @@
 import {getListingFreshness} from '../../js/utils/listingFreshness.mjs';
 export const SHOW_COMPLETED = false;
 export const TIERS = Object.freeze({
-  site_visit: ['중개사무소 임장 확인', '중개사무소가 현장에서 매물과 거주 상태를 직접 확인했습니다.'],
-  owner_listed: ['소유자 직접 의뢰', '소유자 또는 가족이 방문·전화로 중개를 의뢰했습니다. 임장 전입니다.'],
-  tenant_listed: ['거주 임차인 의뢰', '현재 거주 임차인이 방문·전화로 중개를 의뢰했습니다. 임장 전입니다.'],
+  site_visit: ['중개사무소 방문 확인', '중개사무소가 현장에서 매물과 거주 상태를 직접 확인했습니다.'],
+  owner_listed: ['소유자 직접 의뢰', '소유자 또는 가족이 방문·전화로 중개를 의뢰했습니다. 중개사무소가 아직 방문하지 않았습니다.'],
+  tenant_listed: ['거주 임차인 의뢰', '현재 거주 임차인이 방문·전화로 중개를 의뢰했습니다. 중개사무소가 아직 방문하지 않았습니다.'],
 });
 const day = 86400000;
 export function listingStatus(row, {now = new Date(), showCompleted = SHOW_COMPLETED} = {}) {

@@ -1,6 +1,6 @@
 import {buildPublicationForm} from './adminPublicationForm.mjs';
 import {parseListingText} from './listingTextParser.mjs';
-const tiers = { owner_listed: '소유자 의뢰', site_visit: '임장 완료', tenant_listed: '임차인 의뢰' };
+const tiers = { owner_listed: '소유자 의뢰', site_visit: '방문 확인', tenant_listed: '임차인 의뢰' };
 const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '아직 확인 안 함', exclusive: '우리만', shared: '다른 곳에도' };
 const types = { '매매': '매매', '전세': '전세', '월세': '월세', '단기임대': '단기임대' };
@@ -198,7 +198,7 @@ function editingFields({ inherit = false, tenantOnly = false } = {}) {
   return {
     tier,
     node: grid(
-      el('p', '소유자 의뢰는 집주인이 직접 맡긴 집, 임장 완료는 우리가 직접 가서 본 집, 임차인 의뢰는 세입자가 내놓았고 집주인 동의를 확인한 집입니다.'),
+      el('p', '소유자 의뢰는 집주인이 직접 맡긴 집, 방문 확인은 우리가 직접 가서 본 집, 임차인 의뢰는 세입자가 내놓았고 집주인 동의를 확인한 집입니다.'),
       label('확인 등급', tier), label('어떻게 연락받았나요?', route), label('다른 부동산에도 내놓았나요?', scope), label('임대인 의뢰·동의 확인', consent)
     ),
     read: () => ({ ...Object.fromEntries([[tier.name, tier.value], [route.name, route.value], [scope.name, scope.value]].filter(([, value]) => value)), landlord_consent_confirmed: consent.checked })

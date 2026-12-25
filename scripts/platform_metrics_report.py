@@ -12,7 +12,7 @@ UNKNOWN = '미확인'
 NA = '—'
 MAX_INPUT_BYTES = 8192
 MAX_COUNTER = 2**63 - 1
-GRADES = (('site_visit', '임장 확인'), ('owner_listed', '소유자 직접 의뢰'),
+GRADES = (('site_visit', '방문 확인'), ('owner_listed', '소유자 직접 의뢰'),
           ('tenant_listed', '거주 임차인 의뢰'))
 COMMON = {'calls', 'inquiries', 'qualified_inquiries', 'visit_appointments',
           'contracts', 'ad_spend_krw'}
@@ -107,7 +107,7 @@ def render(month, days, comparable, zigbang, platform):
         ('등록 요청', NA, display(p('listing_requests'))),
         ('월 신규 게시', NA, display(p('new_publications'))),
         *((label, NA, display(p(key))) for key, label in GRADES),
-        ('임장 확인 비율', NA, divide(p('site_visit'), graded, 'percent')),
+        ('방문 확인 비율', NA, divide(p('site_visit'), graded, 'percent')),
     ])
     table('문의', [
         ('직방 메일 알림 건수', display(z('receipt_count') if coverage == days else None), NA),
