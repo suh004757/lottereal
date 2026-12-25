@@ -1,7 +1,7 @@
 import {$,el,link,readIds,saveIds,setMessage,requireResult} from './shared.mjs';
-import {ENABLE_CONTRACTS,ENABLE_SIGN_IN} from './config.mjs';
+import {CONSENT_VERSION,ENABLE_CONTRACTS,ENABLE_EMAIL_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
 import {inviteContinuation} from './tenancyContract.mjs';
-import {safeReturn,syncFavorites,startGoogle,sendMagicLink} from './platformAuth.mjs';
+import {safeReturn,syncFavorites,startGoogle,sendMagicLink,rememberConsent,takeConsent} from './platformAuth.mjs';
 import {isListingId,listingPrice,transactionType} from './platformListings.mjs';
 import {browseCard,browseRows} from './browsePage.mjs';
 import {listingFacts} from './complexData.mjs';
@@ -10,7 +10,7 @@ async function currentMember(client) {
   const session = (await requireResult(client.auth.getSession()))?.session;
   if (!session?.user?.id) return null;
   const id = session.user.id;
-  const member = await requireResult(client.from('pf_members').select('user_id,display_name,deletion_requested_at').eq('user_id',id).maybeSingle());
+  const member = await requireResult(client.from('pf_members').select('user_id,deletion_requested_at').eq('user_id',id).maybeSingle());
   return {id,member};
 }
 export async function accountState(client,repo) {
@@ -55,6 +55,22 @@ function actionForm(form,button,action) {
     finally {pending = false;button.textContent = label;button.removeAttribute('aria-disabled');}
   });
 }
+function consentForm(action) {
+  const form = el('form',null,{class:'form-stack'});
+  const check = (text,page) => {
+    const [label,box] = inputLabel(`${text} (필수)`,{type:'checkbox',required:''});
+    label.className = 'check';label.prepend(box);
+    const row = el('div',null,{class:'consent-row'});
+    row.append(label);
+    if (page) {const more = link('내용 보기',page);more.target = '_blank';more.rel = 'noopener';row.append(more);}
+    form.append(row);return box;
+  };
+  const boxes = [check('만 14세 이상입니다.'),check('이용약관에 동의합니다.','terms.html'),check('개인정보 수집·이용에 동의합니다.','../privacy.html#jamsilsari')];
+  form.append(el('p','롯데공인중개사사무소는 회원 확인과 찜 동기화를 위해 구글 계정 식별값과 이메일, 찜한 매물 목록을 수집·이용합니다. 계정 정보는 탈퇴할 때까지, 찜 정보는 찜을 해제하거나 탈퇴할 때까지 보관합니다. 동의를 거부할 수 있으며, 거부하면 회원가입과 기기 간 찜 동기화는 이용할 수 없습니다.',{class:'fine'}),
+    el('p','만 14세 미만은 아직 가입할 수 없습니다. 로그인하지 않아도 매물을 보고 이 기기에 찜할 수 있습니다.',{class:'fine'}),
+    el('button',action,{class:'primary'}));
+  return {form,boxes};
+}
 export async function showLogin(client) {
   if (!ENABLE_SIGN_IN) return;
   const returnTo = safeReturn(new URLSearchParams(location.search).get('return'));
@@ -64,20 +80,18 @@ export async function showLogin(client) {
   // Supabase processes PKCE before getSession resolves. Keep only the safe return.
   history.replaceState(null,'',`login.html?return=${encodeURIComponent(returnTo)}`);
   if (identity?.member) {location.replace(returnTo);return;}
+  const join = async () => {
+    await requireResult(client.from('pf_members').insert({user_id:identity.id,consent_version:CONSENT_VERSION}));
+    location.replace(returnTo);
+  };
   if (identity) {
-    const form = el('form',null,{class:'form-stack'});
-    const [name,input] = inputLabel('이름 (필수)',{required:'',maxlength:'30',autocomplete:'name'});
-    const [terms,termsBox] = inputLabel('서비스 약관에 동의합니다 (필수).',{required:'',type:'checkbox'});
-    const [privacy,privacyBox] = inputLabel('개인정보 처리에 동의합니다 (필수).',{required:'',type:'checkbox'});
-    for (const [wrap,box] of [[terms,termsBox],[privacy,privacyBox]]) {wrap.className = 'check';wrap.prepend(box);}
-    const submit = el('button','가입 완료',{class:'primary'});
-    form.append(el('h2','회원 정보 입력'),name,terms,privacy,submit);
-    actionForm(form,submit,async () => {
-      const display_name = input.value.trim();
-      if (!display_name) {setMessage('이름을 입력해 주세요.');input.focus();return;}
-      await requireResult(client.from('pf_members').insert({user_id:identity.id,display_name}));
-      location.replace(returnTo);
-    });
+    if (takeConsent(sessionStorage)) {
+      try {await join();return;}
+      catch {setMessage('가입을 마치지 못했습니다. 아래에서 다시 시도해 주세요.');}
+    }
+    const {form,boxes} = consentForm('가입 완료');
+    form.prepend(el('h2','가입을 마치려면 동의가 필요합니다'));
+    actionForm(form,form.querySelector('button'),async () => {if (boxes.every(box => box.checked)) await join();});
     const cancel = el('button','가입 취소',{type:'button'});
     cancel.addEventListener('click',async () => {
       try {
@@ -89,24 +103,28 @@ export async function showLogin(client) {
       }
       catch {setMessage('로그아웃하지 못했습니다. 다시 시도해 주세요.');}
     });
-    target.append(form,cancel);
+    target.append(form,cancel,el('p','가입을 취소하면 구글에서 받은 계정 정보는 담당자가 확인해 지웁니다.',{class:'fine'}));
   } else {
-    const google = el('button','구글로 계속하기',{type:'button',class:'primary'});
-    google.addEventListener('click',async () => {
-      if (google.getAttribute('aria-disabled') === 'true') return;
-      google.setAttribute('aria-disabled','true');
-      try {await requireResult(startGoogle(client,returnTo));}
-      catch {setMessage('구글 로그인을 열지 못했습니다. 다시 시도해 주세요.');google.removeAttribute('aria-disabled');}
+    const {form,boxes} = consentForm('구글로 계속하기');
+    form.prepend(el('p','가입하면 찜한 매물을 다른 기기에서도 볼 수 있습니다. 로그인하면 이 기기에 저장한 찜도 계정으로 옮겨집니다.'));
+    actionForm(form,form.querySelector('button'),async () => {
+      if (!boxes.every(box => box.checked)) return;
+      rememberConsent(sessionStorage);
+      await requireResult(startGoogle(client,returnTo));
     });
-    const form = el('form',null,{class:'form-stack'});
-    const [email,input] = inputLabel('이메일',{type:'email',required:'',autocomplete:'email'});
-    const submit = el('button','이메일로 로그인 링크 받기');
-    form.append(email,submit);
-    actionForm(form,submit,async () => {
-      await requireResult(sendMagicLink(client,input.value.trim(),returnTo));
-      setMessage(inviteLogin ? '같은 브라우저에서 이메일 링크로 로그인하세요. 새 탭이 열리면 이 탭으로 돌아와 아래 버튼을 눌러 주세요.' : '이메일을 확인해 주세요. 로그인 링크는 같은 브라우저에서 열어 주세요.');
-    });
-    target.append(google,form);
+    target.append(form);
+    if (ENABLE_EMAIL_SIGN_IN) {
+      const mail = el('form',null,{class:'form-stack'});
+      const [email,input] = inputLabel('이메일',{type:'email',required:'',autocomplete:'email'});
+      const submit = el('button','이메일로 로그인 링크 받기');
+      mail.append(email,submit);
+      actionForm(mail,submit,async () => {
+        if (!form.reportValidity()) return;
+        await requireResult(sendMagicLink(client,input.value.trim(),returnTo));
+        setMessage(inviteLogin ? '같은 브라우저에서 이메일 링크로 로그인하세요. 새 탭이 열리면 이 탭으로 돌아와 아래 버튼을 눌러 주세요.' : '이메일을 확인해 주세요. 로그인 링크는 같은 브라우저에서 열어 주세요.');
+      });
+      target.append(mail);
+    }
     if (inviteLogin) target.append(link('로그인 후 초대로 돌아가기',returnTo,'button'));
   }
   target.hidden = false;
@@ -121,7 +139,7 @@ export async function showMe(repo,account,memberClient) {
   if (account) {
     const section = $('#account');
     section.hidden = false;
-    section.append(el('h2',`${account.member.display_name}님`));
+    section.append(el('h2','내 계정'));
     if (account.pending) section.append(el('p','일부 찜은 계정으로 옮기지 못해 이 기기에 남아 있습니다.'));
     const logout = el('button','로그아웃',{type:'button'});
     logout.addEventListener('click',async () => {
@@ -136,9 +154,10 @@ export async function showMe(repo,account,memberClient) {
       label.className = 'check'; label.prepend(confirm);
       const submit = el('button','회원 탈퇴 요청');
       actions.append(label,submit);
+      section.append(el('p','탈퇴하면 회원 정보와 찜 목록을 삭제하며, 삭제한 찜은 되돌릴 수 없습니다. 구글 계정 자체는 삭제되지 않습니다. 열람·정정·삭제와 동의 철회는 0507-1402-5055로도 요청할 수 있습니다.',{class:'fine'}));
       actionForm(actions,submit,async () => {
         await requireResult(memberClient.rpc('request_account_deletion'));
-        actions.replaceWith(el('p','회원 탈퇴 요청을 받았습니다. 계정은 별도 절차로 처리됩니다.'));
+        actions.replaceWith(el('p','회원 탈퇴 요청을 받았습니다. 담당자가 확인한 뒤 회원 정보와 찜 목록을 지체 없이 삭제합니다.'));
       });
       section.append(actions);
     }

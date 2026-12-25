@@ -341,3 +341,5 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .contact-disclosure {margin-top:1rem; font-size:.875rem; overflow-wrap:anywhere}
 .contact-disclosure p {margin:.15rem 0}
 @media (min-width:44rem) {.legal-info dl {grid-template-columns:repeat(2,minmax(0,1fr))}}
+.consent-row {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 1rem}
+.consent-row a {display:inline-flex; align-items:center; min-height:44px}

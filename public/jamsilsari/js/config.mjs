@@ -1,5 +1,9 @@
 // Release switches require the SDD human gates; never read these from the URL.
 export const ENABLE_SIGN_IN = false;
+// Off until a mail service is connected: the built-in sender allows 2 messages an hour.
+export const ENABLE_EMAIL_SIGN_IN = false;
+// Must match the check on pf_members.consent_version (apply-040-member-signup.sql).
+export const CONSENT_VERSION = '2026-12-25';
 // H1, D0-8, H3/H4 and M4 acceptance: do not enable for real contracts before review.
 export const ENABLE_CONTRACTS = false;
 export const ENABLE_REQUESTS = false;

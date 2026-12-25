@@ -65,9 +65,9 @@ async function init(tab) {
     return contractDataClient(current.access_token);
   };
   const data = await dataForActor();
-  const member = await requireResult(data.from('pf_members').select('user_id,display_name,deletion_requested_at').eq('user_id',actor).maybeSingle());
+  const member = await requireResult(data.from('pf_members').select('user_id,deletion_requested_at').eq('user_id',actor).maybeSingle());
   if (!active) return;
-  if (!member) {state('이름과 필수 동의를 먼저 등록해 주세요.',login());return;}
+  if (!member) {state('필수 동의를 먼저 해 주세요.',login());return;}
   if (member.user_id !== actor || member.deletion_requested_at) {
     if (invite) tab.clear();
     state('이 계정으로 계약 서비스를 이용할 수 없습니다.',link('계정으로 이동','me.html','button'));
@@ -78,7 +78,7 @@ async function init(tab) {
     if (!email) {state('이메일 주소를 확인할 수 없습니다. 계정에서 로그인 정보를 확인해 주세요.',link('계정으로 이동','me.html','button'));return;}
     const accept = el('button','이 계정으로 초대 수락',{type:'button',class:'primary'});
     const cancel = el('button','취소',{type:'button'});
-    state('초대를 받은 계정인지 확인하세요.',el('p',`${member.display_name} · ${email}`,{class:'contract-identity'}),accept,' ',cancel);
+    state('초대를 받은 계정인지 확인하세요.',el('p',email,{class:'contract-identity'}),accept,' ',cancel);
     let pending = false;
     cancel.addEventListener('click',() => {
       if (pending) return;

@@ -1,4 +1,4 @@
-import {ENABLE_SIGN_IN} from './config.mjs';
+import {CONSENT_VERSION,ENABLE_EMAIL_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
 import {isListingId} from './platformListings.mjs';
 const fallback = '/jamsilsari/me.html';
 export function safeReturn(value) {
@@ -26,7 +26,20 @@ export function startGoogle(client, target) {
 }
 export function sendMagicLink(client, email, target) {
   signInOnly();
+  if (!ENABLE_EMAIL_SIGN_IN) throw new Error('Email sign-in disabled');
   return client.auth.signInWithOtp({email, options:{emailRedirectTo:callback(target),shouldCreateUser:true}});
+}
+// Consent is given before Google opens and recorded once the account comes back.
+const consentKey = 'jamsilsari.consent';
+export function rememberConsent(storage, now = Date.now()) {
+  storage.setItem(consentKey,JSON.stringify({version:CONSENT_VERSION,at:now}));
+}
+export function takeConsent(storage, now = Date.now()) {
+  try {
+    const saved = JSON.parse(storage.getItem(consentKey));
+    return saved?.version === CONSENT_VERSION && saved.at <= now && now - saved.at < 30 * 60 * 1000;
+  } catch {return false;}
+  finally {try {storage.removeItem(consentKey);} catch { /* Blocked storage holds nothing to clear. */ }}
 }
 function callback(target) {
   const url = new URL('/jamsilsari/login.html', location.origin);

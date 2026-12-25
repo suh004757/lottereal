@@ -306,10 +306,9 @@ try:
         customer.add_init_script(session_storage_script(customer_session))
         customer.route('**/*', intercept)
         customer.goto(origin + '/jamsilsari/login.html?return=%2Fjamsilsari%2Fme.html')
-        customer.get_by_text('회원 정보 입력', exact=True).wait_for(timeout=10000)
-        customer.get_by_label('이름 (필수)').fill('합성 손님')
-        customer.get_by_label('서비스 약관에 동의합니다 (필수).').check()
-        customer.get_by_label('개인정보 처리에 동의합니다 (필수).').check()
+        customer.get_by_text('가입을 마치려면 동의가 필요합니다', exact=True).wait_for(timeout=10000)
+        for box in customer.locator('#login-controls input[type=checkbox]').all():
+            box.check()
         customer.get_by_role('button', name='가입 완료').click()
         customer.wait_for_url('**/jamsilsari/me.html', timeout=10000)
         customer.get_by_role('heading', name=title).wait_for(timeout=10000)
