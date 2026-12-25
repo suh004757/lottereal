@@ -129,6 +129,7 @@ def fill_valid(page) -> None:
     page.fill('[name="owner_name"]', "합성 의뢰인")
     page.fill('[name="owner_phone"]', "010-1234-5678")
     page.check('[name="privacy_consent"]')
+    page.check('[name="optional_consent"]')
     page.check('[name="brokerage_consent"]')
 
 

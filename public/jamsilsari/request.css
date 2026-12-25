@@ -1,5 +1,4 @@
 .request-intro {max-width:42rem}
-.request-intro .eyebrow {margin-bottom:.35rem; color:var(--seal); font-weight:700}
 .request-form {margin-bottom:2rem; padding:clamp(1rem,4vw,1.5rem)}
 .request-form fieldset {padding-top:1.1rem; border-top:1px solid var(--line)}
 .request-form fieldset:first-of-type {padding-top:0; border-top:0}
@@ -19,3 +18,4 @@
   .request-form {margin-inline:-.25rem; border-radius:.65rem}
   .request-form legend {font-size:1.16rem}
 }
+.consent-facts {display:grid; gap:.35rem; margin:0; padding-left:1.1rem; color:var(--muted); font-size:.92rem; line-height:1.6}

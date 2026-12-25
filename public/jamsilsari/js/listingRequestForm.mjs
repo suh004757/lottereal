@@ -60,5 +60,8 @@ export function validateRequest(fields) {
     if (fields[key] !== true) errors[key] = '이 항목에 동의해 주세요.';
     else payload[key] = true;
   }
+  // Optional details need their own consent; leaving them blank is always allowed.
+  const optional = ['area_m2','available_from','description',...(payload.transaction_type === '단기임대' ? Object.keys(AMOUNTS) : [])];
+  if (fields.optional_consent === false && optional.some(key => String(fields[key] ?? '').trim())) errors.optional_consent = '선택 정보를 보내려면 동의해 주세요. 동의하지 않으려면 선택 칸을 비워 주세요.';
   return {payload,errors};
 }

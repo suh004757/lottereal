@@ -18,6 +18,13 @@ export function showRequest(getAnonymousClient) {
   };
   const group = (number,title,help,...children) => {const fieldset = el('fieldset');const legend=el('legend');legend.append(el('span',String(number),{class:'step-number','aria-hidden':'true'}),title);fieldset.append(legend,el('p',help,{class:'step-help'}),...children);return fieldset;};
   const required = {required:''};
+  const agentNote = el('p','소유자 본인이 아니면 소유자의 중개 의뢰와 광고 동의를 따로 확인합니다. 확인이 끝나기 전에는 광고를 올리지 않습니다.',{class:'step-help',hidden:''});
+  const privacy = el('ul',null,{class:'consent-facts'});
+  privacy.append(...['필수: 거래 방법, 매물 종류, 동, 매물 주소, 거래 방법별 필수 금액, 의뢰인 구분, 이름, 전화번호',
+    '선택: 면적, 입주 희망일, 전할 내용, 단기임대 금액',
+    '보유기간: 접수일부터 최대 30일. 게시·거절·철회로 처리가 끝나면 지체 없이 삭제합니다.',
+    '동의를 거부할 수 있습니다. 필수 정보에 동의하지 않으면 온라인 접수가 어렵지만, 선택 정보는 적지 않아도 접수됩니다.',
+    '열람·정정·삭제와 동의 철회는 0507-1402-5055로 요청해 주세요.'].map(text => el('li',text)));
   form.append(summary,
     group(1,'어떤 집인가요?','아는 내용만 천천히 적으세요.',fields('transaction_type','거래 방법 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
       fields('property_type','매물 종류 (필수)',PROPERTY_TYPES,required),
@@ -31,9 +38,12 @@ export function showRequest(getAnonymousClient) {
     group(3,'연락받을 분','접수 확인을 위해 전화드립니다.',fields('owner_role','의뢰인 구분 (필수)',OWNER_ROLES,required),
       fields('owner_name','이름 (필수)','input',{...required,autocomplete:'name',maxlength:'30'}),
       fields('owner_phone','전화번호 (필수)','input',{...required,type:'tel',autocomplete:'tel',inputmode:'tel',maxlength:'20'}),
-      el('p','이름·전화번호·매물 정보는 의뢰 확인과 접수 처리에 사용합니다.'),
-      fields('privacy_consent','등록 요청 처리를 위한 개인정보 수집·이용에 동의합니다 (필수).','input',{...required,type:'checkbox'}),
-      fields('brokerage_consent','이 매물의 중개를 롯데부동산에 의뢰하며, 확인 후 광고하는 데 동의합니다 (필수).','input',{...required,type:'checkbox'})));
+      agentNote),
+    group(4,'동의해 주세요','롯데공인중개사사무소가 요청을 접수하고, 의뢰 내용과 거래 가능 여부를 확인하고, 연락드리는 데 씁니다.',
+      privacy,
+      fields('privacy_consent','필수 정보의 수집·이용에 동의합니다 (필수).','input',{...required,type:'checkbox'}),
+      fields('optional_consent','선택 정보의 수집·이용에 동의합니다 (선택).','input',{type:'checkbox'}),
+      fields('brokerage_consent','이 매물의 중개를 롯데공인중개사사무소에 의뢰하며, 거래 조건과 광고 권한을 확인한 뒤 매물 정보를 광고하는 데 동의합니다. 이름과 전화번호는 광고에 공개하지 않습니다 (필수).','input',{...required,type:'checkbox'})));
   const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary'});
   form.append(submit);
   const submitCopy = submit.textContent;
@@ -65,6 +75,7 @@ export function showRequest(getAnonymousClient) {
   function values() {
     const raw = Object.fromEntries(new FormData(form));
     raw.privacy_consent = controls.get('privacy_consent').input.checked;
+    raw.optional_consent = controls.get('optional_consent').input.checked;
     raw.brokerage_consent = controls.get('brokerage_consent').input.checked;
     return raw;
   }
@@ -74,6 +85,8 @@ export function showRequest(getAnonymousClient) {
   }
   function tell(text, focus = true) {summary.hidden = false;summary.textContent = text;if (focus) summary.focus();}
   type.addEventListener('change',changeType);
+  const role = controls.get('owner_role').input;
+  role.addEventListener('change',() => {agentNote.hidden = !role.value || role.value === '소유자';});
   changeType();
   form.addEventListener('input',event => {
     const entry = controls.get(event.target.name);
@@ -94,7 +107,7 @@ export function showRequest(getAnonymousClient) {
       await requireResult(client.from('pf_listing_requests').insert(payload)); // No select/returning on anon INSERT.
       form.reset();
       const receipt = el('section',null,{class:'panel',tabindex:'-1'});
-      receipt.append(el('h2','등록 요청을 받았습니다'),el('p','롯데부동산이 전화로 확인한 뒤 게시합니다.'));
+      receipt.append(el('h2','등록 요청을 받았습니다'),el('p','롯데공인중개사사무소가 전화로 확인한 뒤 게시합니다.'));
       form.replaceWith(receipt); receipt.focus();
     } catch (error) {
       const known = submissionErrorMessage(error);

@@ -28,3 +28,11 @@ test('distinguishes duplicate, daily limit, policy, and uncertain submission err
   assert.match(submissionErrorMessage({code:'23514'}),/접수 기준/);
   assert.equal(submissionErrorMessage(new TypeError('network')),'');
 });
+test('optional details need separate consent, blank ones do not', () => {
+  const sale = {...base,transaction_type:'매매',price_manwon:'10000',optional_consent:false};
+  assert.deepEqual(validateRequest(sale).errors,{});
+  assert.deepEqual(Object.keys(validateRequest({...sale,area_m2:'84.9'}).errors),['optional_consent']);
+  const agreed = validateRequest({...sale,area_m2:'84.9',optional_consent:true});
+  assert.deepEqual(agreed.errors,{});assert.ok(!('optional_consent' in agreed.payload));
+  assert.deepEqual(Object.keys(validateRequest({...sale,transaction_type:'단기임대',deposit_manwon:'100'}).errors),['optional_consent']);
+});
