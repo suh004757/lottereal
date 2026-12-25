@@ -1,4 +1,5 @@
 import json
+import statistics
 import unittest
 
 from scripts import songpa_apt_prices as prices
@@ -31,5 +32,18 @@ class JamsilsariComplexTests(unittest.TestCase):
                         count = b[f'{kind}_count']
                         median = b['jeonse_median'] if kind == 'jeonse' else [b['wolse_deposit'], b['wolse_monthly']]
                     self.assertEqual(stats['count'], count)
+                    if kind == 'jeonse':
+                        count = sum(int(r[1]) == band and r[4] == 0 and r[5] == '신규' for r in slot['rents'])
+                        self.assertEqual(stats['basisCount'], count)
                     self.assertEqual(stats['median'], median if count >= 3 else None)
                     self.assertTrue(stats['latest'])
+            self.assertNotIn('wolse', c['trends'])
+            for key, rows in [('sale', slot['trades']), ('jeonse', [r for r in slot['rents'] if r[4] == 0 and r[5] == '신규'])]:
+                counts = {band: sum(int(r[1]) == band for r in rows) for band in {int(r[1]) for r in rows}}
+                band = 84 if 84 in counts else max(counts, key=lambda n: (counts[n], n))
+                self.assertEqual(c['trends'][key]['area'], band)
+                for ym, median, count, latest in c['trends'][key]['monthly']:
+                    sample = [r for r in rows if int(r[1]) == band and r[0][:7].replace('-', '') == ym]
+                    self.assertEqual(count, len(sample))
+                    self.assertEqual(median, int(statistics.median(r[3] for r in sample)) if count >= 3 else None)
+                    self.assertEqual(latest, sample[0][:4] if 0 < count < 3 else None)

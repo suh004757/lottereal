@@ -588,28 +588,40 @@ def jamsilsari_data(data: dict, config: dict) -> dict:
                                        "median": b["median"] if b["count"] >= 3 else None}}
                  for b in sales["bands"]}
         rentals = defaultdict(list)
-        monthly = defaultdict(list)
         for row in rents:
             rentals[area_band(row[1]), "jeonse" if row[4] == 0 else "wolse"].append(row)
-        for row in trades:
-            monthly[row[0][:7].replace("-", "")].append(row[3])
         for b in summarize_rents(rents)["bands"]:
             band = b["band"]
             for kind in ("jeonse", "wolse"):
                 rows = rentals[band, kind]
                 if not rows:
                     continue
+                fresh = [r for r in rows if r[5] == "신규"] if kind == "jeonse" else rows
                 mid = b["jeonse_median"] if kind == "jeonse" else [b["wolse_deposit"], b["wolse_monthly"]]
                 areas.setdefault(band, {})[kind] = {"count": len(rows), "latest": rows[0][:5],
-                                                   "median": mid if len(rows) >= 3 else None}
+                                                   "median": mid if len(fresh) >= 3 else None}
                 if kind == "jeonse":
-                    areas[band][kind]["basis"] = b["jeonse_basis"]
+                    areas[band][kind].update(basis="신규", basisCount=len(fresh))
+        trends = {}
+        for kind, source in (("sale", trades), ("jeonse", [r for r in rents if r[4] == 0 and r[5] == "신규"])):
+            counts = Counter(area_band(r[1]) for r in source)
+            if not counts:
+                continue
+            band = 84 if 84 in counts else max(counts, key=lambda n: (counts[n], n))
+            monthly = defaultdict(list)
+            for row in source:
+                if area_band(row[1]) == band:
+                    monthly[row[0][:7].replace("-", "")].append(row)
+            values = []
+            for ym in months:
+                rows = monthly[ym]
+                values.append([ym, int(statistics.median(r[3] for r in rows)) if len(rows) >= 3 else None,
+                               len(rows), rows[0][:4] if 0 < len(rows) < 3 else None])
+            trends[kind] = {"area": band, "monthly": values}
         complexes.append({"slug": c["slug"], "name": c["name"], "dong": c["umd"],
                           "officialName": c["apt_nm"], "buildYear": int(slot["build_year"]) if slot.get("build_year") else None,
                           "areas": [{"area": band, **values} for band, values in sorted(areas.items())],
-                          "monthly": [[ym, int(statistics.median(monthly[ym])) if count >= 3 else None,
-                                       count, next((r[:4] for r in trades if r[0][:7].replace("-", "") == ym), None)
-                                       if 0 < count < 3 else None] for ym, count in sales["monthly"]]})
+                          "trends": trends})
     return {"asOf": data["collected_at"][:10], "source": data["source"], "months": len(months), "complexes": complexes}
 
 

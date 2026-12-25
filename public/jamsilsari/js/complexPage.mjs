@@ -20,31 +20,39 @@ export function paintTowns(complexes) {
 }
 const monthLabel = ym => `${ym.slice(0,4)}년 ${+ym.slice(4)}월`;
 const tradePrice = (value,key) => key === 'wolse' ? `보증금 ${money(value[0])} · 월 ${money(value[1])}` : money(value);
-function table(caption,heads,rows) {
-  const wrapper = el('div',null,{class:'ledger-scroll',tabindex:'0',role:'region','aria-label':caption});
+function table(caption,heads,rows,compact = false) {
+  const wrapper = el('div',null,compact ? {class:'area-ledger'} : {class:'ledger-scroll',tabindex:'0',role:'region','aria-label':caption});
   const grid = el('table',null,{class:'price-ledger'}), head = el('thead'), body = el('tbody'), first = el('tr');
   first.append(...heads.map(text => el('th',text,{scope:'col'})));head.append(first);
-  for (const values of rows) {const row = el('tr');row.append(...values.map((text,i) => el(i ? 'td' : 'th',text,i ? {} : {scope:'row'})));body.append(row);}
+  for (const values of rows) {
+    const row = el('tr');
+    row.append(...values.map((value,i) => {
+      const cell = el(i ? 'td' : 'th',null,i ? {} : {scope:'row'});
+      cell.append(...(Array.isArray(value) ? value : [value]));return cell;
+    }));body.append(row);
+  }
   grid.append(el('caption',caption),head,body);wrapper.append(grid);return wrapper;
 }
-function chart(months) {
+function chart({area,monthly:months},kind) {
   const section = el('section',null,{class:'complex-section'});
-  section.append(el('h2','월별 매매 흐름'),el('p','전용면적 전체를 합친 값입니다. 월 3건 이상인 달만 선에 표시합니다.',{class:'fine'}));
-  const points = months.flatMap(([_,value],i) => value == null ? [] : [[i,value]]);
+  const label = `전용 ${area}㎡ 월별 ${kind} 흐름${kind === '전세' ? ' (신규 계약)' : ''}`;
+  section.append(el('h2',label),el('p','거래가 3건 미만인 달은 선을 잇지 않습니다.',{class:'fine'}));
+  const points = months.flatMap(([_,value,count],i) => value == null || count < 3 ? [] : [[i,value]]);
   if (points.length) {
     const ns = 'http://www.w3.org/2000/svg';
     const make = (tag,attrs) => {const node = document.createElementNS(ns,tag);for (const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);return node;};
     const max = Math.max(...points.map(p => p[1])), min = Math.min(...points.map(p => p[1]));
     const xy = points.map(([i,v]) => [14 + i * 292 / Math.max(1,months.length - 1),96 - (max === min ? .5 : (v-min)/(max-min)) * 82]);
     const svg = make('svg',{viewBox:'0 0 320 110',class:'trade-chart','aria-hidden':'true'});
-    svg.append(make('polyline',{points:xy.map(p => p.join(',')).join(' '),fill:'none',stroke:'currentColor','stroke-width':2}));
+    const path = xy.map(([x,y],i) => `${i && points[i][0] === points[i-1][0] + 1 ? 'L' : 'M'}${x},${y}`).join(' ');
+    svg.append(make('path',{d:path,fill:'none',stroke:'currentColor','stroke-width':2}));
     for (const [x,y] of xy) svg.append(make('circle',{cx:x,cy:y,r:3.4,fill:'currentColor'}));
     const axis = el('p',null,{class:'chart-labels fine'});
     axis.append(el('span',monthLabel(months[0][0])),el('span',monthLabel(months.at(-1)[0])));
     section.append(svg,axis,el('p',`표시 범위 ${money(min)} ~ ${money(max)}`,{class:'fine'}));
   } else section.append(el('p','중간값을 그릴 만큼 거래가 모이지 않았습니다.'));
   const details = el('details');
-  details.append(el('summary','월별 거래 표 보기'),table('월별 매매',['월','중간값 또는 최근 거래','건수'],months.map(([ym,v,n,last]) => [monthLabel(ym),v != null ? money(v) : last ? `최근 ${money(last[3])}` : '—',`${n}건`])));
+  details.append(el('summary','월별 거래 표 보기'),table(label,['월','중간값 또는 최근 거래','건수'],months.map(([ym,v,n,last]) => [monthLabel(ym),v != null ? money(v) : last ? `최근 ${money(last[3])}` : '—',`${n}건`])));
   section.append(details);return section;
 }
 export async function showComplex(repo,account) {
@@ -66,7 +74,8 @@ export async function showComplex(repo,account) {
   const rentLabel = el('label','월세 상한 (만원)'), rent = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});rentLabel.append(rent);
   inquiry.append(el('h2','찾는 조건을 알려주세요'),el('p','고른 조건을 문의에 미리 적어 드립니다. 바로 전송하지 않습니다.'),areaLabel,capLabel,rentLabel,actions);
   active.append(el('h2','이 단지의 지금 매물'),note,status,rowsBox);
-  target.append(tabs,panel,chart(c.monthly),active,inquiry,
+  const trend = el('div',null,{id:'complex-trend'});
+  target.append(tabs,panel,trend,active,inquiry,
     link('전체 실거래 보기',`../apartments/${c.slug}.html`,'button'));
   let kind = kinds.includes(params.get('type')) ? params.get('type') : '매매', rows = null;
   const buttons = kinds.map((name,i) => {
@@ -100,11 +109,15 @@ export async function showComplex(repo,account) {
     rentLabel.hidden = kind !== '월세';
     buttons.forEach((b,i) => {b.setAttribute('aria-selected',String(kinds[i] === kind));b.tabIndex = kinds[i] === kind ? 0 : -1;});
     panel.setAttribute('aria-labelledby',buttons[kinds.indexOf(kind)].id);
-    const values = c.areas.flatMap(({area,[key]:s}) => !s ? [] : [[`${area}㎡`,s.median == null ? '—' : `${tradePrice(s.median,key)}${s.basis === '신규' ? ' (신규)' : ''}`,
-      `${s.latest[0]} · ${tradePrice(key === 'wolse' ? s.latest.slice(3,5) : s.latest[3],key)}`,`${s.count}건`]]);
+    const parts = value => key === 'wolse' ? [`보증금 ${money(value[0])}`,`월 ${money(value[1])}`] : [tradePrice(value,key)];
+    const lines = values => values.map(value => el('span',value,{class:'trade-number'}));
+    const values = c.areas.flatMap(({area,[key]:s}) => !s ? [] : [[`${area}㎡`,s.median == null ? '—' : lines(parts(s.median)),
+      [...lines(parts(key === 'wolse' ? s.latest.slice(3,5) : s.latest[3])),el('time',s.latest[0].replaceAll('-','.'),{datetime:s.latest[0]})],
+      key === 'jeonse' ? lines([`신규 ${s.basisCount}건`,`전체 ${s.count}건`]) : `${s.count}건`]]);
     panel.replaceChildren(el('h2',`면적별 ${kind} 실거래`),el('p',`${catalog.asOf} 기준 · 최근 ${catalog.months}개월 · ${catalog.source}`,{class:'fine'}),
-      el('p','같은 전용면적대의 신고 거래가 3건 미만이면 최근 거래만 표시합니다.',{class:'fine'}),
-      values.length ? table('전용면적별 신고 거래',['전용면적','중간값','최근 거래','건수'],values) : el('p','이 거래 유형의 신고 자료가 없습니다.'));
+      el('p',kind === '전세' ? '중간값은 신규 계약 3건 이상일 때만 표시합니다. 최근 거래에는 갱신도 포함합니다.' : '같은 전용면적대의 신고 거래가 3건 미만이면 최근 거래만 표시합니다.',{class:'fine'}),
+      values.length ? table('전용면적별 신고 거래',['전용면적','중간값','최근 거래','건수'],values,true) : el('p','이 거래 유형의 신고 자료가 없습니다.'));
+    trend.replaceChildren(...(c.trends?.[key] ? [chart(c.trends[key],kind)] : []));
     inquiryLink();paintRows();
   }
   for (const field of [areas,cap,rent]) field.addEventListener('input',inquiryLink);
