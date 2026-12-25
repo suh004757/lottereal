@@ -236,6 +236,33 @@ class OfflinePublicationTransactionTests(unittest.TestCase):
             log_path=Path(self.tmp.name) / "publisher.jsonl",
         )
 
+    def test_prepared_receipt_runs_normal_publish_without_a_second_review(self):
+        def reviewer(value):
+            return job.parse_legal_response(json.dumps({
+                "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+            }), value)
+
+        prepared = job.prepare_article(
+            article(), repo=self.repo, reviewer=reviewer, test_runner=lambda: True,
+            existing_articles=[], url_checker=lambda _url: True, today="2026-12-22",
+        )
+
+        def export(value):
+            target = self.repo / "public" / "reports" / f"{value['slug']}.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(value["title"], encoding="utf-8")
+
+        result = job.publish_prepared(
+            prepared, repo=self.repo, cms=self.cms, exporter=export,
+            test_runner=lambda: True, guard_runner=lambda: True,
+            site_checker=lambda _url: job.PublicURLState.PRESENT,
+            reviewer=lambda _value: self.fail("publish must not run legal review again"),
+            url_checker=lambda _url: True, today="2026-12-22",
+            log_path=self.repo.parent / "publisher.jsonl",
+        )
+        self.assertEqual(result["published"], 1)
+        self.assertEqual(self.cms.state, "published")
+
     def test_ok_and_edit_publish_once_in_temporary_git_and_mock_cms(self):
         result = self.run_case()
         self.assertEqual(result["published"], 1)
@@ -317,6 +344,29 @@ class OfflinePublicationTransactionTests(unittest.TestCase):
             log_path=Path(self.tmp.name) / "publisher.jsonl",
         )
         self.assertEqual(result["published"], 0)
+        self.assertFalse((self.repo / "public" / "reports" / f"{self.validated['slug']}.html").exists())
+
+    def test_keyboard_interrupt_rolls_back_cms_and_export_before_propagating(self):
+        def interrupted_export(value):
+            target = self.repo / "public" / "reports" / f"{value['slug']}.html"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("partial", encoding="utf-8")
+            raise KeyboardInterrupt()
+
+        def reviewer(value):
+            return job.parse_legal_response(json.dumps({
+                "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+            }), value)
+
+        with self.assertRaises(KeyboardInterrupt):
+            job.publish_article(
+                self.validated, repo=self.repo, cms=self.cms, exporter=interrupted_export,
+                test_runner=lambda: True, guard_runner=lambda: True,
+                site_checker=lambda _url: job.PublicURLState.PRESENT,
+                reviewer=reviewer, url_checker=lambda _url: True, today="2026-12-22",
+                log_path=self.repo.parent / "publisher.jsonl",
+            )
+        self.assertEqual(self.cms.state, "draft")
         self.assertFalse((self.repo / "public" / "reports" / f"{self.validated['slug']}.html").exists())
 
     def test_guard_rollback_drafts_once_and_unknown_url_is_not_reported_absent(self):
@@ -630,18 +680,19 @@ class SecondRoundRequirementsTests(unittest.TestCase):
         self.assertIn("--no-rollback", run.call_args.args[0])
         self.assertEqual(run.call_args.kwargs["env"]["LOTTEREAL_PUBLIC_CONTENT_ONLY"], "1")
 
-    def test_full_verification_scopes_maintenance_but_keeps_full_test_suites(self):
+    def test_full_verification_runs_all_test_files_then_scoped_maintenance(self):
         completed = subprocess.CompletedProcess([], 0, "", "")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "tests").mkdir()
+            (root / "tests" / "test_one.py").write_text("", encoding="utf-8")
             (root / "tests" / "test_one.mjs").write_text("", encoding="utf-8")
-            with mock.patch.object(job, "run_all_python_tests", return_value=True), \
+            with mock.patch.object(job, "run_all_test_files", return_value=True) as tests, \
                  mock.patch.object(job.subprocess, "run", return_value=completed) as run:
                 self.assertTrue(job.run_all_verification(root))
-        node_call, maintenance_call = run.call_args_list
-        self.assertEqual(node_call.args[0][:2], ["node", "--test"])
-        self.assertNotIn("LOTTEREAL_PUBLIC_CONTENT_ONLY", node_call.kwargs)
+        tests.assert_called_once_with(root)
+        maintenance_call = run.call_args
+        self.assertEqual(maintenance_call.args[0], [job.sys.executable, "scripts/maintenance_check.py"])
         self.assertEqual(maintenance_call.kwargs["env"]["LOTTEREAL_PUBLIC_CONTENT_ONLY"], "1")
 
     def test_site_status_distinguishes_absence_from_network_and_server_failures(self):
@@ -698,6 +749,96 @@ class SecondRoundRequirementsTests(unittest.TestCase):
                 job.path_allowed(f"public/{path}", job.ALLOWED_EXPORT_PATHS) for path in changed
             ), changed)
             self.assertIn("index.html", changed)
+
+
+class AutomaticPrepareReceiptTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = Path(self.tmp.name) / "repo"
+        self.repo.mkdir()
+        subprocess.run(["git", "init", "-b", "main"], cwd=self.repo, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "test@example.invalid"], cwd=self.repo, check=True)
+        subprocess.run(["git", "config", "user.name", "Offline Test"], cwd=self.repo, check=True)
+        (self.repo / "seed.txt").write_text("seed\n", encoding="utf-8")
+        subprocess.run(["git", "add", "seed.txt"], cwd=self.repo, check=True)
+        subprocess.run(["git", "commit", "-m", "seed"], cwd=self.repo, check=True, capture_output=True)
+
+    @staticmethod
+    def reviewer(value):
+        return job.parse_legal_response(json.dumps({
+            "verdict": "OK", "reviewed_article_sha256": sha(value), "edits": [], "red_flags": [],
+        }), value)
+
+    def prepare(self):
+        return job.prepare_article(
+            article(), repo=self.repo, reviewer=self.reviewer, test_runner=lambda: True,
+            existing_articles=[], url_checker=lambda _url: True, today="2026-12-22",
+        )
+
+    def test_receipt_is_bound_to_exact_revision_and_article_hash(self):
+        prepared = self.prepare()
+        self.assertEqual(prepared["article_sha256"], sha(prepared["article"]))
+        self.assertEqual(job.validate_prepared_receipt(
+            prepared, repo=self.repo, existing_articles=[], url_checker=lambda _url: True,
+            today="2026-12-22",
+        )["slug"], article()["slug"])
+
+        changed_article = json.loads(json.dumps(prepared, ensure_ascii=False))
+        changed_article["article"]["summary"] += " 변경"
+        with self.assertRaisesRegex(job.PublicationBlocked, "content hash"):
+            job.validate_prepared_receipt(
+                changed_article, repo=self.repo, existing_articles=[], url_checker=lambda _url: True,
+                today="2026-12-22",
+            )
+
+        (self.repo / "next.txt").write_text("next", encoding="utf-8")
+        subprocess.run(["git", "add", "next.txt"], cwd=self.repo, check=True)
+        subprocess.run(["git", "commit", "-m", "next"], cwd=self.repo, check=True, capture_output=True)
+        with self.assertRaisesRegex(job.PublicationBlocked, "different code revision"):
+            job.validate_prepared_receipt(
+                prepared, repo=self.repo, existing_articles=[], url_checker=lambda _url: True,
+                today="2026-12-22",
+            )
+
+    def test_review_failure_and_revision_change_during_prepare_fail_closed(self):
+        tests = mock.Mock(return_value=True)
+        with self.assertRaisesRegex(job.PublicationBlocked, "review failed"):
+            job.prepare_article(
+                article(), repo=self.repo,
+                reviewer=lambda _value: (_ for _ in ()).throw(job.PublicationBlocked("review failed")),
+                test_runner=tests, existing_articles=[], url_checker=lambda _url: True,
+                today="2026-12-22",
+            )
+        tests.assert_not_called()
+
+        def change_revision():
+            (self.repo / "raced.txt").write_text("race", encoding="utf-8")
+            subprocess.run(["git", "add", "raced.txt"], cwd=self.repo, check=True)
+            subprocess.run(["git", "commit", "-m", "race"], cwd=self.repo, check=True, capture_output=True)
+            return True
+
+        with self.assertRaisesRegex(job.PublicationBlocked, "changed during prepare"):
+            job.prepare_article(
+                article(), repo=self.repo, reviewer=self.reviewer, test_runner=change_revision,
+                existing_articles=[], url_checker=lambda _url: True, today="2026-12-22",
+            )
+
+    def test_all_test_files_are_independent_concurrent_jobs_and_budgets_fit_one_hour(self):
+        tests = self.repo / "tests"
+        tests.mkdir()
+        (tests / "test_a.py").write_text("", encoding="utf-8")
+        (tests / "test_b.mjs").write_text("", encoding="utf-8")
+        completed = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(job.subprocess, "run", return_value=completed) as run:
+            self.assertTrue(job.run_all_test_files(self.repo, timeout_per_file=17))
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(len(commands), 2)
+        self.assertTrue(any(command[:4] == [job.sys.executable, "-B", "-m", "unittest"] for command in commands))
+        self.assertTrue(any(command[:2] == ["node", "--test"] for command in commands))
+        self.assertTrue(all(0 < call.kwargs["timeout"] <= 17 for call in run.call_args_list))
+        combined = sum(job.PREPARE_STEP_TIMEOUTS.values()) + sum(job.PUBLISH_STEP_TIMEOUTS.values())
+        self.assertLessEqual(combined, job.MAX_PHASE_SECONDS)
 
 
 if __name__ == "__main__":

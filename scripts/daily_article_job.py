@@ -14,9 +14,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -58,6 +60,23 @@ PII_PATTERNS = (
 )
 EDITABLE_FIELDS = {"title", "summary", "report_md"}
 COMMIT_PREFIX = "[verified] Publish daily article"
+MAX_PHASE_SECONDS = 60 * 60  # combined prepare and publish budget
+# Python and Node test files share one concurrent timeout window.
+PREPARE_STEP_TIMEOUTS = {
+    "article_sources": 60,
+    "legal_review": 600,
+    "test_files": 950,
+    "maintenance": 90,
+}
+PUBLISH_STEP_TIMEOUTS = {
+    "preflight": 120,
+    "cms": 90,
+    "export": 120,
+    "push": 90,
+    "post_push_guard": 900,
+    "public_url": 45,
+    "rollback": 450,
+}
 ALLOWED_EXPORT_PATHS = (
     "public/reports/", "public/Sitemap.xml", "public/report.html", "public/rss.xml",
     "public/js/generated/reportSlugs.mjs", "public/index.html", "public/disputes.html",
@@ -68,6 +87,29 @@ ALLOWED_EXPORT_PATHS = (
 
 class PublicationBlocked(RuntimeError):
     """A fail-closed validation or transaction result."""
+
+
+class PhaseTimedOut(TimeoutError):
+    pass
+
+
+@contextlib.contextmanager
+def _phase_limit(seconds: int, recovery_seconds: int = 0):
+    """CLI wall-clock ceiling, including repeated network calls."""
+    def expired(_signum, _frame):
+        nonlocal recovery_seconds
+        if recovery_seconds:
+            signal.setitimer(signal.ITIMER_REAL, recovery_seconds)
+            recovery_seconds = 0
+        raise PhaseTimedOut("article job exceeded its time budget")
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
 
 
 class RemoteCommitState(Enum):
@@ -152,7 +194,7 @@ def _default_url_checker(url: str) -> bool:
     )
     for attempt in range(2):
         try:
-            with opener.open(request, timeout=12) as response:
+            with opener.open(request, timeout=6) as response:
                 return 200 <= response.status < 300
         except (TimeoutError, urllib.error.URLError) as error:
             timed_out = isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError)
@@ -221,8 +263,8 @@ def validate_article(
             break
 
     evidence = article.get("evidence_json")
-    if not isinstance(evidence, list) or len(evidence) < 2:
-        errors.append("at least two evidence sources are required")
+    if not isinstance(evidence, list) or not 2 <= len(evidence) <= 5:
+        errors.append("two to five evidence sources are required")
     else:
         official = False
         seen_urls: set[str] = set()
@@ -379,7 +421,7 @@ def article_writing_prompt(today: str) -> str:
 metadata에는 content_type, content_topics, neighborhood, as_of, published_at을 넣고 두 날짜는 {today}로 쓰세요."""
 
 
-def request_legal_review(article: dict, timeout: int = 600) -> dict:
+def request_legal_review(article: dict, timeout: int = PREPARE_STEP_TIMEOUTS["legal_review"]) -> dict:
     if not isinstance(article, dict) or validate_article(article, existing_articles=[], url_checker=lambda _: True):
         raise PublicationBlocked("article did not pass the pre-review content gate")
     executable = shutil.which("hermes")
@@ -452,24 +494,41 @@ def review_article(article: dict, *, reviewer: Callable[[dict], dict] = request_
 
 
 def _run_git(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], cwd=repo, text=True, capture_output=True, check=False)
+    try:
+        return subprocess.run(
+            ["git", *args], cwd=repo, text=True, capture_output=True, check=False,
+            timeout=PUBLISH_STEP_TIMEOUTS["push" if args[0] == "push" else "preflight"],
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(["git", *args], 124, "", "git command timed out")
 
 
-def run_all_python_tests(repo: Path, timeout_per_file: int = 300) -> bool:
-    """Run every Python test file separately, with exactly five workers."""
-    test_files = sorted((repo / "tests").glob("test_*.py"))
+def run_all_test_files(repo: Path, timeout_per_file: int = PREPARE_STEP_TIMEOUTS["test_files"]) -> bool:
+    """Run each Python/Node test independently within one shared time window."""
+    python_files = sorted((repo / "tests").glob("test_*.py"))
+    node_files = sorted((repo / "tests").glob("*.mjs"))
+    test_files = [("python", path) for path in python_files] + [("node", path) for path in node_files]
     if not test_files:
         return False
 
-    def run_one(path: Path) -> bool:
-        module = ".".join(path.relative_to(repo).with_suffix("").parts)
+    deadline = time.monotonic() + timeout_per_file
+
+    def run_one(item: tuple[str, Path]) -> bool:
+        kind, path = item
+        command = (
+            [sys.executable, "-B", "-m", "unittest", ".".join(path.relative_to(repo).with_suffix("").parts)]
+            if kind == "python" else ["node", "--test", str(path)]
+        )
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
         try:
             result = subprocess.run(
-                [sys.executable, "-B", "-m", "unittest", module],
+                command,
                 cwd=repo,
                 text=True,
                 capture_output=True,
-                timeout=timeout_per_file,
+                timeout=remaining,
                 check=False,
             )
         except subprocess.TimeoutExpired:
@@ -481,20 +540,36 @@ def run_all_python_tests(repo: Path, timeout_per_file: int = 300) -> bool:
     return len(results) == len(test_files) and all(results)
 
 
+def run_all_python_tests(repo: Path, timeout_per_file: int = 300) -> bool:
+    """Backward-compatible Python-only runner used by older callers."""
+    test_files = sorted((repo / "tests").glob("test_*.py"))
+    if not test_files:
+        return False
+
+    def run_one(path: Path) -> bool:
+        module = ".".join(path.relative_to(repo).with_suffix("").parts)
+        try:
+            result = subprocess.run(
+                [sys.executable, "-B", "-m", "unittest", module], cwd=repo,
+                text=True, capture_output=True, timeout=timeout_per_file, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return False
+        return result.returncode == 0
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+        return all(executor.map(run_one, test_files))
+
+
 def run_all_verification(repo: Path) -> bool:
-    node_tests = sorted((repo / "tests").glob("*.mjs"))
-    python_ok = run_all_python_tests(repo, timeout_per_file=300)
-    node = subprocess.run(
-        ["node", "--test", *map(str, node_tests)], cwd=repo, capture_output=True, text=True,
-        timeout=1800, check=False,
-    ) if node_tests else None
+    tests_ok = run_all_test_files(repo)
     maintenance_env = os.environ.copy()
     maintenance_env["LOTTEREAL_PUBLIC_CONTENT_ONLY"] = "1"
     maintenance = subprocess.run(
         [sys.executable, "scripts/maintenance_check.py"], cwd=repo, capture_output=True, text=True,
-        timeout=300, check=False, env=maintenance_env,
+        timeout=PREPARE_STEP_TIMEOUTS["maintenance"], check=False, env=maintenance_env,
     )
-    return python_ok and node is not None and node.returncode == 0 and maintenance.returncode == 0
+    return tests_ok and maintenance.returncode == 0
 
 
 @dataclass
@@ -575,7 +650,7 @@ def export_from_cms(repo: Path, cms: SupabaseCMS) -> None:
     try:
         completed = subprocess.run(
             exporter_command(repo, input_path), cwd=repo, capture_output=True, text=True,
-            timeout=300, check=False,
+            timeout=PUBLISH_STEP_TIMEOUTS["export"], check=False,
         )
     finally:
         input_path.unlink(missing_ok=True)
@@ -691,6 +766,96 @@ def _append_log(path: Path, value: dict) -> None:
         stream.write(json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n")
 
 
+def _head_revision(repo: Path) -> str:
+    result = _run_git(repo, "rev-parse", "HEAD")
+    if result.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40,64}", result.stdout.strip()):
+        raise PublicationBlocked("cannot resolve exact code revision")
+    return result.stdout.strip()
+
+
+def _require_revision_files_clean(repo: Path) -> None:
+    result = _run_git(
+        repo, "status", "--porcelain", "--untracked-files=all", "--",
+        ".",
+    )
+    if result.returncode != 0 or result.stdout.strip():
+        raise PublicationBlocked("workflow code or tests differ from the recorded code revision")
+
+
+def prepare_article(
+    article: dict,
+    *,
+    repo: Path,
+    reviewer: Callable[[dict], dict] = request_legal_review,
+    test_runner: Callable[[], bool] | None = None,
+    existing_articles: Iterable[dict] | None = None,
+    url_checker: Callable[[str], bool] = _default_url_checker,
+    today: str | None = None,
+) -> dict:
+    """Verify, review and test an article, returning a revision-bound receipt."""
+    repo = repo.resolve()
+    _require_revision_files_clean(repo)
+    revision = _head_revision(repo)
+    today = today or datetime.datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
+    existing = load_existing_articles() if existing_articles is None else list(existing_articles)
+    errors = validate_article(article, existing_articles=existing, url_checker=url_checker, today=today)
+    if errors:
+        raise PublicationBlocked("; ".join(dict.fromkeys(errors)))
+    final, verdicts = review_article(article, reviewer=reviewer)
+    errors = validate_article(final, existing_articles=existing, url_checker=url_checker, today=today)
+    if errors:
+        raise PublicationBlocked("post-review validation failed: " + "; ".join(dict.fromkeys(errors)))
+    runner = test_runner or (lambda: run_all_verification(repo))
+    if not runner():
+        raise PublicationBlocked("prepare verification tests failed")
+    _require_revision_files_clean(repo)
+    if _head_revision(repo) != revision:
+        raise PublicationBlocked("code revision changed during prepare")
+    digest = canonical_sha256(final)
+    return {
+        "version": 2,
+        "code_revision": revision,
+        "article_sha256": digest,
+        "article": final,
+        "legal_verdicts": verdicts,
+        "verification": {"all_tests": True},
+    }
+
+
+def validate_prepared_receipt(
+    receipt: dict,
+    *,
+    repo: Path,
+    existing_articles: Iterable[dict] | None = None,
+    url_checker: Callable[[str], bool] = _default_url_checker,
+    today: str | None = None,
+) -> dict:
+    """Fail closed unless the receipt matches both current code and content."""
+    required = {
+        "version", "code_revision", "article_sha256", "article", "legal_verdicts", "verification",
+    }
+    if not isinstance(receipt, dict) or set(receipt) != required or receipt.get("version") != 2:
+        raise PublicationBlocked("prepared receipt schema is invalid")
+    article = receipt.get("article")
+    verdicts = receipt.get("legal_verdicts")
+    if not isinstance(article, dict) or canonical_sha256(article) != receipt.get("article_sha256"):
+        raise PublicationBlocked("prepared article content hash does not match")
+    if (not isinstance(verdicts, list) or not verdicts or len(verdicts) > 2
+            or any(value not in {"OK", "EDIT", "RED FLAG"} for value in verdicts)
+            or verdicts[-1] not in {"OK", "EDIT"}
+            or receipt.get("verification") != {"all_tests": True}):
+        raise PublicationBlocked("prepared review or verification result is invalid")
+    _require_revision_files_clean(repo.resolve())
+    if _head_revision(repo.resolve()) != receipt.get("code_revision"):
+        raise PublicationBlocked("prepared receipt is for a different code revision")
+    today = today or datetime.datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
+    existing = load_existing_articles() if existing_articles is None else list(existing_articles)
+    errors = validate_article(article, existing_articles=existing, url_checker=url_checker, today=today)
+    if errors:
+        raise PublicationBlocked("prepared article preflight failed: " + "; ".join(dict.fromkeys(errors)))
+    return json.loads(json.dumps(article, ensure_ascii=False))
+
+
 def publish_article(
     article: dict,
     *,
@@ -706,6 +871,8 @@ def publish_article(
     sync_runner: Callable[[], None] | None = None,
     url_checker: Callable[[str], bool] = _default_url_checker,
     today: str | None = None,
+    expected_revision: str | None = None,
+    prepared_verdicts: list[str] | None = None,
     allowed_paths: tuple[str, ...] = ALLOWED_EXPORT_PATHS,
     log_path: Path = Path("/opt/data/logs/daily-article-publisher.jsonl"),
 ) -> dict:
@@ -721,6 +888,8 @@ def publish_article(
         if branch.returncode != 0 or branch.stdout.strip() != "main":
             raise PublicationBlocked("publisher requires the main branch")
         sync()
+        if expected_revision is not None and _head_revision(repo) != expected_revision:
+            raise PublicationBlocked("prepared receipt is for a different code revision")
         initial_paths = _status_paths(repo)
         if any(path_allowed(path, allowed_paths) for path in initial_paths):
             raise PublicationBlocked("publication-owned files already have local changes")
@@ -730,12 +899,18 @@ def publish_article(
         errors = validate_article(article, existing_articles=existing, url_checker=url_checker, today=today)
         if errors:
             raise PublicationBlocked("; ".join(dict.fromkeys(errors)))
-        final, verdicts = review_article(article, reviewer=reviewer)
+        if prepared_verdicts is None:
+            final, verdicts = review_article(article, reviewer=reviewer)
+        else:
+            final = json.loads(json.dumps(article, ensure_ascii=False))
+            verdicts = list(prepared_verdicts)
         errors = validate_article(final, existing_articles=existing, url_checker=url_checker, today=today)
         if errors:
             raise PublicationBlocked("post-review validation failed: " + "; ".join(dict.fromkeys(errors)))
 
         sync()
+        if expected_revision is not None and _head_revision(repo) != expected_revision:
+            raise PublicationBlocked("prepared receipt is for a different code revision")
         _require_no_unpushed(repo)
         start = _run_git(repo, "rev-parse", "HEAD").stdout.strip()
         if not start:
@@ -743,6 +918,7 @@ def publish_article(
         owned_changes: set[str] = set()
         cms_published = False
         pushed = False
+        push_started = False
         commit = ""
         draft_error: Exception | None = None
 
@@ -785,6 +961,7 @@ def publish_article(
             names = set(_run_git(repo, "diff", "--name-only", f"{start}..{commit}").stdout.splitlines())
             if names != owned_changes:
                 raise PublicationBlocked("publication commit contains an unexpected file")
+            push_started = True
             pushed = push()
             if not pushed:
                 observed_remote = remote_state(commit)
@@ -807,7 +984,18 @@ def publish_article(
             result = {"published": 1, "reason": "ok", "article_sha256": canonical_sha256(final)}
             _append_log(log_path, {**result, "slug": slug, "legal_verdicts": verdicts})
             return result
-        except Exception as error:
+        except BaseException as error:
+            # If the transport was interrupted, reconcile the remote before
+            # assuming that the commit was never accepted.
+            if push_started and commit and not pushed:
+                observed_remote = remote_state(commit)
+                if observed_remote is RemoteCommitState.UNKNOWN:
+                    result = {"published": 0, "reason": "push outcome unknown; manual reconciliation required",
+                              "article_sha256": canonical_sha256(final)}
+                    _append_log(log_path, {**result, "slug": slug, "legal_verdicts": verdicts})
+                    return result
+                pushed = observed_remote is RemoteCommitState.PRESENT
+            interrupted = isinstance(error, (KeyboardInterrupt, SystemExit))
             # The exporter can fail after writing. Discover its paths before
             # restoring only publication-owned files.
             try:
@@ -845,7 +1033,28 @@ def publish_article(
                 error = PublicationBlocked(f"{error}; CMS draft rollback failed")
             result = {"published": 0, "reason": str(error), "article_sha256": canonical_sha256(final)}
             _append_log(log_path, {**result, "slug": slug, "legal_verdicts": verdicts})
+            if interrupted:
+                raise
             return result
+
+
+def publish_prepared(receipt: dict, **kwargs) -> dict:
+    """Publish only a receipt produced for the currently checked-out revision."""
+    repo = Path(kwargs["repo"]).resolve()
+    today = kwargs.get("today") or datetime.datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
+    article = validate_prepared_receipt(
+        receipt,
+        repo=repo,
+        existing_articles=kwargs["cms"].existing_articles(today),
+        url_checker=kwargs.get("url_checker", _default_url_checker),
+        today=today,
+    )
+    return publish_article(
+        article,
+        expected_revision=receipt["code_revision"],
+        prepared_verdicts=receipt["legal_verdicts"],
+        **kwargs,
+    )
 
 
 def _atomic_json(path: Path, value: dict) -> None:
@@ -876,7 +1085,8 @@ def _run_guard(repo: Path) -> bool:
     env["LOTTEREAL_PUBLIC_CONTENT_ONLY"] = "1"
     result = subprocess.run(
         [sys.executable, "scripts/post_push_guard.py", "--no-rollback"],
-        cwd=repo, capture_output=True, text=True, timeout=1800, check=False, env=env,
+        cwd=repo, capture_output=True, text=True,
+        timeout=PUBLISH_STEP_TIMEOUTS["post_push_guard"], check=False, env=env,
     )
     return result.returncode == 0
 
@@ -887,7 +1097,7 @@ def _site_status(url: str) -> PublicURLState:
         headers={"User-Agent": "LotteReal-Daily-Publisher/1.0"}, method="HEAD",
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=PUBLISH_STEP_TIMEOUTS["public_url"]) as response:
             return PublicURLState.PRESENT if response.status == 200 else PublicURLState.UNKNOWN
     except urllib.error.HTTPError as error:
         return PublicURLState.ABSENT if error.code in (404, 410) else PublicURLState.UNKNOWN
@@ -898,6 +1108,10 @@ def _site_status(url: str) -> PublicURLState:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="daily article validation and owner-authorized publication")
     commands = parser.add_subparsers(dest="command", required=True)
+    automatic_prepare = commands.add_parser("prepare", help="verify, legally review and test one article")
+    automatic_prepare.add_argument("article", type=Path)
+    automatic_prepare.add_argument("receipt_file", type=Path)
+    automatic_prepare.add_argument("--repo", type=Path, default=REPO)
     prepare = commands.add_parser("prepare-only", help="copy one draft article to an external queue file")
     prepare.add_argument("article", type=Path)
     prepare.add_argument("queue_file", type=Path)
@@ -906,7 +1120,7 @@ def main(argv: list[str] | None = None) -> int:
     review.add_argument("--timeout", type=int, default=600)
     validate = commands.add_parser("validate", help="validate a reviewed receipt without publishing")
     validate.add_argument("queue_file", type=Path)
-    publish = commands.add_parser("publish", help="review and publish today's article")
+    publish = commands.add_parser("publish", help="publish one exact prepared receipt")
     publish.add_argument("article", type=Path)
     publish.add_argument("--repo", type=Path, default=REPO)
     publish.add_argument("--log", type=Path, default=Path("/opt/data/logs/daily-article-publisher.jsonl"))
@@ -920,19 +1134,38 @@ def main(argv: list[str] | None = None) -> int:
             raise PublicationBlocked("publish requires --confirm-production-publish")
         value = json.loads(args.article.read_text(encoding="utf-8"))
         if not isinstance(value, dict):
-            raise PublicationBlocked("article must be a JSON object")
+            raise PublicationBlocked("receipt must be a JSON object")
         cms = SupabaseCMS(load_env())
-        result = publish_article(
-            value,
-            repo=args.repo,
-            cms=cms,
-            exporter=lambda _article: export_from_cms(args.repo, cms),
-            test_runner=lambda: run_all_verification(args.repo),
-            guard_runner=lambda: _run_guard(args.repo),
-            site_checker=_site_status,
-            log_path=args.log,
-        )
+        recovery_budget = PUBLISH_STEP_TIMEOUTS["rollback"]
+        with _phase_limit(sum(PUBLISH_STEP_TIMEOUTS.values()) - recovery_budget, recovery_budget):
+            result = publish_prepared(
+                value,
+                repo=args.repo,
+                cms=cms,
+                exporter=lambda _article: export_from_cms(args.repo, cms),
+                test_runner=lambda: True,
+                guard_runner=lambda: _run_guard(args.repo),
+                site_checker=_site_status,
+                log_path=args.log,
+            )
         return 0 if result["published"] else 1
+
+    if args.command == "prepare":
+        if not _outside_repo(args.receipt_file):
+            raise PublicationBlocked("receipt file must be outside the repository")
+        value = json.loads(args.article.read_text(encoding="utf-8"))
+        if not isinstance(value, dict):
+            raise PublicationBlocked("article must be a JSON object")
+        with _phase_limit(sum(PREPARE_STEP_TIMEOUTS.values())):
+            receipt_value = prepare_article(value, repo=args.repo)
+        _atomic_json(args.receipt_file, receipt_value)
+        print(json.dumps({
+            "ok": True,
+            "mode": "prepared",
+            "code_revision": receipt_value["code_revision"],
+            "article_sha256": receipt_value["article_sha256"],
+        }))
+        return 0
 
     if not _outside_repo(args.queue_file):
         raise PublicationBlocked("queue file must be outside the repository")
