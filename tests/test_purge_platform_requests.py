@@ -74,31 +74,36 @@ class BatchSqlTests(unittest.TestCase):
         # syntax for the clock, row locks, and wrapping the UPDATE in a count CTE.
         candidates, update = script.BATCH_SQL.split('with candidates', 1)[1].split('), redacted as (', 1)
         candidates = (candidates.replace('public.', '').replace('for update skip locked', '')
-                      .replace("statement_timestamp() - interval '4320 hours'", ':cutoff'))
+                      .replace("statement_timestamp() - interval '120 hours'", ':closed')
+                      .replace("statement_timestamp() - interval '720 hours'", ':oldest'))
+        self.assertNotIn('statement_timestamp', candidates)
         update = update.split('returning 1', 1)[0].replace('public.', '')
         batch = 'with candidates' + candidates + ') ' + update + ' returning id'
-        cutoff = '2026-01-01T00:00:00.000000Z'
-        older = '2025-12-31T23:59:59.999999Z'
-        newer = '2026-01-01T00:00:00.000001Z'
+        clock = {'closed': '2026-01-26', 'oldest': '2026-01-01'}
         db = sqlite3.connect(':memory:')
         self.addCleanup(db.close)
         db.execute('''create table pf_listing_requests (
-            id integer primary key, status text, terminal_at text, created_at text, updated_at text,
-            owner_name text, owner_phone text, description text, metric text)''')
-        states = [(1, 'rejected', cutoff, 'fixture', None, None),
-                  (2, 'published', older, None, None, 'fixture'),
-                  (3, 'rejected', newer, 'fixture', None, None),
-                  (4, 'published', None, 'fixture', None, None),
-                  (5, 'new', None, 'fixture', None, None),
-                  (6, 'reviewing', older, 'fixture', None, None),  # Untrusted timestamp must not override status.
-                  (7, 'rejected', older, None, None, None)]
-        states += [(i, 'rejected', cutoff, None, 'fixture', None) for i in range(8, 107)]
-        db.executemany('insert into pf_listing_requests values (?, ?, ?, \'old\', \'unchanged\', ?, ?, ?, \'metric\')', states)
-        first = {i for i, in db.execute(batch, {'cutoff': cutoff})}
-        self.assertEqual(first, {1, 2, *range(8, 106)})
-        self.assertEqual(db.execute(batch, {'cutoff': cutoff}).fetchall(), [(106,)])
-        self.assertEqual(db.execute(batch, {'cutoff': cutoff}).fetchall(), [])
-        expected = [(i, status, stamp, 'old', 'unchanged',
-                     *((None, None, None) if i in first or i == 106 else (name, phone, desc)), 'metric')
-                    for i, status, stamp, name, phone, desc in states]
+            id integer primary key, status text, terminal_at text, created_at text,
+            owner_name text, owner_phone text, description text, address_text text, metric text)''')
+        gone = '(주소 삭제됨)'
+        states = [(1, 'rejected', '2026-01-26', '2026-01-20', 'fixture', None, None, 'address'),
+                  (2, 'published', '2026-01-25', '2026-01-20', None, None, None, 'address'),
+                  (3, 'rejected', '2026-01-27', '2026-01-20', 'fixture', None, None, 'address'),
+                  (4, 'published', None, '2026-01-20', 'fixture', None, None, 'address'),
+                  (5, 'new', None, '2026-01-02', 'fixture', 'fixture', None, 'address'),
+                  (6, 'reviewing', '2026-01-01', '2026-01-02', 'fixture', None, None, 'address'),
+                  (7, 'rejected', '2026-01-01', '2025-12-01', None, None, None, gone),
+                  (8, 'new', None, '2026-01-01', 'fixture', 'fixture', None, 'address'),
+                  (9, 'published', '2026-01-30', '2025-12-31', None, 'fixture', None, 'address')]
+        states += [(i, 'rejected', '2026-01-01', '2025-12-01', None, 'fixture', None, 'address') for i in range(10, 109)]
+        db.executemany("insert into pf_listing_requests values (?, ?, ?, ?, ?, ?, ?, ?, 'metric')", states)
+        first = {i for i, in db.execute(batch, clock)}
+        self.assertEqual(len(first), 100)
+        rest = {i for i, in db.execute(batch, clock)}
+        self.assertEqual(first | rest, {1, 2, 8, 9, *range(10, 109)})
+        self.assertEqual(db.execute(batch, clock).fetchall(), [])
+        closed = {8: 'rejected'}
+        expected = [(i, closed.get(i, status), stamp, made,
+                     *((None, None, None, gone) if i in first | rest else (name, phone, desc, address)), 'metric')
+                    for i, status, stamp, made, name, phone, desc, address in states]
         self.assertEqual(db.execute('select * from pf_listing_requests order by id').fetchall(), expected)

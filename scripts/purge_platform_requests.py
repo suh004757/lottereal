@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Listing-request retention only; no database access unless --apply is explicit.
+"""Listing-request retention only: five days after closing, thirty days at most; no database access unless --apply is explicit.
 
 After approval, use --apply --service NAME with an operator-managed libpq
 service for the intended database and an authorized database login (not an API
@@ -19,15 +19,17 @@ set local lock_timeout = '2s';
 set local statement_timeout = '15s';
 with candidates as materialized (
   select id from public.pf_listing_requests
-  where status in ('rejected', 'published')
-    and terminal_at <= statement_timestamp() - interval '4320 hours'
-    and (owner_name is not null or owner_phone is not null or description is not null)
-  order by terminal_at, id
+  where ((status in ('rejected', 'published') and terminal_at <= statement_timestamp() - interval '120 hours')
+      or created_at <= statement_timestamp() - interval '720 hours')
+    and (owner_name is not null or owner_phone is not null or description is not null
+      or address_text <> '(주소 삭제됨)')
+  order by created_at, id
   limit {BATCH_SIZE}
   for update skip locked
 ), redacted as (
   update public.pf_listing_requests as r
-  set owner_name = null, owner_phone = null, description = null
+  set owner_name = null, owner_phone = null, description = null, address_text = '(주소 삭제됨)',
+    status = case when r.status in ('rejected', 'published') then r.status else 'rejected' end
   from candidates as c where r.id = c.id
   returning 1
 )

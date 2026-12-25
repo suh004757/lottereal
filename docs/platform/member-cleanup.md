@@ -11,6 +11,6 @@ where u.created_at between '2026-12-25' and now() - interval '24 hours'
   and not exists (select from family_listing_members f where f.user_id = u.id);
 ```
 
-- 집 내놓기: 접수 30일이 지났거나 닫힌 요청의 이름·전화번호·주소·내용을 지워야 합니다. 자동 정리는 아직 없습니다.
+- 집 내놓기: `scripts/purge_platform_requests.py --apply --service <이름>`이 닫힌 지 5일이 지났거나 접수한 지 30일이 지난 요청의 이름·전화번호·주소·내용을 지웁니다. 30일이 지나도록 처리하지 않은 요청은 닫힘으로 바뀝니다. **예약은 아직 없습니다.** 첫 접수 뒤 30일 안에 매일 실행하도록 오너 승인을 받아 예약해야 합니다.
 
 처리한 날짜와 건수만 기록하고 이름, 이메일, 전화번호는 남기지 않습니다.
