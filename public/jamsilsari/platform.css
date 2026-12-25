@@ -372,7 +372,9 @@ legend {font-family:var(--display); font-size:1.2rem; font-weight:700; margin-bo
 .intro {padding:2rem 0 1.25rem}
 .intro p {color:var(--muted); max-width:36rem}
 main > section > h2 {margin-top:1.8rem}
-.map {min-height:21rem; margin:1rem 0}
+.map {position:relative; min-height:21rem; margin:1rem 0}
+.map-label {display:block; padding:.35rem .7rem; border-radius:99px; background:#fff; border:1px solid #1d47b2; color:#16243f; font-weight:700; font-size:.9rem}
+.map-note {position:absolute; z-index:2; left:.6rem; top:.6rem; margin:0; padding:.4rem .6rem; border-radius:.4rem; background:rgba(255,255,255,.94); color:#16243f; font-size:.85rem}
 footer {margin-top:3rem; background:var(--ink); color:#c9d1dd; padding:2rem 0 2.4rem; font-size:.875rem}
 footer strong {color:#fff; font-family:var(--display); font-size:1rem; display:block; margin-bottom:.4rem}
 footer p {margin:0 0 .2rem}

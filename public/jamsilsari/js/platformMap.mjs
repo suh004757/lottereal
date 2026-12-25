@@ -55,10 +55,13 @@ export function enableMap(getRows,key) {
       const bounds = new maps.LatLngBounds();
       for (const hit of found) {
         const position = point(hit);
-        new maps.Marker({map,position,title:hit.query});
+        // A circle, not a pin: the page knows the neighbourhood, not the building.
+        new maps.Circle({map,center:position,radius:450,strokeWeight:2,strokeColor:'#1d47b2',strokeOpacity:.8,fillColor:'#1d47b2',fillOpacity:.12});
+        new maps.CustomOverlay({map,position,content:el('span',hit.query.split(' ').at(-1),{class:'map-label'})});
         bounds.extend(position);
       }
-      if (found.length > 1) map.setBounds(bounds);
+      if (found.length > 1) map.setBounds(bounds,90,90,60,90);
+      region.append(el('p','동 단위로만 표시합니다. 정확한 위치는 문의해 주세요.',{class:'map-note'}));
     } catch {if (generation === request && !region.hidden) region.textContent = '지도를 열 수 없습니다. 지도 없이도 매물 정보는 계속 볼 수 있습니다.';}
   });
 }

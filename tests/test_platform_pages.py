@@ -15,7 +15,10 @@ class PlatformPagesTest(unittest.TestCase):
             with self.subTest(name=name):
                 text = path.read_text()
                 self.assertIn('<meta name="robots" content="noindex,nofollow">', text)
-                self.assertEqual(CSP.search(text).group(1), existing)
+                expected = existing
+                if name in ('index.html', 'listing.html'):  # Kakao Map script hosts, map pages only.
+                    expected = existing.replace('https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net;', 1).replace('.supabase.co ', '.supabase.co https://dapi.kakao.com ', 1)
+                self.assertEqual(CSP.search(text).group(1), expected)
                 for field in ('롯데공인중개사사무소', '11710-2018-00141', '서봉현', '백제고분로27길 27', '0507-1402-5055'):
                     self.assertIn(field, text)
                 self.assertNotIn('보증', text.replace('보증금', ''))

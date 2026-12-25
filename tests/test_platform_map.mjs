@@ -11,11 +11,12 @@ function fixture({fail = false} = {}) {
     addEventListener(name,handler) { this.listeners[name] = handler; },
     setAttribute(name,value) { this.attributes[name] = String(value); },
     replaceChildren(...children) { this.children = children; this.textContent = ''; },
+    append(...children) { this.children.push(...children); },
   };
   const button = node('map-button');
   button.hidden = true;
   const region = node('map');
-  const mapsCreated = [];
+  const mapsCreated = [], overlays = [];
   const maps = {
     load: callback => callback(),
     services: {
@@ -24,6 +25,8 @@ function fixture({fail = false} = {}) {
     },
     LatLng: class { constructor(y,x) { this.y=y; this.x=x; } },
     LatLngBounds: class { extend() {} },
+    Circle: class { constructor(o) { overlays.push(['circle',o]); } },
+    CustomOverlay: class { constructor(o) { overlays.push(['label',o]); } },
     Map: class { constructor(target,options) { mapsCreated.push({target,options}); } setBounds() {} },
     Marker: class {},
   };
@@ -36,7 +39,7 @@ function fixture({fail = false} = {}) {
     head: {append(script) { queueMicrotask(() => fail ? script.onerror(new Error('blocked')) : script.onload()); }},
   };
   return {
-    button,region,mapsCreated,
+    button,region,mapsCreated,overlays,
     restore() { globalThis.document=priorDocument; globalThis.window=priorWindow; },
   };
 }
@@ -66,6 +69,8 @@ for (const [surface,rows] of [
     assert.equal(view.region.hidden,false);
     assert.equal(view.button.attributes['aria-expanded'],'true');
     assert.equal(view.mapsCreated.length,1);
+    assert.deepEqual(view.overlays.slice(0,2).map(([kind]) => kind),['circle','label']);
+    assert.doesNotMatch(view.region.textContent,/열 수 없습니다/);
   });
 
   test(`${surface} keeps its UI usable when the Kakao SDK fails`, async t => {
