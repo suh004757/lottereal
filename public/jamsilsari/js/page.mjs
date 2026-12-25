@@ -21,7 +21,7 @@ async function init() {
     const create = await getClient();
     return browseRepository(create())[name](...args);
   }]));
-  if (browse && MEMBER_LISTINGS_ENABLED) {
+  if ((browse || page === 'me') && MEMBER_LISTINGS_ENABLED) {
     const memberOptions = {photosEnabled:MEMBER_PHOTOS_ENABLED,photoBaseUrl:APP_CONFIG.SUPABASE_URL};
     repo.allMembers = async () => fetchPublicMemberListings((await getClient())(),memberOptions);
     repo.fetchMember = async id => fetchPublicMemberListing((await getClient())(),id,memberOptions);

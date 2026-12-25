@@ -2,8 +2,9 @@ import {$,el,link,readIds,saveIds,setMessage,requireResult} from './shared.mjs';
 import {ENABLE_CONTRACTS,ENABLE_SIGN_IN} from './config.mjs';
 import {inviteContinuation} from './tenancyContract.mjs';
 import {safeReturn,syncFavorites,startGoogle,sendMagicLink} from './platformAuth.mjs';
-import {isListingId,selectListings} from './platformListings.mjs';
-import {card} from './browsePage.mjs';
+import {isListingId,listingPrice,transactionType} from './platformListings.mjs';
+import {browseCard,browseRows} from './browsePage.mjs';
+import {listingFacts} from './complexData.mjs';
 
 async function currentMember(client) {
   const session = (await requireResult(client.auth.getSession()))?.session;
@@ -144,14 +145,65 @@ export async function showMe(repo,account,memberClient) {
     if (ENABLE_CONTRACTS && !account.member.deletion_requested_at) section.append(link('내 계약','dashboard.html','button'));
   }
   if (!currentIds('favorites').length && !currentIds('recent').length) {showEmpty();return;}
-  const {listings,verifications} = await repo.all();
-  const rows = new Map(selectListings(listings,verifications).map(row => [row.id,row]));
-  const render = () => {
-    for (const [key,target] of Object.entries(lists)) {
-      const visible = currentIds(key).map(id => rows.get(id)).filter(Boolean);
-      if (!visible.length) target.textContent = currentIds(key).length ? '지금 볼 수 있는 매물이 없습니다.' : empty[key];
-      else target.replaceChildren(...visible.map(row => card(row,account && (account.ids.has(row.id) || !readIds('favorites').includes(row.id)) ? account : null,'h3')));
+  const rows = new Map((await browseRows(repo)).active.map(row => [row.id,row]));
+  const picked = new Set();
+  const compare = el('section',null,{class:'complex-section'}), grid = el('div');
+  const count = el('p',null,{role:'status'});
+  compare.append(el('h2','매물 비교'),el('p','아래에서 매물 2~3개를 골라 보세요.'),count,grid);
+  fav.closest('section').before(compare);
+  const checked = new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'numeric',day:'numeric',timeZone:'Asia/Seoul'});
+  function paintCompare() {
+    const selection = [...picked].map(id => rows.get(id));
+    count.textContent = `${selection.length}개 선택`;
+    for (const button of document.querySelectorAll('[data-compare]')) {
+      const has = picked.has(button.dataset.compare);
+      button.setAttribute('aria-pressed',String(has));button.textContent = has ? '비교에서 빼기' : '비교에 담기';
+      button.disabled = !has && selection.length >= 3;
     }
+    grid.replaceChildren();
+    if (selection.length < 2) return;
+    const box = el('div',null,{class:'ledger-scroll comparison',tabindex:'0',role:'region','aria-label':'고른 매물 비교 표'});
+    const table = el('table',null,{class:'price-ledger'}), head = el('thead'), tr = el('tr'), body = el('tbody');
+    tr.append(el('th','항목',{scope:'col'}),...selection.map(row => el('th',row.title,{scope:'col'})));head.append(tr);
+    for (const label of ['가격','전용면적','층','방·욕실','관리비','입주일','확인일']) {
+      const line = el('tr');line.append(el('th',label,{scope:'row'}));
+      for (const row of selection) {
+        const text = label === '가격' ? `${transactionType(row)} ${row.legal ? row.legal.find(([k]) => k === '거래예정가격')[1] : listingPrice(row)}` :
+          label === '확인일' ? checked.format(new Date(row.last_confirmed_at ?? row.status.verifiedAt)) : listingFacts(row)[label];
+        line.append(el('td',text || '—'));
+      }
+      body.append(line);
+    }
+    table.append(head,body);box.append(table);grid.append(box);
+  }
+  async function remove(key,id) {
+    try {
+      if (key === 'favorites' && account?.ids.has(id)) await account.toggle(id);
+      if (readIds(key).includes(id) && !saveIds(key,readIds(key).filter(x => x !== id))) throw new Error();
+      render();setMessage('목록에서 지웠습니다.');
+      (lists[key].querySelector('button') ?? compare.querySelector('h2')).focus();
+    } catch {setMessage('이 브라우저에서 목록을 바꾸지 못했습니다.');}
+  }
+  const render = () => {
+    const visibleIds = new Set([...currentIds('favorites'),...currentIds('recent')]);
+    for (const id of picked) if (!visibleIds.has(id)) picked.delete(id);
+    for (const [key,target] of Object.entries(lists)) {
+      const ids = currentIds(key);
+      if (!ids.length) {target.textContent = empty[key];continue;}
+      target.replaceChildren(...ids.map(id => {
+        const row = rows.get(id), section = el('div',null,{class:'saved-entry'}), tools = el('div',null,{class:'actions'});
+        if (row) {
+          const label = el('button',null,{type:'button','data-compare':id,'aria-label':`${row.title} 비교 선택`});
+          label.addEventListener('click',() => {if (picked.has(id)) picked.delete(id);else if (picked.size < 3) picked.add(id);paintCompare();});
+          tools.append(label);
+          section.append(browseCard(row,account && (account.ids.has(id) || !readIds('favorites').includes(id)) ? account : null,'h3'));
+        } else section.append(el('p','지금은 볼 수 없음'));
+        const clear = el('button','목록에서 지우기',{type:'button'});clear.addEventListener('click',() => remove(key,id));
+        if (!row || key === 'recent' || row.legal) tools.append(clear);
+        section.append(tools);return section;
+      }));
+    }
+    paintCompare();
   };
   render();
   $('#main').addEventListener('favorite-change',() => {

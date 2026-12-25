@@ -194,6 +194,9 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .price-ledger {width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums}
 .price-ledger caption {text-align:left; color:var(--muted)}
 .price-ledger :is(th,td) {border-bottom:1px solid var(--line); padding:.55rem .45rem; vertical-align:top}
+.comparison :is(th,td) {min-width:10rem}
+.comparison tr > :first-child {position:sticky; left:0; min-width:5rem; background:var(--paper); border-right:1px solid var(--line)}
+.saved-entry {padding:.6rem 0 1rem; border-bottom:1px solid var(--line)}
 .trade-chart,.chart-labels {width:min(100%,32rem)}
 .trade-chart {display:block; color:var(--pen); border-bottom:1px solid var(--line)}
 .gallery {min-width:0; margin-bottom:1rem}
