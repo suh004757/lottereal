@@ -139,8 +139,10 @@ export async function showIndex(repo, account) {
     seal.firstChild.textContent = '최근 확인';
     seal.querySelector('[data-latest]').textContent = stampDate(latest);
   }
-  bindFilters(complexes,render);
-  if (!active.length) {
+  if (active.length) bindFilters(complexes,render);
+  else {
+    $('#listings').hidden = form.hidden = true;
+    results.append(noListings(false,{}));
     $('.lake-hero').classList.add('compact');
     const jump = $('a[href="#listings"]');
     jump.textContent = '단지 시세 보기';jump.href = '#towns';
