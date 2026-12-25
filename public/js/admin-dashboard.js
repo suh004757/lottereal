@@ -1059,6 +1059,20 @@ function setPlatformModalMode(enabled) {
 }
 
 function openPlatformRequest(request) {
+  if (!platformApi.canPublish) {
+    // Shared publication is closed on the server, so copy the request into the everyday listing form.
+    activateSection('properties');
+    window.history.replaceState(null, '', '#properties');
+    openModal();
+    for (const [key, value] of Object.entries(request.draft)) {
+      const control = propertyForm.elements.namedItem(key);
+      if (control) control.value = value;
+    }
+    transactionTypeSelect.dispatchEvent(new Event('change'));
+    syncUnifiedListingEditor();
+    setPropertyFormMessage('요청에서 동·거래 유형·금액을 옮겼습니다. 상세 주소와 나머지는 확인한 뒤 적어 주세요. 매물을 저장한 다음 집 내놓기 요청으로 돌아가 요청을 닫아 주세요.', 'info');
+    return;
+  }
   openModal();
   setPlatformModalMode(true);
   platformRequest = {

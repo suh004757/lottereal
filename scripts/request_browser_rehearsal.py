@@ -214,21 +214,21 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path) -> d
     card = page.locator("#pf-requests-body fieldset.pf-ledger-row").filter(has_text="잠실동 · 매매")
     card.get_by_role("button", name="매물로 만들기").click()
     title = page.locator("#modalTitle")
-    assert title.text_content() == "등록 요청 게시 초안"
+    title.wait_for(state="visible")
+    assert title.text_content() == "매물 추가"
     editor_visible = title.is_visible()
-    if not editor_visible:
-        # The editor is moved into the unrelated, hidden 'our listings' section.
-        assert page.locator("#properties-section #unifiedListingEditor").count() == 1
-        assert not page.locator("#properties-section").is_visible()
-    submit = page.locator('#unifiedListingForm [type="submit"]')
-    assert submit.is_disabled()
+    form = page.locator("#unifiedListingForm")
+    assert form.locator('[name="district"]').input_value() == "잠실동"
+    assert form.locator('[name="transactionType"]').input_value() == "매매"
+    assert form.locator('[name="price"]').input_value() == "334000"
+    assert "요청을 닫아" in page.locator("#properties-section").inner_text()
     capture = out / "admin-request-publish-prep-390.png"
     page.screenshot(path=str(capture), full_page=True)
     assert not errors, errors
     assert not [url for url in blocked if not ("fonts.googleapis.com" in url or "fonts.gstatic.com" in url)], blocked
     context.close()
     return {"stored_fields": sorted(stored), "status": "reviewing", "capture": capture.name,
-            "publish_editor_visible": editor_visible, "publish_submit_disabled": True}
+            "publish_editor_visible": editor_visible}
 
 
 def main() -> None:

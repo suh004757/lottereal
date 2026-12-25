@@ -5,7 +5,7 @@ const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '아직 확인 안 함', exclusive: '우리만', shared: '다른 곳에도' };
 const types = { '매매': '매매', '전세': '전세', '월세': '월세', '단기임대': '단기임대' };
 const opening = { 'pf-requests':'집 내놓기 요청을 확인합니다', 'pf-listings':'잠실살이에 매물을 올립니다', 'pf-contracts':'계약과 초대를 관리합니다', 'pf-metrics':'광고비와 계약을 기록합니다', 'pf-intake':'전화·방문 접수를 확인합니다' };
-const statuses = { new: '새 요청', reviewing: '검토 중', published: '게시됨', rejected: '거절됨' };
+const statuses = { new: '새 요청', reviewing: '검토 중', published: '게시됨', rejected: '닫힘' };
 const intakeStatuses = { new: '새 접수', reviewed: '확인 완료', converted: '등록 요청으로 전환됨', discarded: '보관 종료' };
 const intakeKinds = { listing_offer: '매물 내놓기', seeker: '매물 찾기', other: '원문 확인 필요' };
 const intakeUnavailable = '전화·방문 접수 건수를 불러오지 못함';
@@ -352,20 +352,20 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         if (contact.childElementCount) card.append(disclosure('요청 상세와 연락처 보기',contact));
         const price = [['가격', row.price_manwon], ['보증금', row.deposit_manwon], ['월 임대료', row.monthly_rent_manwon]].filter(([, value]) => value != null);
         if (price.length) card.append(el('p', price.map(([name, value]) => `${name} ${value}만원`).join(' · ')));
-        if (row.reject_reason) card.append(el('p', `거절한 이유: ${row.reject_reason}`));
+        if (row.reject_reason) card.append(el('p', `닫은 이유: ${row.reject_reason}`));
         if (!['new', 'reviewing'].includes(row.status)) continue;
         if (row.status === 'new') card.append(button('확인 시작', () => mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'reviewing', reason: null }), '확인을 시작했습니다.')));
         card.append(button('매물로 만들기', () => openRequest({ id: row.id, ownerRole: row.owner_role, draft: requestDraft(row) })));
         const reject = sectionForm();
         const reason = input('reason', 'text', { required: '', maxlength: '300' });
-        reject.append(label('거절한 이유', reason), el('button', '요청 거절', { type: 'submit', class: 'admin-btn admin-btn--ghost' }));
+        reject.append(label('닫는 이유 (예: 매물 등록 완료, 의뢰 철회)', reason), el('button', '요청 닫기', { type: 'submit', class: 'admin-btn admin-btn--ghost' }));
         reject.addEventListener('submit', event => {
           event.preventDefault();
           const value = reason.value.trim();
-          if (!value) { message(id, '거절한 이유를 입력해 주세요.'); reason.focus(); return; }
-          mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'rejected', reason: value }), '요청을 거절했습니다.');
+          if (!value) { message(id, '닫는 이유를 입력해 주세요.'); reason.focus(); return; }
+          mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'rejected', reason: value }), '요청을 닫았습니다.');
         });
-        card.append(disclosure('요청 거절',reject));
+        card.append(disclosure('요청 닫기',reject));
       }
       paginate(id, rows.length);
     };
