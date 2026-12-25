@@ -8,6 +8,7 @@ import {
 import {PUBLIC_LISTING_SELECT_FIELDS} from '../../js/publicListingFields.mjs';
 import {getPublicListingFromSupabase} from '../../js/services/publicListingRepository.mjs';
 import {formatListingDisplayPrice} from '../../js/utils/propertyPrice.mjs';
+import {money} from './complexData.mjs';
 import {quoteLease, leaseDays, SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 
 export const TYPES = ['매매','전세','월세','단기임대'];
@@ -21,6 +22,8 @@ export function transactionType(row) {
 }
 export function listingPrice(row) {
   const type = transactionType(row);
+  const price = type === '전세' ? row.deposit ?? row.price : row.price;
+  if (['매매','전세'].includes(type) && Number.isFinite(price)) return money(price);
   return formatListingDisplayPrice({...row, property_type:type, price:type === '전세' ? row.deposit ?? row.price : row.price}, {emptyLabel:true});
 }
 export function comparablePrice(row) {

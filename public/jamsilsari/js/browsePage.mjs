@@ -1,7 +1,8 @@
 import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing.mjs';
 import {$,el,link,callLink,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
-import {TIERS} from './listingStatus.mjs';
+import {loadComplexes,listingFacts} from './complexData.mjs';
+import {bindFilters,filterRows,initSearch,confirmed} from './browseFilters.mjs';
 import {KAKAO_MAP_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
@@ -71,7 +72,10 @@ export function card(row, account, level = 'h2') {
   kind.append(el('strong',transactionType(row) || '매물'),el('span',regions(row)));
   const heading = el(level);
   heading.append(link(row.title || '매물 상세',listingLink(row.id)));
-  body.append(kind,heading,el('p',listingPrice(row),{class:'price'}),checkedAt(row.status),tags(row.status,row.tenantMethod));
+  body.append(kind,heading,el('p',listingPrice(row),{class:'price'}));
+  const facts = Object.values(listingFacts(row)).filter(Boolean);
+  if (facts.length) body.append(el('p',facts.join(' · '),{class:'fine'}));
+  body.append(checkedAt(row.status),tags(row.status,row.tenantMethod));
   const aside = el('div',null,{class:'card-aside'});
   aside.append(stamp(row.status),favorite(row,account));
   wrap.append(photo,body,aside);
@@ -93,49 +97,43 @@ function noListings(filtered) {
   wrap.append(text);
   return wrap;
 }
-export async function showIndex(repo, account) {
-  const form = $('#filters'), price = form.elements.maxPrice, results = $('#results');
+export async function browseRows(repo) {
   const {listings,verifications} = await repo.all();
-  const members = repo.allMembers ? (await repo.allMembers().catch(() => [])).map(publicMemberRow).filter(Boolean) : []; // Member ads never take our own list down.
-  const mix = (rows,opts = {}) => {
-    if (!members.length) return rows;
-    const eligible = members.filter(row => !opts.tier && (!opts.type || opts.type === row.transaction_type) && (!opts.district || opts.district === row.dong) && (opts.maxPrice == null || (row.legal_display.rent ?? row.legal_display.deposit ?? row.legal_display.price) <= opts.maxPrice));
-    // Confirmation time only: no boost for our own office, and no rank for either kind of visit.
-    const at = row => Date.parse(row.last_confirmed_at ?? row.status.verifiedAt);
-    return [...rows,...eligible].sort((a,b) => at(b) - at(a) || a.id.localeCompare(b.id));
-  };
-  const active = mix(selectListings(listings,verifications));
-  for (const dong of [...new Set(active.map(row => row.dong).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ko'))) form.elements.district.append(el('option',dong));
-  for (const [key,[label]] of Object.entries(TIERS)) form.elements.tier.append(el('option',label,{value:key}));
-  let current = active;
-  function render() {
-    const type = form.elements.type.value;
-    price.disabled = !type;
-    if (!type) price.value = '';
-    const unit = {매매:'매매가',전세:'보증금',월세:'월세',단기임대:'주 임대료'}[type];
-    $('#price-help').textContent = unit ? `${type} 가격 기준: ${unit} (만원)` : '금액으로 검색하려면 거래 유형을 먼저 선택하세요.';
-    const opts = {type,district:form.elements.district.value,tier:form.elements.tier.value,maxPrice:price.validity.valid && price.value !== '' ? price.valueAsNumber : null};
-    current = mix(selectListings(listings,verifications,opts),opts);
+  const members = repo.allMembers ? (await repo.allMembers()).map(publicMemberRow).filter(Boolean) : [];
+  return {active:[...selectListings(listings,verifications),...members],verifications};
+}
+export const browseCard = (row,account,level) => row.legal ? memberPublicCard(row) : card(row,account,level);
+export async function showIndex(repo, account) {
+  const form = $('#filters'), results = $('#results');
+  const catalog = await loadComplexes().catch(() => {
+    $('#complex-search-status').textContent = '단지 자료를 불러오지 못했습니다.';
+    const retry = el('button','단지 다시 불러오기',{type:'button'});
+    retry.addEventListener('click',() => location.reload());$('#complex-search-status').after(retry);
+    return {complexes:[]};
+  });
+  const {complexes} = catalog;
+  if (complexes.length) {initSearch(complexes);$('#complex-search').disabled = false;}
+  let active, current = [];
+  const {active:rows,verifications} = await browseRows(repo);
+  active = rows;
+  function render(opts) {
+    current = filterRows(active,opts,complexes);
     results.replaceChildren(...(current.length ? current.map(row => row.legal ? memberPublicCard(row) : card(row,account)) : [noListings(Boolean(active.length))]));
-    $('#count').textContent = active.length ? `${current.length}건, 최근 확인한 순서${members.length ? ' (운영 사무소 우대 없음)' : ''}` : '';
+    $('#count').textContent = `${current.length}건`;
     if (!$('#map').hidden) {
       $('#map').hidden = true;
       $('#map-button').setAttribute('aria-expanded','false');
       $('#map-button').textContent = '지도 보기';
     }
   }
-  form.hidden = !active.length;
   form.after(el('p',STAMP_NOTE,{class:'stamp-note'}));
   const seal = $('#hero-seal');
   if (seal && active.length) {
-    const latest = active.map(row => row.last_confirmed_at ?? row.status.verifiedAt).sort().at(-1);
+    const latest = Math.max(...active.map(confirmed));
     seal.firstChild.textContent = '최근 확인';
     seal.querySelector('[data-latest]').textContent = stampDate(latest);
   }
-  form.addEventListener('input',render);
-  form.addEventListener('reset',() => setTimeout(render,0));
-  form.addEventListener('submit',event => {event.preventDefault();render();});
-  render();
+  bindFilters(complexes,render);
   const done = completedListings(verifications);
   if (done.length) {
     const section = $('#completed');

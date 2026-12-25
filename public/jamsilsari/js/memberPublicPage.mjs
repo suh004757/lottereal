@@ -3,6 +3,7 @@ import {SAFE_CONTACT_PHONE,SAFE_CONTACT_TEL} from '../../js/utils/contactPhone.m
 import {BROKER_FEE,memberLegalFacts,dongOf} from './legalListing.mjs';
 import {MEMBER_INQUIRY_ROUTING_ENABLED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
+import {listingFacts,money} from './complexData.mjs';
 
 export function memberInquiryRoute(coBrokerage, enabled = MEMBER_INQUIRY_ROUTING_ENABLED) {
   return enabled === true && coBrokerage === true ? 'operator' : 'office';
@@ -15,7 +16,7 @@ export function publicMemberRow(row) {
   return {...row,legal,dong};
 }
 
-const priceOf = row => row.legal.find(([key]) => key === '거래예정가격')[1];
+const priceOf = row => row.transaction_type === '매매' ? money(row.legal_display.price) : row.transaction_type === '전세' ? money(row.legal_display.deposit) : row.legal.find(([key]) => key === '거래예정가격')[1];
 const confirmedOn = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
 function kindLine(row) {
   const line = el('p',null,{class:'card-kind'});
@@ -41,7 +42,7 @@ export function memberPublicCard(row) {
   tags.append(el('li',`광고주 ${row.office_name}`,{class:'tag'}));
   const visited = validDate(row.operator_visited_on);
   if (visited) tags.append(el('li',`${visited} 롯데부동산 현장방문`,{class:'tag only'}));
-  body.append(kindLine(row),title,el('p',priceOf(row),{class:'price'}),confirmedLine(row),tags);
+  body.append(kindLine(row),title,el('p',priceOf(row),{class:'price'}),el('p',Object.values(listingFacts(row)).filter(Boolean).join(' · '),{class:'fine'}),confirmedLine(row),tags);
   article.append(photo,body);
   return article;
 }
