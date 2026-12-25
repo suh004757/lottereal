@@ -46,15 +46,15 @@ class PlatformRequestWatchTest(unittest.TestCase):
             sender = mock.Mock(return_value={})
             watch.process({}, state, send=True, fetcher=lambda *_: snapshot(1), sender=sender)
             message = sender.call_args.args[1]
-            self.assertEqual(message, f'새 등록 요청 1건\n{watch.REQUESTS_URL}')
+            self.assertEqual(message, f'잠실살이 집 내놓기 새 접수 1건\n{watch.REQUESTS_URL}')
             self.assertEqual(json.loads(state.read_text())['cursor'], snapshot(1)['fence_at'])
             self.assertEqual(state.stat().st_mode & 0o777, 0o600)
 
     def test_many_combines_only_counts_and_fixed_admin_urls(self):
         message = watch.build_alert(17, 9)
         self.assertEqual(message, '\n'.join([
-            '새 등록 요청 17건', watch.REQUESTS_URL,
-            '회원 탈퇴 요청 9건', watch.MEMBERS_URL,
+            '잠실살이 집 내놓기 새 접수 17건', watch.REQUESTS_URL,
+            '잠실살이 회원 탈퇴 요청 9건', watch.MEMBERS_URL,
         ]))
 
     def test_failed_send_is_retried_from_same_cursor(self):

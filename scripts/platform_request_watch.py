@@ -161,9 +161,9 @@ def fetch_counts(values: dict[str, str], since: str, *, opener=urlopen) -> Count
 def build_alert(listing_count: int, withdrawal_count: int) -> str:
     lines = []
     if listing_count:
-        lines.extend([f'새 등록 요청 {listing_count}건', REQUESTS_URL])
+        lines.extend([f'잠실살이 집 내놓기 새 접수 {listing_count}건', REQUESTS_URL])
     if withdrawal_count:
-        lines.extend([f'회원 탈퇴 요청 {withdrawal_count}건', MEMBERS_URL])
+        lines.extend([f'잠실살이 회원 탈퇴 요청 {withdrawal_count}건', MEMBERS_URL])
     return '\n'.join(lines)
 
 
