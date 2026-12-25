@@ -50,6 +50,8 @@ button,.button {display:inline-flex; align-items:center; justify-content:center;
 button:hover,.button:hover {background:var(--lake)}
 .primary,.button.primary {background:var(--ink); color:#fff; border-color:var(--ink)}
 .primary:hover,.button.primary:hover {background:#24365a}
+button.kakao-sign-in,button.kakao-sign-in:hover {background:#fee500; color:rgba(0,0,0,.85); border-color:#fee500; border-radius:12px; font-family:system-ui,sans-serif}
+.kakao-sign-in::before {content:''; width:18px; height:18px; flex:none; background:center/contain no-repeat url('kakao-login-symbol.svg')}
 button:disabled,button[aria-disabled=true] {cursor:default; opacity:.6}
 input:disabled {background:#f1f3f5; color:var(--muted)}
 label {font-weight:600; font-size:.94rem; min-width:0}

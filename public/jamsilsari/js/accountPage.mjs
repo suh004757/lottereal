@@ -1,7 +1,7 @@
 import {$,el,link,readIds,saveIds,setMessage,requireResult} from './shared.mjs';
-import {CONSENT_VERSION,ENABLE_CONTRACTS,ENABLE_EMAIL_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
+import {CONSENT_VERSION,ENABLE_CONTRACTS,ENABLE_EMAIL_SIGN_IN,ENABLE_KAKAO_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
 import {inviteContinuation} from './tenancyContract.mjs';
-import {safeReturn,syncFavorites,startGoogle,sendMagicLink,rememberConsent,takeConsent} from './platformAuth.mjs';
+import {safeReturn,syncFavorites,startGoogle,startKakao,sendMagicLink,rememberConsent,takeConsent,oauthIssue} from './platformAuth.mjs';
 import {isListingId,listingPrice,transactionType} from './platformListings.mjs';
 import {browseCard,browseRows} from './browsePage.mjs';
 import {listingFacts} from './complexData.mjs';
@@ -43,16 +43,22 @@ export async function accountState(client,repo) {
   }};
 }
 function inputLabel(label,attrs) {const wrap = el('label',label), input = el('input',null,attrs);wrap.append(input);return [wrap,input];}
-function actionForm(form,button,action) {
+function actionForm(form,button,action,alternatives = []) {
   let pending = false;
   const label = button.textContent;
   form.addEventListener('submit',async event => {
     event.preventDefault();
     if (pending) return;
-    pending = true;button.textContent = '처리 중…';button.setAttribute('aria-disabled','true');
-    try {await action();}
+    const submitter = event.submitter || button;
+    const original = submitter === button ? label : submitter.textContent;
+    pending = true;submitter.textContent = '처리 중…';
+    for (const control of [button,...alternatives]) control.setAttribute('aria-disabled','true');
+    try {await action(submitter);}
     catch {setMessage('처리하지 못했습니다. 잠시 후 다시 시도해 주세요.');}
-    finally {pending = false;button.textContent = label;button.removeAttribute('aria-disabled');}
+    finally {
+      pending = false;submitter.textContent = original;
+      for (const control of [button,...alternatives]) control.removeAttribute('aria-disabled');
+    }
   });
 }
 function consentForm(action) {
@@ -66,20 +72,24 @@ function consentForm(action) {
     form.append(row);return box;
   };
   const boxes = [check('만 14세 이상입니다.'),check('이용약관에 동의합니다.','terms.html'),check('개인정보 수집·이용에 동의합니다.','../privacy.html#jamsilsari')];
-  form.append(el('p','롯데공인중개사사무소는 회원 확인과 찜 동기화를 위해 구글 계정 식별값과 이메일, 찜한 매물 목록을 수집·이용합니다. 계정 정보는 탈퇴할 때까지, 찜 정보는 찜을 해제하거나 탈퇴할 때까지 보관합니다. 동의를 거부할 수 있으며, 거부하면 회원가입과 기기 간 찜 동기화는 이용할 수 없습니다.',{class:'fine'}),
+  const accountItems = ENABLE_KAKAO_SIGN_IN ? '선택한 로그인 수단(카카오 또는 구글)의 회원 식별값과 이메일' : '구글 계정 식별값과 이메일';
+  form.append(el('p',`롯데공인중개사사무소는 회원 확인과 찜 동기화를 위해 ${accountItems}, 찜한 매물 목록을 수집·이용합니다. 계정 정보는 탈퇴할 때까지, 찜 정보는 찜을 해제하거나 탈퇴할 때까지 보관합니다. 동의를 거부할 수 있으며, 거부하면 회원가입과 기기 간 찜 동기화는 이용할 수 없습니다.`,{class:'fine'}),
     el('p','만 14세 미만은 아직 가입할 수 없습니다. 로그인하지 않아도 매물을 보고 이 기기에 찜할 수 있습니다.',{class:'fine'}),
     el('button',action,{class:'primary'}));
   return {form,boxes};
 }
 export async function showLogin(client) {
   if (!ENABLE_SIGN_IN) return;
-  const returnTo = safeReturn(new URLSearchParams(location.search).get('return'));
+  const url = new URL(location.href);
+  const returnTo = safeReturn(url.searchParams.get('return'));
+  const issue = ENABLE_KAKAO_SIGN_IN ? oauthIssue(url) : null;
   const inviteLogin = ENABLE_CONTRACTS && returnTo === '/jamsilsari/invite.html';
   const target = $('#login-controls');
   const identity = await currentMember(client);
   // Supabase processes PKCE before getSession resolves. Keep only the safe return.
   history.replaceState(null,'',`login.html?return=${encodeURIComponent(returnTo)}`);
   if (identity?.member) {location.replace(returnTo);return;}
+  if (issue || (ENABLE_KAKAO_SIGN_IN && !identity)) takeConsent(sessionStorage);
   const join = async () => {
     await requireResult(client.from('pf_members').insert({user_id:identity.id,consent_version:CONSENT_VERSION}));
     location.replace(returnTo);
@@ -103,16 +113,25 @@ export async function showLogin(client) {
       }
       catch {setMessage('로그아웃하지 못했습니다. 다시 시도해 주세요.');}
     });
-    target.append(form,cancel,el('p','가입을 취소하면 구글에서 받은 계정 정보는 담당자가 확인해 지웁니다.',{class:'fine'}));
+    target.append(form,cancel,el('p',ENABLE_KAKAO_SIGN_IN ? '가입을 취소하면 로그인 제공자로부터 받은 계정 정보는 담당자가 확인해 지웁니다.' : '가입을 취소하면 구글에서 받은 계정 정보는 담당자가 확인해 지웁니다.',{class:'fine'}));
   } else {
     const {form,boxes} = consentForm('구글로 계속하기');
     form.prepend(el('p','가입하면 찜한 매물을 다른 기기에서도 볼 수 있습니다. 로그인하면 이 기기에 저장한 찜도 계정으로 옮겨집니다.'));
-    actionForm(form,form.querySelector('button'),async () => {
+    const google = form.querySelector('button');
+    const kakao = ENABLE_KAKAO_SIGN_IN ? el('button','카카오로 계속하기',{class:'kakao-sign-in',type:'submit'}) : null;
+    if (kakao) google.before(kakao);
+    actionForm(form,kakao || google,async submitter => {
       if (!boxes.every(box => box.checked)) return;
       rememberConsent(sessionStorage);
-      await requireResult(startGoogle(client,returnTo));
-    });
+      try {await requireResult((submitter === kakao ? startKakao : startGoogle)(client,returnTo));}
+      catch (error) {if (ENABLE_KAKAO_SIGN_IN) takeConsent(sessionStorage);throw error;}
+    },kakao ? [google] : []);
     target.append(form);
+    if (kakao && /KAKAOTALK/i.test(navigator.userAgent)) {
+      target.append(el('p','카카오톡에서 로그인이 계속되지 않으면 메뉴에서 외부 브라우저로 연 뒤, 그 브라우저에서 다시 로그인해 주세요.',{class:'fine'}));
+    }
+    if (kakao) target.append(el('p','이미 가입했다면 처음 사용한 로그인 방법으로 계속해 주세요.',{class:'fine'}));
+    if (issue) setMessage(issue === 'cancelled' ? '로그인을 취소했습니다. 원하시면 다시 시도해 주세요.' : '로그인을 마치지 못했습니다. 다시 시도하거나 이전에 가입한 로그인 방법을 이용해 주세요.');
     if (ENABLE_EMAIL_SIGN_IN) {
       const mail = el('form',null,{class:'form-stack'});
       const [email,input] = inputLabel('이메일',{type:'email',required:'',autocomplete:'email'});
@@ -161,6 +180,7 @@ export async function showMe(repo,account,memberClient) {
       const submit = el('button','회원 탈퇴 요청');
       actions.append(label,submit);
       section.append(el('p','탈퇴하면 회원 정보와 찜 목록을 삭제하며, 삭제한 찜은 되돌릴 수 없습니다. 구글 계정 자체는 삭제되지 않습니다. 열람·정정·삭제와 동의 철회는 0507-1402-5055로도 요청할 수 있습니다.',{class:'fine'}));
+      if (ENABLE_KAKAO_SIGN_IN) section.append(el('p','카카오 계정 자체는 삭제되지 않습니다. 카카오에서 연결을 해제하는 것과 잠실살이에서 탈퇴를 요청하는 것은 별개입니다.',{class:'fine'}));
       actionForm(actions,submit,async () => {
         await requireResult(memberClient.rpc('request_account_deletion'));
         actions.replaceWith(el('p','회원 탈퇴 요청을 받았습니다. 담당자가 확인한 뒤 회원 정보와 찜 목록을 지체 없이 삭제합니다.'));

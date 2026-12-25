@@ -2,8 +2,12 @@
 export const ENABLE_SIGN_IN = true; // Owner approved 2026-12-25; needs 039, 040 and 042 on the database.
 // Off until a mail service is connected: the built-in sender allows 2 messages an hour.
 export const ENABLE_EMAIL_SIGN_IN = false;
-// Must match the check on pf_members.consent_version (apply-040-member-signup.sql).
-export const CONSENT_VERSION = '2026-12-25';
+// Off until the Kakao provider has been checked end to end.
+export const ENABLE_KAKAO_SIGN_IN = false;
+// Both versions must match the database check (040/046).
+export const GOOGLE_CONSENT_VERSION = '2026-12-25';
+export const KAKAO_CONSENT_VERSION = '2026-12-25-kakao';
+export const CONSENT_VERSION = ENABLE_KAKAO_SIGN_IN ? KAKAO_CONSENT_VERSION : GOOGLE_CONSENT_VERSION;
 // H1, D0-8, H3/H4 and M4 acceptance: do not enable for real contracts before review.
 export const ENABLE_CONTRACTS = false;
 export const ENABLE_REQUESTS = true; // Owner approved 2026-12-25; needs 041 on the database.
