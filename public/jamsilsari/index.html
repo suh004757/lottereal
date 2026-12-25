@@ -35,7 +35,7 @@
 <div class="filter-top"><fieldset class="types"><legend>거래 유형</legend>
 <label><input type="radio" name="type" value="" checked><span>전체</span></label><label><input type="radio" name="type" value="매매"><span>매매</span></label><label><input type="radio" name="type" value="전세"><span>전세</span></label><label><input type="radio" name="type" value="월세"><span>월세</span></label><label><input type="radio" name="type" value="단기임대"><span>단기임대</span></label>
 </fieldset>
-<div class="filter-side"><button type="button" id="open-conditions" aria-haspopup="dialog">조건</button><label class="sort">정렬 <select name="sort"><option value="">최근 확인순</option><option value="price">가격 낮은순</option><option value="area">면적 넓은순</option></select></label></div>
+<div class="filter-side"><button type="button" id="open-conditions" aria-haspopup="dialog">필터</button><label class="sort">정렬 <select name="sort"><option value="">최근 확인순</option><option value="price">가격 낮은순</option><option value="area">면적 넓은순</option></select></label></div>
 </div><div id="wide-fields"><div id="filter-fields">
 <div class="more-filters">
 <label class="field wide"><span>단지</span><select name="complex"><option value="">전체</option></select></label>
@@ -48,17 +48,17 @@
 <label><input type="text" name="maxRent" aria-label="최대 월세(만원)" placeholder="최대" inputmode="decimal" maxlength="14" pattern="[0-9]{1,9}(\.[0-9]{1,4})?"></label></div></div>
 <label class="field"><span>전용면적</span><select name="area"><option value="">전체</option><option value="small">60㎡ 미만</option><option value="medium">60~85㎡ 미만</option><option value="large">85㎡ 이상</option></select></label>
 <label class="field"><span>방 수</span><select name="rooms"><option value="">전체</option><option>0</option><option>1</option><option>2</option><option>3</option><option value="4+">4개 이상</option></select></label>
-<label class="toggle" id="ready-toggle"><input name="ready" type="checkbox" value="1">바로 입주</label>
+<label class="toggle" id="ready-toggle"><input name="ready" type="checkbox" value="1">즉시 입주</label>
 </div><p id="filter-error" role="alert"></p>
 <div class="actions sheet-actions"><button type="submit" class="primary">조건 적용</button><button type="button" id="sheet-clear" hidden>조건 모두 지우기</button></div>
 </div></div>
-<dialog id="filter-sheet" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">찾는 조건</h2><button type="button" id="close-conditions">닫기</button></div><label class="sheet-type">거래 유형<select id="sheet-type"><option value="">전체</option><option>매매</option><option>전세</option><option>월세</option><option>단기임대</option></select></label><div id="sheet-fields"></div></dialog>
+<dialog id="filter-sheet" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">필터</h2><button type="button" id="close-conditions">닫기</button></div><label class="sheet-type">거래 유형<select id="sheet-type"><option value="">전체</option><option>매매</option><option>전세</option><option>월세</option><option>단기임대</option></select></label><div id="sheet-fields"></div></dialog>
 <p id="sort-note" class="fine" hidden>월세 가격순은 월 납부액 기준입니다.</p>
 <div class="applied"><div id="applied-filters" aria-label="적용된 조건"></div><button type="button" class="clear" id="clear-conditions" hidden>조건 모두 지우기</button></div></form>
 <button id="map-button" type="button" aria-controls="map" aria-expanded="false" hidden>지도 보기</button>
 <section id="map" class="map" aria-label="동별 매물 위치" aria-live="polite" hidden></section>
 <div id="results" class="cards"></div><section id="completed" hidden aria-label="거래완료"></section>
-<section id="towns" class="towns" aria-labelledby="towns-title"><h2 id="towns-title">단지별 실거래</h2>
+<section id="towns" class="towns" aria-labelledby="towns-title"><h2 id="towns-title">단지별 실거래가</h2>
 <p>최근 신고된 거래의 중간값입니다.</p>
 <ul class="town-list">
 <li><a href="../apartments/jamsil-els.html"><strong>잠실엘스</strong><span>잠실동 실거래 요약</span></a></li>

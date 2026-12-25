@@ -20,13 +20,13 @@ export function showRequest(getAnonymousClient) {
   const required = {required:''};
   const agentNote = el('p','소유자 본인이 아니면 소유자의 중개 의뢰와 광고 동의를 따로 확인합니다. 확인이 끝나기 전에는 광고를 올리지 않습니다.',{class:'step-help',hidden:''});
   const privacy = el('ul',null,{class:'consent-facts'});
-  privacy.append(...['필수: 거래 방법, 매물 종류, 동, 매물 주소, 거래 방법별 필수 금액, 의뢰인 구분, 이름, 전화번호',
+  privacy.append(...['필수: 거래 유형, 매물 종류, 동, 매물 주소, 거래 유형별 필수 금액, 의뢰인 구분, 이름, 전화번호',
     '선택: 면적, 입주 희망일, 전할 내용, 단기임대 금액',
     '보유기간: 접수일부터 최대 30일. 게시·거절·철회로 처리가 끝나면 지체 없이 삭제합니다.',
     '동의를 거부할 수 있습니다. 필수 정보에 동의하지 않으면 온라인 접수가 어렵지만, 선택 정보는 적지 않아도 접수됩니다.',
     '열람·정정·삭제와 동의 철회는 0507-1402-5055로 요청해 주세요.'].map(text => el('li',text)));
   form.append(summary,
-    group(1,'어떤 집인가요?','아는 내용만 천천히 적으세요.',fields('transaction_type','거래 방법 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
+    group(1,'어떤 집인가요?','아는 내용만 천천히 적으세요.',fields('transaction_type','거래 유형 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
       fields('property_type','매물 종류 (필수)',PROPERTY_TYPES,required),
       fields('complex_name','아파트 단지 (선택)',Object.keys(COMPLEX_ADDRESSES)),
       fields('district','동 이름 (필수)','input',{...required,maxlength:'30',placeholder:'예: 잠실동'}),

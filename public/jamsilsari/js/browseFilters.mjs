@@ -123,7 +123,7 @@ export function bindFilters(complexes, render) {
       const [min,max] = pair.map(k => opts[k]);
       const money = pair.length === 2 ? `${key.endsWith('Rent') ? '월세' : type.value === '월세' || type.value === '전세' ? '보증금' : '가격'} ${min != null && max != null ? `${wonFromManwon(+min)}~${wonFromManwon(+max)}` : min != null ? `${wonFromManwon(+min)}부터` : `${wonFromManwon(+max)}까지`}` : null;
       const caption = key === 'area' ? control(key).selectedOptions[0].textContent : key === 'complex' ? complexes.find(c => c.slug === value).name :
-        key === 'rooms' ? value === '4+' ? '방 4개 이상' : `방 ${value}개` : key === 'ready' ? '바로 입주' : money ?? value;
+        key === 'rooms' ? value === '4+' ? '방 4개 이상' : `방 ${value}개` : key === 'ready' ? '즉시 입주' : money ?? value;
       const button = el('button',`${caption} ×`,{type:'button','aria-label':`${caption} 지우기`});
       button.addEventListener('click',() => {for (const k of pair) delete opts[k];apply(readFilters(new URLSearchParams(opts),complexes));(active.querySelector('button') || trigger.offsetParent && trigger || control('complex')).focus();});
       return button;

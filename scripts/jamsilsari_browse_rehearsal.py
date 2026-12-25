@@ -221,7 +221,7 @@ def run(args):
                         assert page.locator('.types').bounding_box()['x'] < page.locator('#open-conditions').bounding_box()['x'] < page.locator('[name=sort]').bounding_box()['x']
                         assert abs(page.locator('.types span').first.bounding_box()['y'] - page.locator('[name=sort]').bounding_box()['y']) <= 2
                     snap('browse-fields','#filters')
-                    page.get_by_role('button',name='조건',exact=True).click()
+                    page.get_by_role('button',name='필터',exact=True).click()
                     snap('filters')
                     page.keyboard.press('Escape')
                 first = page.locator('#results .card a').nth(2)
@@ -254,7 +254,7 @@ def run(args):
                     page.goto(root + 'complex.html?' + urlencode({'id':'<script>not markup</script>'}));expect(page.get_by_text('찾는 단지가 없습니다.')).to_be_visible()
                     page.goto(root + 'index.html?' + urlencode({'type':'매매','minPrice':'10','maxPrice':'1','complex':'<script>not markup</script>','maxRent':'abc'}))
                     expect(page.locator('#count')).to_have_text('10건');expect(page.locator('#applied-filters button')).to_have_count(1)
-                    page.get_by_role('button',name='조건',exact=True).click()
+                    page.get_by_role('button',name='필터',exact=True).click()
                     minimum = page.locator('[name=minPrice]'); maximum = page.locator('[name=maxPrice]')
                     minimum.fill('abc');page.get_by_role('button',name='조건 적용').click()
                     assert minimum.evaluate('(n) => n.validity.patternMismatch')
@@ -263,7 +263,7 @@ def run(args):
                     minimum.fill('0');page.get_by_role('button',name='조건 적용').click()
                     expect(page.get_by_text('조건에 맞는 매물이 없습니다')).to_be_visible()
                     page.goto(root + 'index.html');expect(page.locator('#count')).to_have_text('28건')
-                    page.get_by_role('button',name='조건',exact=True).click()
+                    page.get_by_role('button',name='필터',exact=True).click()
                     expect(page.locator('[name=minPrice]')).to_be_disabled()
                     expect(page.locator('#minPrice-help')).to_have_text('거래 유형을 먼저 고르세요')
                     page.locator('#sheet-type').select_option('매매');page.locator('[name=minPrice]').fill('334000')

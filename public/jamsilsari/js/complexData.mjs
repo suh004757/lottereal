@@ -42,7 +42,7 @@ export function listingFacts(row) {
     '층':d.floor_band || (n(d.floor) ? d.floor < 0 ? `지하 ${-d.floor}층` : `${d.floor}층` : ''),
     '방·욕실':[n(d.rooms) && `방 ${d.rooms}개`,n(d.baths) && `욕실 ${d.baths}개`].filter(Boolean).join(' / '),
     '관리비':n(d.fee) ? wonFromManwon(d.fee) : '',
-    '입주일':d.move_in === '즉시' ? '바로 입주' : /^\d{4}-\d{2}-\d{2}$/.test(d.move_in ?? '') ? `${d.move_in} 입주` : ''
+    '입주일':d.move_in === '즉시' ? '즉시 입주' : /^\d{4}-\d{2}-\d{2}$/.test(d.move_in ?? '') ? `${d.move_in} 입주` : ''
   };
 }
 // One line for cards and detail tops; a bare amount beside the price needs its name.
