@@ -186,6 +186,19 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .town-list a:hover {background:var(--lake-deep)}
 .town-list strong {font-family:var(--display); font-size:1.1rem}
 .town-list span {font-size:.85rem; color:var(--muted)}
+#towns,#listings {scroll-margin-top:8rem}
+.complex-section {padding:1.35rem 0; border-top:1px solid var(--line)}
+.complex-tabs {display:flex; gap:.5rem; margin-bottom:1rem}
+.complex-tabs [aria-selected=true] {background:var(--ink); color:white}
+.ledger-scroll {max-width:100%; overflow-x:auto}
+.price-ledger {width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums}
+.price-ledger caption {text-align:left; color:var(--muted)}
+.price-ledger :is(th,td) {border-bottom:1px solid var(--line); padding:.55rem .45rem; vertical-align:top}
+.trade-chart,.chart-labels {width:min(100%,32rem)}
+.trade-chart {display:block; color:var(--pen); border-bottom:1px solid var(--line)}
+.chart-labels {display:flex; justify-content:space-between}
+.complex-section summary {cursor:pointer; min-height:44px; padding-block:.5rem}
+body[data-page=complex] #main {padding-bottom:2rem}
 
 /* 거래완료 */
 #completed {padding:1.5rem 0}

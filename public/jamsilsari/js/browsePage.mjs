@@ -3,6 +3,7 @@ import {$,el,link,callLink,listingLink,unavailable,readIds,saveIds,setMessage} f
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
 import {loadComplexes,listingFacts} from './complexData.mjs';
 import {bindFilters,filterRows,initSearch,confirmed} from './browseFilters.mjs';
+import {paintTowns,conditionLink} from './complexPage.mjs';
 import {KAKAO_MAP_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
@@ -92,7 +93,7 @@ function noListings(filtered) {
   text.append(el('h2','매물장을 채우는 중입니다'),
     el('p','확인을 마친 매물부터 하나씩 올리고 있어요. 찾는 조건을 알려 주시면 맞는 매물이 나오는 대로 연락드려요.'));
   const actions = el('div',null,{class:'actions'});
-  actions.append(callLink('조건 전화로 말하기'),link('집 내놓기','request.html','button'));
+  actions.append(conditionLink(),callLink('조건 전화로 말하기'),link('집 내놓기','request.html','button'));
   text.append(actions);
   wrap.append(text);
   return wrap;
@@ -112,7 +113,7 @@ export async function showIndex(repo, account) {
     return {complexes:[]};
   });
   const {complexes} = catalog;
-  if (complexes.length) {initSearch(complexes);$('#complex-search').disabled = false;}
+  if (complexes.length) {paintTowns(complexes);initSearch(complexes);$('#complex-search').disabled = false;}
   let active, current = [];
   const {active:rows,verifications} = await browseRows(repo);
   active = rows;
