@@ -10,6 +10,7 @@ import importlib.util
 import json
 import mimetypes
 import os
+import re
 import socket
 import subprocess
 import time
@@ -24,10 +25,9 @@ ORIGIN = "https://request-fixture.invalid"
 VIEWPORTS = (360, 390, 1280)
 REQUEST_ID = "90000000-0000-4000-8000-000000000001"
 
-CONFIG = """export const ENABLE_SIGN_IN=false;export const ENABLE_CONTRACTS=false;
-export const ENABLE_REQUESTS=true;export const MEMBER_LISTINGS_ENABLED=false;
-export const MEMBER_INQUIRY_ROUTING_ENABLED=false;export const MEMBER_PHOTOS_ENABLED=false;
-export const KAKAO_MAP_JS_KEY='';export const MAP_CSP_APPROVED=false;"""
+# Start from the shipped switches so a new export cannot break this fixture.
+CONFIG = (Path(__file__).resolve().parents[1] / "public/jamsilsari/js/config.mjs").read_text(encoding="utf-8")
+CONFIG = re.sub(r"(ENABLE_REQUESTS = )\w+", r"\1true", re.sub(r"(ENABLE_SIGN_IN = )\w+", r"\1false", CONFIG))
 
 CLIENT = r"""
 const errors={failure:{code:'P0001',message:'synthetic failure'},duplicate:{code:'P0001',message:'duplicate request'},daily:{code:'P0001',message:'daily limit: 3 requests'},invalid:{code:'23514',message:'synthetic constraint'}};
@@ -146,7 +146,7 @@ def run_guest_matrix(browser, public: Path, admin_sdk: str, out: Path) -> list[d
         page.goto(f"{ORIGIN}/jamsilsari/request.html", wait_until="networkidle")
         page.locator("#request-form").wait_for(state="visible")
         assert page.evaluate("window.innerWidth") == width
-        assert page.locator("fieldset").count() == 3
+        assert page.locator("fieldset").count() == 4
         fill_valid(page)
         page.evaluate("window.scrollTo(0, 0)")
         capture = out / f"request-{width}.png"
