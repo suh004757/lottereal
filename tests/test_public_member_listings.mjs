@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MEMBER_LISTINGS_ENABLED} from '../public/jamsilsari/js/config.mjs';
 import {fetchPublicMemberListings, fetchPublicMemberListing} from '../public/jamsilsari/js/publicMemberListings.mjs';
 
 test('inquiry routing requires a strict opt-in and a boolean cooperation flag',async()=>{
@@ -13,17 +12,16 @@ test('inquiry routing requires a strict opt-in and a boolean cooperation flag',a
   assert.equal(memberInquiryRoute(true,true),'operator');
 });
 
-test('release switch defaults off and disabled reads do not touch Supabase',async()=>{
-  assert.equal(MEMBER_LISTINGS_ENABLED,false);
+test('disabled reads do not touch Supabase',async()=>{
   const client={from(){assert.fail('Unexpected member listing request');}};
-  assert.deepEqual(await fetchPublicMemberListings(client),[]);
+  assert.deepEqual(await fetchPublicMemberListings(client,{enabled:false}),[]);
   assert.deepEqual(await fetchPublicMemberListings(client,{enabled:'true'}),[]);
 });
 
 test('detail does not query disabled or malformed identifiers and uses an exact lookup',async()=>{
   const deny={from(){assert.fail('Unexpected detail request');}};
   const id='11111111-1111-4111-8111-111111111111';
-  assert.equal(await fetchPublicMemberListing(deny,id),null);
+  assert.equal(await fetchPublicMemberListing(deny,id,{enabled:false}),null);
   assert.equal(await fetchPublicMemberListing(deny,'not-a-listing',{enabled:true}),null);
   const row={id};
   const client={from(name){assert.equal(name,'pf_public_member_listings');return {select(fields){assert.equal(fields.includes('*'),false);return {eq(column,value){assert.deepEqual([column,value],['id',id]);return {maybeSingle:async()=>({data:row,error:null})};}};}};}};

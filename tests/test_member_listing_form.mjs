@@ -48,3 +48,16 @@ test('member ads need a lot number, a parking basis and an itemised flat fee',as
   assert.equal(convert(hidden),null,'an unitemised fee needs a private reason');
   assert.ok(convert({...hidden,price_basis:{...base.price_basis,note:'고지서에 총액만 표시'}}));
 });
+test('apartments name the building and metered fees name what they cover',()=>{
+  const ad=patch=>convert({...base,legal_display:{...base.legal_display,...patch}});
+  assert.equal(ad({location:'서울 송파구 잠실동 40'}),null);
+  assert.ok(ad({location:'서울 송파구 잠실동 40, 단일동'}));
+  assert.ok(ad({location:'서울 송파구 잠실동 40',use:'단독주택'}));
+  const metered={fee:20,fee_basis:'사용량에 따라 부과'};
+  assert.equal(ad(metered),null);
+  assert.deepEqual(ad({...metered,fee_includes:['전기','수도']}).legal_display.fee_includes,['전기','수도']);
+  for(const fee_includes of [[],['보증'],['전기','전기'],'전기']) assert.equal(ad({...metered,fee_includes}),null);
+  assert.equal(ad({fee_includes:['전기']}),null);
+  const f=new FormData();for(const [k,v] of Object.entries({fee_basis:'사용량에 따라 부과',fee_include_수도:'on'})) f.set(k,v);
+  assert.deepEqual(listingDraftFromForm(f).legal_display.fee_includes,['수도']);
+});

@@ -1,5 +1,5 @@
 import {el} from './shared.mjs';
-import {listingDraftFromForm, validListingEvidence} from './memberListingForm.mjs';
+import {memberDisplayComplete, listingDraftFromForm, validListingEvidence} from './memberListingForm.mjs';
 
 const seoulDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 export function todayInSeoul() {
@@ -9,10 +9,11 @@ export function todayInSeoul() {
 import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, PARKING_BASES, dongOf, memberLegalFacts} from './legalListing.mjs';
 
 const facts = [
-  ['location','소재지 (지번·동까지, 호수 제외. 예: 서울 송파구 잠실동 40, 101동)'],['area','전용면적(㎡)','number'],['use','용도'],['floor','해당 층','number'],['floor_band','층수 공개를 원하지 않을 때만: 저·중·고','text',FLOOR_BANDS],['total_floors','총층수','number'],
+  ['location','소재지 (지번·동까지, 호수 제외. 아파트는 건물 동 필수, 한 동뿐이면 단일동. 예: 서울 송파구 잠실동 40, 101동)'],['area','전용면적(㎡)','number'],['use','용도'],['floor','해당 층','number'],['floor_band','층수 공개를 원하지 않을 때만: 저·중·고','text',FLOOR_BANDS],['total_floors','총층수','number'],
   ['rooms','방 수','number'],['baths','욕실 수','number'],['direction','방향'],['direction_basis','방향 기준'],['approved_on','사용승인일','date'],
   ['move_in','입주가능일(즉시 또는 YYYY-MM-DD)'],['parking','주차대수','number'],['parking_basis','주차대수 기준','text',PARKING_BASES],['fee','관리비(만원)','number'],['fee_basis','관리비 부과 방식','text',FEE_BASES],
   ...FEE_ITEMS.map(key => [`fee_item_${key}`,`관리비 중 ${key} (만원, 확인된 금액만)`,'number']),
+  ...FEE_ITEMS.map(key => [`fee_include_${key}`,`관리비에 ${key} 포함`,'checkbox']),
   ['fee_unitemized','비목별 금액을 확인할 수 없음 (사유를 가격 근거 메모에 적기)','checkbox'],
 ];
 const amounts = [['price','매매 예정가(만원)'],['deposit','보증금(만원)'],['rent','월 차임(만원)']];
@@ -62,6 +63,8 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     const flat = fields.get('fee_basis').input.value === '정액 관리비';
     for (const key of FEE_ITEMS) showField(`fee_item_${key}`,flat);
     showField('fee_unitemized',flat);
+    const metered = fields.get('fee_basis').input.value === '사용량에 따라 부과';
+    for (const key of FEE_ITEMS) showField(`fee_include_${key}`,metered);
   }
   tx.addEventListener('change',sync); role.addEventListener('change',sync); fields.get('fee_basis').input.addEventListener('change',sync); sync();
   const result = el('p',null,{role:'status'});
@@ -82,7 +85,8 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     delete initial.note;
     for (const [key,value] of Object.entries(initial.fee_items ?? {})) initial[`fee_item_${key}`] = value;
     fields.get('fee_unitemized').input.checked = initial.fee_unitemized === true;
-    delete initial.fee_items; delete initial.fee_unitemized;
+    for (const key of FEE_ITEMS) fields.get(`fee_include_${key}`).input.checked = (initial.fee_includes ?? []).includes(key);
+    delete initial.fee_items; delete initial.fee_unitemized; delete initial.fee_includes;
     for (const [name,value] of Object.entries(initial)) {
       if (value != null && fields.has(name)) fields.get(name).input.value = String(value);
     }
@@ -100,6 +104,9 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     const today = todayInSeoul();
     if (!draft.title || !dongOf(d.location) || /\d\s*호(?![가-힣])/.test(d.location) || !memberLegalFacts(d,draft.transaction_type)) {
       result.textContent = '필수 광고 표시가 비어 있거나 올바르지 않습니다. 소재지와 거래형태, 가격 등 입력값을 확인해 주세요.'; return;
+    }
+    if (!memberDisplayComplete(d)) {
+      result.textContent = '아파트는 소재지에 건물 동을 적고, 사용량에 따라 부과하는 관리비는 포함된 항목을 골라 주세요.'; return;
     }
     if (d.fee_unitemized && !draft.price_basis.note) {
       result.textContent = '비목별 관리비를 확인할 수 없는 사유를 근거 메모에 적어 주세요.'; return;

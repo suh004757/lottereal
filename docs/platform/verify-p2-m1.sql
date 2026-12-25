@@ -62,7 +62,11 @@ select pg_temp.check((select bool_and(public.pf_member_display_valid(d, '월세'
   ((b - 'fee_items') || '{"fee":9}', true), (b || '{"fee_items":{"공용":26}}', false), (b || '{"fee_items":{"공용":10}}', true),
   (b || '{"fee_items":{"보증":1}}', false), ((b - 'fee_items') || '{"fee":0,"fee_basis":"관리비 없음"}', true),
   ((b - 'fee_items') || '{"fee_basis":"관리비 없음"}', false), (b || '{"location":"서울 송파구 잠실동 합성"}', false),
-  (b || '{"location":"서울 송파구 잠실동 101동"}', false), (b || '{"location":"서울 송파구 잠실동 40 101동 1203호"}', false), (b - 'fee', false)) as t(d, want)), 'member disclosure fields');
+  (b || '{"location":"서울 송파구 잠실동 101동"}', false), (b || '{"location":"서울 송파구 잠실동 40 101동 1203호"}', false), (b - 'fee', false),
+  (b || '{"location":"서울 송파구 잠실동 40"}', false), (b || '{"location":"서울 송파구 잠실동 40, 단일동"}', true), (b || '{"location":"서울 송파구 잠실동 40","use":"단독주택"}', true),
+  ((b - 'fee_items') || '{"fee_basis":"사용량에 따라 부과"}', false), ((b - 'fee_items') || '{"fee_basis":"사용량에 따라 부과","fee_includes":["전기","수도"]}', true),
+  ((b - 'fee_items') || '{"fee_basis":"사용량에 따라 부과","fee_includes":["전기","전기"]}', false), ((b - 'fee_items') || '{"fee_basis":"사용량에 따라 부과","fee_includes":[]}', false),
+  ((b - 'fee_items') || '{"fee_basis":"사용량에 따라 부과","fee_includes":["보증"]}', false), (b || '{"fee_includes":["전기"]}', false)) as t(d, want)), 'member disclosure fields');
 
 -- 1. Offices: admin only, checks required ---------------------------------------
 select pg_temp.act_as('anon');

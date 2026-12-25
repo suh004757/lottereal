@@ -1,4 +1,4 @@
-import {FEE_ITEMS, dongOf, memberLegalFacts} from './legalListing.mjs';
+import {FEE_ITEMS, dongOf, hasBuilding, memberLegalFacts} from './legalListing.mjs';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const common = 'location area use floor total_floors move_in rooms baths approved_on parking parking_basis fee fee_basis direction direction_basis'.split(' ');
@@ -6,7 +6,9 @@ const prices = {매매:['price'], 전세:['deposit'], 월세:['deposit','rent']}
 const numeric = new Set('area floor total_floors rooms baths parking fee price deposit rent'.split(' '));
 const typedText = (value, limit) => typeof value === 'string' && value === value.trim() && value.length > 0 && value.length <= limit;
 const isDate = value => typeof value === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
-const optional = ['floor_band','fee_items','fee_unitemized'];
+const optional = ['floor_band','fee_items','fee_unitemized','fee_includes'];
+// Extra member-only rules on top of the shared disclosure check.
+export const memberDisplayComplete = d => hasBuilding(d) && (d.fee_basis !== '사용량에 따라 부과' || Array.isArray(d.fee_includes));
 const pick = (record, keys) => Object.fromEntries(keys.map(key => [key,record[key]]));
 
 export function listingDraftFromForm(form) {
@@ -26,6 +28,10 @@ export function listingDraftFromForm(form) {
       .map(([key,value]) => [key,/^\d+(?:\.\d+)?$/.test(value) ? Number(value) : null]);
     if (items.length) legal_display.fee_items = Object.fromEntries(items);
     if (form.get('fee_unitemized') === 'on') legal_display.fee_unitemized = true;
+  }
+  if (legal_display.fee_basis === '사용량에 따라 부과') {
+    const includes = FEE_ITEMS.filter(key => form.get(`fee_include_${key}`) === 'on');
+    if (includes.length) legal_display.fee_includes = includes;
   }
   const client_role = text('client_role');
   const kind = text('kind');
@@ -57,7 +63,7 @@ export function memberListingPayload(input, {officeId, today}) {
   if (!input || typeof officeId !== 'string' || !uuid.test(officeId) || !isDate(today)) return null;
   const {title, transaction_type, legal_display, mandate_basis, price_basis, co_brokerage, photo_paths, description} = input;
   const priceKeys = Object.hasOwn(prices,transaction_type) ? prices[transaction_type] : null;
-  if (!priceKeys || !typedText(title,60) || !memberLegalFacts(legal_display,transaction_type) || !dongOf(legal_display.location) || /\d\s*호(?![가-힣])/.test(legal_display.location)) return null;
+  if (!priceKeys || !typedText(title,60) || !memberLegalFacts(legal_display,transaction_type) || !memberDisplayComplete(legal_display) || !dongOf(legal_display.location) || /\d\s*호(?![가-힣])/.test(legal_display.location)) return null;
   if (!validListingEvidence(mandate_basis, price_basis, today)) return null;
   if (legal_display.fee_unitemized && !typedText(price_basis.note,300)) return null; // The reason stays in the private evidence.
   const mandate = mandate_basis;

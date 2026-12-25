@@ -43,7 +43,8 @@ export function memberPublicCard(row) {
   tags.append(el('li',`광고주 ${row.office_name}`,{class:'tag'}));
   const visited = validDate(row.operator_visited_on);
   if (visited) tags.append(el('li',`${visited} 롯데부동산 현장방문`,{class:'tag only'}));
-  body.append(kindLine(row),title,el('p',priceOf(row),{class:'price'}),el('p',Object.values(listingFacts(row)).filter(Boolean).join(' · '),{class:'fine'}),confirmedLine(row),tags);
+  body.append(kindLine(row),title,el('p',priceOf(row),{class:'price'}),el('p',Object.values(listingFacts(row)).filter(Boolean).join(' · '),{class:'fine'}),confirmedLine(row),tags,
+    el('p',[row.office_name,`개업공인중개사 ${row.representative}`,`등록번호 ${row.registration_no}`,row.office_address,row.registered_phone].join(' · '),{class:'fine office-line'}));
   article.append(photo,body);
   return article;
 }

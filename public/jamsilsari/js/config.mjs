@@ -7,7 +7,7 @@ export const CONSENT_VERSION = '2026-12-25';
 // H1, D0-8, H3/H4 and M4 acceptance: do not enable for real contracts before review.
 export const ENABLE_CONTRACTS = false;
 export const ENABLE_REQUESTS = true; // Owner approved 2026-12-25; needs 041 on the database.
-export const MEMBER_LISTINGS_ENABLED = false; // Owner-gated public member inventory.
+export const MEMBER_LISTINGS_ENABLED = true; // Owner approved 2026-12-25; needs P2-M1 on the database. No office is invited yet.
 export const MEMBER_INQUIRY_ROUTING_ENABLED = false; // P2-H4: owner-gated, no contact sharing.
 export const MEMBER_PHOTOS_ENABLED = false; // Owner-gated: requires private SQL + member-photo Edge verification first.
 export const KAKAO_MAP_JS_KEY = ''; // H8: domain-restricted JavaScript key only.

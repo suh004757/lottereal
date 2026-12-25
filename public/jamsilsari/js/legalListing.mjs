@@ -18,6 +18,8 @@ export const FEE_ITEMS = ['공용','전기','수도','가스','난방','인터�
 export const PARKING_BASES = ['세대당','건축물대장상 총'];
 export const FLOOR_BANDS = ['저층','중층','고층'];
 const LOT = /(잠실|신천|송파)동\s+(산\s*)?\d+(-\d+)?(?![\d-]|\s*동)/;
+// Apartments must name the building; "단일동" covers a one-building complex.
+export const hasBuilding = d => !/아파트|공동주택/.test(d?.use ?? '') || /동\s+(?:산\s*)?\d+(?:-\d+)?[^\d-].*[\dA-Za-z가-힣]\s*동(?![가-힣])/.test(d?.location ?? '');
 const round = x => Math.round(x * 10000) / 10000;
 export function memberLegalFacts(d,type) {
   if (!d) return null;
@@ -29,13 +31,15 @@ export function memberLegalFacts(d,type) {
   const items = d.fee_items == null ? [] : typeof d.fee_items === 'object' && !Array.isArray(d.fee_items) ? Object.entries(d.fee_items) : null;
   if (!items || (d.fee_items != null && !items.length) || items.some(([key,value]) => !FEE_ITEMS.includes(key) || !number(value))) return null;
   if (items.length && d.fee_basis !== '정액 관리비') return null;
+  const includes = d.fee_includes;
+  if (includes != null && (d.fee_basis !== '사용량에 따라 부과' || !Array.isArray(includes) || !includes.length || new Set(includes).size !== includes.length || includes.some(key => !FEE_ITEMS.includes(key)))) return null;
   const rest = round(d.fee - items.reduce((sum,[,value]) => sum + value,0));
   if (rest < 0 || (d.fee_unitemized != null && d.fee_unitemized !== true) || (d.fee_unitemized && items.length)) return null;
   if (d.fee_basis === '정액 관리비' && d.fee >= 10 && !items.length && d.fee_unitemized !== true) return null;
   const shown = FEE_ITEMS.filter(key => Object.hasOwn(d.fee_items ?? {},key)).map(key => `${key} ${money(d.fee_items[key])}`);
   if (items.length && rest > 0) shown.push(`비목 미확인 ${money(rest)}`);
   const fee = d.fee_basis === '관리비 없음' ? '관리비 없음'
-    : d.fee_basis === '사용량에 따라 부과' ? `월 평균 ${money(d.fee)} (사용량에 따라 부과)`
+    : d.fee_basis === '사용량에 따라 부과' ? `월 평균 ${money(d.fee)} (사용량에 따라 부과)${includes ? `: ${FEE_ITEMS.filter(key => includes.includes(key)).join(' · ')} 포함` : ''}`
     : `월 ${money(d.fee)} (정액)${shown.length ? `: ${shown.join(' · ')}` : d.fee_unitemized ? ': 비목별 금액을 확인할 수 없음' : ''}`;
   return facts.map(([key,value]) => key === '관리비' ? [key,fee]
     : key === '주차대수' ? [key,`${d.parking_basis} ${d.parking}대`]
@@ -44,7 +48,7 @@ export function memberLegalFacts(d,type) {
 // Old own-listing snapshots remain readable during the database rollout. Any snapshot
 // containing a new key must satisfy the complete member rule set; partial upgrades fail closed.
 export function ownLegalFacts(d,type) {
-  const enhanced = ['floor_band','parking_basis','fee_items','fee_unitemized'].some(key => d != null && Object.hasOwn(d,key));
+  const enhanced = ['floor_band','parking_basis','fee_items','fee_unitemized','fee_includes'].some(key => d != null && Object.hasOwn(d,key));
   return enhanced ? memberLegalFacts(d,type) : legalFacts(d,type);
 }
 export function legalFacts(d,type) {
