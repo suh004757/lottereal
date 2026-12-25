@@ -22,7 +22,7 @@ class PlatformPagesTest(unittest.TestCase):
 
     def test_no_default_activation(self):
         js = PUBLIC / 'jamsilsari/js'
-        for name in ('ENABLE_SIGN_IN', 'ENABLE_REQUESTS'):
+        for name in ('ENABLE_SIGN_IN', 'ENABLE_CONTRACTS', 'MEMBER_PHOTOS_ENABLED', 'MEMBER_INQUIRY_ROUTING_ENABLED'):
             self.assertIn(f'const {name} = false', (js / 'config.mjs').read_text())
 
 if __name__ == '__main__':
