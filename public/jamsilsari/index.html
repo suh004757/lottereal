@@ -50,7 +50,7 @@
 <label class="field"><span>방 수</span><select name="rooms"><option value="">전체</option><option>0</option><option>1</option><option>2</option><option>3</option><option value="4+">4개 이상</option></select></label>
 <label class="toggle" id="ready-toggle"><input name="ready" type="checkbox" value="1">바로 입주</label>
 </div><p id="filter-error" role="alert"></p>
-<div class="actions sheet-actions"><button type="submit">조건 적용</button><button type="button" id="sheet-clear" hidden>조건 모두 지우기</button></div>
+<div class="actions sheet-actions"><button type="submit" class="primary">조건 적용</button><button type="button" id="sheet-clear" hidden>조건 모두 지우기</button></div>
 </div></div>
 <dialog id="filter-sheet" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">찾는 조건</h2><button type="button" id="close-conditions">닫기</button></div><label class="sheet-type">거래 유형<select id="sheet-type"><option value="">전체</option><option>매매</option><option>전세</option><option>월세</option><option>단기임대</option></select></label><div id="sheet-fields"></div></dialog>
 <p id="sort-note" class="fine" hidden>월세 가격순은 월 납부액 기준입니다.</p>

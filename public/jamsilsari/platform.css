@@ -322,6 +322,12 @@ body[data-page=complex] #main {padding-bottom:2rem}
 .contact-slip .primary {background:#fff; color:var(--ink); border-color:#fff}
 .contact-slip .fav {background:transparent; color:#fff; border-color:rgba(255,255,255,.6)}
 .contact-slip .fav[aria-pressed=true] {color:#ffb3ad; border-color:#ffb3ad}
+@media (width < 52rem) {
+  .detail-top {position:relative}
+  .detail-top .stamp {--size:4.8rem; position:absolute; top:0; right:0}
+  .detail-top:has(> .stamp) :is(.card-kind,.price) {padding-right:5.6rem}
+  .detail-top:has(> .stamp) .card-kind {min-height:1.9rem}
+}
 @media (min-width:52rem) {
   .detail-top {flex-wrap:nowrap}
   .detail-top > div {min-width:0}
