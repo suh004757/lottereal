@@ -218,6 +218,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .open-soon p {margin-top:.3rem; color:var(--muted)}
 .open-soon .actions {margin:0}
 #results:has(.open-soon) ~ .towns {padding-top:1.9rem}
+#results:has(.open-soon) {margin-bottom:0}
 @media (width < 704px) {.open-soon {grid-template-columns:1fr}}
 .detail-layout aside .panel .button {width:100%; justify-content:center; margin-top:.4rem; border-color:var(--line)}
 .contact-slip .actions .button,.contact-slip .actions button {width:auto}
@@ -322,6 +323,8 @@ body[data-page=complex] #main {padding-bottom:2rem}
 .contact-slip .fav {background:transparent; color:#fff; border-color:rgba(255,255,255,.6)}
 .contact-slip .fav[aria-pressed=true] {color:#ffb3ad; border-color:#ffb3ad}
 @media (min-width:52rem) {
+  .detail-top {flex-wrap:nowrap}
+  .detail-top > div {min-width:0}
   .detail-layout {grid-template-columns:minmax(0,1fr) minmax(19rem,35%); gap:clamp(1.25rem,3vw,2.5rem)}
   .detail-layout aside {position:sticky; top:76px}
 }
