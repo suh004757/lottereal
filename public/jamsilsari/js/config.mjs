@@ -1,5 +1,5 @@
 // Release switches require the SDD human gates; never read these from the URL.
-export const ENABLE_SIGN_IN = false;
+export const ENABLE_SIGN_IN = true; // Owner approved 2026-12-25; needs 039, 040 and 042 on the database.
 // Off until a mail service is connected: the built-in sender allows 2 messages an hour.
 export const ENABLE_EMAIL_SIGN_IN = false;
 // Must match the check on pf_members.consent_version (apply-040-member-signup.sql).

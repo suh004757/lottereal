@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {safeReturn} from '../public/jamsilsari/js/platformAuth.mjs';
-import {ENABLE_CONTRACTS,ENABLE_SIGN_IN} from '../public/jamsilsari/js/config.mjs';
+import {ENABLE_CONTRACTS} from '../public/jamsilsari/js/config.mjs';
 import {parseInviteFragment,inviteContinuation,claimOutcome,readContracts,readRepairs,repairActions,submitRepair,setRepairStatus,submitRelist,validateRelist} from '../public/jamsilsari/js/tenancyContract.mjs';
 
 const prefix = '/jamsilsari/';
@@ -12,7 +12,6 @@ const row = {id,landlord_user_id:owner,tenant_user_id:tenant,status:'active'};
 
 test('private routes are default off with noindex and no-referrer', () => {
   assert.equal(ENABLE_CONTRACTS,false);
-  assert.equal(ENABLE_SIGN_IN,false);
   for (const file of ['invite.html','dashboard.html']) {
     const html = readFileSync(new URL(`../public/jamsilsari/${file}`,import.meta.url),'utf8');
     assert.match(html,/name="robots" content="noindex,nofollow"/);
