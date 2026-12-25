@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 ENV_PATH = Path(os.environ.get("LOTTEREAL_ENV", "/opt/data/.env"))
 
 
-def load_env(path: Path = ENV_PATH) -> dict[str, str]:
+def load_env(path: Path = ENV_PATH, *, include_process: bool = True) -> dict[str, str]:
     values: dict[str, str] = {}
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -26,7 +26,8 @@ def load_env(path: Path = ENV_PATH) -> dict[str, str]:
                 continue
             key, value = line.split("=", 1)
             values[key.strip()] = value.strip().strip('"').strip("'")
-    values.update({k: v for k, v in os.environ.items() if k.startswith("SUPABASE_")})
+    if include_process:
+        values.update({k: v for k, v in os.environ.items() if k.startswith("SUPABASE_")})
     return values
 
 
