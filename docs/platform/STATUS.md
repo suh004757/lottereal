@@ -59,7 +59,7 @@
 - exporter가 쓰다 실패해도 이번 발행 파일만 되돌리고 다른 작업 파일은 보존한다. 연결 worktree 전체가 공유하는 잠금과 두 번째 최신화 뒤 unpushed commit 검사를 넣었다. guard는 `--no-rollback`과 공개 콘텐츠 범위로 실행해 발행기가 한 번만 되돌린다.
 - 새 시험 글은 「송파 표준지·표준주택 공시가격안 의견제출」(Legal Bot `EDIT` 1문장, RED FLAG 없음), 「송파 아파트 밖 주택 안심물품 신청」(`EDIT` 5문장, RED FLAG 없음)이다. 검사: 집중 Python 38개와 Node 전체 413개, 공개 콘텐츠 범위 `maintenance_check`가 통과했다. Python 전체는 파일별 300초·동시 5개로 607개를 실행해 605개 통과, 1개 실패·1개 오류였다. 두 건은 이 작업과 무관한 worktree 준비 누락(`.env.local`, 비공개 운영문서 symlink)이며 기존 기록과 같다. 운영 CMS 쓰기, `main` push, cron 등록은 하지 않았다.
 - 병합 후 글 작성 프롬프트 교체(오너가 실제 작업 ID와 저장소 경로를 지정): `hermes -p default cron edit <ARTICLE_WRITER_JOB_ID> --prompt "$(cat docs/content-trial/article-author-prompt-draft.md)" --workdir <REPO>`.
-- 발행은 에이전트 없이 실행한다. 병합 후 오너가 Hermes 기본 프로필 scripts 폴더의 래퍼에 `exec python3 <REPO>/scripts/daily_article_job.py publish <TODAY_ARTICLE_JSON> --repo <REPO> --confirm-production-publish`를 지정하고, `hermes -p default cron create '<OWNER_SCHEDULE>' --no-agent --script lottereal-daily-article-publisher.sh --name lottereal-daily-article-publisher --workdir <REPO> --deliver local --failure-deliver local`로 등록한다. 이번 작업에서는 래퍼 설치와 cron 등록을 하지 않았다.
+- 발행은 에이전트 없이 실행하도록 계획했으나 래퍼 설치와 cron 등록은 하지 않았다. 이전의 원문 JSON을 직접 발행에 넘기는 안내는 폐기했다. 예약 전에는 [현재 발행 절차](launch-steps.md#자동-발행을-예약하기-전)에 따라 `prepare`를 통과한 준비 기록을 `publish`에 넘긴다.
 
 ## 2026-12-22 — 작업 1 매일 글 준비·오프라인 발행 리허설
 - `scripts/daily_article_job.py`를 추가했다. 실제 진입점은 저장소 밖 단일 대기 파일의 `prepare-only`·별도 `legalbot` 프로필 검수·고정 검사만 제공하며 운영 CMS 쓰기, commit, push, cron 등록은 노출하지 않는다.
