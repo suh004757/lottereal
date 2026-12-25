@@ -2,7 +2,29 @@ export const PROPERTY_TYPES = ['아파트','빌라','오피스텔','주택','사
 export const OWNER_ROLES = ['소유자','소유자 가족','거주 임차인'];
 export const REQUIRED_AMOUNTS = {매매:['price_manwon'], 전세:['deposit_manwon'], 월세:['deposit_manwon','monthly_rent_manwon'], 단기임대:[]};
 export const AMOUNTS = {price_manwon:'매매가',deposit_manwon:'보증금',monthly_rent_manwon:'월세'};
+export const COMPLEX_ADDRESSES = {
+  '잠실엘스':'서울특별시 송파구 올림픽로 99',
+  '리센츠':'서울특별시 송파구 올림픽로 135',
+  '트리지움':'서울특별시 송파구 석촌호수로 61',
+  '레이크팰리스':'서울특별시 송파구 잠실로 88',
+  '잠실주공5단지':'서울특별시 송파구 송파대로 567',
+  '파크리오':'서울특별시 송파구 올림픽로 435'
+};
 const characters = text => [...text].length;
+export function formatManwon(value) {
+  const digits = String(value ?? '').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
+  if (!digits) return '';
+  const amount = BigInt(digits), eok = amount / 10000n, man = amount % 10000n;
+  return `${eok ? `${eok.toLocaleString('ko-KR')}억` : ''}${eok && man ? ' ' : ''}${man ? `${man.toLocaleString('ko-KR')}만` : ''}` || '0만';
+}
+export function submissionErrorMessage(error) {
+  const detail = `${error?.code || ''} ${error?.message || ''} ${error?.details || ''}`;
+  if (/duplicate|already|중복/i.test(detail)) return '같은 내용이 이미 접수되어 있습니다. 중복으로 보내지 않아도 됩니다.';
+  if (/(하루|일일|daily|day).*(3|three|회|limit)|3.*(하루|daily|day|회)|too many/i.test(detail)) return '오늘 온라인 접수 3회를 모두 사용했습니다. 급하면 전화해 주세요.';
+  if (error?.code === 'P0001') return '잠시 접수할 수 없습니다. 나중에 다시 시도하거나 전화해 주세요.';
+  if (/^(22|23)/.test(error?.code || '')) return '보낸 조건이 접수 기준에 맞지 않습니다. 입력을 확인하거나 전화해 주세요.';
+  return '';
+}
 export function validateRequest(fields) {
   const payload = {}, errors = {};
   for (const [key, accepted] of Object.entries({transaction_type:Object.keys(REQUIRED_AMOUNTS), property_type:PROPERTY_TYPES, owner_role:OWNER_ROLES})) {
