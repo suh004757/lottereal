@@ -35,7 +35,7 @@ import { signOutAdmin, getCurrentSessionUser, refreshAdminSession } from './serv
 import { buildAdminListingPayload } from './utils/adminListingPayload.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
-import { createAdminPlatformApi, mountAdminPlatform } from './adminPlatform.js';
+import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
@@ -853,6 +853,10 @@ async function logout() {
  * @param {Array<string>} item.images - 이미지 URL 배열
  */
 async function openModal(item, requestedChannel = '') {
+  if (platformRequest) {
+    platformRequest = null;
+    setPlatformModalMode(false);
+  }
   document.getElementById('properties-section')?.append(propertyModal);
   propertyFormContext.invalidate();
   delete propertyForm.dataset.saved;
@@ -1059,30 +1063,17 @@ function setPlatformModalMode(enabled) {
 }
 
 function openPlatformRequest(request) {
-  if (!platformApi.canPublish) {
-    // Shared publication is closed on the server, so copy the request into the everyday listing form.
-    activateSection('properties');
-    window.history.replaceState(null, '', '#properties');
-    openModal();
-    for (const [key, value] of Object.entries(request.draft)) {
-      const control = propertyForm.elements.namedItem(key);
-      if (control) control.value = value;
-    }
-    transactionTypeSelect.dispatchEvent(new Event('change'));
-    syncUnifiedListingEditor();
-    setPropertyFormMessage('요청에서 동·거래 유형·금액을 옮겼습니다. 상세 주소와 나머지는 확인한 뒤 적어 주세요. 매물을 저장한 다음 집 내놓기 요청으로 돌아가 요청을 닫아 주세요.', 'info');
-    return;
-  }
+  activateSection('properties');
+  window.history.replaceState(null, '', '#properties');
   openModal();
-  setPlatformModalMode(true);
-  platformRequest = {
-    id: request.id,
-    readVerification: platformAdmin.prepareRequestFields(document.getElementById('pf-request-fields'), request.ownerRole)
-  };
-  document.getElementById('modalTitle').textContent = '등록 요청 게시 초안';
-  document.getElementById('pf-publish-hold').hidden = platformApi.canPublish;
-  for (const [key, value] of Object.entries(request.draft)) propertyForm.elements.namedItem(key).value = value;
+  platformRequest = {id: request.id, listingId: '', linking: false};
+  for (const [key, value] of Object.entries(request.draft)) {
+    const control = propertyForm.elements.namedItem(key);
+    if (control) control.value = value;
+  }
   transactionTypeSelect.dispatchEvent(new Event('change'));
+  syncUnifiedListingEditor();
+  setPropertyFormMessage('요청에서 동·거래 유형·금액을 옮겼습니다. 상세 주소와 나머지는 확인한 뒤 적어 주세요. 저장하면 이 접수와 자동으로 연결됩니다.', 'info');
 }
 
 function trapModalFocus(event, modal) {
@@ -1396,29 +1387,6 @@ function bindPropertyForm() {
   if (!propertyForm) return;
   propertyForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (platformRequest) {
-      const request = platformRequest;
-      if (request.saving) return;
-      if (!platformApi.canPublish) {
-        setPropertyFormMessage('게시 기능을 열기 전에는 새 매물을 올릴 수 없습니다.', 'info');
-        return;
-      }
-      request.saving = true;
-      const values = Object.fromEntries(new FormData(propertyForm));
-      const confirmation = request.readVerification();
-      propertyForm.querySelector('[type="submit"]').disabled = true;
-      try {
-        await platformApi.publish(request.id, values, confirmation);
-        if (platformRequest === request) closeModal(true);
-        platformAdmin.refreshRequests();
-      } catch {
-        if (platformRequest === request) setPropertyFormMessage('게시 결과를 확인할 수 없습니다. 입력값과 요청 상태를 확인해 주세요.', 'error');
-      } finally {
-        request.saving = false;
-        if (platformRequest === request) propertyForm.querySelector('[type="submit"]').disabled = false;
-      }
-      return;
-    }
     if (propertyImagesPending) {
       setPropertyFormMessage('이미지 처리가 끝날 때까지 기다려 주세요.', 'info');
       return;
@@ -1516,6 +1484,10 @@ function bindPropertyForm() {
         }
       }
       if (!isCurrentPropertySubmit()) return;
+      if (!submittedEditingId && platformRequest) {
+        platformRequest.listingId = listingId;
+        platformRequest.channel = channel;
+      }
       if (channel === 'jamsilsari') {
         publication.listing_id = listingId;
         const outcome = await publishUnifiedListing(listingId, publication, editingPublication);
@@ -1524,6 +1496,8 @@ function bindPropertyForm() {
         const outcome = await unlistUnifiedListing(listingId);
         if (outcome !== 'unlisted') return;
       }
+      if (!isCurrentPropertySubmit()) return;
+      if (!submittedEditingId && platformRequest && !await linkPendingListingRequest(platformRequest)) return;
       if (!isCurrentPropertySubmit()) return;
       uploadedImages = [];
       existingImages = [];
@@ -1543,6 +1517,43 @@ function bindPropertyForm() {
       }
     }
   });
+}
+
+async function linkPendingListingRequest(request) {
+  if (!request || request !== platformRequest || request.linking || !request.listingId) return false;
+  request.linking = true;
+  try {
+    await linkListingRequest(platformApi.rpc, request.id, request.listingId);
+    if (platformRequest !== request) return false;
+    platformRequest = null;
+    platformAdmin.refreshRequests();
+    return true;
+  } catch {
+    if (platformRequest === request) showRequestLinkFailure(request);
+    return false;
+  } finally {
+    request.linking = false;
+  }
+}
+
+function showRequestLinkFailure(request) {
+  const context = propertyFormContext.capture(editingId);
+  setPropertyFormMessage('매물은 저장됐어요. 접수 연결만 다시 시도해 주세요', 'error');
+  const retry = createAdminButton('접수 연결 다시 시도', 'admin-primary');
+  retry.dataset.retryRequestLink = '';
+  retry.addEventListener('click', async () => {
+    if (platformRequest !== request || request.linking) return;
+    retry.disabled = true;
+    const linked = await linkPendingListingRequest(request);
+    retry.disabled = false;
+    if (linked) {
+      await loadListingsAdmin(true);
+      if (propertyFormContext.isCurrent(context, editingId)) {
+        showUnifiedCompletion(request.listingId, request.channel, false);
+      }
+    }
+  });
+  propertyFormMessage.append(' ', retry);
 }
 
 async function publishUnifiedListing(listingId, payload, before) {
@@ -1621,6 +1632,7 @@ function showUnlistFailure() {
 }
 
 function showPublicationFailure(visible) {
+  const context = propertyFormContext.capture(editingId);
   const message = visible === 'jamsilsari'
     ? '매물은 저장됐지만 잠실살이에는 이전 게시 내용이 그대로 보입니다.'
     : '매물은 저장됐고 지금은 롯데부동산에 보입니다. 잠실살이에는 아직 올리지 못했습니다.';
@@ -1632,9 +1644,12 @@ function showPublicationFailure(visible) {
     retry.disabled = true;
     const outcome = await publishUnifiedListing(listingId,payload,before);
     retry.disabled = false;
-    if (outcome === 'published') {
+    if (outcome === 'published' && propertyFormContext.isCurrent(context, editingId)) {
+      if (platformRequest?.listingId === listingId && !await linkPendingListingRequest(platformRequest)) return;
       await loadListingsAdmin(true);
-      showUnifiedCompletion(listingId,'jamsilsari',Boolean(editingId));
+      if (propertyFormContext.isCurrent(context, editingId)) {
+        showUnifiedCompletion(listingId,'jamsilsari',Boolean(editingId));
+      }
     }
   });
   propertyFormMessage.append(' ',retry);

@@ -90,6 +90,11 @@ export function requestDraft(row) {
   };
 }
 
+export async function linkListingRequest(rpc, requestId, listingId) {
+  if (!uuid.test(requestId) || !uuid.test(listingId)) throw new Error('접수 연결 대상을 확인해 주세요.');
+  await rpc('pf_admin_link_listing_request', {p_request_id: requestId, p_listing_id: listingId});
+}
+
 export function inviteLink(token, base) {
   if (typeof token !== 'string' || !/^[0-9a-f]{48}$/.test(token)) throw new Error('초대 링크를 표시할 수 없습니다.');
   return new URL(`../jamsilsari/invite.html#${token}`, base).href;

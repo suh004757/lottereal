@@ -39,10 +39,14 @@ class AdminReviewStage2Tests(unittest.TestCase):
         self.assertIn("data-admin-preparation-count", self.nav)
         self.assertIn("group.open = false", self.nav)
 
-    def test_preparation_screens_explain_purpose_and_opening_condition(self):
-        for section in ("pf-requests", "pf-intake", "pf-contracts", "pf-offices", "pf-member-queue"):
+    def test_only_unopened_preparation_screens_describe_opening_condition(self):
+        for section in ("pf-intake", "pf-contracts"):
             self.assertIn(f'data-feature-description="{section}"', self.html)
             self.assertIn("기능이 열리면", self.html[self.html.index(f'data-feature-description="{section}"'):])
+        for section in ("pf-requests", "pf-offices", "pf-member-queue"):
+            start = self.html.index(f'data-feature-description="{section}"')
+            description = self.html[start:self.html.index("</p>", start)]
+            self.assertNotIn("기능이 열리면", description)
 
     def test_copy_audit_removes_review_terms_from_requested_surfaces(self):
         combined = "\n".join((self.html, self.dashboard, self.platform, self.today))

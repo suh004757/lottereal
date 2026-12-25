@@ -9,15 +9,9 @@ import argparse
 import importlib.util
 import json
 import mimetypes
-import os
 import re
-import socket
-import subprocess
-import time
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
-from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
 
@@ -59,6 +53,7 @@ def load_admin_sdk(repo: Path) -> str:
         "if(name==='admin_count_new_intake_items') return 0;\n  return [];",
         "if(name==='admin_count_new_intake_items') return 0;\n"
         "  if(name==='admin_set_listing_request_status'){const rows=requestRows();if(rows[0]){rows[0].status=args.new_status;localStorage.setItem('request-fixture-row',JSON.stringify(rows[0]));}return true;}\n"
+        "  if(name==='pf_admin_link_listing_request'){if(sessionStorage.getItem('link-fail')==='yes')throw Error('synthetic link failure');const [row]=requestRows();if(row?.id!==args.p_request_id||!listings.some(l=>l.id===args.p_listing_id))throw Error('wrong link pair');row.status='published';row.published_listing_id=args.p_listing_id;localStorage.setItem('request-fixture-row',JSON.stringify(row));return args.p_listing_id;}\n"
         "  return [];",
     )
     sdk = sdk.replace(
@@ -186,8 +181,8 @@ def run_submission_states(browser, public: Path, admin_sdk: str) -> dict:
     return observed
 
 
-def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path) -> dict:
-    context = browser.new_context(viewport={"width": 390, "height": 900})
+def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, width: int) -> dict:
+    context = browser.new_context(viewport={"width": width, "height": 900})
     blocked: list[str] = []
     errors: list[str] = []
     context.route("**/*", lambda route: serve(route, public, admin_sdk, blocked))
@@ -221,13 +216,45 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path) -> d
     assert form.locator('[name="district"]').input_value() == "잠실동"
     assert form.locator('[name="transactionType"]').input_value() == "매매"
     assert form.locator('[name="price"]').input_value() == "334000"
-    assert "요청을 닫아" in page.locator("#properties-section").inner_text()
-    capture = out / "admin-request-publish-prep-390.png"
-    page.screenshot(path=str(capture), full_page=True)
+    assert "자동으로 연결" in page.locator("#properties-section").inner_text()
+    capture = out / f"admin-request-link-error-{width}.png"
+    title_input = form.locator('[name="title"]')
+    form.locator('[name="listingChannel"][value="lotte"]').check()
+    title_input.fill("")
+    submit = form.locator('button[type="submit"]')
+    before = page.evaluate("__adminFixture.listings.length")
+    submit.click()
+    assert title_input.evaluate("node => !node.checkValidity() || node.getAttribute('aria-invalid') === 'true'")
+    assert page.evaluate("__adminFixture.listings.length") == before
+    assert "합성 의뢰인" not in form.inner_text()
+    assert not form.locator('input').evaluate_all("nodes=>nodes.some(n=>/합성 의뢰인|010-?1234-?5678/.test(n.value))")
+    for name, value in (("title", "합성 접수 연결 매물"), ("address", "서울 송파구 올림픽로 135"), ("description", "합성 시험 매물입니다.")):
+        form.locator(f'[name="{name}"]').fill(value)
+    page.evaluate("sessionStorage.setItem('link-fail','yes')")
+    submit.click()
+    retry = page.locator('[data-retry-request-link]')
+    try:
+        retry.wait_for(timeout=5_000)
+    except Exception as exc:
+        fields = form.locator(':invalid, [aria-invalid=true]').evaluate_all('nodes => nodes.map(n => n.name)')
+        raise AssertionError((fields, page.locator('#propertyFormMessage').inner_text(), errors)) from exc
+    assert "매물은 저장됐어요. 접수 연결만 다시 시도해 주세요" in page.locator('#propertyFormMessage').inner_text()
+    assert page.evaluate("__adminFixture.listings.length") == before + 1
+    assert page.evaluate("JSON.parse(localStorage.getItem('request-fixture-row')).status") == "reviewing"
+    retry.scroll_into_view_if_needed()
+    page.screenshot(path=str(capture))
+    page.evaluate("sessionStorage.removeItem('link-fail')")
+    retry.click()
+    page.get_by_text("롯데부동산에 올렸습니다.", exact=False).wait_for(timeout=5_000)
+    assert page.evaluate("__adminFixture.listings.length") == before + 1
+    assert page.evaluate("JSON.parse(localStorage.getItem('request-fixture-row')).status") == "published"
+    assert_clean(page, blocked, errors)
+    page.locator('#propertyFormMessage').scroll_into_view_if_needed()
+    page.screenshot(path=str(out / f"admin-request-linked-{width}.png"))
     assert not errors, errors
     assert not [url for url in blocked if not ("fonts.googleapis.com" in url or "fonts.gstatic.com" in url)], blocked
     context.close()
-    return {"stored_fields": sorted(stored), "status": "reviewing", "capture": capture.name,
+    return {"viewport": width, "status": "published", "capture": capture.name,
             "publish_editor_visible": editor_visible}
 
 
@@ -240,32 +267,12 @@ def main() -> None:
     public = args.repo.resolve() / "public"
     args.out.mkdir(parents=True, exist_ok=True)
     admin_sdk = load_admin_sdk(args.repo.resolve())
-    with TemporaryDirectory(prefix="request-rehearsal-") as home:
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0)); port = probe.getsockname()[1]
-        profile = Path(home) / "chromium-profile"
-        profile.mkdir(exist_ok=True)
-        command = [str(args.chromium), "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
-                   "--disable-crashpad", "--disable-breakpad", f"--remote-debugging-port={port}", f"--user-data-dir={profile}", "about:blank"]
-        process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-        try:
-            for _ in range(100):
-                try:
-                    with urlopen(f"http://127.0.0.1:{port}/json/version", timeout=.2): break
-                except OSError: time.sleep(.05)
-            else:
-                process.terminate(); stderr = process.communicate(timeout=5)[1]
-                raise RuntimeError(f"Chromium DevTools endpoint did not start: {stderr[-2000:]}")
-            with sync_playwright() as tooling:
-                browser = tooling.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
-                guest = run_guest_matrix(browser, public, admin_sdk, args.out)
-                states = run_submission_states(browser, public, admin_sdk)
-                admin = run_success_and_admin(browser, public, admin_sdk, args.out)
-                browser.close()
-        finally:
-            process.terminate()
-            try: process.wait(timeout=5)
-            except subprocess.TimeoutExpired: process.kill(); process.wait(timeout=5)
+    with sync_playwright() as tooling:
+        browser = tooling.chromium.launch(executable_path=args.chromium, args=["--disable-gpu", "--hide-scrollbars"])
+        guest = run_guest_matrix(browser, public, admin_sdk, args.out)
+        states = run_submission_states(browser, public, admin_sdk)
+        admin = [run_success_and_admin(browser, public, admin_sdk, args.out, width) for width in (390, 1280)]
+        browser.close()
     manifest = {
         "fixture": "intercepted synthetic browser storage; no real Auth, Supabase, database, deployment or publication",
         "switch": "ENABLE_REQUESTS=true only in intercepted config.mjs; repository config remains false",
@@ -275,7 +282,7 @@ def main() -> None:
     }
     (args.out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
-    if not admin["publish_editor_visible"]:
+    if not all(result["publish_editor_visible"] for result in admin):
         raise SystemExit("Blocked: publishing draft editor is under the hidden 'our listings' section")
 
 

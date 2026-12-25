@@ -13,7 +13,7 @@ import {
   priceFieldVisibility
 } from '../public/js/adminListingPresentation.mjs';
 import {resolveLotteRealListingChannelState, resolveLotteRealListingChannelStates} from '../public/js/services/listingSeparation.mjs';
-import {listingPageWithTarget} from '../public/js/adminPlatform.js';
+import {linkListingRequest, listingPageWithTarget, requestDraft} from '../public/js/adminPlatform.js';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const verification = {
@@ -66,6 +66,18 @@ test('an exact selected listing is prepended even when it is outside the current
   assert.deepEqual(listingPageWithTarget([target,...page],target,id),[target,...page]);
 });
 
+test('request conversion transfers listing fields only and links with the dedicated RPC', async () => {
+  const requestId = '00000000-0000-4000-8000-000000000010';
+  const listingId = '00000000-0000-4000-8000-000000000011';
+  assert.deepEqual(requestDraft({
+    district:'잠실동',transaction_type:'매매',price_manwon:334000,
+    owner_name:'신청인',owner_phone:'010-0000-0000'
+  }), {title:'잠실동 매매',district:'잠실동',transactionType:'매매',price:334000,deposit:'',monthlyRent:''});
+  const calls = [];
+  await linkListingRequest(async (...args) => { calls.push(args); }, requestId, listingId);
+  assert.deepEqual(calls, [['pf_admin_link_listing_request', {p_request_id:requestId,p_listing_id:listingId}]]);
+});
+
 test('created listing ids are accepted only from returned rows and never guessed', () => {
   assert.equal(createdListingId([{id}]),id);
   assert.equal(createdListingId({id}),id);
@@ -113,4 +125,7 @@ test('dashboard keeps one exact-id editor and performs search and filtering from
   assert.match(source,/formatAdminListingPrice\(item\)/);
   assert.match(source,/openModal\(item, 'jamsilsari'\)/);
   assert.match(source,/admin_list_listing_verifications/);
+  assert.match(source,/매물은 저장됐어요\. 접수 연결만 다시 시도해 주세요/);
+  assert.match(source,/retry\.dataset\.retryRequestLink/);
+  assert.match(source,/platformRequest = null;[\s\S]*setPlatformModalMode\(false\)/);
 });
