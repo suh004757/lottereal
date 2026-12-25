@@ -81,8 +81,10 @@ def export(repo, rows, slug, *, check=False):
         result = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=300)
         if result.returncode:
             raise RuntimeError(f'local exporter stopped: {result.stderr.strip()}')
-        if json.loads(result.stdout).get('ok') is not True:
+        output = json.loads(result.stdout)
+        if output.get('ok') is not True:
             raise RuntimeError('local exporter did not confirm completion')
+        return output['affectedFiles']
 
 
 def run(repo, cms, slug, receipt_path, *, action, emit=print):
@@ -106,9 +108,12 @@ def run(repo, cms, slug, receipt_path, *, action, emit=print):
         # Validate prospective outputs before changing CMS. The final export uses
         # fresh CMS input, so another missing report cannot slip past this check.
         preview = others + ([{**current, 'status': 'published'}] if destination == 'published' else [])
-        export(repo, preview, slug if destination == 'draft' else None, check=True)
+        affected = export(repo, preview, slug if destination == 'draft' else None, check=True)
         emit('preflight: validated local output; no CMS write during preflight')
         if action == 'plan':
+            emit('affected public files (relative to public):')
+            for filename in affected:
+                emit(filename)
             return
         if receipt is None:
             receipt = dict(slug=slug, identity=digest, started_published=current['status'] == 'published')

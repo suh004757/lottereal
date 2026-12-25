@@ -35,7 +35,7 @@ class ExactExportTest(unittest.TestCase):
         self.receipt = self.root / 'receipt.json'
 
     def export(self, slugs, *flags):
-        self.input.write_text(json.dumps([row(slug) for slug in slugs]))
+        self.input.write_text(json.dumps([row(slug) if isinstance(slug, str) else slug for slug in slugs]))
         return subprocess.run(['node', str(EXPORT), '--input', str(self.input), '--output-dir',
                                str(self.public / 'reports'), '--sitemap', str(self.public / 'Sitemap.xml'),
                                '--report-page', str(self.public / 'report.html'), *flags],
@@ -65,9 +65,75 @@ class ExactExportTest(unittest.TestCase):
         archive = self.public / 'report.html'
         archive.write_text(archive.read_text().replace('</main>', '<a href="reports/target.html">Featured</a></main>'))
         self.assertEqual(self.export(['keeper'],'--remove-slug','target').returncode,0)
-        self.assertIn('hidden data-withdrawn-href="reports/target.html">Featured',archive.read_text())
+        self.assertIn('data-withdrawn-href="reports/target.html">Featured',archive.read_text())
         self.assertEqual(self.export(['target','keeper']).returncode,0)
         self.assertIn('<a href="reports/target.html">Featured',archive.read_text())
+
+    def test_link_plan_unlinks_and_restores_body_and_editorial_links(self):
+        class LocalCMS:
+            rows = {slug: row(slug) for slug in ('target', 'keeper')}
+            def exact(self, slug):
+                return copy.deepcopy(self.rows[slug])
+            def transition(self, previous, destination):
+                self.rows[previous['slug']]['status'] = destination
+            def published_reports(self):
+                return copy.deepcopy([r for r in self.rows.values() if r['status'] == 'published'])
+
+        cms = LocalCMS()
+        markdown = 'Before [body label](https://lottes.co.kr/reports/target.html) after.'
+        cms.rows['keeper']['report_md'] = markdown
+        editorial = self.public / 'insights.html'
+        original = ('<p>Before <a href=\'/reports/target.html?q=1#top\'><em>label</em></a> after.</p>'
+                    '<a class="insight-card" href="reports/target.html"><h2>Card</h2></a>'
+                    '<a href="https://other.example/reports/target.html">External</a>')
+        editorial.write_text(original)
+        messages = []
+        def run(action):
+            report_takedown.run(self.root, cms, 'target', self.receipt, action=action, emit=messages.append)
+
+        before = self.snapshot()
+        run('plan')
+        for name in ('insights.html', 'reports/keeper.html', 'reports/target.html'):
+            self.assertIn(name, '\n'.join(messages))
+        self.assertEqual(before, self.snapshot())
+        run('apply')
+        body = self.public / 'reports' / 'keeper.html'
+        self.assertIn('Before body label after.', body.read_text())
+        self.assertIn('<em>label</em>', editorial.read_text())
+        self.assertIn('hidden', editorial.read_text())
+        self.assertNotRegex(editorial.read_text(), r"\shref='/reports/target\.html")
+        self.assertIn('href="https://other.example/reports/target.html"', editorial.read_text())
+        self.assertEqual(markdown, cms.rows['keeper']['report_md'])
+        withdrawn = self.snapshot()
+        run('apply')
+        self.assertEqual(withdrawn, self.snapshot())
+        self.assertEqual(self.export([cms.rows['keeper']]).returncode, 0)
+        self.assertEqual(withdrawn, self.snapshot())
+        run('rollback')
+        self.assertEqual(original, editorial.read_text())
+        self.assertIn('<a href="target.html">body label</a>', body.read_text())
+        restored = self.snapshot()
+        run('rollback')
+        self.assertEqual(restored, self.snapshot())
+
+    def test_hardcoded_script_link_stops_before_cms_write(self):
+        class LocalCMS:
+            def exact(self, slug):
+                return row(slug)
+            def transition(self, previous, destination):
+                raise AssertionError('must stop before CMS change')
+            def published_reports(self):
+                return [row('target'), row('keeper')]
+
+        script = self.public / 'jamsilsari/js/browsePage.mjs'
+        script.parent.mkdir(parents=True)
+        script.write_text("const url = '../reports/target.html#details';")
+        before = self.snapshot()
+        for action in ('plan', 'apply'):
+            with self.assertRaisesRegex(RuntimeError, 'jamsilsari/js/browsePage.mjs'):
+                report_takedown.run(self.root, LocalCMS(), 'target', self.receipt, action=action)
+        self.assertFalse(self.receipt.exists())
+        self.assertEqual(before, self.snapshot())
 
     def test_already_missing_html_does_not_hide_unrelated_loss(self):
         (self.public / 'reports' / 'keeper.html').unlink()
