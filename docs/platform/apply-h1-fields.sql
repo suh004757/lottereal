@@ -149,7 +149,7 @@ grant execute on function public.pf_h1_fields_ready() to authenticated;
 do $$ declare ok boolean; begin
   if to_regprocedure('public.pf_member_display_valid(jsonb,text)') is not null then
     execute $sql$select public.pf_member_display_valid(jsonb_build_object(
-       'location','서울 송파구 잠실동 40','area',39,'use','공동주택','floor',3,'total_floors',8,
+       'location','서울 송파구 잠실동 40, 단일동','area',39,'use','공동주택','floor',3,'total_floors',8,
        'move_in','즉시','rooms',2,'baths',1,'approved_on','2011-01-01','parking',1.2,
        'parking_basis','세대당','fee',0,'fee_basis','관리비 없음','direction','남향',
        'direction_basis','거실','deposit',0,'rent',90), '월세')$sql$ into ok;

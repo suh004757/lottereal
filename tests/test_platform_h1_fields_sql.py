@@ -26,7 +26,7 @@ class H1FieldsSqlTest(unittest.TestCase):
         self.assertIn("to_regprocedure('public.pf_member_display_valid(jsonb,text)')", apply)
         self.assertIn("pf_h1_legacy_display_valid", apply)
         p2 = self.read("apply-p2-m1.sql")
-        self.assertIn("pf_h1_display_valid((d - array['floor_band','parking_basis','fee_items','fee_unitemized'])", p2)
+        self.assertIn("pf_h1_display_valid((d - array['floor_band','parking_basis','fee_items','fee_unitemized','fee_includes'])", p2)
 
     def test_rollback_restores_legacy_h1_contract_and_verify_covers_both_orders(self):
         rollback = self.read("rollback-h1-fields.sql")
