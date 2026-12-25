@@ -196,6 +196,19 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .price-ledger :is(th,td) {border-bottom:1px solid var(--line); padding:.55rem .45rem; vertical-align:top}
 .trade-chart,.chart-labels {width:min(100%,32rem)}
 .trade-chart {display:block; color:var(--pen); border-bottom:1px solid var(--line)}
+.gallery {min-width:0; margin-bottom:1rem}
+.photo-open {display:block; width:100%; padding:0; overflow:hidden; border-color:var(--line); touch-action:pan-y}
+.photo-open img {width:100%; aspect-ratio:4/3; max-height:32rem; object-fit:contain; background:var(--lake)}
+.gallery-controls {display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.55rem; margin-top:.55rem}
+.lightbox {border:1px solid var(--line); color:var(--ink); max-width:95vw; max-height:95dvh}
+.lightbox::backdrop {background:#17233abf}
+.lightbox img {margin-top:.65rem; max-height:74dvh; object-fit:contain}
+@media (max-width:43.999rem) {
+  body.has-detail-actions {padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  body.has-detail-actions {scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+  .contact-slip .detail-actions {position:fixed; z-index:11; inset:auto 0 0; display:grid; grid-template-columns:1fr 1fr; margin:0; padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom)); background:var(--paper); border-top:1px solid var(--line)}
+  .contact-slip .detail-actions :is(button,.button) {margin:0; width:100%; justify-content:center}
+}
 .chart-labels {display:flex; justify-content:space-between}
 .complex-section summary {cursor:pointer; min-height:44px; padding-block:.5rem}
 body[data-page=complex] #main {padding-bottom:2rem}

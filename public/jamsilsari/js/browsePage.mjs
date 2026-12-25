@@ -1,7 +1,8 @@
 import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing.mjs';
 import {$,el,link,callLink,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
-import {loadComplexes,listingFacts} from './complexData.mjs';
+import {loadComplexes,listingFacts,matchComplex,complexHref} from './complexData.mjs';
+import {gallery,tradePanel,detailActions,shareButton,backToResults,rememberScroll} from './detailTools.mjs';
 import {bindFilters,filterRows,initSearch,confirmed} from './browseFilters.mjs';
 import {paintTowns,conditionLink} from './complexPage.mjs';
 import {KAKAO_MAP_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
@@ -33,7 +34,7 @@ function checkedAt(status) {
   wrap.append(el('time',formatter.format(new Date(status.verifiedAt)),{datetime:status.verifiedAt}),`, ${status.ageDays === 0 ? '오늘' : `${status.ageDays}일 전`}`);
   return wrap;
 }
-function favorite(row, account) {
+export function favorite(row, account) {
   const button = el('button',null,{type:'button',class:'fav'});
   function paint() {
     const active = account ? account.ids.has(row.id) : readIds('favorites').includes(row.id);
@@ -135,6 +136,7 @@ export async function showIndex(repo, account) {
     seal.querySelector('[data-latest]').textContent = stampDate(latest);
   }
   bindFilters(complexes,render);
+  rememberScroll(results);
   const done = completedListings(verifications);
   if (done.length) {
     const section = $('#completed');
@@ -201,18 +203,25 @@ function costsPanel(row) {
 }
 export async function showDetail(repo,account) {
   const target = $('#detail');
+  backToResults();
+  const catalog = await loadComplexes().catch(() => null);
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
   if (repo.fetchMember && params.get('source') === 'member') {
     const member = publicMemberRow(await repo.fetchMember(id));
-    if (!member) { target.append(unavailable()); return; }
+    if (!member) { target.append(unavailable(),link('단지 시세 보기','index.html#towns','button')); return; }
+    saveIds('recent',[id,...readIds('recent').filter(x => x !== id)].slice(0,20));
     $('h1').textContent = member.title;
-    memberPublicDetail(target,member,repo.reportMember);
+    memberPublicDetail(target,member,repo.reportMember,{favorite:favorite(member,null),comparison:tradePanel(member,catalog,transactionType(member))});
     return;
   }
   const row = await loadDetail(repo,id);
-  if (!row) { target.append(unavailable()); return; }
-  if (row.status.completed) {target.append(el('strong','거래완료',{class:'badge complete'})); return;}
+  if (!row || row.unavailable || row.status?.completed) {
+    target.append(el('p',row?.status?.completed ? '거래가 끝난 매물입니다.' : '공개가 끝났거나 현재 게시되지 않은 매물입니다.'));
+    const c = catalog && row && matchComplex(row,catalog.complexes);
+    target.append(c ? link('같은 단지 보기',complexHref(c.slug),'button') : link('단지 시세 보기','index.html#towns','button'));
+    return;
+  }
   const display = ownLegalFacts(row.legalDisplay,transactionType(row));
   const office = $('.disclosure');
   const phone = office && $('a[href^="tel:"]',office);
@@ -222,14 +231,11 @@ export async function showDetail(repo,account) {
   const top = el('div',null,{class:'detail-top'}), facts = el('div');
   const kind = el('p',null,{class:'card-kind'});
   kind.append(el('strong',transactionType(row) || '매물'),el('span',regions(row)));
-  facts.append(kind,el('p',listingPrice(row),{class:'price'}),checkedAt(row.status),el('p',STAMP_NOTE,{class:'stamp-note'}),tags(row.status,row.tenantMethod));
+  facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',Object.values(listingFacts(row)).filter(Boolean).join(' · ')),checkedAt(row.status),el('p',STAMP_NOTE,{class:'stamp-note'}),tags(row.status,row.tenantMethod),shareButton(id));
   top.append(facts,stamp(row.status));
   target.append(top);
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});
-  const photos = el('div',null,{class:'photos'});
-  const urls = imageUrls(row);
-  for (const [i,url] of urls.entries()) photos.append(el('img',null,{src:url,alt:`매물 사진 ${i + 1}`,loading:i ? 'lazy' : 'eager',decoding:'async',referrerpolicy:'no-referrer'}));
-  media.append(urls.length ? photos : el('p','등록된 사진이 없습니다.',{class:'no-photo'}));
+  media.append(gallery(row.images));
   const info = el('section',null,{class:'legal-info'}), ledger = el('dl');
   for (const [label,value] of display) {
     const line = el('div');
@@ -237,14 +243,15 @@ export async function showDetail(repo,account) {
   }
   info.append(el('h2','매물 정보'),ledger); media.append(info);
   const contact = el('section',null,{class:'panel contact-slip'});
-  const actions = el('div',null,{class:'actions'});
-  actions.append(link('전화 문의',phone.getAttribute('href'),'button primary'),favorite(row,account));
+  const actions = detailActions(phone.getAttribute('href'),favorite(row,account));
   contact.append(el('h2','이 매물 문의'),el('p',row.status.explanation));
   if (row.status.notice) contact.append(el('p',row.status.notice));
   const officeText = el('div',null,{class:'contact-disclosure'});
   for (const line of office.children) officeText.append(el('p',line.textContent));
   contact.append(actions,el('p',BROKER_FEE,{class:'fine'}),officeText); aside.append(contact);
-  for (const panel of [costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
+  const type = transactionType(row);
+  if (['매매','전세'].includes(type)) contact.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
+  for (const panel of [tradePanel(row,catalog,type),costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
   layout.append(media,aside); target.append(layout);
   if (mapEnabled({key:KAKAO_MAP_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
     const {enableMap} = await import('./platformMap.mjs');
