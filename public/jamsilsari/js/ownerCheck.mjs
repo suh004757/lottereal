@@ -199,7 +199,7 @@ function rentalPeriod(type) { return typeLabel(type) === '단기임대' ? '주' 
 function money(value) { return formatManwonAmount(value) || '없음'; }
 function priceLabel(item) {
   if (isMonthlyType(item.transaction_type)) return `보증금 ${money(item.amount)}, ${rentalPeriod(item.transaction_type)} ${money(item.monthly)}`;
-  return money(item.amount);
+  return formatManwonAmount(item.amount) || '아직 정하지 않았어요';
 }
 function changedPriceLabel(item) {
   const amount = isMonthlyType(listing.transaction_type)
