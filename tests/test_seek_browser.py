@@ -42,7 +42,7 @@ class SeekBrowserTests(unittest.TestCase):
 
     def visitor(self, ctx, base, width):
         from playwright.sync_api import expect
-        sent = []
+        sent, with_status = [], width in (390, 1280)
 
         def route(r):
             url = r.request.url
@@ -54,9 +54,11 @@ class SeekBrowserTests(unittest.TestCase):
             body = []
             if url.endswith('/pf_seek_enabled'):
                 body = True
-            elif url.endswith('/pf_submit_seek') and r.request.method == 'POST':
+            elif url.endswith('/pf_request_status_enabled'):
+                body = with_status
+            elif url.endswith('/pf_submit_seek_with_status' if with_status else '/pf_submit_seek') and r.request.method == 'POST':
                 sent.append(json.loads(r.request.post_data))
-                body = None
+                body = {'token': 'a' * 64} if with_status else None
             elif url.endswith('/pf_public_seeks'):
                 body = [{**ROW, 'id': f'00000000-0000-4000-8000-00000000000{n}'} for n in range(3)]
             r.fulfill(status=200, headers=headers, content_type='application/json', body=json.dumps(body))
@@ -91,6 +93,13 @@ class SeekBrowserTests(unittest.TestCase):
         self.snap(page, f'seek-form-{width}')
         form.get_by_role('button', name='조건 보내기').click()
         expect(page.get_by_role('heading', name='조건을 받았습니다')).to_be_visible()
+        self.assertEqual(len(sent), 1)
+        progress = page.get_by_role('link', name='진행 상황 보기')
+        if with_status:
+            expect(progress).to_have_attribute('href', base + '/jamsilsari/status.html#' + 'a' * 64)
+            self.snap(page, f'seek-receipt-{width}')
+        else:
+            expect(progress).to_have_count(0)
         self.assertEqual(sent[0]['p_places'], ['잠실엘스', '잠실동'])
         self.assertEqual(sent[0]['p_phone'], '01000000000')
         self.assertEqual(sent[0]['p_publication_version'], 'seek-public-2026-12-27')

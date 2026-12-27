@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {receiptStatusLink,requestStatusEnabled,submitListingRequest,submitSeek} from '../public/jamsilsari/js/requestStatusIntegration.mjs';
 
@@ -33,4 +34,15 @@ test('intake falls back before a write only, never on an ambiguous result',async
   await assert.rejects(submitSeek(client,{},true),/network/);
   await assert.rejects(submitListingRequest(client,{},true),/network/);
   assert.deepEqual(calls,['pf_submit_seek','pf_listing_requests','pf_submit_seek_with_status','pf_submit_listing_request_with_status']);
+});
+
+test('owner intake sends exactly the parameters the database function accepts',async()=>{
+  const sql = readFileSync(new URL('../docs/platform/apply-053-request-status.sql',import.meta.url),'utf8');
+  const signature = sql.match(/create function public\.pf_submit_listing_request_with_status\(([^)]*)\)/)[1];
+  let sent;
+  const client = {rpc:async (name,args)=>{sent = args;return {data:{token}};}};
+  assert.equal(await submitListingRequest(client,{transaction_type:'매매',price_manwon:1},true),token);
+  assert.deepEqual(Object.keys(sent).sort(),signature.match(/\bp_\w+/g).sort());
+  assert.equal(sent.p_transaction_type,'매매');
+  assert.equal(sent.p_deposit_manwon,null);
 });
