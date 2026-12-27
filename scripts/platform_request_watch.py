@@ -276,13 +276,13 @@ def _intro_message(items: list[dict]) -> str:
 
 
 def _deliver_match_intros(values, state_path, recipients, entries, now, opener,
-                          deliver, *, runner=subprocess.run) -> bool:
+                          deliver, *, runner=subprocess.run, candidate_loader=None) -> bool:
     """Send at most one grouped intro per recipient; return whether any step failed."""
     if values.get(INTRO_ENABLED) != '1':
         return False
     try:
-        rows = _fetch_intro_rows(values, opener=opener)
-        candidates = _intro_candidates(rows, now=now, runner=runner)
+        candidates = (candidate_loader() if candidate_loader else
+                      _intro_candidates(_fetch_intro_rows(values, opener=opener), now=now, runner=runner))
         if not candidates:
             return False
         intro_state = _load_intro_state(state_path)
@@ -407,8 +407,32 @@ def _warning(labels: list[str]) -> str:
 
 def process(values: dict[str, str], state_path: Path, recipients_path: Path, env_path: Path, *,
             send: bool, status: bool = False, now: int | None = None, opener=urlopen,
-            sender=send_message) -> int:
+            sender=send_message, phone_loader=None) -> int:
     now = int(time.time()) if now is None else now
+    if send:
+        from platform_phone_alert import PhoneRun
+        cached_candidates = None
+
+        def candidates():
+            nonlocal cached_candidates
+            if cached_candidates is None:
+                cached_candidates = _intro_candidates(_fetch_intro_rows(values, opener=opener), now=now)
+            return cached_candidates
+
+        phone = PhoneRun(lambda name, params: _watch_rpc(values, name, params, opener), phone_loader)
+        phone.claim((lambda: [_intro_digest(item) for item in candidates()])
+                    if values.get(INTRO_ENABLED) == '1' else None)
+        try:
+            return _process_kakao(values, state_path, recipients_path, env_path, send, status,
+                                  now, opener, sender, phone, candidates)
+        finally:
+            phone.deliver()
+    return _process_kakao(values, state_path, recipients_path, env_path, send, status,
+                          now, opener, sender, None, None)
+
+
+def _process_kakao(values, state_path, recipients_path, env_path, send, status, now,
+                   opener, sender, phone, candidates):
     previous = load_state(state_path)
     recipients, from_file = _roster(values, recipients_path)
     entries = _recipient_states(previous, recipients, from_file, now)
@@ -434,7 +458,7 @@ def process(values: dict[str, str], state_path: Path, recipients_path: Path, env
     if not recipients and not from_file:
         raise RuntimeError('Kakao owner configuration unavailable')
     return _deliver(values, state_path, recipients_path, env_path, now, previous,
-                    recipients, entries, from_file, opener, sender)
+                    recipients, entries, from_file, opener, sender, phone, candidates)
 
 
 def _health(entry: RecipientState, remaining: int | None) -> str:
@@ -448,7 +472,7 @@ def _health(entry: RecipientState, remaining: int | None) -> str:
 
 
 def _deliver(values, state_path, recipients_path, env_path, now, previous, recipients,
-             entries, from_file, opener, sender) -> int:
+             entries, from_file, opener, sender, phone=None, candidates=None) -> int:
     cutoff = values.get(CONTENT_SINCE, '').strip() or None
     if cutoff:
         cutoff = _timestamp(_parse_timestamp(cutoff))
@@ -510,6 +534,12 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
         return access[label]
 
     def deliver(label, message, destination, *, detail=False):
+        succeeded = deliver_kakao(label, message, destination, detail=detail)
+        if phone and (destination == MEMBERS_URL or destination.startswith(MEMBERS_URL + '#')):
+            phone.note_kakao(label, destination == INTRO_URL, succeeded)
+        return succeeded
+
+    def deliver_kakao(label, message, destination, *, detail=False):
         access_token = get_access(label)
         if access_token is None:
             return False
@@ -585,7 +615,8 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
     intro_state_path = (Path(configured_intro_state) if configured_intro_state else
                         DEFAULT_INTRO_STATE_PATH if state_path == DEFAULT_STATE_PATH else
                         state_path.with_name('platform-match-intro-watch.json'))
-    if _deliver_match_intros(values, intro_state_path, recipients, entries, now, opener, deliver):
+    if _deliver_match_intros(values, intro_state_path, recipients, entries, now, opener, deliver,
+                             candidate_loader=candidates):
         failed = True
 
     def affected_labels():

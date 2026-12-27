@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; manifest-src 'self'; worker-src 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f45a6">
+  <title>폰 알림 연결 | 롯데부동산</title>
+  <script src="../js/phone-alert-entry.js"></script>
+  <link rel="apple-touch-icon" href="../img/phone-alert-192.png">
+  <link rel="manifest" href="phone-alert.webmanifest">
+  <link rel="stylesheet" href="../css/phone-alert.css">
+</head>
+<body data-state="loading">
+  <main class="phone-shell">
+    <header class="phone-brand"><strong>롯데부동산</strong><span>폰 알림 연결</span></header>
+
+    <section class="phone-card" data-view="loading" tabindex="-1">
+      <h1>알림 화면을 준비하고 있습니다</h1>
+    </section>
+
+    <section class="phone-card" data-view="unavailable" tabindex="-1" hidden>
+      <h1>폰 알림은 준비 중입니다</h1>
+      <p>준비가 끝나면 관리자에게 링크를 다시 받아 주세요.</p>
+    </section>
+
+    <section class="phone-card" data-view="external" tabindex="-1" hidden>
+      <h1>사파리나 크롬에서 열어 주세요</h1>
+      <ol class="phone-steps"><li>아래 버튼으로 주소를 복사합니다.</li><li>사파리나 크롬을 엽니다.</li><li>주소창에 붙여 넣어 다시 엽니다.</li></ol>
+      <button class="phone-primary" type="button" data-copy-page>주소 복사</button>
+      <p class="phone-help">카카오톡 같은 앱 안에서 연 화면으로는 폰 알림을 켤 수 없습니다.</p>
+    </section>
+
+    <section class="phone-card" data-view="ios-install" tabindex="-1" hidden>
+      <h1>홈 화면에 먼저 추가해 주세요</h1>
+      <ol class="phone-steps"><li>사파리 아래의 공유 버튼을 누릅니다.</li><li>‘홈 화면에 추가’를 누릅니다.</li><li>추가된 롯데부동산을 열고 아래 연결 번호를 입력합니다.</li></ol>
+      <div class="phone-code-box"><span>연결 번호</span><strong data-manual-code>없음</strong><button type="button" data-copy-code>번호 복사</button></div>
+      <p class="phone-help">연결 번호는 영문 대문자와 숫자 12자리입니다.</p>
+    </section>
+
+    <section class="phone-card" data-view="ready" tabindex="-1" hidden>
+      <h1>새 접수를 폰에서 확인하세요</h1>
+      <p>집 내놓기, 집 구해요, 문의가 들어오거나 소개할 손님이 생기면 이 폰이 울립니다. 내용은 카카오톡이나 관리자 화면에서 봅니다.</p>
+      <label class="phone-field" data-code-field hidden><span>연결 번호</span><input data-code-input inputmode="text" maxlength="14" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="12자리 입력"></label>
+      <button class="phone-primary" type="button" data-enable>이 폰으로 알림 받기</button>
+      <p class="phone-help">버튼을 누르고 이어서 나오는 창에서 ‘허용’을 선택해 주세요.</p>
+    </section>
+
+    <section class="phone-card" data-view="working" tabindex="-1" hidden aria-live="polite">
+      <h1>이 폰을 연결하고 있습니다</h1><p>화면을 닫지 말고 잠시 기다려 주세요.</p>
+    </section>
+
+    <section class="phone-card" data-view="denied" tabindex="-1" hidden>
+      <h1>폰 설정에서 알림을 허용해 주세요</h1>
+      <ol class="phone-steps"><li>폰 설정의 알림에서 이 브라우저나 ‘롯데 알림’을 찾습니다.</li><li>알림을 허용합니다.</li><li>이 화면으로 돌아와 다시 연결합니다.</li></ol>
+      <button class="phone-secondary" type="button" data-retry>다시 확인</button>
+    </section>
+
+    <section class="phone-card" data-view="active" tabindex="-1" hidden>
+      <h1>이 폰으로 알림을 받고 있습니다</h1>
+      <p class="phone-status"><span aria-hidden="true"></span>알림 받는 중</p>
+      <div class="phone-actions">
+        <button class="phone-primary" type="button" data-test>시험 알림 보내기</button>
+        <button class="phone-danger" type="button" data-disable>이 폰 알림 끄기</button>
+      </div>
+      <p class="phone-help">시험 알림은 1~2분 안에 울립니다. 울리지 않으면 폰의 방해금지와 소리 설정을 확인해 주세요.</p>
+      <a class="phone-link" href="dashboard.html">관리자 화면 열기</a>
+    </section>
+
+    <section class="phone-card" data-view="invalid" tabindex="-1" hidden>
+      <h1>이 연결 링크를 사용할 수 없습니다</h1>
+      <p>이미 사용했거나 24시간이 지났거나 새 링크로 바뀌었습니다. 관리자에게 새 링크를 받아 주세요.</p>
+    </section>
+
+    <p class="phone-message" data-message role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="../js/phoneAlert.mjs"></script>
+</body>
+</html>

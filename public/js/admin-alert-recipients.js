@@ -1,6 +1,7 @@
 import { getSupabaseClient } from './config/supabaseConfig.js';
 import { getCurrentSessionUser, signOutAdmin } from './services/authService.js';
 import { mountAlertRecipients } from './adminAlertRecipients.mjs';
+import { mountAdminPhoneAlerts } from './adminPhoneAlerts.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 
 async function rpc(name, params) {
@@ -24,11 +25,16 @@ async function boot() {
       location.replace('login.html');
     },
   });
+  const phone = mountAdminPhoneAlerts(document, {
+    status: () => rpc('pf_phone_admin_status'),
+    link: label => rpc('pf_phone_admin_link', { p_label: label }),
+    disable: label => rpc('pf_phone_admin_disable', { p_label: label }),
+  });
   mountAlertRecipients(document, {
     list: () => rpc('admin_alert_list'),
     invite: (name, label = null) => rpc('admin_alert_invite', { p_name: name, p_label: label }),
     stop: label => rpc('admin_alert_stop', { p_label: label }),
-  });
+  }, { phone });
 }
 
 boot().catch(() => location.replace('login.html'));

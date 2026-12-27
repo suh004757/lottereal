@@ -36,6 +36,20 @@
       <p class="admin-message" data-page-status role="status" aria-live="polite"></p>
     </section>
 
+    <section class="alert-admin-section" aria-labelledby="phone-title">
+      <h2 id="phone-title">폰 알림 링크</h2>
+      <p class="admin-sub">카카오톡 알림은 폰이 울리지 않습니다. 아래 연결 현황에서 사람마다 폰 알림 링크를 만들어 보내면 그 폰이 함께 울립니다.</p>
+
+      <div class="invite-reveal" data-phone-reveal hidden>
+        <label for="phone-url">연결 링크</label>
+        <div class="invite-form__row"><input id="phone-url" data-phone-url autocomplete="off" readonly><button class="admin-btn" data-copy-phone-url type="button">링크 복사</button></div>
+        <label for="phone-code">아이폰 홈 화면용 연결 번호</label>
+        <div class="invite-form__row"><input id="phone-code" data-phone-code autocomplete="off" readonly><button class="admin-btn" data-copy-phone-code type="button">번호 복사</button></div>
+        <p class="admin-meta">연결 링크와 번호는 한 번만 사용할 수 있고 24시간 뒤 만료됩니다. 폰 하나에 링크 하나가 필요합니다. 이 화면을 벗어나면 다시 표시되지 않습니다.</p>
+      </div>
+      <p class="admin-message" data-phone-status role="status" aria-live="polite"></p>
+    </section>
+
     <section class="alert-admin-section" aria-labelledby="list-title">
       <h2 id="list-title">연결 현황</h2>
       <p data-recipient-empty hidden>아직 초대한 사람이 없습니다.</p>

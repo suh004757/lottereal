@@ -49,7 +49,7 @@ export function mountAlertRecipients(root, api, options = {}) {
     inviteInput.value = '';
   }
 
-  function render(rows) {
+  function render(rows, phones = new Map()) {
     list.replaceChildren();
     const safeRows = Array.isArray(rows) ? rows : [];
     empty.hidden = safeRows.length > 0;
@@ -67,8 +67,18 @@ export function mountAlertRecipients(root, api, options = {}) {
       const reconnect = button('다시 연결 링크', 'reconnect');
       reconnect.dataset.name = String(row.name || '');
       const stop = button('그만 받기', 'stop');
-      stop.hidden = row.status === 'disconnected';
+      const phone = phones.get(row.label);
+      stop.hidden = row.status === 'disconnected' && !(phone?.active_count > 0);
       actions.append(reconnect, stop);
+      if (phone) {
+        const count = Number(phone.active_count) || 0;
+        identity.append(text('span', 'admin-meta', count && phone.enabled ? `폰 알림: ${count}대 켜짐` : '폰 알림: 꺼짐'));
+        const link = button('폰 알림 링크 만들기', 'phone-link');
+        link.disabled = !phone.enabled;
+        const disable = button('폰 알림 모두 끄기', 'phone-disable');
+        disable.hidden = !count;
+        actions.append(link, disable);
+      }
       item.append(identity, state, connected, actions);
       list.append(item);
     }
@@ -77,7 +87,8 @@ export function mountAlertRecipients(root, api, options = {}) {
   async function load({ quiet = false } = {}) {
     if (!quiet) message('받는 사람을 불러오는 중입니다.');
     try {
-      render(await api.list());
+      const [rows, phones] = await Promise.all([api.list(), options.phone?.status()]);
+      render(rows, phones);
       if (!quiet) message('');
     } catch {
       render([]);
@@ -126,6 +137,12 @@ export function mountAlertRecipients(root, api, options = {}) {
     const row = control.closest('.recipient-row');
     const label = row?.dataset.label || '';
     if (!label) return message('받는 사람 정보를 확인할 수 없습니다.', 'error');
+    if (control.dataset.action === 'phone-link') return options.phone?.create(label);
+    if (control.dataset.action === 'phone-disable') {
+      await options.phone?.disable(label);
+      await load({ quiet: true });
+      return;
+    }
     if (control.dataset.action === 'reconnect') {
       await createInvite(control.dataset.name || '받는 사람', label);
       return;
@@ -135,6 +152,7 @@ export function mountAlertRecipients(root, api, options = {}) {
     message('알림을 끊고 있습니다.');
     try {
       if (await api.stop(label) !== true) throw new Error('stop rejected');
+      options.phone?.hideCredential();
       message('알림 중지를 요청했습니다. 잠시 뒤 적용됩니다.', 'success');
       await load({ quiet: true });
     } catch {

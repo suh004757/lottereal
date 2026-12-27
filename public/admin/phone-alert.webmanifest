@@ -1,0 +1,14 @@
+{
+  "name": "롯데부동산 관리자 알림",
+  "short_name": "롯데 알림",
+  "lang": "ko",
+  "start_url": "/admin/phone-alert.html",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#1f45a6",
+  "icons": [
+    { "src": "/img/phone-alert-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/img/phone-alert-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

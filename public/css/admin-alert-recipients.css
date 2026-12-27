@@ -31,6 +31,8 @@
 .recipient-status--disconnected { color: var(--admin-danger); }
 .recipient-row__actions { display: flex; gap: 8px; }
 .recipient-row__actions button { min-width: 96px; padding: 8px 12px; }
+.phone-recipient-row { grid-template-columns: minmax(200px, 1fr) minmax(110px, auto) auto; }
+.invite-reveal > label:not(:first-child) { margin-top: 16px; }
 @media (max-width: 1024px) {
   .alert-admin-shell { display: block; }
   .alert-admin-nav { position: static; width: auto; height: auto; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--admin-border); overflow: visible; }
@@ -45,4 +47,5 @@
   .recipient-row__identity { grid-column: 1 / -1; }
   .recipient-row__actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; margin-top: 4px; }
   .recipient-row__actions button { width: 100%; }
+  .phone-recipient-row { grid-template-columns: 1fr auto; }
 }

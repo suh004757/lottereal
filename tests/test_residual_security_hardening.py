@@ -52,6 +52,10 @@ OWNER_CHECK_CSP = (
     "form-action 'none'; upgrade-insecure-requests"
 )
 PAGE_CSP = {
+    PUBLIC / 'admin' / 'phone-alert.html': (
+        "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
+        "style-src 'self'; img-src 'self'; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; "
+        "manifest-src 'self'; worker-src 'self'; form-action 'none'"),
     PUBLIC / 'jamsilsari' / 'owner-check.html': OWNER_CHECK_CSP,
     PUBLIC / 'jamsilsari' / 'status.html': OWNER_CHECK_CSP,
     PUBLIC / 'jamsilsari' / 'index.html': MAP_CSP,
@@ -113,7 +117,8 @@ class ResidualSecurityHardeningTest(unittest.TestCase):
                 source,
                 str(html.relative_to(ROOT)),
             )
-            referrer = 'no-referrer' if html in JAMSILSARI_NO_REFERRER or html == PUBLIC / 'admin' / 'alert-connect.html' else 'strict-origin-when-cross-origin'
+            private_alert = html in {PUBLIC / 'admin' / n for n in ('alert-connect.html', 'phone-alert.html')}
+            referrer = 'no-referrer' if html in JAMSILSARI_NO_REFERRER or private_alert else 'strict-origin-when-cross-origin'
             self.assertIn(
                 f'<meta name="referrer" content="{referrer}">',
                 source,

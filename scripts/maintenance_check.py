@@ -75,6 +75,11 @@ ADMIN_CSP = (
 
 
 ALERT_PAGE_CSP = {
+    'admin/phone-alert.html': (
+        "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; "
+        "script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; "
+        "connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; manifest-src 'self'; worker-src 'self'; form-action 'none'"
+    ),
     'admin/alert-connect.html': (
         "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; "
         "script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; "
@@ -217,6 +222,7 @@ def check_vendor_integrity() -> list[str]:
 
 
 NO_REFERRER_PAGES = {
+    "admin/phone-alert.html",
     "admin/alert-connect.html",
     "jamsilsari/owner-check.html",
     "jamsilsari/status.html",
