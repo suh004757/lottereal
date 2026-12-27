@@ -1,7 +1,6 @@
-import {APP_CONFIG} from '../../js/config/appConfig.js';
 import {formatManwonAmount} from '../../js/utils/propertyPrice.mjs';
+import {callPublicRpc,takeTokenFromFragment} from './privateLink.mjs';
 
-const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const SEND_FAILED = '보내지 못했어요. 잠시 뒤 다시 눌러 주세요.';
 const elements = Object.fromEntries([
   'loading','unavailable','check','listing-title','listing-type','listing-price','question','price-form',
@@ -16,9 +15,9 @@ let draft = null;
 start();
 
 async function start() {
-  if (!token || !APP_CONFIG.SUPABASE_URL || !APP_CONFIG.SUPABASE_KEY) return showUnavailable();
+  if (!token) return showUnavailable();
   try {
-    const result = await callRpc('pf_owner_check_read', {p_token: token});
+    const result = await callPublicRpc('pf_owner_check_read', {p_token: token});
     if (!isListing(result)) return showUnavailable();
     listing = result;
     renderListing();
@@ -27,30 +26,6 @@ async function start() {
   }
 }
 
-function takeTokenFromFragment() {
-  const value = location.hash.slice(1);
-  history.replaceState(null, '', `${location.pathname}${location.search}`);
-  return TOKEN_PATTERN.test(value) ? value : null;
-}
-
-async function callRpc(name, body) {
-  const endpoint = new URL(`/rest/v1/rpc/${name}`, APP_CONFIG.SUPABASE_URL);
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-    credentials: 'omit',
-    headers: {
-      apikey: APP_CONFIG.SUPABASE_KEY,
-      Authorization: `Bearer ${APP_CONFIG.SUPABASE_KEY}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new Error('RPC unavailable');
-  return response.json();
-}
 
 function isListing(value) {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -127,7 +102,7 @@ elements['submit-answer'].addEventListener('click', async () => {
   elements['submit-answer'].textContent = '보내는 중…';
   elements.status.textContent = '';
   try {
-    const result = await callRpc('pf_owner_check_answer', {
+    const result = await callPublicRpc('pf_owner_check_answer', {
       p_token: token,
       p_answer: draft.answer,
       p_amount: draft.amount,

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; form-action 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>요청 진행 상황 | 잠실살이</title>
+<link rel="stylesheet" href="platform.css">
+<link rel="stylesheet" href="request-status.css">
+<script type="module" src="js/requestStatusPage.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="status-head"><div class="status-wrap"><span class="brand-mark" aria-hidden="true">잠<br>실</span><strong>잠실살이</strong><span class="status-head-label">요청 진행 상황</span></div></header>
+<main class="status-wrap status-main" id="main" tabindex="-1">
+<section class="status-card" aria-labelledby="page-title">
+<header class="status-intro"><h1 id="page-title">요청 진행 상황</h1><p>이 링크를 가진 사람은 볼 수 있어요.</p></header>
+<div id="status-loading" class="status-state" role="status"><span class="status-loader" aria-hidden="true"></span><p>진행 상황을 불러오고 있어요.</p></div>
+<section id="status-unavailable" class="status-state" hidden tabindex="-1" aria-labelledby="unavailable-title">
+<h2 id="unavailable-title">진행 상황을 확인할 수 없어요</h2>
+<p>이 링크로는 더 볼 수 없어요. 중개사무소로 전화해 주세요.</p>
+<a class="button" href="tel:050714025055">전화 0507-1402-5055</a>
+</section>
+<section id="status-content" hidden>
+<div class="status-summary"><h2 id="request-title"></h2><dl><div><dt>거래</dt><dd id="request-type"></dd></div><div><dt id="request-price-label">금액</dt><dd id="request-price"></dd></div></dl></div>
+<section class="status-progress" aria-labelledby="progress-title"><h2 id="progress-title">진행 기록</h2><ol id="status-history"></ol></section>
+<section id="status-listings" class="status-listings" hidden aria-labelledby="listings-title"><h2 id="listings-title">연결된 매물</h2><ul></ul></section>
+<section id="seek-actions" class="seek-status-actions" hidden aria-labelledby="seek-actions-title"><h2 id="seek-actions-title">요청 관리</h2><div id="seek-open-actions"><button type="button" class="button" id="show-end-confirm">집을 구했거나 그만 찾을래요</button></div><div id="end-confirm" class="end-confirm" hidden tabindex="-1"><p><strong>정말 요청을 끝낼까요?</strong></p><p>공개한 글은 바로 내려가고 매물 소개가 멈춰요.</p><button type="button" class="button danger" id="end-request">끝내기</button><button type="button" class="button" id="cancel-end">계속 찾기</button></div><div id="seek-ended-actions" hidden><p>내가 이 요청을 끝냈어요.</p><p class="status-warning">되돌리면 중개사무소에서 다시 살펴봐요. 공개 글은 자동으로 올라가지 않아요.</p><button type="button" class="button" id="resume-request">종료 되돌리기</button></div></section>
+<section id="owner-help" class="owner-status-help" hidden><h2>변경하거나 문의하려면</h2><p id="owner-help-text">내용을 바꾸거나 등록하지 않은 이유를 확인하려면 중개사무소로 전화해 주세요.</p><a class="button" href="tel:050714025055">전화 0507-1402-5055</a></section>
+<p id="status-message" role="status" tabindex="-1"></p>
+</section>
+</section>
+<p class="status-privacy">이 페이지는 방문 기록을 분석하지 않습니다.</p>
+</main>
+<footer class="status-footer"><div class="status-wrap"><strong>롯데공인중개사사무소</strong><p>개업공인중개사 서봉현</p><p>중개사무소등록번호 11710-2018-00141</p><p>서울특별시 송파구 백제고분로27길 27 101호</p><p>대표전화 <a href="tel:050714025055">0507-1402-5055</a></p></div></footer>
+</body>
+</html>

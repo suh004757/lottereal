@@ -1,7 +1,8 @@
-import {$,el,requireResult} from './shared.mjs';
+import {$,el} from './shared.mjs';
 import {ENABLE_REQUESTS} from './config.mjs';
 import {PUBLIC_UUID} from './seekModel.mjs';
 import {AMOUNTS,COMPLEX_ADDRESSES,PROPERTY_TYPES,OWNER_ROLES,REQUIRED_AMOUNTS,formatManwon,submissionErrorMessage,validateRequest} from './listingRequestForm.mjs';
+import {appendStatusReceipt,requestStatusEnabled,submitListingRequest} from './requestStatusIntegration.mjs';
 export function showRequest(getAnonymousClient) {
   if (!ENABLE_REQUESTS) return;
   const form = $('#request-form'), controls = new Map();
@@ -104,22 +105,26 @@ export function showRequest(getAnonymousClient) {
     if (invalid.length) {tell(`${invalid.length}개 항목을 확인해 주세요.`,false);invalid[0][1].input.focus();return;}
     summary.hidden = true;
     pending = true; submit.setAttribute('aria-disabled','true'); submit.textContent = '보내는 중…';
+    let submissionStarted = false;
     try {
       const client = await getAnonymousClient();
       const seekId = new URLSearchParams(location.search).get('seek');
       if (seekId && PUBLIC_UUID.test(seekId)) payload.seek_public_id = seekId;
-      await requireResult(client.from('pf_listing_requests').insert(payload)); // No select/returning on anon INSERT.
+      const statusEnabled = await requestStatusEnabled(client);
+      submissionStarted = true;
+      const token = await submitListingRequest(client,payload,statusEnabled);
       form.reset();
       const receipt = el('section',null,{class:'panel',tabindex:'-1'});
       receipt.append(el('h2','등록 요청을 받았습니다'),el('p','롯데공인중개사사무소가 전화로 확인한 뒤 게시합니다.'));
+      appendStatusReceipt(receipt,token);
       form.replaceWith(receipt); receipt.focus();
     } catch (error) {
       const known = submissionErrorMessage(error);
       if (known) tell(known);
-      else {
+      else if (submissionStarted) {
         receiptUncertain = true;
         tell('접수 여부를 확인하지 못했습니다. 중복 접수를 피하려면 다시 보내기 전에 전화로 확인해 주세요.');
-      }
+      } else tell('온라인 접수를 시작하지 못했습니다. 잠시 후 다시 시도하거나 전화해 주세요.');
     } finally {
       pending = false;
       if (!receiptUncertain) submit.removeAttribute('aria-disabled');

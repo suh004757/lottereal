@@ -1,5 +1,6 @@
 import {buildPublicationForm} from './adminPublicationForm.mjs';
 import {parseListingText} from './listingTextParser.mjs';
+import {canManageRequestStatus,requestStatusMenu} from './adminRequestStatus.mjs';
 const tiers = { owner_listed: '소유자 의뢰', site_visit: '방문 확인', tenant_listed: '임차인 의뢰' };
 const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '아직 확인 안 함', exclusive: '우리만', shared: '다른 곳에도' };
@@ -337,7 +338,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     const id = 'pf-requests';
     const filter = requestFilter.value;
     // Query new rows separately for an exact count, independent of pagination.
-    const [newCount, pageRows, targeted, intakeSummary] = await Promise.all([
+    const [newCount, pageRows, targeted, intakeSummary, statusLinks] = await Promise.all([
       api.list(async db => {
         const { count: total, error } = await db.rpc('admin_list_listing_requests', { status_filter: 'new' }, { count: 'exact', head: true });
         return { data: total, error };
@@ -346,7 +347,8 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       targetRequestId ? api.list(db => db.rpc('admin_list_listing_requests', { status_filter: null }).eq('id', targetRequestId).maybeSingle()).catch(() => null) : null,
       intakeSection ? api.rpc('admin_count_new_intake_items').then(total =>
         Number.isSafeInteger(total) && total >= 0 ? `전화·방문 접수 ${total}건` : '전화·방문 접수 건수를 불러오지 못함'
-      ).catch(() => '전화·방문 접수 건수를 불러오지 못함') : intakeUnavailable
+      ).catch(() => '전화·방문 접수 건수를 불러오지 못함') : intakeUnavailable,
+      canManageRequestStatus(api),
     ]);
     const rows = listingPageWithTarget(pageRows, targeted, targetRequestId);
     return target => {
@@ -362,6 +364,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
         const price = [['가격', row.price_manwon], ['보증금', row.deposit_manwon], ['월 임대료', row.monthly_rent_manwon]].filter(([, value]) => value != null);
         if (price.length) card.append(el('p', price.map(([name, value]) => `${name} ${value}만원`).join(' · ')));
         if (row.reject_reason) card.append(el('p', `닫은 이유: ${row.reject_reason}`));
+        if (statusLinks && row.source === 'platform-request') card.append(requestStatusMenu(api,'owner',row.id));
         if (!['new', 'reviewing'].includes(row.status)) continue;
         if (row.status === 'new') card.append(button('확인 시작', () => mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'reviewing', reason: null }), '확인을 시작했습니다.')));
         card.append(button('매물로 만들기', () => openRequest({ id: row.id, ownerRole: row.owner_role, draft: requestDraft(row) })));

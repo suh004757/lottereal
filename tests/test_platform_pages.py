@@ -17,7 +17,7 @@ class PlatformPagesTest(unittest.TestCase):
             with self.subTest(name=name):
                 text = path.read_text()
                 self.assertIn('<meta name="robots" content="noindex,nofollow">', text)
-                expected = OWNER_CHECK_CSP if name == 'owner-check.html' else existing
+                expected = OWNER_CHECK_CSP if name in ('owner-check.html', 'status.html') else existing
                 if name in ('index.html', 'listing.html'):  # Kakao Map script hosts, map pages only.
                     expected = expected.replace('https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net;', 1).replace('.supabase.co ', '.supabase.co https://dapi.kakao.com ', 1)
                 if name in ('listing.html', 'complex.html'):  # KakaoTalk sharing.

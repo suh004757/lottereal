@@ -53,6 +53,7 @@ OWNER_CHECK_CSP = (
 )
 PAGE_CSP = {
     PUBLIC / 'jamsilsari' / 'owner-check.html': OWNER_CHECK_CSP,
+    PUBLIC / 'jamsilsari' / 'status.html': OWNER_CHECK_CSP,
     PUBLIC / 'jamsilsari' / 'index.html': MAP_CSP,
     PUBLIC / 'jamsilsari' / 'listing.html': _share_csp(MAP_CSP),
     PUBLIC / 'jamsilsari' / 'complex.html': _share_csp(STANDARD_CSP.replace(
@@ -70,7 +71,7 @@ EXCLUDED_HTML = {
     PUBLIC / 'redirect' / 'zigbang-inquiry.html',
 }
 JAMSILSARI_NO_REFERRER = {
-    PUBLIC / 'jamsilsari' / name for name in ('dashboard.html', 'invite.html', 'login.html', 'office-invite.html', 'office.html', 'owner-check.html')
+    PUBLIC / 'jamsilsari' / name for name in ('dashboard.html', 'invite.html', 'login.html', 'office-invite.html', 'office.html', 'owner-check.html', 'status.html')
 }
 
 
