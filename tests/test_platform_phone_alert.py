@@ -5,10 +5,12 @@ import unittest
 from contextlib import redirect_stderr
 from tempfile import TemporaryDirectory
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_platform_request_kakao_many import FakeNetwork, NOW, Response, record, stamp, watch, write_private_json
+import platform_web_push
 
 
 class PhoneNetwork(FakeNetwork):
@@ -86,6 +88,13 @@ class PhoneWatchTests(unittest.TestCase):
             _, run = self.setup_case(Path(base), net)
             self.assertEqual(run(), 0)
             self.assertEqual(net.results, [410])
+
+    def test_missing_key_is_off_even_without_the_crypto_package(self):
+        with TemporaryDirectory() as base, patch.object(platform_web_push, 'ec', None):
+            config = Path(base) / 'alertConfig.mjs'
+            config.write_text("VAPID_PUBLIC_KEY: 'B" + 'A' * 86 + "'")
+            env = {platform_web_push.PRIVATE_KEY_ENV: str(Path(base) / 'absent.pem')}
+            self.assertIsNone(platform_web_push.load_sender(env=env, config_path=config))
 
     def test_phone_disabled_or_migration_missing_keeps_kakao(self):
         class Missing(PhoneNetwork):

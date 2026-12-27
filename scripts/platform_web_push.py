@@ -254,8 +254,8 @@ def load_sender(*, env: dict[str, str] | None = None, config_path: Path = DEFAUL
     values = os.environ if env is None else env
     key_path = Path(values.get(PRIVATE_KEY_ENV, str(DEFAULT_PRIVATE_KEY)))
     public = _configured_public_key(config_path)
-    if public is None:
-        return None
+    if public is None or not os.path.lexists(key_path):
+        return None  # Without its private key this installation does not send.
     if ec is None:
         raise WebPushError('Web Push crypto runtime unavailable')
     key = _read_private_key(key_path)
