@@ -106,10 +106,7 @@ export async function showComplex(repo,account) {
   const panel = el('section',null,{class:'complex-section',id:'area-prices',role:'tabpanel',tabindex:'0'});
   const active = el('section',null,{class:'complex-section'}), rowsBox = el('div'), note = el('p',STAMP_NOTE,{class:'stamp-note'});
   const status = el('p','매물을 불러오는 중입니다.',{role:'status'}), ask = el('div',null,{class:'ask-row'});
-  const areas = el('select',null,{'aria-label':'찾는 전용면적'});
-  areas.append(el('option','면적 전체',{value:''}),...c.areas.map(({area}) => el('option',`${area}㎡`,{value:area})));
   const inquiry = el('section',null,{class:'complex-section inquiry-conditions'});
-  const areaLabel = el('label','찾는 전용면적');areaLabel.append(areas);
   const capLabel = el('label','예산 상한 (만원)'), cap = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});capLabel.append(cap);
   const rentLabel = el('label','월세 상한 (만원)'), rent = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});rentLabel.append(rent);
   inquiry.append(el('h2','찾는 조건을 알려주세요'),el('p','고른 조건을 집 구해요 화면에 미리 적어 드립니다. 바로 전송하지 않습니다.'),ask);
@@ -117,7 +114,7 @@ export async function showComplex(repo,account) {
   const trend = el('div',null,{id:'complex-trend'});
   const allTrades = link('전체 실거래 보기',`../apartments/${c.slug}.html`,'button');
   const inquiryButton = conditionLink();inquiryButton.classList.add('primary');
-  ask.append(areaLabel,capLabel,rentLabel,inquiryButton,allTrades);
+  ask.append(capLabel,rentLabel,inquiryButton,allTrades);
   target.append(tabs,panel,trend,active,inquiry);
   let kind = kinds.includes(params.get('type')) ? params.get('type') : '매매', rows = null;
   const buttons = kinds.map((name,i) => {
@@ -132,7 +129,6 @@ export async function showComplex(repo,account) {
   function inquiryLink() {
     const values = {complex:c.slug,type:kind};
     const amount = v => /^\d{1,9}(\.\d{1,4})?$/.test(v);
-    if (areas.value) values.area = areas.value;
     if (amount(cap.value)) values.maxPrice = cap.value;
     if (kind === '월세' && amount(rent.value)) values.maxRent = rent.value;
     inquiryButton.href = conditionLink(values).href;
@@ -161,7 +157,7 @@ export async function showComplex(repo,account) {
     trend.replaceChildren(...(c.trends?.[key] ? [chart(c.trends[key],kind)] : []));
     inquiryLink();paintRows();
   }
-  for (const field of [areas,cap,rent]) field.addEventListener('input',inquiryLink);
+  for (const field of [cap,rent]) field.addEventListener('input',inquiryLink);
   choose(kind);
   async function loadRows() {
     status.textContent = '매물을 불러오는 중입니다.';rowsBox.replaceChildren();

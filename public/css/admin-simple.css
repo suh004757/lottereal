@@ -91,7 +91,7 @@
 .joint-ledger__badge--muted { border-color: var(--admin-border); color: var(--admin-muted); }
 .joint-ledger__badge--warning { border-color: var(--admin-warning); color: var(--admin-warning); }
 .joint-ledger__actions { padding-top: 12px; border-top: 1px solid var(--admin-border); }
-.joint-ledger__actions button { flex: none; min-width: 88px; min-height: 44px; }
+.joint-ledger__actions button { flex: none; min-width: 88px; min-height: 44px; padding: 0 14px; }
 .joint-ledger__actions button:disabled { cursor: not-allowed; opacity: .55; }
 .joint-ledger__reason { flex: 1 1 260px; color: var(--admin-muted); font-size: 14px; }
 .joint-ledger__details { border-top: 1px solid var(--admin-border); padding-top: 8px; }
@@ -118,6 +118,24 @@
 .joint-ledger__actions .joint-ledger__field { min-width: 140px; }
 .joint-ledger__actions:has(> .joint-ledger__field) { align-items: flex-end; }
 .joint-ledger__empty { display: block !important; color: var(--admin-muted); }
+
+.admin-portal { width: min(720px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; margin: auto; padding: 16px; border: 1px solid var(--admin-border); border-radius: 6px; background: var(--admin-card); color: inherit; font-size: 14px; overflow-wrap: anywhere; }
+.admin-portal::backdrop { background: rgba(0, 0, 0, .5); }
+.admin-portal > header { justify-content: space-between; }
+.admin-portal h2 { font-size: 22px; margin: 0; }
+.admin-portal h3 { font-size: 16px; margin: 0; }
+.admin-portal .admin-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 6px; font-size: 14px; }
+.admin-portal-row,.admin-portal details { border: 1px solid var(--admin-border); border-radius: 6px; padding: 12px; margin-block: 8px; }
+.admin-portal summary { min-height: 44px; align-content: center; color: var(--admin-accent); cursor: pointer; }
+.admin-portal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-portal-row > .admin-portal-bar:first-child { justify-content: space-between; margin-bottom: 8px; }
+.admin-portal-form { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); align-items: end; gap: 8px; margin-top: 8px; }
+.admin-portal :is(input:not([type=checkbox]),textarea) { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--admin-border); border-radius: 6px; font: inherit; }
+.admin-portal-check { display: flex; gap: 8px; min-height: 44px; align-items: center; cursor: pointer; }
+.admin-portal-check input { width: 20px; height: 20px; flex: 0 0 20px; }
+.admin-portal-fields dt { font-weight: 700; }
+.admin-portal-fields dd { display: flex; align-items: start; justify-content: space-between; gap: 8px; margin: 4px 0 12px; white-space: pre-wrap; }
+.admin-portal-status:not(:empty) { position: sticky; top: 0; z-index: 1; background: var(--admin-card); border: 1px solid var(--admin-border); border-radius: 6px; padding: 8px; }
 
 @media (max-width: 900px) {
   .joint-ledger__form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }

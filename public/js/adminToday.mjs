@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, jointReviews, onJointReview, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, jointReviews, onJointReview, portalReminders, onPortalReminder, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -78,6 +78,8 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
     ['다시 확인할 회원 매물','pf-member-queue','queue',queue,row => [row.reconfirm],'확인하기'],
     ...(jointReviews ? [['공개 허락을 다시 확인할 공동중개 매물','joint-listings','joint',jointReviews,rows => [rows.filter(row => row.needs_review).length],'확인하기']] : []),
+    ...(portalReminders ? [['다른 곳에서 고쳐야 해요','dashboard','portal',portalReminders,rows => [rows.filter(row => row.state === 'update').length],'확인하기',{portalState:'update'}],
+      ['다른 곳에서 내려야 해요','dashboard','portal',portalReminders,rows => [rows.filter(row => row.state === 'remove').length],'확인하기',{portalState:'remove'}]] : []),
   ];
   const suggestionBox = root.parentElement?.querySelector('[data-admin-today-suggestions]');
   const suggestionRoot = suggestionBox?.querySelector('ul');
@@ -92,6 +94,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     offices:'등록 정보나 사무소 사람을 확인해 주세요.',
     queue:'확인할 이유와 기한을 살펴보고 필요한 처리를 해 주세요.',
     joint:'공개 중인 연결 매물을 확인하고 필요하면 내려 주세요.',
+    portal:'직방·다방·네이버부동산의 광고를 확인하고 처리 결과를 기록하세요.',
   };
   function addTask(target, task, suggested = false) {
     const [label,section,key,load,result,actionLabel,actionFilter] = task;
@@ -109,7 +112,8 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     action.href = `#${section}`;
     action.className = 'admin-btn admin-btn--ghost';
     action.textContent = actionLabel;
-    if (actionFilter?.inquiryStatus) action.addEventListener('click',() => onInquiryFilter?.(actionFilter.inquiryStatus));
+    if (actionFilter?.portalState) action.addEventListener('click',event => {event.preventDefault(); onPortalReminder?.(actionFilter.portalState);});
+    else if (actionFilter?.inquiryStatus) action.addEventListener('click',() => onInquiryFilter?.(actionFilter.inquiryStatus));
     else if (actionFilter) action.addEventListener('click',() => onListingFilter?.(actionFilter));
     else if (key === 'joint') action.addEventListener('click',() => onJointReview?.());
     retry.type = 'button';
@@ -131,7 +135,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) return;
+    if (source.pending) { if (key === 'portal') source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge} of source.items) {
       if (badge) onTaskCount?.(badge,null);
@@ -164,6 +168,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     } finally {
       source.pending = false;
       updateEmptyStates();
+      if (source.again) {source.again = false; void refresh(key);}
     }
   }
   let sitesPending = false;
@@ -182,7 +187,8 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
       for (const node of nodes) node.textContent = '수를 확인하지 못했습니다.';
     } finally { sitesPending = false; }
   }
-  return () => {
+  return key => {
+    if (typeof key === 'string' && bySource.has(key)) {void refresh(key); return;}
     for (const key of bySource.keys()) void refresh(key);
     void refreshSites();
   };

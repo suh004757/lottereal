@@ -34,6 +34,7 @@ import { listReports } from './services/reportAdapter.js';
 import { signOutAdmin, getCurrentSessionUser, refreshAdminSession } from './services/authService.js';
 import { buildAdminListingPayload, mapListingPayloadToDatabase } from './utils/adminListingPayload.mjs';
 import { mountAdminJointLedger } from './adminJointLedger.mjs';
+import { mountAdminPortalPosting } from './adminPortalPosting.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
@@ -58,6 +59,7 @@ let platformApi;
 let platformRequest = null;
 let jointLedger;
 let seekRequests;
+let portalPosting;
 let jointSource = null;
 
 // ============================================
@@ -193,6 +195,19 @@ async function initAdminDashboard() {
       },
     });
     mountAdminHelp({root: document, firstVisit: true});
+    portalPosting = mountAdminPortalPosting({
+      rpc: platformApi.rpc,
+      findListing: id => cachedAdminListings?.find(row => row.id === id),
+      onChanged: () => refreshToday?.('portal'),
+      async loadDetails(id) {
+        const [jointRows, verification] = await Promise.all([
+          platformApi.rpc('pf_admin_joint_list'),
+          platformApi.rpc('admin_list_listing_verifications', {listing_id:id}).catch(() => []),
+        ]);
+        if (!Array.isArray(jointRows)) throw new Error('Unknown joint listing status');
+        return {joint:jointRows.find(row => row.listing_id === id),terms:latestPublication(verification,id)?.legal_display || {}};
+      },
+    });
 
     refreshToday = mountAdminToday(document.querySelector('[data-admin-today]'), {
       api:platformApi,
@@ -201,6 +216,8 @@ async function initAdminDashboard() {
       siteCounts:loadTodaySiteCounts,
       jointReviews: () => platformApi.rpc('pf_admin_joint_list'),
       onJointReview: () => jointLedger.showReviews?.(),
+      portalReminders: () => portalPosting.list(),
+      onPortalReminder: state => portalPosting.openReminders(state),
       onListingFilter(filter) {
         listingSearch.value = '';
         eligibleListingFilter = filter.eligibleOnly === true;
@@ -528,6 +545,9 @@ async function loadListingsAdmin(force = false) {
         more.append(edit);
       } else actions.append(edit);
       more.append(createAdminButton('입주 일정','admin-btn admin-btn--ghost',{schedule:item.id}));
+      const portalButton = createAdminButton('다른 곳에도 올리기','admin-btn admin-btn--ghost');
+      portalButton.addEventListener('click', () => portalPosting.open(item));
+      more.append(portalButton);
       more.append(createAdminButton(item.closed_at ? '다시 공개' : '거래 완료','admin-btn admin-btn--ghost',{close:item.id,closed:Boolean(item.closed_at)}));
       if (item.visibility === '잠실살이') {
         const unlist = createAdminButton('잠실살이에서 내리기','admin-btn admin-btn--ghost');

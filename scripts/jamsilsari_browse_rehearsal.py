@@ -43,7 +43,7 @@ def fixtures():
 
 def synthetic_client(data):
     return 'const rows = ' + json.dumps(data, ensure_ascii=False) + ''';
-    export function getClient() {return {auth:{getSession:async()=>({data:{session:null},error:null})},from(name) {
+    export function getClient() {return {auth:{getSession:async()=>({data:{session:null},error:null})},async rpc(name) {return {data:name === 'pf_seek_enabled' ? true : [],error:null}},from(name) {
       let records = [...(rows[name] || [])], single = false;
       return {select(){return this}, order(){return this},limit(n){records=records.slice(0,n);return this},
         gt(k,v){records=records.filter(x=>x[k]>v);return this},eq(k,v){records=records.filter(x=>x[k]===v);return this},
@@ -240,12 +240,14 @@ def run(args):
                 page.goto(root + 'complex.html?id=jamsil-els');page.get_by_role('tab',name='월세').click()
                 expect(page.locator('#complex-trend')).to_be_empty();snap('wolse')
                 snap('complex-inquiry','.inquiry-conditions')
-                page.get_by_label('찾는 전용면적').select_option('84');page.get_by_label('보증금 상한 (만원)').fill('20000')
-                page.get_by_role('link',name='조건 알려주기').click()
-                expect(page.locator('textarea[name=message]')).to_have_value('잠실살이에서 찾는 조건\n단지: 잠실엘스\n거래 유형: 월세\n전용면적: 84㎡\n보증금: 최대 20,000만원')
-                expect(page.get_by_role('heading',name='잠실살이에서 고른 조건을 적어 두었습니다')).to_be_in_viewport()
-                expect(page.locator('[data-inquiry-mvp-form]')).to_be_in_viewport()
-                expect(page.locator('input[name=phone]')).to_have_value('');expect(page.locator('input[name=name]')).to_have_value('')
+                page.get_by_label('보증금 상한 (만원)').fill('20000');page.get_by_label('월세 상한 (만원)').fill('80')
+                page.get_by_role('link',name='원하는 조건 남기기').click()
+                expect(page.locator('#seek-form')).to_be_visible()
+                expect(page.locator('#seek-form [name=transaction_type]:checked')).to_have_value('월세')
+                expect(page.locator('#seek-places input[value="잠실엘스"]')).to_be_checked()
+                expect(page.locator('#seek-form [name=budget_manwon]')).to_have_value('20000')
+                expect(page.locator('#seek-form [name=monthly_rent_manwon]')).to_have_value('80')
+                expect(page.locator('#seek-form [name=phone]')).to_have_value('');expect(page.locator('#seek-form [name=name]')).to_have_value('')
                 snap('contact')
                 if width == 390 and not args.baseline:
                     page.goto(root + 'listing.html?id=' + listing_id(2));expect(page.get_by_text('등록된 사진이 없습니다.')).to_be_visible()
