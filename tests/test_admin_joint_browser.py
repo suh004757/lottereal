@@ -1,0 +1,151 @@
+import json
+import os
+import unittest
+from threading import Thread
+from functools import partial
+from http.server import ThreadingHTTPServer
+
+from tests.test_admin_help_browser import CHROME, PUBLIC, QuietHandler, sync_playwright
+from pathlib import Path
+
+
+@unittest.skipUnless(sync_playwright and (os.environ.get('LOTTEREAL_E2E_CHROME') or Path(CHROME).is_file()), 'Chromium required')
+class JointBrowserTests(unittest.TestCase):
+    def test_joint_listing_flow_at_both_widths(self):
+        with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(PUBLIC))) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage'])
+                    for width in (390, 1280):
+                        with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
+                            self.exercise(ctx, f'http://127.0.0.1:{server.server_port}', width)
+                    browser.close()
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def exercise(self, ctx, base, width):
+        from playwright.sync_api import expect
+
+        ctx.route('**/*', lambda route: route.continue_() if route.request.url.startswith(base + '/') else route.abort())
+        setup = '''
+        const admin = {id:'00000000-0000-4000-8000-000000000048',app_metadata:{role:'admin'}};
+        const rows = [];
+        globalThis.jointWrites = [];
+        const auth = {getUser: async () => ({data:{user:admin}}), getSession: async () => ({data:{session:{user:admin}}}), refreshSession: async () => ({data:{session:{user:admin}}})};
+        const query = () => new Proxy({}, {get(_, key) {
+          if (key === 'then') return resolve => resolve({data:[], count:0});
+          return () => query();
+        }});
+        const client = {auth, from:query, async rpc(name, args) {
+          if (name === 'pf_admin_joint_list') return {data:structuredClone(rows)};
+          if (name === 'pf_admin_joint_save') {
+            const row = rows.find(r => r.id === args.p_id);
+            if (row) {
+              Object.assign(row, args.p_values);
+              row.needs_review = Boolean(row.listing_id && row.consent !== 'allowed');
+            } else rows.push({id:crypto.randomUUID(), ...args.p_values});
+          }
+          if (name === 'pf_admin_joint_set_hidden') rows.find(r => r.id === args.p_id).hidden_at = args.p_hidden ? '2026-01-01' : null;
+          if (name === 'pf_admin_joint_create_listing') {
+            jointWrites.push(args);
+            rows.find(r => r.id === args.p_id).listing_id = args.p_listing.id;
+            return {data:args.p_listing.id};
+          }
+          return {data:[], count:0};
+        }};
+        export const getSupabaseClient = () => client;
+        export const resetSupabaseClient = () => {};
+        '''
+        ctx.route('**/js/config/supabaseConfig.js', lambda r: r.fulfill(body=setup, content_type='text/javascript'))
+        ctx.route('**/js/services/authService.js', lambda r: r.fulfill(content_type='text/javascript', body='''
+          const admin = {id:'00000000-0000-4000-8000-000000000048',app_metadata:{role:'admin'}};
+          export const getCurrentSessionUser = async () => admin;
+          export const refreshAdminSession = async () => ({user:admin});
+          export const signOutAdmin = async () => {};
+        '''))
+        page = ctx.new_page()
+        page_errors = []
+        page.on('pageerror', lambda error: page_errors.append(str(error)))
+        page.goto(base + '/admin/dashboard.html')
+
+        if width == 390:
+            page.get_by_role('button', name='더보기').wait_for()
+        page.keyboard.press('Escape')
+        if width == 390:
+            page.get_by_role('button', name='더보기').click()
+        page.get_by_role('link', name='공동중개 매물', exact=True).click()
+        section = page.locator('#joint-listings-section')
+        expect(section.get_by_role('heading', name='공동중개 매물')).to_be_visible()
+        section.get_by_text('받은 매물 기록하기', exact=True).click()
+        form = section.get_by_role('form', name='받은 매물 기록하기')
+        expect(form.get_by_text('집주인 이름, 전화번호, 상세 주소는 적지 마세요.')).to_be_visible()
+        expect(form.locator('[name=sale_price]')).to_be_visible()
+        expect(form.locator('[name=deposit]')).to_be_hidden()
+        expect(form.locator('[name=monthly_rent]')).to_be_hidden()
+        form.locator('[name=transaction_type]').select_option('monthly')
+        expect(form.locator('[name=sale_price]')).to_be_hidden()
+        expect(form.locator('[name=deposit]')).to_be_visible()
+        expect(form.locator('[name=monthly_rent]')).to_be_visible()
+        form.locator('[name=transaction_type]').select_option('sale')
+        for name, value in {'neighborhood':'서울 송파구 시험동','name':'합성 시험 단지','sale_price':'90000','source_office':'합성 중개사무소','received_on':'2026-01-01'}.items():
+            form.locator(f'[name={name}]').fill(value)
+        form.get_by_role('button', name='저장').click()
+        card = section.locator('.joint-ledger__card')
+        publish = card.get_by_role('button', name='매물로 올리기')
+        expect(publish).to_be_disabled()
+        search = section.locator('[name=joint_search]')
+        search.fill('없는 매물')
+        expect(card).to_have_count(0)
+        search.fill('시험 단지')
+        expect(card).to_have_count(1)
+        card.get_by_text('내용 수정').click()
+        edit = card.get_by_role('form')
+        edit.locator('[name=status]').select_option('available')
+        edit.locator('[name=consent]').select_option('allowed')
+        edit.get_by_role('button', name='저장').click()
+        expect(section.get_by_text('공개를 허락받은 날짜와 방법을 적어 주세요.')).to_be_visible()
+        edit.locator('[name=consent_on]').fill('2026-01-01')
+        edit.locator('[name=consent_method]').select_option('text')
+        edit.get_by_role('button', name='저장').click()
+        expect(publish).to_be_enabled()
+        if captures := os.environ.get('LOTTEREAL_ALERT_CAPTURES'):
+            page.screenshot(path=f'{captures}/joint-{width}.png', full_page=True)
+        status = section.locator('[name=joint_status]')
+        card.get_by_role('button', name='숨기기').click()
+        expect(card).to_have_count(0)
+        status.select_option('hidden')
+        card.get_by_role('button', name='복원').click()
+        expect(card).to_have_count(0)
+        status.select_option('available')
+        publish.click()
+        editor = page.locator('#unifiedListingForm')
+        expect(editor).to_be_visible()
+        self.assertEqual(editor.locator('[data-joint-editor-note]').evaluate('(note) => getComputedStyle(note).gridColumn'), '1 / -1')
+        self.assertEqual(page.evaluate('jointWrites.length'), 0)
+        expect(editor.locator('[name=title]')).to_have_value('합성 시험 단지')
+        expect(editor.locator('[name=price]')).to_have_value('90000')
+        expect(editor.locator('[name=address]')).to_have_value('서울 송파구 시험동')
+        expect(editor.locator('#propertyImages')).to_be_disabled()
+        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        editor.get_by_role('button', name='5. 의뢰 확인').click()
+        editor.get_by_role('button', name='롯데부동산에 올리기').click()
+        expect(page.get_by_text('롯데부동산에 올렸습니다.')).to_be_visible()
+        payload = page.evaluate('jointWrites')
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]['p_listing']['title'], '합성 시험 단지')
+        self.assertFalse({'source_office', 'memo', 'source_phone'} & payload[0]['p_listing'].keys())
+        editor.get_by_role('button', name='목록으로').click()
+        card.get_by_text('내용 수정').click()
+        edit.locator('[name=consent]').select_option('denied')
+        edit.get_by_role('button', name='저장').click()
+        expect(card.get_by_text('공개 허락 재확인 필요')).to_be_visible()
+        page.evaluate("location.hash = 'dashboard'")
+        task = page.locator('[data-admin-today] li').filter(has_text='공개 허락을 다시 확인할 공동중개 매물')
+        expect(task).to_be_visible()
+        task.get_by_role('link', name='확인하기').click()
+        expect(status).to_have_value('review')
+        expect(card.get_by_text('공개 허락 재확인 필요')).to_be_visible()
+        self.assertEqual(page_errors, [])

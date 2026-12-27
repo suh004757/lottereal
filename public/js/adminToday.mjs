@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, jointReviews, onJointReview, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -77,6 +77,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, onListi
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
     ['다시 확인할 회원 매물','pf-member-queue','queue',queue,row => [row.reconfirm],'확인하기'],
+    ...(jointReviews ? [['공개 허락을 다시 확인할 공동중개 매물','joint-listings','joint',jointReviews,rows => [rows.filter(row => row.needs_review).length],'확인하기']] : []),
   ];
   const suggestionBox = root.parentElement?.querySelector('[data-admin-today-suggestions]');
   const suggestionRoot = suggestionBox?.querySelector('ul');
@@ -90,6 +91,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, onListi
     listings:'아직 거래할 수 있는 매물인지 확인해 주세요.',
     offices:'등록 정보나 사무소 사람을 확인해 주세요.',
     queue:'확인할 이유와 기한을 살펴보고 필요한 처리를 해 주세요.',
+    joint:'공개 중인 연결 매물을 확인하고 필요하면 내려 주세요.',
   };
   function addTask(target, task, suggested = false) {
     const [label,section,key,load,result,actionLabel,actionFilter] = task;
@@ -109,6 +111,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, onListi
     action.textContent = actionLabel;
     if (actionFilter?.inquiryStatus) action.addEventListener('click',() => onInquiryFilter?.(actionFilter.inquiryStatus));
     else if (actionFilter) action.addEventListener('click',() => onListingFilter?.(actionFilter));
+    else if (key === 'joint') action.addEventListener('click',() => onJointReview?.());
     retry.type = 'button';
     retry.className = 'admin-btn admin-btn--ghost';
     retry.textContent = '다시 시도';

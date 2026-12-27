@@ -31,6 +31,7 @@
 .admin-listing-actions summary { cursor: pointer; padding: 10px; min-height: 44px; color: var(--admin-accent); }
 .admin-wizard { display: grid; grid-template-columns: minmax(128px,.6fr) minmax(0,2fr) minmax(148px,1fr); align-items: start; gap: 16px; }
 .admin-wizard > * { min-width: 0; }
+.admin-wizard > [data-joint-editor-note] { grid-column: 1 / -1; margin: 0; }
 .admin-dashboard-shell .admin-listing-editor > .admin-modal__content { width: min(100%, 1120px); max-width: 1120px; }
 .admin-listing-editor .admin-wizard fieldset { min-width: 0; padding-bottom: 16px; }
 .admin-listing-editor .admin-listing-form-sections { gap: 16px; }
@@ -63,4 +64,63 @@
   .admin-listing-editor [data-listing-steps] button { font-size: 14px; line-height: 1.35; padding: 4px 2px; }
   .admin-dashboard-shell .admin-listing-editor__footer { gap: 6px; margin-inline: 0; padding-inline: 0; }
   .admin-dashboard-shell .admin-listing-editor__footer button { min-width: 44px; padding-inline: 8px; }
+}
+
+/* 공동중개 매물: 우리 매물 카드와 입력 밀도를 그대로 따른다. */
+.joint-ledger__message { margin: 0 0 12px; }
+.joint-ledger__filters { margin-bottom: 16px; }
+.joint-ledger__list { margin-top: 0; }
+.joint-ledger__list > .joint-ledger__card { grid-template-columns: minmax(0,1fr); }
+.joint-ledger__list > .joint-ledger__card.is-hidden { background: var(--admin-bg); }
+.joint-ledger__summary h2 { margin-top: 8px; }
+.joint-ledger__flags,
+.joint-ledger__actions,
+.joint-ledger__form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.joint-ledger__badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--admin-accent);
+  border-radius: 6px;
+  color: var(--admin-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.joint-ledger__badge--muted { border-color: var(--admin-border); color: var(--admin-muted); }
+.joint-ledger__badge--warning { border-color: var(--admin-warning); color: var(--admin-warning); }
+.joint-ledger__actions { padding-top: 12px; border-top: 1px solid var(--admin-border); }
+.joint-ledger__actions button { flex: none; min-width: 88px; min-height: 44px; }
+.joint-ledger__actions button:disabled { cursor: not-allowed; opacity: .55; }
+.joint-ledger__reason { flex: 1 1 260px; color: var(--admin-muted); font-size: 14px; }
+.joint-ledger__details { border-top: 1px solid var(--admin-border); padding-top: 8px; }
+.joint-ledger__details > summary { width: fit-content; min-height: 44px; padding: 10px 0; color: var(--admin-accent); font-weight: 700; cursor: pointer; }
+.joint-ledger__form { margin-top: 8px; }
+.joint-ledger__form-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.joint-ledger__field { display: grid; align-content: start; gap: 8px; min-width: 0; font-weight: 600; }
+.joint-ledger__field > :is(input,select,textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--admin-input-border);
+  border-radius: 6px;
+  background: var(--admin-card);
+  color: var(--admin-text);
+}
+.joint-ledger__field > input[type="checkbox"] { width: 24px; min-height: 24px; padding: 0; }
+.joint-ledger__field[hidden] { display: none; }
+.joint-ledger__help { color: var(--admin-muted); font-size: 14px; font-weight: 400; }
+.joint-ledger__form-actions { justify-content: flex-end; margin-top: 16px; }
+.joint-ledger__empty { display: block !important; color: var(--admin-muted); }
+
+@media (max-width: 900px) {
+  .joint-ledger__form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .joint-ledger__form-grid { grid-template-columns: minmax(0,1fr); }
+  .joint-ledger__actions { align-items: stretch; }
+  .joint-ledger__actions button { width: 100%; }
+  .joint-ledger__reason { flex-basis: 100%; }
 }

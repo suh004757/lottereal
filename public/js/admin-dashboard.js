@@ -32,7 +32,8 @@ import { summarizeInquiryMessage } from './utils/inquiryDisplay.mjs';
 import { reportStaticHref } from './utils/reportUrls.mjs';
 import { listReports } from './services/reportAdapter.js';
 import { signOutAdmin, getCurrentSessionUser, refreshAdminSession } from './services/authService.js';
-import { buildAdminListingPayload } from './utils/adminListingPayload.mjs';
+import { buildAdminListingPayload, mapListingPayloadToDatabase } from './utils/adminListingPayload.mjs';
+import { mountAdminJointLedger } from './adminJointLedger.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
@@ -54,6 +55,8 @@ let platformAdmin;
 let memberOffices;
 let platformApi;
 let platformRequest = null;
+let jointLedger;
+let jointSource = null;
 
 // ============================================
 // DOM 요소 참조
@@ -175,6 +178,17 @@ async function initAdminDashboard() {
     });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
+    jointLedger = mountAdminJointLedger({
+      root: document.getElementById('joint-listings-section'), client: getSupabaseClient(),
+      onPrefill: row => openModal(null, 'lotte', row),
+      async onOpenListing(id, row) {
+        try {
+          const item = (await getAdminListings(true)).find(entry => entry.id === id);
+          if (!item) throw new Error();
+          if (location.hash === '#joint-listings') await openModal(item, 'lotte', row);
+        } catch { window.alert('연결된 매물을 불러오지 못했습니다. 우리 매물 목록을 확인해 주세요.'); }
+      },
+    });
     mountAdminHelp({root: document, firstVisit: true});
 
     refreshToday = mountAdminToday(document.querySelector('[data-admin-today]'), {
@@ -182,6 +196,8 @@ async function initAdminDashboard() {
       stats:loadStats,
       listings:loadTodayListings,
       siteCounts:loadTodaySiteCounts,
+      jointReviews: () => platformApi.rpc('pf_admin_joint_list'),
+      onJointReview: () => jointLedger.showReviews?.(),
       onListingFilter(filter) {
         listingSearch.value = '';
         eligibleListingFilter = filter.eligibleOnly === true;
@@ -314,6 +330,7 @@ function activateSection(section) {
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') refreshToday?.();
+  if (section === 'joint-listings') jointLedger?.load();
   if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);
   memberOffices?.activate(section);
   return true;
@@ -1024,13 +1041,15 @@ async function logout() {
  * @param {string} item.title - 매물 제목
  * @param {Array<string>} item.images - 이미지 URL 배열
  */
-async function openModal(item, requestedChannel = '') {
+async function openModal(item, requestedChannel = '', fromJoint = null) {
+  if (fromJoint && propertyModal.classList.contains('active') && !closeModal()) return;
   listingSteps.show(0);
   if (platformRequest) {
     platformRequest = null;
     setPlatformModalMode(false);
   }
-  document.getElementById('properties-section')?.append(propertyModal);
+  document.getElementById(fromJoint ? 'joint-listings-section' : 'properties-section')?.append(propertyModal);
+  jointSource = fromJoint;
   propertyFormContext.invalidate();
   delete propertyForm.dataset.saved;
   delete propertyForm.dataset.saving;
@@ -1097,6 +1116,17 @@ async function openModal(item, requestedChannel = '') {
     editingChannel = '';
     renderPublicationHistory([], null);
     propertyForm.querySelector('[data-editor-record-actions]').hidden = true;
+    if (fromJoint) {
+      const values = {
+        title:fromJoint.name, address:fromJoint.neighborhood,
+        transactionType:{sale:'매매',jeonse:'전세',monthly:'월세'}[fromJoint.transaction_type],
+        price:fromJoint.transaction_type === 'sale' ? fromJoint.sale_price : fromJoint.transaction_type === 'jeonse' ? fromJoint.deposit : '',
+        deposit:fromJoint.transaction_type === 'monthly' ? fromJoint.deposit : '', monthlyRent:fromJoint.monthly_rent,
+      };
+      for (const [key,value] of Object.entries(values)) propertyForm.elements.namedItem(key).value = value ?? '';
+      propertyForm.querySelector('[name="listingChannel"][value="lotte"]').checked = true;
+      transactionTypeSelect.dispatchEvent(new Event('change'));
+    }
   }
   initialPropertyFormSnapshot = listingFormSnapshot(propertyForm);
   propertyModal.hidden = false;
@@ -1177,6 +1207,7 @@ function closeModal(force = false) {
   if (!force && propertyModal?.classList.contains('active') && hasUnsavedListingChanges(initialPropertyFormSnapshot, propertyForm) &&
       !window.confirm('저장하지 않고 닫을까요? 입력한 내용은 사라집니다.')) return false;
   propertyFormContext.invalidate();
+  jointSource = null;
   delete propertyForm.dataset.saved;
   delete propertyForm.dataset.saving;
   propertyForm.querySelector('[type=submit]').hidden = false;
@@ -1572,8 +1603,10 @@ function bindPropertyForm() {
     formData.delete('images');
     const propertyData = canonicalListingValues(Object.fromEntries(formData.entries()));
     const channel = selectedListingChannel();
+    const submittedJoint = jointSource;
     const fieldErrors = validateListingFields(propertyData);
     if (!channel) fieldErrors.listingChannel = '게시할 곳을 선택해 주세요.';
+    if (submittedJoint && channel !== 'lotte') fieldErrors.listingChannel = '공동중개 매물은 롯데부동산에만 올릴 수 있습니다.';
     if (!String(propertyData.address || '').trim()) fieldErrors.address = '주소를 입력해 주세요.';
     const eligibility = channelEligibility(channel, propertyData);
     if (channel && propertyData.transactionType && propertyData.address && !eligibility.eligible) fieldErrors.address = eligibility.reason;
@@ -1633,6 +1666,10 @@ function bindPropertyForm() {
     const submittedImages = [...uploadedImages];
     const submittedExistingImages = [...existingImages];
     const isCurrentPropertySubmit = () => propertyFormContext.isCurrent(submitContext, editingId);
+    if (submittedJoint && !submittedJoint.photo_allowed && submittedImages.length) {
+      setPropertyFormMessage('사진 사용 허락을 먼저 확인해 주세요.', 'error');
+      return;
+    }
 
     try {
       setPropertyFormMessage('이미지와 매물 정보를 저장하는 중입니다.', 'info');
@@ -1652,9 +1689,30 @@ function bindPropertyForm() {
       } else {
         payload.images = imageUrls;
         propertyForm.dataset.saved = 'true'; // An unconfirmed insert must not be resubmitted.
-        listingId = await createListingWithReadback(payload, crypto.randomUUID());
+        const id = crypto.randomUUID();
+        if (submittedJoint) {
+          try {
+            const result = await platformApi.rpc('pf_admin_joint_create_listing', {
+              p_id: submittedJoint.id,
+              p_listing: {...mapListingPayloadToDatabase(payload), id, contact_phone: SAFE_CONTACT_PHONE},
+            });
+            listingId = result === id ? id : null;
+          } catch (error) {
+            if (!isCurrentPropertySubmit()) return;
+            if (['23514','23505','P0002'].includes(error?.code)) {
+              await jointLedger.load();
+              if (isCurrentPropertySubmit()) setPropertyFormMessage('공개 허락이나 연결 상태가 달라졌습니다. 공동중개 매물 목록을 다시 확인해 주세요.', 'error');
+              return;
+            }
+            const rows = await platformApi.rpc('pf_admin_joint_list').catch(() => []);
+            listingId = rows?.find(row => row.id === submittedJoint.id)?.listing_id === id ? id : null;
+          }
+        } else listingId = await createListingWithReadback(payload, id);
+        if (!isCurrentPropertySubmit()) return;
         if (!listingId) {
           await loadListingsAdmin(true);
+          if (submittedJoint) await jointLedger.load();
+          if (!isCurrentPropertySubmit()) return;
           setPropertyFormMessage('저장 응답을 받지 못해 결과를 확인할 수 없습니다. 자동으로 다시 저장하지 않습니다. 목록을 확인해 주세요.', 'error');
           return;
         }
@@ -1680,6 +1738,8 @@ function bindPropertyForm() {
       renderImagePreviews();
       initialPropertyFormSnapshot = listingFormSnapshot(propertyForm);
       await loadListingsAdmin(true);
+      if (submittedJoint) await jointLedger.load();
+      if (!isCurrentPropertySubmit()) return;
       showUnifiedCompletion(listingId, channel, Boolean(submittedEditingId));
     } catch (err) {
       if (!isCurrentPropertySubmit()) return;
@@ -1839,7 +1899,12 @@ function showUnifiedCompletion(listingId, channel, edited) {
   const view = createAdminButton('손님 화면 보기','admin-btn admin-btn--ghost');
   view.addEventListener('click', () => window.open(channel === 'jamsilsari' ? `../jamsilsari/listing.html?id=${encodeURIComponent(listingId)}` : `../listing-detail.html?id=${encodeURIComponent(listingId)}`,'_blank','noopener'));
   const another = createAdminButton('매물 하나 더 추가','admin-btn admin-btn--ghost');
-  another.addEventListener('click', () => { closeModal(true); openModal(); });
+  another.addEventListener('click', () => {
+    closeModal(true);
+    window.history.replaceState(null, '', '#properties');
+    activateSection('properties');
+    openModal();
+  });
   const list = createAdminButton('목록으로','admin-btn admin-btn--ghost');
   list.addEventListener('click', () => closeModal(true));
   actions.append(view,another,list);
@@ -1929,6 +1994,12 @@ function togglePropertyFormDisabled(isDisabled) {
     propertyForm?.classList.add('is-disabled');
   } else {
     propertyForm?.classList.remove('is-disabled');
+    propertyForm.querySelector('[name="listingChannel"][value="jamsilsari"]').disabled = Boolean(jointSource);
+    const photoDisabled = Boolean(jointSource && !jointSource.photo_allowed);
+    propertyForm.querySelector('[data-listing-image-picker]').disabled = propertyImagesInput.disabled = photoDisabled;
+    const note = propertyForm.querySelector('[data-joint-editor-note]');
+    note.hidden = !jointSource;
+    note.textContent = jointSource ? `공동중개 매물은 롯데부동산에만 올릴 수 있습니다.${photoDisabled ? ' 사진 사용 허락이 없어 사진은 추가할 수 없습니다.' : ''}` : '';
   }
 }
 

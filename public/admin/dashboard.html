@@ -97,6 +97,16 @@
       </div>
     </section>
 
+    <section id="joint-listings-section" class="admin-section" aria-labelledby="joint-listings-title">
+      <div class="admin-section__header">
+        <div>
+          <h1 id="joint-listings-title">공동중개 매물</h1>
+          <p class="admin-sub">다른 부동산에서 받은 매물을 확인하고, 공개 허락을 받은 매물만 우리 매물로 옮깁니다.</p>
+        </div>
+      </div>
+      <div data-admin-joint-ledger></div>
+    </section>
+
     <section id="inquiries-section" class="admin-section">
       <div class="admin-section__header">
         <div>
@@ -213,6 +223,7 @@
       <form id="unifiedListingForm" class="admin-form" autocomplete="off" novalidate>
         <div class="admin-listing-scroll">
         <div class="admin-wizard">
+        <p class="admin-sub" data-joint-editor-note hidden></p>
         <nav aria-label="매물 입력 단계"><ol data-listing-steps></ol></nav>
         <div class="admin-listing-form-sections">
           <fieldset data-step="0"><legend>1. 게시할 곳</legend>
