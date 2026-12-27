@@ -1,3 +1,7 @@
+import {complexNames} from '../jamsilsari/js/complexData.mjs';
+import {COMPLEX_ADDRESSES} from '../jamsilsari/js/listingRequestForm.mjs';
+import {formatManwonAmount} from './utils/propertyPrice.mjs';
+
 // Fill the 잠실살이 publication form from pasted listing text (직방·다방 copy,
 // 카톡 메시지, 메모). Runs in the browser only: the text is never sent anywhere.
 // Returns only values it is sure about; anything ambiguous is left for the
@@ -65,7 +69,7 @@ function transaction(text) {
 function prices(text, tx) {
   const out = {};
   // "4억~5억", "2억에서 3억", "4억 또는 5억" have no single price, so the admin types it.
-  if (/[\d억천백만원]\s*(?:[~～∼-]|에서|또는)\s*\d/.test(text)) return out;
+  if (/[\d억천백만원]\s*(?:[~～∼–-]|에서|또는)\s*\d/.test(text)) return out;
   if (/[\d억천백만원]\s*(?:내외|정도|이상|이하|미만|초과)(?![가-힣])/.test(text)) return out;
   // "1억 50" may be one price or a deposit and a rent.
   if (/억\s*\d{1,2}(?:\s*만\s*원?)?(?=\s*(?:$|[,;)])|\s+\d)/.test(text)) return out;
@@ -75,7 +79,7 @@ function prices(text, tx) {
   const notFloor = '(?![\\d억천백.])(?!\\s*/\\s*\\d)(?!\\s*층)';
   const deposit = text.match(new RegExp(`보(?:증금)?\\s*:?\\s*${MONEY}${notFloor}`));
   // A bare "월 80" counts only right after the deposit ("보증금 1억 월 80", "보증금 1500 / 월 90").
-  const rentMatch = text.match(new RegExp(`월\\s*(?:세|차임)\\s*:?\\s*${MONEY}${notFloor}`));
+  const rentMatch = text.match(new RegExp(`월\\s*(?:세|차임)\\s*:?\\s*${MONEY}${notFloor}(?!\\s*에\\s*\\d)`));
   const pairMatch = text.match(new RegExp(`보(?:증금)?\\s*:?\\s*${MONEY}\\s*[,/]?\\s*월\\s*:?\\s*${MONEY}${notFloor}`));
   const rent = rentMatch ? rentMatch[1] : pairMatch?.[2];
   if (tx === '월세') {
@@ -206,4 +210,193 @@ export function parseListingText(input) {
 
   Object.assign(fields, prices(money, tx));
   return { tx, fields };
+}
+
+const PHONE = /(?<!\d)(?:\+82[ .-]?(?:\(0\)|0)?|0)\d{1,2}[ .-]?\d{3,4}[ .-]?\d{4}(?!\d)/g;
+const UNIT = /(?<!\d)\d{1,4}\s*동\s*[-/]?\s*\d{1,5}(?:\s*호|(?![\d.]|\s*(?:층|억|평|타입|년|월|일|만원|㎡|대)))|(?<!\d)\d{1,5}\s*호(?![가-힣])/g;
+const ENTRY = /(?:(?:공동\s*현관|현관|출입(?:문)?|도어\s*락)\s*(?:비밀\s*)?(?:번호|코드|비번|PIN)?|비밀\s*번호|비번|핀\s*번호)\s*(?:는|[:=])?\s*[*#\d]+(?:[.-][*#\d]+)*/gi;
+const DONG = /(?<![가-힣])(?:잠실|신천|송파|삼전|석촌|방이|가락|문정)동(?![가-힣])/g;
+const NEAR = /인근|근처|부근|맞은편|건너편|옆\s*(?:집|건물|단지|빌라)|[옆앞](?=\s|[,/]|$)|비교/;
+const AMBIGUOUS = /^\s*(?:[~～∼–+/-]\s*\d|\d|[.]\d|내외|정도|이상|이하|미만|초과|또는|아니|불가|별도)/;
+const HAS_TX = /매매|전세|월세/;
+const labels = {price:'매매가', deposit:'보증금', rent:'월세'};
+const roadOf = name => COMPLEX_ADDRESSES[name]?.replace(/^서울특별시 송파구 /, '');
+const roadsIn = text => [...text.matchAll(/(?<![가-힣\d])[가-힣\d]+(?:로|길)\s*\d+(?:-\d+)?(?![\d-])/g)].map(m => m[0]);
+
+function knownPlace(text, complexes) {
+  const dongs = [...new Set(text.match(DONG) ?? [])];
+  const roads = roadsIn(text);
+  const matches = complexes.filter(complex => complexNames(complex).some(name => {
+    const pattern = name.replace(/\s/g, '').split('').map(char => char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+    return new RegExp(`(?<![가-힣\\d])${pattern}(?![가-힣\\d])`).test(text);
+  }) || roads.includes(roadOf(complex.name)));
+  if (dongs.length > 1 || matches.length > 1 || (matches[0] && dongs[0] && dongs[0] !== matches[0].dong) || NEAR.test(text)) return {};
+  return {dong: dongs[0], complex: matches[0]};
+}
+
+function safeDraft(place, tx, fields, approxFee) {
+  const subject = [place, tx].filter(Boolean).join(' ');
+  const facts = [];
+  for (const [key, label] of Object.entries(labels)) {
+    if (fields[key] != null) facts.push(`${tx === '전세' && key === 'deposit' ? '전세금' : label} ${formatManwonAmount(fields[key]) || '없음'}`);
+  }
+  if (fields.area) facts.push(`전용 ${fields.area}㎡`);
+  if (fields.floor != null) facts.push(`${fields.total_floors ? `총 ${fields.total_floors}층 중 ` : ''}${fields.floor < 0 ? `지하 ${-fields.floor}` : fields.floor}층`);
+  if (fields.direction) facts.push(fields.direction);
+  if (fields.rooms != null) facts.push(`방 ${fields.rooms}개`);
+  if (fields.baths != null) facts.push(`욕실 ${fields.baths}개`);
+  if (fields.fee != null) facts.push(`관리비 ${approxFee ? '약 ' : ''}${fields.fee}만원`);
+  if (fields.move_in) facts.push(fields.move_in === '협의' ? '입주일 협의' : `${fields.move_in} 입주`);
+  return {
+    title: place && tx ? subject : '',
+    description: facts.length ? `${subject ? `${subject}. ` : ''}${facts.join(', ')}.` : '',
+  };
+}
+
+// Richer staff-editor mode. The old entry point keeps its narrow contract for
+// the other forms. The catalog is public static data, not a lookup on the note.
+export function parseListingPaste(input, complexes = []) {
+  const original = String(input ?? '').normalize('NFKC');
+  let removedPrivate = false;
+  const clean = original.replace(ENTRY, redact).replace(PHONE, redact).replace(UNIT, redact);
+  function redact() { removedPrivate = true; return ' ; '; }
+  // Keep commas that separate facts from fusing numbers; only strip digit groups.
+  const flat = clean.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '').replace(/[\s]+/g, ' ').trim();
+  const {dong, complex} = knownPlace(flat, complexes);
+  const place = complex?.name || dong;
+  const notes = [];
+  const note = (field, message) => notes.push({field, message});
+
+  const fees = [...flat.matchAll(/관리비(?:는|가)?\s*:?\s*(?:월\s*)?(\d+(?:\.\d+)?)\s*(만원|만|원)?\s*(정도|쯤)?/g)];
+  let approxFee = false;
+  // Delimit a closed fee before a new field even when the fee has no unit.
+  const shaped = flat.replace(/관리비(?:는|가)?\s*:?\s*(\d+(?:\.\d+)?)(?=\s+\d+\s*층)/g, '관리비 $1;');
+  const {tx: legacyTx, fields} = parseListingText(shaped.replace(/,/g, ';'));
+  let tx = legacyTx;
+  delete fields.location; // Never use a free-text address fragment in the editor.
+  if (place) {
+    const hasOtherAddress = roadsIn(flat).some(road => road !== roadOf(complex?.name));
+    const address = COMPLEX_ADDRESSES[complex?.name] || dong;
+    if (!hasOtherAddress && address) fields.location = address;
+    if (!fields.location) note('location', `${place}의 주소를 확인해 주세요.`);
+    if (complex && !fields.use && !/빌라|오피스텔|다세대|연립|단독|다가구/.test(flat)) fields.use = '공동주택(아파트)';
+  }
+  // The catalog only gives a build year, not a building's approval date.
+  // An explicit, valid approval date from the note is still usable.
+
+  const money = priceText(flat.replace(/,/g, ';'));
+  const amountTail = `(?![\\d.억천백만원]|\\s*(?:층|동|호|평|㎡|타입|년|월(?!세)|일|대|룸|제곱))`;
+  const slashPattern = new RegExp(`(?<![\\d/.+-])${MONEY}\\s*/\\s*${MONEY}${amountTail}(?!\\s*/|\\s*[~～∼–-]\\s*\\d)`, 'g');
+  const slashMoney = money.replace(/(?<![\d.])\d{1,2}\s*\/\s*\d{1,2}(?!\d)(?=\s*(?:$|;|입주|이사|가능))|(?<![\d.])\d+\s*\/\s*\d+\s*(?:층|호|동|평|타입|년|월|일)/g, ' ; ');
+  const pairs = [...slashMoney.matchAll(slashPattern)];
+  const chatPairs = [...money.matchAll(new RegExp(`(?:보증금(?:은|이)?|월세)\\s*:?\\s*${MONEY}\\s*에\\s*${MONEY}${amountTail}(?=\\s*(?:이요|요|입니다|[.;]|$|방|욕실|남향|입주))`, 'g'))]
+    .filter(pair => parseManwon(pair[1]) > parseManwon(pair[2]));
+  const numericRange = /[\d억천백만원]\s*(?:[~～∼–-]|에서|또는)\s*\d/.test(slashMoney);
+  if (!tx && !HAS_TX.test(money) && chatPairs.length === 1) tx = '월세';
+  if (!tx && !HAS_TX.test(money) && place && pairs.length === 1 && !numericRange &&
+      parseManwon(pairs[0][1]) >= 100 && parseManwon(pairs[0][2]) < parseManwon(pairs[0][1])) tx = '월세';
+
+  if (tx === '월세') {
+    // Prefer no price to choosing one of two quoted alternatives.
+    delete fields.deposit;
+    delete fields.rent;
+    const candidates = [
+      ...pairs.filter(pair => !/^[\d.]+$/.test(pair[1]) || Number(pair[1]) >= 100 || Number(pair[1]) === 0),
+      ...chatPairs,
+    ];
+    const explicit = prices(money.replace(slashPattern, ' ; '), tx);
+    if (!numericRange && candidates.length === 1) {
+      const [, deposit, rent] = candidates[0];
+      const values = {deposit: parseManwon(deposit, {allowZero:true}), rent: parseManwon(rent)};
+      for (const key of ['deposit','rent']) if (values[key] != null && (explicit[key] == null || values[key] === explicit[key])) fields[key] = values[key];
+    } else if (!numericRange && !candidates.length && !pairs.length && !/[\d억천백만원]\s*에\s*\d/.test(money)) {
+      const safeMoney = money.replace(/\d+\s*\/\s*\d+(?!\d)/g, ' ; ');
+      Object.assign(fields, prices(safeMoney, tx));
+    }
+  } else if (tx) {
+    const key = tx === '매매' ? 'price' : 'deposit';
+    const tag = tx === '매매' ? '(?:매매\\s*가액?|매매|매가)' : '(?:전세가?|보증금)';
+    const normalized = money;
+    const candidates = [...normalized.matchAll(new RegExp(`${tag}\\s*:?\\s*${MONEY}${amountTail}`, 'g'))];
+    // Bracketed transaction headings often precede the place, not the amount.
+    const trailing = place && !candidates.length && /^\s*\[(?:매매|전세)\]/.test(flat)
+      ? [...normalized.matchAll(new RegExp(`(?<![\\d./])${MONEY}${amountTail}`, 'g'))].filter(m => m[1].includes('억')) : [];
+    const hits = candidates.length ? candidates : trailing;
+    const legacyValue = fields[key];
+    delete fields[key];
+    const tail = hits.length === 1 ? normalized.slice(hits[0].index + hits[0][0].length) : '';
+    const nextField = /^\s*(?:\/\s*)?\d+(?:\.\d+)?\s*(?:층|평|타입|㎡|룸|동|호)/.test(tail);
+    const uncertainSuffix = /억\s*\d{1,2}\s*만(?:원)?$/.test(hits[0]?.[1] ?? '') && legacyValue == null;
+    if (!numericRange && hits.length === 1 && !uncertainSuffix && (nextField || !AMBIGUOUS.test(tail))) {
+      const value = parseManwon(hits[0][1]);
+      if (value != null && (/[억만원]/.test(hits[0][1]) || /^\d{4,}$/.test(hits[0][1]))) fields[key] = value;
+    }
+  }
+
+  const reversed = [...flat.matchAll(/(?<![\d.])([1-9]\d{0,2})\s*층\s*중\s*([1-9]\d{0,2})\s*층/g)];
+  const floorNumbers = [...flat.matchAll(/(?<![\d.B-])([1-9]\d{0,2})\s*층/g)];
+  if (reversed.length === 1 && floorNumbers.length === 2) {
+    const [, total, level] = reversed[0].map(Number);
+    if (level <= total && total <= 150) Object.assign(fields, {floor:level, total_floors:total});
+  } else if (fields.floor == null && floorNumbers.length === 1 && !/총\s*\d|전체|옥탑|복층|[\d층]\s*[/~～∼–-]\s*\d/.test(flat)) {
+    const hit = floorNumbers[0];
+    // "14층중 로얄층" states the building height, not the unit's floor.
+    if (Number(hit[1]) <= 150 && /^\s*중(?!간)/.test(flat.slice(hit.index + hit[0].length))) fields.total_floors = Number(hit[1]);
+    else if (Number(hit[1]) <= 150 && !AMBIGUOUS.test(flat.slice(hit.index + hit[0].length))) fields.floor = Number(hit[1]);
+  }
+
+  const areaKinds = [...flat.matchAll(/\d+(?:\.\d+)?\s*(?:평(?:형)?|타입|type)/gi)];
+  const exclusive = [...flat.matchAll(/전용(?:면적)?\s*:?\s*(\d+(?:\.\d+)?)(?![\d.])\s*(?:㎡|m2|제곱미터)?/gi)];
+  if (exclusive.length > 1) delete fields.area;
+  if (fields.area == null && exclusive.length === 1) {
+    const hit = exclusive[0];
+    if (Number(hit[1]) > 0 && !/^\s*(?:평|타입|type|층|년|동|호|월|일|억|만원|%|대|룸)/i.test(flat.slice(hit.index + hit[0].length)) &&
+        !AMBIGUOUS.test(flat.slice(hit.index + hit[0].length))) fields.area = Number(hit[1]);
+  }
+  if (fields.area == null && areaKinds.length) note('area', `“${areaKinds.map(m => m[0]).join(' / ')}” 표기가 있어요. 전용면적을 확인해 주세요.`);
+
+  const namedRooms = [...flat.matchAll(/(?<![가-힣])(?:(원|투|쓰리|스리)룸)(?![가-힣])/g)];
+  const roomCounts = [...flat.matchAll(/방\s*:?\s*(\d+)|(?<![\d.])(?:([1-9]\d*)\s*룸)/g)];
+  if (namedRooms.length === 1 && !roomCounts.length && !/^\s*(?:또는|아니|[~～∼–])/.test(flat.slice(namedRooms[0].index + namedRooms[0][0].length))) fields.rooms = {원:1,투:2,쓰리:3,스리:3}[namedRooms[0][1]];
+  if (new Set([...roomCounts.map(m => Number(m[1] ?? m[2])), ...namedRooms.map(m => ({원:1,투:2,쓰리:3,스리:3}[m[1]]))]).size > 1) delete fields.rooms;
+  const bathCounts = [...flat.matchAll(/(?:욕실|화장실|(?<![가-힣])화|(?<![가-힣])욕)\s*:?\s*(\d+)(?![\d.])\s*개?/g)];
+  if (bathCounts.length === 1 && !AMBIGUOUS.test(flat.slice(bathCounts[0].index + bathCounts[0][0].length))) fields.baths = Number(bathCounts[0][1]);
+  if (bathCounts.length > 1) delete fields.baths;
+
+  // A changed or partial count ("방 2개였는데 3개로", "주차 2대중 1대") is not the count.
+  if (/방\s*:?\s*\d+\s*개?\s*(?:였|이었|에서|→|->)/.test(flat)) delete fields.rooms;
+  if (/(?:욕실|화장실)\s*:?\s*\d+\s*개?\s*(?:였|이었|에서|→|->)/.test(flat)) delete fields.baths;
+  if (/주차[^,;\d]*\d+\s*대\s*중/.test(flat)) delete fields.parking;
+
+  if (fees.length === 1 && !/관리비\s*\(월\)/.test(flat)) {
+    delete fields.fee;
+    const [raw, number, unit, approximate] = fees[0];
+    const tail = flat.slice(fees[0].index + raw.length);
+    const closed = unit || /^(?:\s*(?:$|[;,/·]|\d+\s*층|주차|입주|방|욕실|전용|보증금))/.test(tail);
+    if (closed && !/^\s*(?:[~～∼–+.-]|(?:에서|또는|내외|이상|이하|선|별도|포함)|\d+(?!\d|\s*층))/.test(tail)) {
+      const value = parseManwon(`${number}${unit || ''}`);
+      if (value != null) { fields.fee = value; approxFee = Boolean(approximate); }
+    }
+  }
+  if (approxFee) note('fee', '관리비가 대략적인 금액으로 적혀 있어요. 실제 금액을 확인해 주세요.');
+
+  const relativeDates = [...flat.matchAll(/(?<![\d/])(?:\d{1,2}\s*월\s*(?:초(?:순)?|중순|말(?:쯤)?|\d{1,2}\s*일)?|\d{1,2}\s*\/\s*\d{1,2})(?:\s*(?:이후|이전|중|쯤))?(?=\s*(?:[,.;]|입주|이사|가능|$))/g)]
+    .filter(m => !/\d{4}\s*년\s*$/.test(flat.slice(0, m.index)) && !(/\//.test(m[0]) && pairs.some(p => p[0] === m[0])));
+  const immediate = /바로\s*입주\s*가능|입주\s*바로\s*가능/.test(flat) && !/가능\s*하지\s*않|가능\s*아님/.test(flat);
+  const negotiated = /협의\s*입주|입주(?:일|\s*일정)?\s*[:：]?\s*협의/.test(flat);
+  if (relativeDates.length) {
+    delete fields.move_in;
+    note('move_in', `“${relativeDates.map(m => m[0].trim()).join(' / ')}” 표기가 있어요. 입주일을 확인해 주세요.`);
+  } else if (!fields.move_in && immediate && !/불가|어려|안\s*됨|협의/.test(flat)) fields.move_in = '즉시';
+  else if (!fields.move_in && negotiated && !/불가|어려|안\s*됨|즉시|바로|\d{4}\s*[년./-]/.test(flat)) {
+    fields.move_in = '협의';
+    note('move_in', '협의 입주라고 적혀 있어요. 입주일은 확인 후 입력해 주세요.');
+  }
+  if (fields.parking == null && /주차\s*가능/.test(flat)) note('parking', '주차 가능이라고 적혀 있어요. 주차대수를 확인해 주세요.');
+
+  if (tx && /\d/.test(money) && fields[tx === '매매' ? 'price' : 'deposit'] == null) {
+    note(tx === '월세' ? 'deposit' : 'price', '금액을 하나로 정하기 어려워 비워 두었어요. 글을 보고 적어 주세요.');
+  }
+
+  return {tx, fields, place, notes, removedPrivate, ...safeDraft(place, tx, fields, approxFee)};
 }

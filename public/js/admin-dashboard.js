@@ -48,7 +48,7 @@ import { mountMemberOffices } from './adminMemberOffices.mjs';
 import { resolveLotteRealListingChannelState, resolveLotteRealListingChannelStates } from './services/listingSeparation.mjs';
 import { DELETED_LISTINGS, LISTING_VISIBILITIES, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility } from './adminListingPresentation.mjs';
 import { hasUnsavedListingChanges, listingFormSnapshot, validateListingFields } from './adminFormState.mjs';
-import { parseListingText } from './listingTextParser.mjs';
+import { mountListingPaste } from './adminListingPaste.mjs';
 import { publicationFieldErrors, publicationPayload } from './adminPublicationForm.mjs';
 import { canonicalListingValues, channelEligibility, latestPublication, publicationPriceValues, unlistReadbackStatus } from './unifiedListingEditor.mjs';
 import { mountAdminHelp } from './adminHelp.mjs';
@@ -924,7 +924,13 @@ function bindUnifiedListingEditor() {
   listingSteps = mountListingSteps(propertyForm);
   propertyForm.querySelectorAll('[name="listingChannel"]').forEach(control => control.addEventListener('change', syncUnifiedListingEditor));
   propertyForm.elements.namedItem('tier')?.addEventListener('change', renderTierChecks);
-  propertyForm.querySelector('[data-fill-listing-text]')?.addEventListener('click', fillUnifiedFormFromText);
+  mountListingPaste(propertyForm, {
+    focusField: name => listingSteps.focusError({[name]: true}),
+    refresh: () => {
+      transactionTypeSelect?.dispatchEvent(new Event('change'));
+      syncUnifiedListingEditor();
+    },
+  });
   propertyForm.addEventListener('input', syncUnifiedListingEditor);
   propertyForm.addEventListener('change', syncUnifiedListingEditor);
   propertyForm.addEventListener('input', event => {
@@ -1011,28 +1017,6 @@ function renderTierChecks() {
   updateUnifiedRemainingCount();
 }
 
-function fillUnifiedFormFromText() {
-  const text = propertyForm.elements.namedItem('pasteText')?.value || '';
-  const {tx,fields} = parseListingText(text);
-  const values = {...fields};
-  if (tx) values.transactionType = tx;
-  if (values.location && !values.address) values.address = values.location;
-  if (tx === '전세' && values.deposit != null) { values.price = values.deposit; delete values.deposit; }
-  if (tx === '월세' && values.rent != null) values.monthlyRent = values.rent;
-  let filled = 0;
-  for (const [name,value] of Object.entries(values)) {
-    const control = propertyForm.elements.namedItem(name);
-    if (!control || control.value !== '' || value === '' || value == null) continue;
-    control.value = String(value);
-    control.dataset.autofilled = '';
-    control.addEventListener('input', () => { delete control.dataset.autofilled; }, {once:true});
-    filled += 1;
-  }
-  transactionTypeSelect?.dispatchEvent(new Event('change'));
-  syncUnifiedListingEditor();
-  const status = propertyForm.querySelector('[data-paste-status]');
-  if (status) status.textContent = filled ? `${filled}칸을 채웠습니다. 노란 칸을 확인해 주세요.` : '읽을 수 있는 항목을 찾지 못했습니다.';
-}
 
 function addressParts(address) {
   const match = String(address || '').trim().match(/^(서울(?:특별시)?|(?:부산|대구|인천|광주|대전|울산)(?:광역시)?|세종(?:특별자치시)?|[가-힣]+도)\s+(?:[가-힣]+시\s+)?([가-힣]+[시군구])(?:\s|$)/);
@@ -1293,7 +1277,7 @@ function closeModal(force = false) {
   propertyModal.hidden = true;
   document.body.style.overflow = '';
   propertyForm?.reset();
-  propertyForm.querySelectorAll('[data-autofilled]').forEach(node => delete node.dataset.autofilled);
+
   propertyForm?.classList.remove('has-save-receipt');
   uploadedImages = [];
   existingImages = [];

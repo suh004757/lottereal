@@ -1,4 +1,10 @@
 .admin-dashboard-shell :is([hidden],[data-other-step]) { display: none !important; }
+.admin-dashboard-shell #unifiedListingForm [data-autofilled] { border-style: dashed; border-width: 2px; }
+[data-paste-status] { font-weight: 700; }
+[data-paste-status]:empty { display: none; }
+[data-paste-review] { margin-block: 10px; padding: 12px; border: 1px solid var(--admin-border); border-radius: 6px; }
+[data-paste-review] ul { margin: 4px 0 0; padding-inline-start: 20px; }
+[data-paste-review] button { padding: 6px 2px; min-height: 44px; text-align: start; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
 .admin-dashboard-shell .admin-main { min-width: 0; }
 .admin-dashboard-shell :is(.admin-section,.admin-wizard) { overflow-wrap: anywhere; }
 .admin-dashboard-shell #dashboard-section h2 { font-size: 18px; }
@@ -152,3 +158,4 @@
   .joint-ledger__actions button { width: 100%; }
   .joint-ledger__reason { flex-basis: 100%; }
 }
+[data-paste-filled] ul { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 0; list-style: none; }

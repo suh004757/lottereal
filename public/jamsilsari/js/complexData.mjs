@@ -6,7 +6,8 @@ export const factsOf = row => row.legalDisplay ?? row.legal_display ?? {};
 export const typeKey = {'매매':'sale','전세':'jeonse','월세':'wolse'};
 export const norm = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[^가-힣a-z0-9]/g,'');
 const aliases = {'jamsil-els':['엘스'],'jamsil-jugong-5':['주공5','주공5단지','잠실주공5'],'jangmi-1':['장미1차'],'jangmi-2':['장미2차']};
-const names = c => [c.name,c.officialName,...(aliases[c.slug] || [])].map(norm).filter(Boolean);
+export const complexNames = c => [c.name,c.officialName,...(aliases[c.slug] || [])].filter(Boolean);
+const names = c => complexNames(c).map(norm);
 export function searchComplexes(complexes, query) {
   const needle = norm(query);
   return needle ? complexes.filter(c => names(c).some(name => name.includes(needle))) : [];
