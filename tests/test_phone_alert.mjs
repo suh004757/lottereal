@@ -58,12 +58,12 @@ test('service worker only handles push and click with fixed routes', async () =>
   for (const target of ['/admin/dashboard.html#pf-requests', '/admin/dashboard.html', '/admin/dashboard.html#match-intros']) assert.ok(worker.includes(target));
 });
 
-test('manifest is scoped to the phone page and config defaults to 준비 중', async () => {
+test('manifest is scoped to the phone page and config holds only a public key', async () => {
   const manifest = JSON.parse(await read('public/admin/phone-alert.webmanifest'));
   assert.equal(manifest.start_url, '/admin/phone-alert.html');
   assert.equal(manifest.scope, '/admin/');
   const config = await read('public/js/alertConfig.mjs');
-  assert.match(config, /VAPID_PUBLIC_KEY: ''/);
+  assert.match(config, /VAPID_PUBLIC_KEY: '(B[A-Za-z0-9_-]{86})?'/);
   const script = await read('public/js/phoneAlert.mjs');
   assert.match(script, /if \(!config\.VAPID_PUBLIC_KEY\) return view\('unavailable'\)/);
   assert.match(script, /requestPermission\(\)/);
