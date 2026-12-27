@@ -46,7 +46,13 @@ def _share_csp(base):
             .replace("form-action 'self';", "form-action 'self' https://sharer.kakao.com/picker/link;"))
 
 
+OWNER_CHECK_CSP = (
+    "default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
+    "style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; "
+    "form-action 'none'; upgrade-insecure-requests"
+)
 PAGE_CSP = {
+    PUBLIC / 'jamsilsari' / 'owner-check.html': OWNER_CHECK_CSP,
     PUBLIC / 'jamsilsari' / 'index.html': MAP_CSP,
     PUBLIC / 'jamsilsari' / 'listing.html': _share_csp(MAP_CSP),
     PUBLIC / 'jamsilsari' / 'complex.html': _share_csp(STANDARD_CSP.replace(
@@ -64,7 +70,7 @@ EXCLUDED_HTML = {
     PUBLIC / 'redirect' / 'zigbang-inquiry.html',
 }
 JAMSILSARI_NO_REFERRER = {
-    PUBLIC / 'jamsilsari' / name for name in ('dashboard.html', 'invite.html', 'login.html', 'office-invite.html', 'office.html')
+    PUBLIC / 'jamsilsari' / name for name in ('dashboard.html', 'invite.html', 'login.html', 'office-invite.html', 'office.html', 'owner-check.html')
 }
 
 

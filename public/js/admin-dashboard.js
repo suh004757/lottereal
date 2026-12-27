@@ -45,6 +45,7 @@ import { mountAdminMatchIntro } from './adminMatchIntroView.mjs';
 import { mountListingSeekMatches } from './adminSeekMatchView.mjs';
 import { loadComplexes } from '../jamsilsari/js/complexData.mjs';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
+import { mountAdminOwnerCheck, ownerFreshness, ownerPriceFields } from './adminOwnerCheck.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
 import { resolveLotteRealListingChannelState, resolveLotteRealListingChannelStates } from './services/listingSeparation.mjs';
@@ -74,6 +75,7 @@ let jointSource = null;
 
 const serviceStatusEl = document.querySelector('[data-service-status]');
 let refreshToday;
+let ownerCheck, editingOwnerAnswer;
 let listingSteps;
 const listingsTbody = document.querySelector('[data-admin-listings]');
 const inquiriesTbody = document.querySelector('[data-admin-inquiries]');
@@ -225,10 +227,24 @@ async function initAdminDashboard() {
       },
     });
 
+    ownerCheck = mountAdminOwnerCheck({rpc:platformApi.rpc, onChanged:() => {
+      refreshToday?.('owners');
+      return loadListingsAdmin(true);
+    }, async editPrice(task, close) {
+      const item = (await getAdminListings(true)).find(row => row.id === task.listing_id);
+      if (!item || item.closed_at || item.admin_deleted_at || !['롯데부동산','잠실살이'].includes(item.visibility)) return false;
+      close();
+      history.pushState(null,'','#properties');
+      activateSection('properties');
+      await openModal(item, '', null, task);
+      return true;
+    }});
     refreshToday = mountAdminToday(document.querySelector('[data-admin-today]'), {
       api:platformApi,
       stats:loadStats,
       listings:loadTodayListings,
+      ownerChecks:async () => (await ownerCheck.load())?.tasks || [],
+      onOwnerChecks:ownerCheck.openTasks,
       siteCounts:loadTodaySiteCounts,
       jointReviews: () => platformApi.rpc('pf_admin_joint_list'),
       onJointReview: () => jointLedger.showReviews?.(),
@@ -463,9 +479,10 @@ async function getAdminListings(force = false) {
   if (force) cachedAdminListings = null;
   const generation = ++listingsLoadGeneration;
   const request = (async () => {
-    const rows = await loadAllListingPages(listListingsAdmin, 1000);
+    const [rows,ownerState] = await Promise.all([loadAllListingPages(listListingsAdmin, 1000),ownerCheck?.load().catch(() => null)]);
     const states = await resolveLotteRealListingChannelStates(getSupabaseClient(), rows);
-    const decorated = rows.map((item,index) => ({...item,visibility:listingVisibility(item,states[index])}));
+    const ownerRows = new Map(ownerState?.listings.map(row => [row.listing_id,row]));
+    const decorated = rows.map((item,index) => ({...ownerFreshness(item,ownerRows.get(item.id)),visibility:listingVisibility(item,states[index]),ownerCheckState:ownerState ? ownerRows.get(item.id) || {} : null}));
     if (generation === listingsLoadGeneration) cachedAdminListings = decorated;
     return generation === listingsLoadGeneration ? decorated : (listingsLoadPromise || cachedAdminListings || decorated);
   })();
@@ -572,7 +589,7 @@ async function loadListingsAdmin(force = false) {
         text('h2',item.title || '이름 없는 매물'),
         text('strong',formatAdminListingPrice(item)),
         text('p',item.address || '주소 없음'),
-        text('p',item.last_verified_at ? `마지막 확인: ${formatKstDate(item.last_verified_at)}` : '아직 확인 안 함'),
+        text('p',item.last_verified_at ? `마지막 확인: ${formatKstDate(item.last_verified_at)}${item.ownerFreshness ? ' (집주인 답변)' : ''}` : '아직 확인 안 함'),
       );
       const actions = document.createElement('div');
       actions.className = 'admin-listing-actions';
@@ -589,6 +606,9 @@ async function loadListingsAdmin(force = false) {
         actions.append(createAdminButton('아직 있음','admin-primary',{confirm:item.id}));
         more.append(edit);
       } else actions.append(edit);
+      if (item.ownerCheckState && ['롯데부동산','잠실살이'].includes(item.visibility)) {
+        (stale.has(item) ? actions : more).append(ownerCheck.linkButton(item,item.ownerCheckState));
+      }
       more.append(createAdminButton('입주 일정','admin-btn admin-btn--ghost',{schedule:item.id}));
       const portalButton = createAdminButton('다른 곳에도 올리기','admin-btn admin-btn--ghost');
       portalButton.addEventListener('click', () => portalPosting.open(item));
@@ -1108,7 +1128,7 @@ async function logout() {
  * @param {string} item.title - 매물 제목
  * @param {Array<string>} item.images - 이미지 URL 배열
  */
-async function openModal(item, requestedChannel = '', fromJoint = null) {
+async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null) {
   if (fromJoint && propertyModal.classList.contains('active') && !closeModal()) return;
   listingSteps.show(0);
   if (platformRequest) {
@@ -1126,6 +1146,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null) {
   togglePropertyFormDisabled(false);
   propertyModalReturnFocus = document.activeElement;
   editingId = item?.id || null;
+  editingOwnerAnswer = ownerAnswer;
   const openContext = propertyFormContext.capture(editingId);
   editingPublication = null;
   editingHistoryLoaded = false;
@@ -1196,6 +1217,10 @@ async function openModal(item, requestedChannel = '', fromJoint = null) {
     }
   }
   initialPropertyFormSnapshot = listingFormSnapshot(propertyForm);
+  if (ownerAnswer && editingHistoryLoaded) {
+    for (const [name,value] of Object.entries(ownerPriceFields(ownerAnswer,item.property_type))) propertyForm.elements.namedItem(name).value = value;
+    setPropertyFormMessage('집주인이 알려 준 금액을 넣었습니다. 확인한 뒤 수정한 내용을 저장해 주세요.','info');
+  }
   propertyModal.hidden = false;
   propertyModal?.classList.add('active');
   propertyModal.scrollIntoView({block:'start'});
@@ -1296,6 +1321,7 @@ function closeModal(force = false) {
   uploadedImages = [];
   existingImages = [];
   editingId = null;
+  editingOwnerAnswer = null;
   editingPublication = null;
   editingChannel = '';
   editingHistoryLoaded = false;
@@ -1730,6 +1756,7 @@ function bindPropertyForm() {
     Object.assign(propertyData, addressParts(propertyData.address) || {});
     const submitContext = propertyFormContext.capture(editingId);
     const submittedEditingId = editingId;
+    const submittedOwnerAnswer = editingOwnerAnswer;
     const submittedImages = [...uploadedImages];
     const submittedExistingImages = [...existingImages];
     const isCurrentPropertySubmit = () => propertyFormContext.isCurrent(submitContext, editingId);
@@ -1750,6 +1777,11 @@ function bindPropertyForm() {
       if (!isCurrentPropertySubmit()) return;
       currentAdmin = freshAdmin;
       if (submittedEditingId) {
+        if (submittedOwnerAnswer && !await ownerCheck.isCurrent(submittedOwnerAnswer)) {
+          setPropertyFormMessage('집주인 답변이 달라졌습니다. 오늘 할 일에서 다시 열어 주세요.','error');
+          return;
+        }
+        if (!isCurrentPropertySubmit()) return;
         payload.images = [...submittedExistingImages, ...imageUrls];
         await updateListing(submittedEditingId, payload);
         propertyForm.dataset.saved = 'true'; // Never resubmit stale edit values after the listing write.
@@ -1799,6 +1831,8 @@ function bindPropertyForm() {
       }
       if (!isCurrentPropertySubmit()) return;
       if (!submittedEditingId && platformRequest && !await linkPendingListingRequest(platformRequest)) return;
+      const ownerReviewFailed = submittedOwnerAnswer && !await ownerCheck.finishPrice(submittedOwnerAnswer).catch(() => false);
+      if (submittedOwnerAnswer) refreshToday?.('owners');
       if (!isCurrentPropertySubmit()) return;
       uploadedImages = [];
       existingImages = [];
@@ -1808,6 +1842,7 @@ function bindPropertyForm() {
       if (submittedJoint) await jointLedger.load();
       if (!isCurrentPropertySubmit()) return;
       showUnifiedCompletion(listingId, channel, Boolean(submittedEditingId));
+      if (ownerReviewFailed) setPropertyFormMessage('매물은 저장했습니다. 집주인 답변은 오늘 할 일에서 확인해 주세요.','info');
     } catch (err) {
       if (!isCurrentPropertySubmit()) return;
       console.error('매물 저장 실패:', err);

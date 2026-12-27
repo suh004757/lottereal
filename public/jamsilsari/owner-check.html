@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; form-action 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>매물 상태 확인 | 잠실살이</title>
+<link rel="stylesheet" href="platform.css">
+<link rel="stylesheet" href="owner-check.css">
+<script type="module" src="js/ownerCheck.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="owner-head"><div class="owner-wrap"><span class="brand-mark" aria-hidden="true">잠<br>실</span><strong>잠실살이</strong><span>매물 확인</span></div></header>
+<main class="owner-wrap owner-main" id="main" tabindex="-1">
+<section class="owner-card" aria-labelledby="page-title">
+<div class="owner-intro"><h1 id="page-title">지금 매물 상태를<br>알려주세요</h1><p>로그인이나 이름 입력 없이, 아래 매물만 확인합니다.</p></div>
+<div id="loading" class="state-panel" role="status"><span class="loader" aria-hidden="true"></span><p>매물을 불러오고 있어요.</p></div>
+<section id="unavailable" class="state-panel unavailable" hidden tabindex="-1" aria-labelledby="unavailable-title">
+<p class="state-mark" aria-hidden="true">!</p><h2 id="unavailable-title">확인할 수 없는 링크예요</h2><p>링크가 잘못되었거나 확인 기간이 지났어요.<br>새 링크가 필요하면 중개사무소로 전화해 주세요.</p><a class="office-phone" href="tel:050714025055">0507-1402-5055</a>
+</section>
+<section id="check" hidden aria-labelledby="listing-title">
+<div class="listing-slip"><p class="slip-label">확인할 매물</p><h2 id="listing-title"></h2><dl><div><dt>거래</dt><dd id="listing-type"></dd></div><div><dt>금액</dt><dd id="listing-price"></dd></div></dl></div>
+<div id="question" class="question-block">
+<h2>지금도 이 내용이 맞나요?</h2><p>누르면 바로 전송되지 않아요. 내용을 한 번 더 보여드릴게요.</p>
+<div class="answer-list" role="group" aria-label="매물 상태 선택">
+<button type="button" class="answer answer-available" data-answer="available"><span aria-hidden="true">✓</span><strong>아직 있어요</strong><small>지금 조건 그대로예요</small></button>
+<button type="button" class="answer answer-closed" data-answer="closed"><span aria-hidden="true">—</span><strong>거래됐어요</strong><small>거래가 끝났다고 알려요</small></button>
+<button type="button" class="answer answer-price" data-answer="price"><span aria-hidden="true">₩</span><strong>금액이 바뀌었어요</strong><small>바뀐 금액을 적을게요</small></button>
+</div>
+</div>
+<form id="price-form" class="price-form" hidden novalidate>
+<h2>바뀐 금액을 적어주세요</h2><p>숫자만, 만원 단위로 입력해 주세요.</p>
+<div id="amount-field"><label for="amount">금액 <span>만원</span></label><input id="amount" name="amount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="9"></div>
+<div id="monthly-field" hidden><label for="monthly">월 금액 <span>만원</span></label><input id="monthly" name="monthly" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="7"></div>
+<p id="price-error" class="form-error" role="alert"></p>
+<button type="submit" class="continue-button">입력한 내용 확인</button><button type="button" class="text-button" data-back>다른 답 고르기</button>
+</form>
+<section id="review" class="review-panel" hidden tabindex="-1" aria-labelledby="review-title">
+<h2 id="review-title"></h2><p id="review-detail"></p><div class="review-actions"><button type="button" id="submit-answer" class="submit-button">이대로 보내기</button><button type="button" class="edit-button" data-edit>답 고치기</button></div><p class="send-note">보내면 중개사무소가 매물 안내에 반영합니다.</p>
+</section>
+<section id="done" class="done-panel" hidden tabindex="-1" aria-labelledby="done-title"><span aria-hidden="true">✓</span><h2 id="done-title">확인했어요</h2><p id="done-message">알려주신 내용을 중개사무소에 보냈습니다.</p><button type="button" class="edit-button" data-correct>방금 답 고치기</button></section>
+<p id="status" class="form-error" role="status"></p>
+</section>
+</section>
+<p class="privacy-note">이 페이지는 방문 기록을 분석하지 않습니다.</p>
+</main>
+<footer class="owner-footer"><div class="owner-wrap"><strong>롯데공인중개사사무소</strong><p>개업공인중개사 서봉현 · 중개사무소등록번호 11710-2018-00141</p><p>서울특별시 송파구 백제고분로27길 27 101호 · 대표전화 <a href="tel:050714025055">0507-1402-5055</a></p></div></footer>
+</body>
+</html>

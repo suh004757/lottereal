@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -77,6 +77,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
+    ...(ownerChecks ? [['집주인이 답했어요','dashboard','owners',ownerChecks,rows => [rows.length, `답변 ${rows.filter(row => !row.overdue).length}, 3일 미응답 ${rows.filter(row => row.overdue).length}`],'확인하기']] : []),
     ['다시 확인할 회원 매물','pf-member-queue','queue',queue,row => [row.reconfirm],'확인하기'],
     ...(jointReviews ? [['공개 허락을 다시 확인할 공동중개 매물','joint-listings','joint',jointReviews,rows => [rows.filter(row => row.needs_review).length],'확인하기']] : []),
     ...(portalReminders ? [['다른 곳에서 고쳐야 해요','dashboard','portal',portalReminders,rows => [rows.filter(row => row.state === 'update').length],'확인하기',{portalState:'update'}],
@@ -93,6 +94,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     requests:'손님이 집을 내놓고 싶다고 요청했어요.',
     seeks:'소개할지 아직 정하지 않은 손님입니다.',
     listings:'아직 거래할 수 있는 매물인지 확인해 주세요.',
+    owners:'집주인 답변과 3일 넘게 답이 없는 매물을 살펴보세요.',
     offices:'등록 정보나 사무소 사람을 확인해 주세요.',
     queue:'확인할 이유와 기한을 살펴보고 필요한 처리를 해 주세요.',
     joint:'공개 중인 연결 매물을 확인하고 필요하면 내려 주세요.',
@@ -118,7 +120,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     else if (actionFilter?.inquiryStatus) action.addEventListener('click',() => onInquiryFilter?.(actionFilter.inquiryStatus));
     else if (actionFilter) action.addEventListener('click',() => onListingFilter?.(actionFilter));
     else if (key === 'joint') action.addEventListener('click',() => onJointReview?.());
-
+    else if (key === 'owners') action.addEventListener('click',event => {event.preventDefault(); onOwnerChecks?.();});
     retry.type = 'button';
     retry.className = 'admin-btn admin-btn--ghost';
     retry.textContent = '다시 시도';
@@ -138,7 +140,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) { if (['portal','seeks'].includes(key)) source.again = true; return; }
+    if (source.pending) { if (['portal','seeks','owners'].includes(key)) source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge} of source.items) {
       if (badge) onTaskCount?.(badge,null);

@@ -1,0 +1,67 @@
+/* 링크로 받은 집주인이 한 화면에서 판단하는 확인표 */
+:root {--owner-paper:#fbfaf6;--owner-ink:#14283f;--owner-blue:#1f4d7e;--owner-red:#b83a33;--owner-green:#17643d;--owner-gold:#a9680d}
+body {background:var(--owner-paper)}
+.owner-wrap {width:min(calc(100% - 2rem),64rem);margin-inline:auto}
+.owner-head {border-bottom:1px solid #d9dee4;background:rgba(251,250,246,.96)}
+.owner-head .owner-wrap {display:flex;align-items:center;min-height:64px;gap:.65rem}
+.owner-head strong {font:800 1.25rem/1.1 var(--display);letter-spacing:-.03em}
+.owner-head .owner-wrap>span:last-child {margin-left:auto;color:var(--muted);font-size:.9rem}
+.brand-mark {display:grid;place-content:center;width:2.15rem;height:2.15rem;border:2px solid var(--owner-red);border-radius:.28rem;color:var(--owner-red);font:800 .72rem/1 var(--display);text-align:center;transform:rotate(-4deg)}
+.owner-main {padding-block:clamp(1.35rem,5vw,3.25rem) 2rem}
+.owner-card {max-width:45rem;margin-inline:auto;background:#fff;border:1px solid #d9dee4;border-radius:1rem;box-shadow:0 18px 48px rgba(20,40,63,.08);overflow:hidden}
+.owner-intro {padding:clamp(1.35rem,5vw,2.5rem);background:var(--owner-ink);color:#fff}
+.eyebrow {margin:0 0 .55rem;color:#a9c9e9;font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.owner-intro h1 {margin:0 0 .7rem;font-size:clamp(2rem,7vw,3.2rem)}
+.owner-intro>p:last-child {margin:0;color:#d8e1eb}
+.state-panel {display:grid;justify-items:center;text-align:center;padding:clamp(2.5rem,8vw,5rem) 1.5rem}
+.loader {width:2rem;height:2rem;border:3px solid #d9e2ec;border-top-color:var(--owner-blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin {to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.loader{animation:none;border-color:var(--owner-blue)}}
+.state-mark {display:grid;place-content:center;width:3.5rem;height:3.5rem;margin:0 0 1rem;border:2px solid var(--owner-red);border-radius:50%;color:var(--owner-red);font:800 1.7rem/1 var(--display)}
+.unavailable h2 {font-size:clamp(1.45rem,5vw,2rem)}
+.unavailable p {color:var(--muted)}
+.office-phone {display:inline-flex;align-items:center;min-height:48px;margin-top:.7rem;padding:.5rem 1rem;border:1px solid var(--owner-ink);border-radius:.5rem;color:var(--owner-ink);font-weight:700;text-decoration:none}
+#check {padding:clamp(1.1rem,4vw,2rem)}
+.listing-slip {position:relative;padding:1.25rem;border:1px solid #ccd5df;border-radius:.75rem;background:#f7f9fb}
+.listing-slip::before {content:'';position:absolute;inset:0 auto 0 0;width:5px;border-radius:.75rem 0 0 .75rem;background:var(--owner-blue)}
+.slip-label {margin:0 0 .35rem;color:var(--muted);font-size:.8rem;font-weight:700;letter-spacing:.08em}
+.listing-slip h2 {margin:0 0 .8rem;font-size:clamp(1.35rem,5vw,1.85rem)}
+.listing-slip dl div {padding:.45rem 0}
+.listing-slip dt {color:var(--muted);font-size:.88rem}
+.listing-slip dd {font-weight:700}
+.question-block {padding-top:1.6rem}
+.question-block>h2,.price-form h2,.review-panel h2 {font-size:clamp(1.35rem,5vw,1.75rem)}
+.question-block>p,.price-form>p {color:var(--muted)}
+.answer-list {display:grid;gap:.7rem;margin-top:1.1rem}
+.answer {display:grid;grid-template-columns:2.75rem 1fr;grid-template-rows:auto auto;gap:0 .8rem;width:100%;min-height:80px;padding:.9rem 1rem;text-align:left;background:#fff;border:1.5px solid #b8c2ce;border-radius:.75rem}
+.answer:hover {background:#f5f8fb;border-color:var(--owner-blue)}
+.answer>span {grid-row:1/3;display:grid;place-content:center;align-self:center;width:2.65rem;height:2.65rem;border-radius:50%;font:800 1.2rem/1 var(--display)}
+.answer strong {align-self:end;font-size:1.25rem;color:var(--owner-ink)}
+.answer small {align-self:start;color:var(--muted);font-weight:400}
+.answer-available>span {background:#e3f2e9;color:var(--owner-green)}
+.answer-closed>span {background:#f5e7e5;color:var(--owner-red)}
+.answer-price>span {background:#fff0d4;color:var(--owner-gold)}
+.price-form,.review-panel,.done-panel {margin-top:1.5rem;padding:1.25rem;border:1px solid #ccd5df;border-radius:.75rem;background:#f7f9fb}
+.price-form {display:grid;gap:1rem}
+.price-form label {display:flex;justify-content:space-between;align-items:end}
+.price-form label span {color:var(--muted);font-size:.85rem}
+.price-form input {width:100%;font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
+.continue-button,.submit-button {width:100%;min-height:52px;background:var(--owner-blue);border-color:var(--owner-blue);color:#fff;font-size:1.05rem}
+.text-button {min-height:44px;border:0;background:transparent;color:var(--owner-blue);text-decoration:underline}
+.form-error {min-height:1.5em;margin:.5rem 0 0;color:var(--owner-red);font-weight:600}
+.form-error:empty {display:none}
+.review-panel {border:2px solid var(--owner-blue);background:#fff}
+.review-panel .eyebrow {color:var(--owner-blue)}
+#review-detail {font-size:1.08rem;font-weight:600}
+.review-actions {display:grid;grid-template-columns:1fr auto;gap:.6rem;margin-top:1rem}
+.edit-button {background:#fff;border-color:#8d97a6}
+.send-note {margin:1rem 0 0;color:var(--muted);font-size:.85rem}
+.done-panel {display:grid;justify-items:center;text-align:center;background:#edf6f0;border-color:#b7d7c2}
+.done-panel>span {display:grid;place-content:center;width:3.3rem;height:3.3rem;margin-bottom:.8rem;border-radius:50%;background:var(--owner-green);color:#fff;font-size:1.6rem;font-weight:700}
+.done-panel .edit-button {margin-top:.6rem}
+.privacy-note {max-width:45rem;margin:1rem auto 0;color:var(--muted);font-size:.78rem;text-align:center}
+.owner-footer {margin-top:0;padding:1.5rem 0;background:var(--owner-ink);color:#cad4df}
+.owner-footer strong {color:#fff}
+.owner-footer p {margin:0}.owner-footer a {color:#fff}
+@media (min-width:48rem){.answer-list {grid-template-columns:repeat(3,1fr)}.answer {grid-template-columns:1fr;grid-template-rows:auto auto auto;min-height:168px;text-align:center;justify-items:center}.answer>span {grid-row:auto}.answer strong {font-size:1.3rem}.listing-slip dl {display:grid;grid-template-columns:1fr 1fr;gap:1rem}.listing-slip dl div {display:block}.listing-slip dd {text-align:left}}
+@media (max-width:420px){.owner-wrap {width:min(calc(100% - 1rem),64rem)}.owner-main {padding-top:.5rem}.owner-card {border-radius:.75rem}.owner-intro {padding:1.2rem}.owner-intro h1 {font-size:1.85rem}#check {padding:1rem}.review-actions {grid-template-columns:1fr}.review-actions .edit-button {min-height:48px}.privacy-note {padding-inline:.5rem}}
