@@ -73,6 +73,7 @@
 .joint-ledger__list > .joint-ledger__card { grid-template-columns: minmax(0,1fr); }
 .joint-ledger__list > .joint-ledger__card.is-hidden { background: var(--admin-bg); }
 .joint-ledger__summary h2 { margin-top: 8px; }
+.joint-ledger__summary a { color: var(--admin-accent); }
 .joint-ledger__flags,
 .joint-ledger__actions,
 .joint-ledger__form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -113,6 +114,9 @@
 .joint-ledger__field[hidden] { display: none; }
 .joint-ledger__help { color: var(--admin-muted); font-size: 14px; font-weight: 400; }
 .joint-ledger__form-actions { justify-content: flex-end; margin-top: 16px; }
+.joint-ledger__form-actions[hidden] { display: none; }
+.joint-ledger__actions .joint-ledger__field { min-width: 140px; }
+.joint-ledger__actions:has(> .joint-ledger__field) { align-items: flex-end; }
 .joint-ledger__empty { display: block !important; color: var(--admin-muted); }
 
 @media (max-width: 900px) {

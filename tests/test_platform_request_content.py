@@ -51,6 +51,13 @@ class ContentTest(unittest.TestCase):
         self.assertLessEqual(len(text.encode('utf-16-le')), 400)
         self.assertNotIn('시험길', render_detail(dict(kind='listing_request', id=ID, district='시험길 3'))[0])
 
+    def test_seek_detail_omits_contact_and_unrequested_fields(self):
+        text, link = render_detail(dict(kind='seek_request', id=ID, transaction_type='월세',
+            places=['잠실동'], budget_manwon=10000, monthly_rent_manwon=100, rooms='2개',
+            move_in='3개월 안', name='시험 이름', phone='01000000000', message='연락 주세요', needs=['주차']))
+        self.assertEqual(text, '[집 구해요]\n월세 · 잠실동\n최대 10,000만원 · 월 100만\n방 2개 · 입주 3개월 안')
+        self.assertTrue(link.endswith(f'#seek-requests/{ID}'))
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

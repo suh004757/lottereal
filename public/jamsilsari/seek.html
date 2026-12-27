@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://wcs.naver.com; form-action 'self'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>집 구해요</title>
+<meta name="description" content="찾는 집의 거래 유형, 지역, 예산과 입주 조건을 롯데공인중개사사무소에 남겨 주세요.">
+<link rel="canonical" href="https://lottes.co.kr/jamsilsari/seek.html">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:site_name" content="잠실살이">
+<meta property="og:title" content="집 구해요 | 잠실살이">
+<meta property="og:description" content="조건을 남기면 롯데부동산이 맞는 매물을 찾아 연락드립니다.">
+<meta property="og:url" content="https://lottes.co.kr/jamsilsari/seek.html">
+<meta property="og:image" content="https://lottes.co.kr/jamsilsari/og-jamsilsari.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="잠실 매물과 단지별 실거래가를 찾는 잠실살이">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="platform.css">
+<link rel="stylesheet" href="seek.css">
+<script defer src="../js/phoneHandoff.js"></script>
+<script type="module" src="js/page.mjs"></script>
+</head>
+<body data-page="seek">
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="site-head"><div class="wrap head-row">
+<a href="index.html" class="brand" data-brand>잠실살이</a>
+<nav aria-label="잠실살이 메뉴"><a href="index.html">매물 찾기</a><a href="seek.html" aria-current="page">집 구해요</a><a href="request.html">집 내놓기</a><a href="me.html">찜한 매물</a><a href="login.html" data-auth-link>로그인</a></nav>
+</div></header>
+<main class="wrap" id="main" tabindex="-1">
+<header class="intro seek-intro"><h1>어떤 집을 찾으세요?</h1><p>조건을 남기면 롯데부동산이 맞는 매물을 찾아 연락드립니다. 가입하지 않아도 됩니다.</p></header>
+<p id="message" role="status"></p>
+<div class="request-layout"><section class="panel" id="seek-unavailable" tabindex="-1"><h2>온라인 접수를 잠시 쉬고 있어요</h2><p>지금은 전화로 원하는 조건을 알려주세요.</p></section><form class="panel form-stack seek-form" id="seek-form" novalidate hidden>
+<p id="seek-status" class="seek-status" role="status" tabindex="-1" hidden></p>
+<fieldset class="seek-q"><legend>거래</legend><div class="types seek-chips">
+<label><input type="radio" name="transaction_type" value="전세" checked><span>전세</span></label><label><input type="radio" name="transaction_type" value="월세"><span>월세</span></label><label><input type="radio" name="transaction_type" value="매매"><span>매매</span></label><label><input type="radio" name="transaction_type" value="단기임대"><span>단기임대</span></label>
+</div></fieldset>
+<fieldset class="seek-q"><legend>단지나 동네</legend><p class="fine" id="place-help">3곳까지 고를 수 있어요.</p>
+<div class="seek-place-search"><label for="seek-place">단지나 동네 찾기</label><input id="seek-place" type="search" role="combobox" aria-controls="seek-place-suggestions" aria-autocomplete="list" aria-expanded="false" aria-describedby="place-help error-places" autocomplete="off" placeholder="예: 엘스, 파크리오, 삼전동"><ul id="seek-place-suggestions" role="listbox" aria-label="찾은 단지나 동네" hidden></ul></div>
+<div class="types seek-chips" id="seek-places" aria-label="고른 단지나 동네"></div><span class="field-error" id="error-places"></span>
+</fieldset>
+<fieldset class="seek-q"><legend id="budget-label">보증금은 얼마까지 괜찮으세요?</legend><div class="seek-money"><label for="budget">최대 금액</label><input id="budget" name="budget_manwon" inputmode="numeric" maxlength="9" aria-labelledby="budget-label" aria-describedby="error-budget" placeholder="예: 120000"><span>만원</span><output id="budget-output" for="budget"></output></div><span class="field-error" id="error-budget"></span>
+<div class="seek-money" id="monthly-row" hidden><label for="monthly">월세 최대 금액</label><input id="monthly" name="monthly_rent_manwon" inputmode="numeric" maxlength="7" aria-describedby="error-monthly" placeholder="예: 100"><span>만원</span><output id="monthly-output" for="monthly"></output></div><span class="field-error" id="error-monthly"></span></fieldset>
+<fieldset class="seek-q"><legend>방</legend><div class="types seek-chips">
+<label><input type="radio" name="rooms" value="상관없어요" checked><span>상관없어요</span></label><label><input type="radio" name="rooms" value="1개"><span>1개</span></label><label><input type="radio" name="rooms" value="2개"><span>2개</span></label><label><input type="radio" name="rooms" value="3개"><span>3개</span></label><label><input type="radio" name="rooms" value="4개 이상"><span>4개 이상</span></label>
+</div></fieldset>
+<fieldset class="seek-q"><legend>입주</legend><div class="types seek-chips">
+<label><input type="radio" name="move_in" value="빨리"><span>빨리</span></label><label><input type="radio" name="move_in" value="3개월 안" checked><span>3개월 안</span></label><label><input type="radio" name="move_in" value="6개월 안"><span>6개월 안</span></label><label><input type="radio" name="move_in" value="아직 몰라요"><span>아직 몰라요</span></label>
+</div></fieldset>
+<fieldset class="seek-q"><legend>꼭 필요한 것</legend><p class="fine" id="needs-help">선택, 3개까지</p><div class="types seek-chips" aria-describedby="needs-help error-needs">
+<label><input type="checkbox" name="needs" value="주차"><span>주차</span></label><label><input type="checkbox" name="needs" value="엘리베이터"><span>엘리베이터</span></label><label><input type="checkbox" name="needs" value="반려동물"><span>반려동물</span></label><label><input type="checkbox" name="needs" value="초등학교 가까이"><span>초등학교 가까이</span></label><label><input type="checkbox" name="needs" value="지하철 가까이"><span>지하철 가까이</span></label>
+</div><span class="field-error" id="error-needs"></span></fieldset>
+<div class="seek-contact"><label for="seek-phone">전화번호 (필수)<input id="seek-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" aria-describedby="error-phone" placeholder="010-0000-0000" required></label><span class="field-error" id="error-phone"></span><label for="seek-name">이름 (선택)<input id="seek-name" name="name" autocomplete="name" maxlength="30" placeholder="예: 김잠실"></label></div>
+<div class="seek-show"><label class="check"><input type="checkbox" id="publish-preview" name="publish_preview" aria-describedby="publish-help"><strong>집주인도 볼 수 있게 조건만 올리기 (선택)</strong></label><p class="fine" id="publish-help">이름과 전화번호는 올리지 않습니다. 확인한 뒤 30일 동안 보이고, 언제든 내릴 수 있어요. 선택하지 않아도 상담할 수 있습니다. <a href="../privacy.html#seek-privacy">공개 범위 보기</a></p><ul class="wants" id="seek-preview" hidden></ul></div>
+<label class="check seek-consent"><input type="checkbox" name="privacy_consent" required><span>상담을 위한 개인정보 수집·이용에 동의합니다 (필수). <a href="../privacy.html#seek-privacy">자세히</a></span></label><span class="field-error" id="error-privacy_consent"></span>
+<button class="primary seek-send" type="submit">조건 보내기</button></form>
+<aside class="next" aria-labelledby="seek-guide-title"><h2 id="seek-guide-title">보내면 이렇게 진행돼요</h2><ol><li><strong>조건 확인</strong><span>롯데부동산이 조건을 읽고 전화드립니다.</span></li><li><strong>매물 찾기</strong><span>조건에 맞는 집을 찾아봅니다.</span></li><li><strong>집 보기</strong><span>마음에 들면 볼 날짜를 정합니다.</span></li></ol><a class="button" href="tel:050714025055">전화 0507-1402-5055</a></aside></div>
+</main>
+<footer><div class="wrap disclosure"><strong>롯데공인중개사사무소</strong><p>개업공인중개사 서봉현</p><p>중개사무소등록번호 11710-2018-00141</p><p>서울특별시 송파구 백제고분로27길 27 101호</p><p>대표전화 <a href="tel:050714025055">0507-1402-5055</a></p></div></footer>
+</body>
+</html>

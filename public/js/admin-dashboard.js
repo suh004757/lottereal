@@ -37,6 +37,7 @@ import { mountAdminJointLedger } from './adminJointLedger.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
+import { mountAdminSeeks } from './adminSeeks.mjs';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
@@ -56,6 +57,7 @@ let memberOffices;
 let platformApi;
 let platformRequest = null;
 let jointLedger;
+let seekRequests;
 let jointSource = null;
 
 // ============================================
@@ -171,6 +173,7 @@ async function initAdminDashboard() {
     }
     setAdminIdentity(currentAdmin);
     platformApi = createAdminPlatformApi(getSupabaseClient(), requirePlatformAdmin);
+    seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi);
     platformAdmin = mountAdminPlatform({
       api: platformApi,
       openRequest: openPlatformRequest,
@@ -331,6 +334,7 @@ function activateSection(section) {
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') refreshToday?.();
   if (section === 'joint-listings') jointLedger?.load();
+  if (section === 'seek-requests') seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
   if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);
   memberOffices?.activate(section);
   return true;

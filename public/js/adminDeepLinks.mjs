@@ -4,6 +4,7 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const ROUTES = Object.freeze({
   'listing-requests': { section: 'pf-requests', kind: 'listing-request' },
   'site-inquiries': { section: 'inquiries', kind: 'site-inquiry' },
+  'seek-requests': { section: 'seek-requests', kind: 'seek-request' },
   'member-withdrawals': { section: 'member-withdrawals', kind: 'member-withdrawal' }
 });
 

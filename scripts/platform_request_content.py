@@ -5,8 +5,10 @@ import unicodedata
 
 ADMIN = 'https://lottes.co.kr/admin/dashboard.html'
 ROUTES = {'listing_request': 'listing-requests', 'site_inquiry': 'site-inquiries',
+          'seek_request': 'seek-requests',
           'member_withdrawal': 'member-withdrawals'}
 TITLES = {'listing_request': '집 내놓기', 'site_inquiry': '사이트 문의',
+          'seek_request': '집 구해요',
           'member_withdrawal': '회원 탈퇴 요청'}
 UUID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', re.ASCII)
 FALLBACK = '자세한 내용은 관리자 화면에서'
@@ -91,6 +93,20 @@ def render_detail(row):
         area = f'{area:g}㎡' if type(area) in (int, float) and 0 < area <= 10000 else ''
         lines.append(' · '.join(filter(None, (' / '.join(numbers), area))))
         lines.append(_move_in(row.get('available_from')))
+    elif kind == 'seek_request':
+        tx = _pick(row.get('transaction_type'), ('매매', '전세', '월세', '단기임대'))
+        places = row.get('places')
+        # The RPC only emits names from the validated catalog; reject malformed values.
+        regions = ', '.join(p for p in places[:3] if isinstance(p, str) and
+                            re.fullmatch(r'[가-힣A-Za-z0-9· ()-]{1,32}', p)) if isinstance(places, list) else ''
+        budget = row.get('budget_manwon')
+        budget = f'최대 {budget:,}만원' if type(budget) is int and 1 <= budget <= 999999999 else ''
+        rent = _money(row.get('monthly_rent_manwon'))
+        rooms = _pick(row.get('rooms'), ('상관없어요', '1개', '2개', '3개', '4개 이상'))
+        move = _pick(row.get('move_in'), ('빨리', '3개월 안', '6개월 안', '아직 몰라요'))
+        lines = [title, ' · '.join(filter(None, (tx, regions))), ' · '.join(filter(None, (budget, f'월 {rent}' if rent else ''))),
+                 ' · '.join(filter(None, (f'방 {rooms}' if rooms else '', f'입주 {move}' if move else '')))]
+        return '\n'.join(filter(None, lines)), f'{ADMIN}#{ROUTES[kind]}/{identifier}'
     elif kind == 'site_inquiry':
         inquiry = _mapped(row.get('inquiry_type'), {'callback': '전화 요청', 'listing': '매물 문의', 'consultation': '일반 상담'})
         if inquiry:
@@ -108,7 +124,7 @@ def render_detail(row):
 
 
 def render_counts(counts, *, overflow=False):
-    kinds = [kind for kind in TITLES if counts[kind]]
+    kinds = [kind for kind in TITLES if counts.get(kind, 0)]
     if not kinds:
         return '', ADMIN
     lines = ' · '.join(f'{TITLES[kind]} {counts[kind]}건' for kind in kinds)

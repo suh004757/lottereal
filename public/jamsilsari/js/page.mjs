@@ -6,6 +6,8 @@ import {browseRepository} from './platformListings.mjs';
 import {showDetail,showIndex} from './browsePage.mjs';
 import {showComplex} from './complexPage.mjs';
 import {showRequest} from './requestPage.mjs';
+import {showSeek} from './seekPage.mjs';
+import {showPublicSeeks} from './publicSeeks.mjs';
 import {showLogin,showMe,accountState} from './accountPage.mjs';
 
 shell();
@@ -14,7 +16,9 @@ const getClient = () => import('./client.mjs').then(module => module.getClient);
 async function init() {
   if (page === 'terms') return;
   if (page === 'login') {if (ENABLE_SIGN_IN) await showLogin((await getClient())(true));return;}
-  if (page === 'request') {showRequest(asyncAnonymous());return;}
+  if (page === 'request') {await showRequest(asyncAnonymous());return;}
+  if (page === 'seek') {await showSeek(asyncAnonymous());return;}
+  if (page === 'index') void showPublicSeeks(asyncAnonymous());
   const browse = ['index','listing','complex'].includes(page);
   if (browse || page === 'me') setMessage(page === 'complex' ? '단지 시세를 불러오는 중입니다.' : '매물을 불러오는 중입니다.');
   // Defer the database client until a route actually needs it.

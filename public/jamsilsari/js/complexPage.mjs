@@ -7,7 +7,7 @@ import {complexShare,shareButton} from './publicShare.mjs';
 
 export function conditionLink(values = {}) {
   const params = new URLSearchParams({from:'jamsilsari',...values});
-  return link('조건 알려주기',`../contact.html?${params}#inquiry-options`,'button');
+  return link('원하는 조건 남기기',`seek.html?${params}`,'button');
 }
 export function paintTowns(complexes) {
   $('.town-list').replaceChildren(...complexes.map(c => {
@@ -112,7 +112,7 @@ export async function showComplex(repo,account) {
   const areaLabel = el('label','찾는 전용면적');areaLabel.append(areas);
   const capLabel = el('label','예산 상한 (만원)'), cap = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});capLabel.append(cap);
   const rentLabel = el('label','월세 상한 (만원)'), rent = el('input',null,{type:'text',inputmode:'decimal',maxlength:'14'});rentLabel.append(rent);
-  inquiry.append(el('h2','찾는 조건을 알려주세요'),el('p','고른 조건을 문의에 미리 적어 드립니다. 바로 전송하지 않습니다.'),ask);
+  inquiry.append(el('h2','찾는 조건을 알려주세요'),el('p','고른 조건을 집 구해요 화면에 미리 적어 드립니다. 바로 전송하지 않습니다.'),ask);
   active.append(el('h2','이 단지의 지금 매물'),note,status,rowsBox);
   const trend = el('div',null,{id:'complex-trend'});
   const allTrades = link('전체 실거래 보기',`../apartments/${c.slug}.html`,'button');

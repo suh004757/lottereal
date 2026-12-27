@@ -1,5 +1,6 @@
 import {$,el,requireResult} from './shared.mjs';
 import {ENABLE_REQUESTS} from './config.mjs';
+import {PUBLIC_UUID} from './seekModel.mjs';
 import {AMOUNTS,COMPLEX_ADDRESSES,PROPERTY_TYPES,OWNER_ROLES,REQUIRED_AMOUNTS,formatManwon,submissionErrorMessage,validateRequest} from './listingRequestForm.mjs';
 export function showRequest(getAnonymousClient) {
   if (!ENABLE_REQUESTS) return;
@@ -105,6 +106,8 @@ export function showRequest(getAnonymousClient) {
     pending = true; submit.setAttribute('aria-disabled','true'); submit.textContent = '보내는 중…';
     try {
       const client = await getAnonymousClient();
+      const seekId = new URLSearchParams(location.search).get('seek');
+      if (seekId && PUBLIC_UUID.test(seekId)) payload.seek_public_id = seekId;
       await requireResult(client.from('pf_listing_requests').insert(payload)); // No select/returning on anon INSERT.
       form.reset();
       const receipt = el('section',null,{class:'panel',tabindex:'-1'});

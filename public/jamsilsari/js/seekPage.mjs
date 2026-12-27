@@ -1,0 +1,143 @@
+import {$,el,requireResult} from './shared.mjs';
+import {loadComplexes} from './complexData.mjs';
+import {SEEK_NEIGHBORHOODS,formatManwon,seekPayload,seekSummary,validateSeek} from './seekModel.mjs';
+
+const QUICK_PLACES = ['잠실엘스','리센츠','트리지움','파크리오','잠실동','삼전동'];
+const fold = value => String(value ?? '').replace(/\s/g,'').toLocaleLowerCase('ko-KR');
+export async function showSeek(getAnonymousClient) {
+  const form = $('#seek-form');
+  if (!form) return;
+  const notice = $('#seek-unavailable');
+  let client;
+  try {
+    client = await getAnonymousClient();
+    if (await requireResult(client.rpc('pf_seek_enabled')) !== true) return;
+  } catch { return; }
+  notice.hidden = true;
+  form.hidden = false;
+  const placeInput = $('#seek-place'), placeList = $('#seek-place-suggestions'), placeChips = $('#seek-places');
+  const selectedPlaces = [];
+  let catalog = [];
+  try {catalog = (await loadComplexes()).complexes;} catch { /* Neighborhood choices remain available. */ }
+  const choices = [...new Map([...catalog.map(item => [item.name,{name:item.name,slug:item.slug}]),...SEEK_NEIGHBORHOODS.map(name => [name,{name}])]).values()];
+  const params = new URLSearchParams(location.search);
+  const requested = catalog.find(item => item.slug === params.get('complex'))?.name;
+  if (requested) selectedPlaces.push(requested);
+  const type = params.get('type');
+  const typeControl = form.elements.transaction_type;
+  if ([...typeControl].some(input => input.value === type)) typeControl.value = type;
+  const amount = value => /^\d{1,9}$/.test(value ?? '') ? value : '';
+  form.elements.budget_manwon.value = amount(params.get('maxPrice'));
+  form.elements.monthly_rent_manwon.value = amount(params.get('maxRent'));
+
+  function closeSuggestions() {placeList.hidden = true;placeInput.setAttribute('aria-expanded','false');placeInput.removeAttribute('aria-activedescendant');}
+  function paintPlaces() {
+    const shown = [...selectedPlaces,...QUICK_PLACES.filter(name => !selectedPlaces.includes(name))];
+    placeChips.replaceChildren(...shown.map(name => {
+      const label = el('label'), input = el('input',null,{type:'checkbox',value:name});
+      input.checked = selectedPlaces.includes(name);
+      input.disabled = !input.checked && selectedPlaces.length >= 3;
+      input.addEventListener('change',() => {
+        if (input.checked) selectedPlaces.push(name); else selectedPlaces.splice(selectedPlaces.indexOf(name),1);
+        paintPlaces();paintError('places','');updatePreview();
+        [...placeChips.querySelectorAll('input')].find(node => node.value === name)?.focus();
+      });
+      label.append(input,el('span',name));return label;
+    }));
+    placeInput.disabled = selectedPlaces.length >= 3;
+    placeInput.placeholder = selectedPlaces.length >= 3 ? '3곳을 모두 골랐어요' : '예: 엘스, 파크리오, 삼전동';
+  }
+  function addPlace(name) {
+    if (!name || selectedPlaces.includes(name) || selectedPlaces.length >= 3) return;
+    selectedPlaces.push(name);placeInput.value = '';paintPlaces();closeSuggestions();paintError('places','');updatePreview();placeInput.focus();
+  }
+  function suggestions() {
+    const query = fold(placeInput.value);
+    if (!query || placeInput.disabled) {closeSuggestions();return;}
+    const found = choices.filter(item => !selectedPlaces.includes(item.name) && fold(item.name).includes(query)).slice(0,6);
+    placeList.replaceChildren(...found.map((item,index) => {
+      const option = el('li',item.name,{role:'option',id:`seek-place-option-${index}`,'aria-selected':'false'});
+      option.addEventListener('pointerdown',event => {event.preventDefault();addPlace(item.name);});return option;
+    }));
+    placeList.hidden = !found.length;placeInput.setAttribute('aria-expanded',String(Boolean(found.length)));
+  }
+  placeInput.addEventListener('input',suggestions);
+  placeInput.addEventListener('blur',() => setTimeout(closeSuggestions));
+  placeInput.addEventListener('keydown',event => {
+    const options = [...placeList.querySelectorAll('[role=option]')];
+    if (event.key === 'Escape') {closeSuggestions();return;}
+    if (event.key === 'Enter' && !placeList.hidden) {
+      event.preventDefault();addPlace((options.find(node => node.getAttribute('aria-selected') === 'true') ?? options[0])?.textContent);return;
+    }
+    if (!['ArrowDown','ArrowUp'].includes(event.key) || !options.length) return;
+    event.preventDefault();const active = options.findIndex(node => node.getAttribute('aria-selected') === 'true');
+    const next = event.key === 'ArrowDown' ? (active+1)%options.length : (active<1 ? options.length-1 : active-1);
+    options.forEach((node,index) => node.setAttribute('aria-selected',String(index === next)));
+    placeInput.setAttribute('aria-activedescendant',options[next].id);options[next].scrollIntoView({block:'nearest'});
+  });
+
+  const selected = name => [...form.querySelectorAll(`[name="${name}"]:checked`)].map(input => input.value);
+  function rawValues() {return {transaction_type:form.elements.transaction_type.value,places:[...selectedPlaces],budget_manwon:form.elements.budget_manwon.value,monthly_rent_manwon:form.elements.monthly_rent_manwon.value,rooms:form.elements.rooms.value,move_in:form.elements.move_in.value,needs:selected('needs'),phone:form.elements.phone.value,name:form.elements.name.value,publish_preview:form.elements.publish_preview.checked,privacy_consent:form.elements.privacy_consent.checked};}
+  function paintError(key,message) {
+    const error = $(`#error-${key}`), control = key === 'places' ? placeInput : key === 'budget' ? form.elements.budget_manwon : key === 'monthly' ? form.elements.monthly_rent_manwon : key === 'needs' ? form.querySelector('[name="needs"]') : form.elements[key];
+    if (error) error.textContent = message;
+    if (control) {if (message) control.setAttribute('aria-invalid','true');else control.removeAttribute('aria-invalid');}
+  }
+  function limitNeeds() {
+    const checked = selected('needs');
+    for (const input of form.querySelectorAll('[name=needs]')) input.disabled = checked.length >= 3 && !input.checked;
+  }
+  function updateMoney() {
+    const transaction = form.elements.transaction_type.value, monthly = ['월세','단기임대'].includes(transaction);
+    $('#budget-label').textContent = transaction === '매매' ? '가격은 얼마까지 괜찮으세요?' : '보증금은 얼마까지 괜찮으세요?';
+    $('#monthly-row').hidden = !monthly;form.elements.monthly_rent_manwon.disabled = !monthly;
+    if (!monthly) paintError('monthly','');
+    $('#budget-output').textContent = formatManwon(form.elements.budget_manwon.value);
+    $('#monthly-output').textContent = form.elements.monthly_rent_manwon.value ? `월세 ${Number(form.elements.monthly_rent_manwon.value.replace(/\D/g,'')).toLocaleString('ko-KR')}만원 이하` : '';
+  }
+  function wantCard(value) {
+    const summary = seekSummary(value), item = el('li',null,{class:'want'});
+    item.append(el('p',summary.type,{class:'want-type'}),el('h3',summary.places),el('p',summary.price,{class:'want-price'}),el('p',summary.details,{class:'want-more'}),el('p','이렇게 보여요',{class:'fine'}));return item;
+  }
+  function updatePreview() {
+    const target = $('#seek-preview');
+    target.hidden = !form.elements.publish_preview.checked;
+    if (target.hidden) {target.replaceChildren();return;}
+    const {value,errors} = validateSeek({...rawValues(),phone:'01000000000',privacy_consent:true});
+    if (errors.places || errors.budget || errors.monthly) target.replaceChildren(el('li','지역과 예산을 고르면 공개될 모습을 미리 볼 수 있어요.',{class:'want'}));
+    else target.replaceChildren(wantCard(value));
+  }
+  form.addEventListener('input',event => {
+    $('#seek-status').hidden = true;
+    if (event.target.name === 'needs') limitNeeds();
+    if (['transaction_type','budget_manwon','monthly_rent_manwon'].includes(event.target.name)) updateMoney();
+    const map = {budget_manwon:'budget',monthly_rent_manwon:'monthly'};
+    const key = map[event.target.name] ?? event.target.name;
+    if ($(`#error-${key}`)?.textContent) paintError(key,validateSeek(rawValues()).errors[key] || '');
+    updatePreview();
+  });
+  paintPlaces();limitNeeds();updateMoney();updatePreview();
+
+  let pending = false;
+  form.addEventListener('submit',async event => {
+    event.preventDefault();if (pending) return;
+    const {value,errors} = validateSeek(rawValues());
+    for (const key of ['places','budget','monthly','needs','phone','privacy_consent']) paintError(key,errors[key] || '');
+    const first = Object.keys(errors)[0];
+    if (first) {
+      const status = $('#seek-status');status.hidden = false;status.textContent = `${Object.keys(errors).length}개 항목을 확인해 주세요.`;
+      const focus = first === 'places' ? placeInput : first === 'budget' ? form.elements.budget_manwon : first === 'monthly' ? form.elements.monthly_rent_manwon : form.elements[first];focus?.focus();return;
+    }
+    const submit = form.querySelector('[type=submit]'), original = submit.textContent;
+    $('#seek-status').hidden = true;pending = true;submit.setAttribute('aria-disabled','true');submit.textContent = '보내는 중…';
+    try {
+      await requireResult(client.rpc('pf_submit_seek',seekPayload(value)));
+      const receipt = el('section',null,{class:'panel seek-receipt',tabindex:'-1'});
+      receipt.append(el('h2','조건을 받았습니다'),el('p','롯데부동산이 조건을 확인하고 전화드리겠습니다.'),el('p',value.publish_preview ? '공개를 요청한 조건은 확인을 마친 뒤 이름과 전화번호 없이 최대 30일 동안 보입니다.' : '남긴 조건은 상담에만 사용합니다.',{class:'fine'}),el('a','매물 둘러보기',{href:'index.html',class:'button'}));
+      form.replaceWith(receipt);receipt.focus();
+    } catch (error) {
+      if (error?.code === '55000') {form.hidden = true;notice.hidden = false;notice.focus();return;}
+      const status = $('#seek-status');status.hidden = false;status.textContent = '조건을 보내지 못했습니다. 잠시 후 다시 시도하거나 전화해 주세요.';status.focus();
+    } finally {pending = false;submit.removeAttribute('aria-disabled');submit.textContent = original;}
+  });
+}

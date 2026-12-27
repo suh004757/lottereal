@@ -1,0 +1,55 @@
+.seek-intro {max-width:46rem}
+.seek-form {margin-bottom:2rem; padding:clamp(1rem,3vw,1.25rem)}
+.seek-q {border:0; padding:0; margin:0; min-width:0}
+.seek-q legend {font-family:var(--text); font-weight:600; font-size:1.08rem; padding:0; margin-bottom:.5rem}
+.seek-q > .fine {margin:-.3rem 0 .5rem}
+.seek-chips {flex-wrap:wrap; overflow:visible}
+.seek-chips input:disabled + span {color:var(--muted); background:var(--lake); cursor:not-allowed}
+.seek-place-search {position:relative}
+.seek-place-search > label {position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+.seek-place-search input {width:100%; margin-bottom:.6rem}
+#seek-place-suggestions {position:absolute; z-index:4; inset:calc(100% - .6rem) 0 auto; max-height:14rem; overflow:auto; list-style:none; padding:0; margin:.2rem 0 0; background:var(--paper); border:1px solid var(--line); border-radius:.5rem; box-shadow:0 .5rem 1.4rem rgb(21 40 64 / .12)}
+#seek-place-suggestions li {min-height:44px; padding:.55rem .75rem; cursor:pointer; border-bottom:1px solid var(--line)}
+#seek-place-suggestions li:last-child {border-bottom:0}
+#seek-place-suggestions li:is(:hover,[aria-selected=true]) {background:var(--lake); text-decoration:underline}
+#seek-places:empty {display:none}
+.seek-money {display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.2rem}
+.seek-money[hidden] {display:none}
+.seek-money label {position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+.seek-money input {width:9rem; text-align:right; font-variant-numeric:tabular-nums}
+.seek-money output {margin-left:auto; font-size:1.15rem; font-weight:700; color:var(--navy)}
+.seek-contact {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.15rem 1rem; padding-top:1.25rem; border-top:1px solid var(--line)}
+.seek-contact label {grid-row:1}
+.seek-contact .field-error {min-height:1.4rem}
+.seek-show {background:var(--lake); border-radius:.75rem; padding:1rem}
+.seek-show > .fine {margin:.1rem 0 .9rem}
+.seek-show .wants {grid-template-columns:minmax(0,20rem)}
+.seek-send {width:100%; min-height:52px; font-size:1.08rem}
+.seek-status:not([hidden]) {padding:.75rem; border-radius:.5rem; background:var(--warn-bg); color:var(--warn-ink); font-weight:600}
+.seek-receipt {display:grid; gap:.5rem; margin-bottom:2rem}
+.seek-receipt h2 {margin:0}
+.wants {list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr)); gap:.75rem}
+.wants[hidden] {display:none}
+.want {background:var(--paper); border:1px solid var(--line); border-left:4px solid var(--navy); border-radius:.35rem .75rem .75rem .35rem; padding:1rem 1.1rem; display:flex; flex-direction:column}
+.want p,.want h3 {margin:0}
+.want-type {font-weight:600; color:var(--pen)}
+.want h3 {font-size:1.2rem; margin:.1rem 0 .35rem}
+.want-price {font-weight:600; font-variant-numeric:tabular-nums}
+.want-more {color:var(--muted); font-size:.94rem; margin-bottom:.5rem !important}
+.want a {margin-top:auto; min-height:44px; display:flex; align-items:center; font-weight:600}
+.want-section {padding:2.5rem 0 .5rem}
+.want-invite {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.1rem}
+.want-invite h2,.want-invite p {margin:0}
+.want-invite p {color:var(--muted)}
+.want-empty {margin-bottom:0}
+@media (max-width:40rem) {
+  .seek-intro {padding-top:1.35rem}
+  .seek-intro h1 {font-size:2rem}
+  .seek-form {margin-inline:-.25rem; border-radius:.65rem}
+  .seek-contact {grid-template-columns:1fr; gap:.15rem}
+  .seek-contact label {grid-row:auto}
+  .seek-money output {font-size:1rem}
+  .want-invite {align-items:flex-start; flex-direction:column}
+  .want-invite .button {order:2}
+}
+main:has(.open-soon) #public-seeks:not(.has-wants) {display:none}

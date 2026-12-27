@@ -89,7 +89,7 @@ function noListings(filtered, opts) {
   const text = el('div');
   const values = Object.fromEntries(['complex','type','area','minPrice','maxPrice','minRent','maxRent'].filter(key => opts[key] != null).map(key => [key,opts[key]]));
   if (filtered) {
-    text.append(el('h2','조건에 맞는 매물이 없습니다'),el('p','거래 유형이나 가격 조건을 바꾸거나, 조건을 지우고 다시 찾아보세요.'));
+    text.append(el('h2','조건에 맞는 매물이 없습니다'),el('p','거래 유형이나 가격 조건을 바꾸거나, 찾는 조건을 남겨 주세요.'));
     text.append(conditionLink(values));wrap.append(text);
     return wrap;
   }

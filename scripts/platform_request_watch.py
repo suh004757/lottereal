@@ -75,7 +75,7 @@ def _fetch_batch(values, cursor, cutoff, label, opener):
     counts, details = body['counts'], body['details']
     fence = _parse_timestamp(body['fence_at'])
     last = _parse_timestamp(cursor)
-    if (not isinstance(counts, dict) or set(counts) != set(TITLES)
+    if (not isinstance(counts, dict) or set(counts) not in (set(TITLES), set(TITLES) - {'seek_request'})
             or any(type(n) is not int or n < 0 for n in counts.values())
             or not isinstance(details, list) or len(details) > 3 or fence < last
             or (fence == last and (details or any(counts.values())))):
