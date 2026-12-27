@@ -1,11 +1,13 @@
 import io
 import json
+import sys
 import unittest
 from contextlib import redirect_stderr
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from urllib.error import HTTPError
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_platform_request_kakao_many import FakeNetwork, NOW, Response, record, stamp, watch, write_private_json
 
 
