@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, jointReviews, onJointReview, portalReminders, onPortalReminder, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, onSeekMatches, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -73,6 +73,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     ['기한 있는 일','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '오늘까지' : `${row.remainingDays}일 남음`],'확인하기'],
 
     ['집 내놓기 요청','pf-requests','requests',() => opened(() => count('admin_list_listing_requests',{status_filter:'new'})),n => [checkedCount(n)],'확인하기'],
+    ...(seekMatches ? [['맞는 매물이 있는 손님','seek-requests','seeks',seekMatches,n => [checkedCount(n)],'확인하기']] : []),
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
@@ -90,6 +91,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
   const reasons = {
     inquiries:'아직 읽지 않은 문의를 확인하고 답해 주세요.',
     requests:'손님이 집을 내놓고 싶다고 요청했어요.',
+    seeks:'아직 연락하지 않은 손님에게 맞는 매물이 있어요.',
     listings:'아직 거래할 수 있는 매물인지 확인해 주세요.',
     offices:'등록 정보나 사무소 사람을 확인해 주세요.',
     queue:'확인할 이유와 기한을 살펴보고 필요한 처리를 해 주세요.',
@@ -116,6 +118,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     else if (actionFilter?.inquiryStatus) action.addEventListener('click',() => onInquiryFilter?.(actionFilter.inquiryStatus));
     else if (actionFilter) action.addEventListener('click',() => onListingFilter?.(actionFilter));
     else if (key === 'joint') action.addEventListener('click',() => onJointReview?.());
+    else if (key === 'seeks') action.addEventListener('click',() => onSeekMatches?.());
     retry.type = 'button';
     retry.className = 'admin-btn admin-btn--ghost';
     retry.textContent = '다시 시도';
@@ -135,7 +138,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) { if (key === 'portal') source.again = true; return; }
+    if (source.pending) { if (['portal','seeks'].includes(key)) source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge} of source.items) {
       if (badge) onTaskCount?.(badge,null);

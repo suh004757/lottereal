@@ -27,6 +27,9 @@ class SeekBrowserTests(unittest.TestCase):
                         for flow in (self.visitor, self.admin):
                             with self.subTest(width=width, flow=flow.__name__), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
                                 flow(ctx, base, width)
+                        if width in (390, 1280):
+                            with self.subTest(width=width, flow='matching'), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
+                                self.admin(ctx, base, width, matching=True)
                     browser.close()
             finally:
                 server.shutdown()
@@ -93,20 +96,31 @@ class SeekBrowserTests(unittest.TestCase):
         self.assertEqual(sent[0]['p_publication_version'], 'seek-public-2026-12-27')
         self.assertEqual(errors, [])
 
-    def admin(self, ctx, base, width):
+    def admin(self, ctx, base, width, matching=False):
         from playwright.sync_api import expect
         ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith((base + '/',) + FONTS) else r.abort())
         row = {**ROW, 'id': '00000000-0000-4000-8000-000000000049', 'phone': '01000000000', 'name': '시험', 'status': 'new',
                'created_at': '2026-12-27T01:00:00Z', 'publication_consent_version': 'v', 'approved_at': None, 'removed_at': None}
         private = {**row, 'id': '00000000-0000-4000-8000-000000000050', 'publication_consent_version': None, 'name': None}
+        listing = {'id': '00000000-0000-4000-8000-000000000053', 'title': '시험 매물: 채광 좋은 집',
+                   'property_type': '전세', 'price': 120000, 'address': '서울 송파구 올림픽로 99 (잠실동)'}
+        near = {**listing, 'id': '00000000-0000-4000-8000-000000000054', 'price': 132000, 'title': '시험 매물: 조금 높은 가격'}
+        inventory = [listing, near] if matching else []
+        rows = [row, {**private, 'places': ['방이동']}] if matching else [row, private]
         admin = "{id:'00000000-0000-4000-8000-000000000048',app_metadata:{role:'admin'}}"
         ctx.route('**/js/config/supabaseConfig.js', lambda r: r.fulfill(content_type='text/javascript', body=f'''
-        const admin = {admin}, rows = {json.dumps([row, private])};
+        const admin = {admin}, rows = {json.dumps(rows)}, inventory = {json.dumps(inventory)};
         globalThis.seekActions = [];
         const auth = {{getUser: async () => ({{data:{{user:admin}}}}), getSession: async () => ({{data:{{session:{{user:admin}}}}}}), refreshSession: async () => ({{data:{{session:{{user:admin}}}}}})}};
-        const query = () => new Proxy({{}}, {{get(_, key) {{ return key === 'then' ? resolve => resolve({{data:[], count:0}}) : () => query(); }}}});
-        const client = {{auth, from:query, async rpc(name, args) {{
-          if (name === 'pf_admin_list_seeks') return {{data:structuredClone(rows)}};
+        const query = (data = []) => new Proxy({{}}, {{get(_, key) {{
+          if (key === 'then') return resolve => resolve({{data:structuredClone(data), count:data.length}});
+          if (key === 'select') return columns => query(data.map(row => Object.fromEntries(columns.split(',').map(column => [column,row[column]]))));
+          return () => query(data);
+        }}}});
+        const client = {{auth, from:() => query(), rpc(name, args) {{
+          if (name === 'pf_admin_list_seeks') return query(rows.filter(r => !args.p_status || r.status === args.p_status).slice(args.p_offset,args.p_offset+50));
+          if (name === 'admin_list_property_listings') return query(inventory);
+          if (name === 'admin_list_listing_verifications') return query([{{listing_id:args.listing_id,tier:'site_visit',legal_display:{{rooms:3,move_in:'즉시'}}}}]);
           if (name === 'pf_admin_update_seek') {{
             seekActions.push(args.p_action);
             const row = rows.find(r => r.id === args.p_id);
@@ -135,6 +149,10 @@ class SeekBrowserTests(unittest.TestCase):
         section = page.locator('#seek-requests-section')
         cards = section.locator('.joint-ledger__card')
         expect(cards).to_have_count(2)
+        if matching:
+            self.exercise_matching(page, section, base, width)
+            self.assertEqual(errors, [])
+            return
         expect(cards.nth(1).get_by_role('button')).to_have_count(0)
         self.snap(page, f'seek-admin-{width}')
         cards.first.get_by_role('button', name='사이트에 올리기').click()
@@ -145,6 +163,45 @@ class SeekBrowserTests(unittest.TestCase):
         cards.nth(1).get_by_label('진행 상태').select_option('contacted')
         page.wait_for_function("seekActions.join() === 'publish,remove,contacted'")
         self.assertEqual(errors, [])
+
+    def exercise_matching(self, page, section, base, width):
+        from playwright.sync_api import expect
+        matches = section.get_by_role('button', name='맞는 매물 1건')
+        matches.click()
+        expect(section.get_by_text('시험 매물: 채광 좋은 집')).to_be_visible()
+        expect(section.get_by_text('방 3개 맞음', exact=False)).to_be_visible()
+        expect(section.get_by_text('맞는 매물 없음')).to_be_visible()
+        section.get_by_role('button', name='확인해 볼 매물 1건').click()
+        expect(section.get_by_text('시험 매물: 조금 높은 가격')).to_be_visible()
+        self.assertGreaterEqual(matches.bounding_box()['height'], 44)
+        section.get_by_text('시험 매물: 조금 높은 가격').scroll_into_view_if_needed()
+        self.snap(page, f'seek-match-requests-{width}')
+
+        page.evaluate("location.hash = 'dashboard'")
+        task = page.locator('[data-admin-today] li').filter(has_text='맞는 매물이 있는 손님')
+        expect(task.get_by_role('status')).to_have_text('1건')
+        self.snap(page, f'seek-match-today-{width}')
+        task.get_by_role('link', name='확인하기').click()
+        expect(section.get_by_label('진행 상태로 보기')).to_have_value('new')
+
+        page.goto(base + '/admin/dashboard.html#properties')
+        card = page.locator('[data-admin-listings] > li').filter(has_text='시험 매물: 채광 좋은 집')
+        card.get_by_text('더보기', exact=True).click()
+        show = card.get_by_role('button', name='맞는 손님 보기')
+        show.click()
+        expect(card.get_by_text('맞는 손님 1명')).to_be_visible()
+        phone = card.get_by_role('link', name='01000000000')
+        expect(phone).to_have_attribute('href', 'tel:01000000000')
+        self.assertGreaterEqual(phone.bounding_box()['height'], 44)
+        self.assertGreaterEqual(show.bounding_box()['height'], 44)
+        card.get_by_role('button', name='연락함으로 바꾸기').scroll_into_view_if_needed()
+        self.snap(page, f'seek-match-listings-{width}')
+        card.get_by_role('button', name='연락함으로 바꾸기').click()
+        expect(card.get_by_text('진행 상태: 연락함')).to_be_visible()
+        page.wait_for_function("seekActions.join() === 'contacted'")
+        page.evaluate("location.hash = 'dashboard'")
+        expect(task.get_by_role('status', include_hidden=True)).to_have_text('0건')
+        expect(task).to_be_hidden()
 
 
 if __name__ == '__main__':

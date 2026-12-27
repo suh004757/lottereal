@@ -1,12 +1,12 @@
 import {seekSummary} from '../jamsilsari/js/seekModel.mjs';
+import {SEEK_STATUSES as STATUSES, showSeekListingMatches} from './adminSeekMatchView.mjs';
 
-const STATUSES = {new:'새 접수',contacted:'연락함',searching:'찾는 중',done:'끝남'};
 function node(tag,text) {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
   return element;
 }
-export function mountAdminSeeks(root,api) {
+export function mountAdminSeeks(root,api,{loadListings,loadFacts,onChanged} = {}) {
   const filter = node('select');
   for (const [value,label] of Object.entries({'':'전체',...STATUSES})) filter.add(new Option(label,value));
   const filterField = node('label'); filterField.className = 'joint-ledger__field'; filterField.append(node('span','진행 상태로 보기'),filter);
@@ -29,6 +29,7 @@ export function mountAdminSeeks(root,api) {
       if (token !== revision) return;
       message.textContent = rows.length ? '' : '해당하는 접수가 없습니다.';
       pager.hidden = page === 0 && rows.length < 50;prev.disabled = page === 0;next.disabled = !!requestId || rows.length < 50;
+      let listings;
       for (const row of rows) {
         const card = node('li'); card.className = 'joint-ledger__card';
         const summary = seekSummary(row);
@@ -45,13 +46,25 @@ export function mountAdminSeeks(root,api) {
         main.append(flags,node('h2',`${summary.type} ${summary.places}`),node('p',summary.price));
         if (summary.details) main.append(node('p',summary.details));
         main.append(contact);
+        if (loadListings) {
+          const matches = node('div'); matches.className = 'admin-seek-match';
+          main.append(matches);
+          if (row.status === 'done') matches.append(node('p','맞는 매물 없음'));
+          else {
+            matches.textContent = '매물 확인 중…';
+            listings ??= loadListings();
+            listings.then(items => {
+              if (token === revision) showSeekListingMatches(matches,row,items,loadFacts);
+            }).catch(() => {if (token === revision) matches.textContent = '맞는 매물을 확인하지 못했습니다.';});
+          }
+        }
         const actions = node('div'); actions.className = 'joint-ledger__actions';
         const change = node('select');
         for (const [value,label] of Object.entries(STATUSES)) change.add(new Option(label,value,false,row.status===value));
         const changeField = node('label'); changeField.className = 'joint-ledger__field'; changeField.append(node('span','진행 상태'),change);
         async function update(action) {
           for (const control of card.querySelectorAll('select, button')) control.disabled = true;
-          try {await api.rpc('pf_admin_update_seek',{p_id:row.id,p_action:action});await load();}
+          try {await api.rpc('pf_admin_update_seek',{p_id:row.id,p_action:action});onChanged?.();await load();}
           catch {message.textContent = '변경하지 못했습니다. 다시 시도해 주세요.';change.value = row.status;for (const control of card.querySelectorAll('select, button')) control.disabled = false;}
         }
         change.addEventListener('change',()=>{
@@ -74,5 +87,5 @@ export function mountAdminSeeks(root,api) {
   }
   filter.addEventListener('change',()=>{requestId=null;page=0;load();});
   prev.addEventListener('click',()=>{page--;load();});next.addEventListener('click',()=>{page++;load();});
-  return {activate(id) {requestId=id || null;filter.value='';page=0;load();}};
+  return {activate(id, status = '') {requestId=id || null;filter.value=status;page=0;load();}};
 }

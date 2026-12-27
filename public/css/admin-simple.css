@@ -29,6 +29,12 @@
 .admin-listing-actions details { min-width: 0; }
 .admin-listing-actions details > button { margin-block: 4px; display: block; }
 .admin-listing-actions summary { cursor: pointer; padding: 10px; min-height: 44px; color: var(--admin-accent); }
+.admin-listing-seek-panel { grid-column: 1 / -1; }
+.admin-seek-match, .admin-listing-seek-panel { display: grid; gap: 8px; font-size: 14px; justify-items: start; }
+.admin-seek-match > div, .admin-listing-seek-panel > ul { min-width: 0; width: 100%; }
+.admin-seek-match .admin-btn, .admin-listing-seek-panel .admin-btn, .admin-listing-actions [data-seek-match] { min-height: 44px; font-size: 14px; }
+.admin-seek-match .admin-btn, .admin-listing-seek-panel .admin-btn { padding-inline: 12px; }
+.admin-listing-seek-panel li .admin-btn { display: inline-flex; align-items: center; margin: 8px 8px 0 0; }
 .admin-wizard { display: grid; grid-template-columns: minmax(128px,.6fr) minmax(0,2fr) minmax(148px,1fr); align-items: start; gap: 16px; }
 .admin-wizard > * { min-width: 0; }
 .admin-wizard > [data-joint-editor-note] { grid-column: 1 / -1; margin: 0; }

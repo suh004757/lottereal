@@ -39,6 +39,9 @@ import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
 import { mountAdminSeeks } from './adminSeeks.mjs';
+import { loadAllSeekPages, newSeekMatchCount, prepareSeekListings } from './adminSeekMatch.mjs';
+import { mountListingSeekMatches } from './adminSeekMatchView.mjs';
+import { loadComplexes } from '../jamsilsari/js/complexData.mjs';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
@@ -59,6 +62,7 @@ let platformApi;
 let platformRequest = null;
 let jointLedger;
 let seekRequests;
+let openNewSeeks = false;
 let portalPosting;
 let jointSource = null;
 
@@ -175,7 +179,9 @@ async function initAdminDashboard() {
     }
     setAdminIdentity(currentAdmin);
     platformApi = createAdminPlatformApi(getSupabaseClient(), requirePlatformAdmin);
-    seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi);
+    seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
+      loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
+    });
     platformAdmin = mountAdminPlatform({
       api: platformApi,
       openRequest: openPlatformRequest,
@@ -218,6 +224,11 @@ async function initAdminDashboard() {
       onJointReview: () => jointLedger.showReviews?.(),
       portalReminders: () => portalPosting.list(),
       onPortalReminder: state => portalPosting.openReminders(state),
+      seekMatches: async () => {
+        const [listings,seeks] = await Promise.all([loadSeekListings(),loadSeekCandidates('new')]);
+        return newSeekMatchCount(seeks,listings);
+      },
+      onSeekMatches: () => {openNewSeeks = true;},
       onListingFilter(filter) {
         listingSearch.value = '';
         eligibleListingFilter = filter.eligibleOnly === true;
@@ -351,7 +362,10 @@ function activateSection(section) {
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') refreshToday?.();
   if (section === 'joint-listings') jointLedger?.load();
-  if (section === 'seek-requests') seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
+  if (section === 'seek-requests') {
+    seekRequests?.activate(parseAdminDeepLink(location.hash)?.id,openNewSeeks ? 'new' : '');
+    openNewSeeks = false;
+  }
   if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);
   memberOffices?.activate(section);
   return true;
@@ -445,7 +459,7 @@ async function getAdminListings(force = false) {
     const states = await resolveLotteRealListingChannelStates(getSupabaseClient(), rows);
     const decorated = rows.map((item,index) => ({...item,visibility:listingVisibility(item,states[index])}));
     if (generation === listingsLoadGeneration) cachedAdminListings = decorated;
-    return generation === listingsLoadGeneration ? decorated : (cachedAdminListings || []);
+    return generation === listingsLoadGeneration ? decorated : (listingsLoadPromise || cachedAdminListings || decorated);
   })();
   listingsLoadPromise = request;
   try { return await request; }
@@ -457,6 +471,23 @@ async function getAdminListings(force = false) {
 
 async function loadTodayListings() {
   return getAdminListings(true);
+}
+
+async function loadSeekListings() {
+  const [rows,{complexes}] = await Promise.all([getAdminListings(),loadComplexes()]);
+  return prepareSeekListings(rows,complexes);
+}
+
+function loadSeekCandidates(status, phones = false) {
+  // Only the inverse view needs phone numbers. Neither bulk read needs names.
+  const columns = 'id,status,transaction_type,places,budget_manwon,monthly_rent_manwon,rooms,move_in,needs';
+  return loadAllSeekPages(args => platformApi.list(client => client.rpc('pf_admin_list_seeks',args)
+    .select(phones ? `${columns},phone` : columns)),status);
+}
+
+async function loadSeekListingFacts(id) {
+  const rows = await platformApi.rpc('admin_list_listing_verifications',{listing_id:id});
+  return latestPublication(rows,id)?.legal_display ?? {};
 }
 
 async function loadTodaySiteCounts() {
@@ -548,6 +579,20 @@ async function loadListingsAdmin(force = false) {
       const portalButton = createAdminButton('다른 곳에도 올리기','admin-btn admin-btn--ghost');
       portalButton.addEventListener('click', () => portalPosting.open(item));
       more.append(portalButton);
+      const seekMatch = mountListingSeekMatches(item,{
+        async load() {
+          const {complexes} = await loadComplexes();
+          const listing = prepareSeekListings([item],complexes)[0];
+          return {listing,seeks:listing ? await loadSeekCandidates(null,true) : []};
+        },
+        loadFacts: loadSeekListingFacts,
+        async markContacted(id) {
+          await platformApi.rpc('pf_admin_update_seek',{p_id:id,p_action:'contacted'});
+          refreshToday?.('seeks');
+        },
+      });
+      more.append(seekMatch.trigger);
+      more.addEventListener('toggle',() => {if (!more.open) seekMatch.close();});
       more.append(createAdminButton(item.closed_at ? '다시 공개' : '거래 완료','admin-btn admin-btn--ghost',{close:item.id,closed:Boolean(item.closed_at)}));
       if (item.visibility === '잠실살이') {
         const unlist = createAdminButton('잠실살이에서 내리기','admin-btn admin-btn--ghost');
@@ -566,7 +611,7 @@ async function loadListingsAdmin(force = false) {
       }
       if (Object.hasOwn(item,'admin_deleted_at')) more.append(listingRemovalButton(item,status));
       actions.append(more);
-      card.append(detail,actions);
+      card.append(detail,actions,seekMatch.panel);
       listingsTbody.append(card);
     });
 
