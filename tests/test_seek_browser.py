@@ -107,9 +107,13 @@ class SeekBrowserTests(unittest.TestCase):
         near = {**listing, 'id': '00000000-0000-4000-8000-000000000054', 'price': 132000, 'title': '시험 매물: 조금 높은 가격'}
         inventory = [listing, near] if matching else []
         rows = [row, {**private, 'places': ['방이동']}] if matching else [row, private]
+        requests = [{'id': '00000000-0000-4000-8000-000000000055', 'transaction_type': '전세',
+                     'address_text': '잠실동 101동 902호', 'district': '잠실동', 'property_type': '아파트',
+                     'deposit_manwon': 110000}] if matching else []
         admin = "{id:'00000000-0000-4000-8000-000000000048',app_metadata:{role:'admin'}}"
         ctx.route('**/js/config/supabaseConfig.js', lambda r: r.fulfill(content_type='text/javascript', body=f'''
         const admin = {admin}, rows = {json.dumps(rows)}, inventory = {json.dumps(inventory)};
+        const requests = {json.dumps(requests)}, states = [];
         globalThis.seekActions = [];
         const auth = {{getUser: async () => ({{data:{{user:admin}}}}), getSession: async () => ({{data:{{session:{{user:admin}}}}}}), refreshSession: async () => ({{data:{{session:{{user:admin}}}}}})}};
         const query = (data = []) => new Proxy({{}}, {{get(_, key) {{
@@ -118,7 +122,28 @@ class SeekBrowserTests(unittest.TestCase):
           return () => query(data);
         }}}});
         const client = {{auth, from:() => query(), rpc(name, args) {{
-          if (name === 'pf_admin_list_seeks') return query(rows.filter(r => !args.p_status || r.status === args.p_status).slice(args.p_offset,args.p_offset+50));
+          if (name === 'pf_admin_list_seeks') return query(rows.filter(r => (!args.p_status || r.status === args.p_status) && (!args.p_id || r.id === args.p_id)).slice(args.p_offset,args.p_offset+50));
+          if (name === 'pf_admin_match_intro_page') {{
+            if (!requests.length) return {{error:{{code:'PGRST202'}}}};
+            const data = args.p_kind === 'requests' ? requests : states;
+            return {{data:structuredClone(data.slice(args.p_offset,args.p_offset+50))}};
+          }}
+          if (name === 'pf_admin_match_intro_action') {{
+            const index = states.findIndex(s => s.seek_id === args.p_seek_id && s.source === args.p_source && s.target_id === args.p_target_id);
+            let state = states[index];
+            if ((state?.revision ?? 0) !== args.p_revision) return {{error:{{code:'40001'}}}};
+            const stamp = new Date().toISOString();
+            if (['introduce','skip','later'].includes(args.p_action)) {{
+              state = {{seek_id:args.p_seek_id,source:args.p_source,target_id:args.p_target_id,price_key:args.p_price_key,
+                decision:args.p_action,decided_at:stamp,revision:args.p_revision+1,owner_confirmed_at:null,outcome:null,reason:null}};
+            }} else {{
+              state.revision++;
+              if (args.p_action === 'confirm_owner') state.owner_confirmed_at = stamp;
+              else {{ state.outcome = args.p_action; state.reason = args.p_reason; }}
+            }}
+            if (index < 0) states.push(state); else states[index] = state;
+            return {{data:structuredClone(state)}};
+          }}
           if (name === 'admin_list_property_listings') return query(inventory);
           if (name === 'admin_list_listing_verifications') return query([{{listing_id:args.listing_id,tier:'site_visit',legal_display:{{rooms:3,move_in:'즉시'}}}}]);
           if (name === 'pf_admin_update_seek') {{
@@ -162,6 +187,8 @@ class SeekBrowserTests(unittest.TestCase):
         expect(cards.first.get_by_role('button')).to_have_count(0)
         cards.nth(1).get_by_label('진행 상태').select_option('contacted')
         page.wait_for_function("seekActions.join() === 'publish,remove,contacted'")
+        page.evaluate("location.hash = 'match-intros'")
+        expect(page.get_by_text('소개 기능을 아직 열지 않았습니다.')).to_be_visible()
         self.assertEqual(errors, [])
 
     def exercise_matching(self, page, section, base, width):
@@ -182,7 +209,39 @@ class SeekBrowserTests(unittest.TestCase):
         expect(task.get_by_role('status')).to_have_text('1건')
         self.snap(page, f'seek-match-today-{width}')
         task.get_by_role('link', name='확인하기').click()
-        expect(section.get_by_label('진행 상태로 보기')).to_have_value('new')
+        intro = page.locator('#match-intros-section')
+        expect(intro.get_by_role('heading', name='소개 후보 2건')).to_be_visible()
+        expect(intro.get_by_role('heading', name='확인해 볼 매물 1건')).to_be_visible()
+        near_group = intro.locator('.match-intro__group').filter(has=page.get_by_role('heading', name='확인해 볼 매물 1건'))
+        expect(near_group.get_by_role('button', name='소개하기')).to_be_visible()
+        self.snap(page, f'match-intro-candidates-{width}')
+        request = intro.locator('li.match-intro__card').filter(has_text='집 내놓기 요청')
+        request.get_by_role('button',name='소개하기').click()
+        expect(request.get_by_text('집주인에게 먼저 전화하세요')).to_be_visible()
+        expect(intro.locator('textarea')).to_have_count(0)
+        expect(request.get_by_role('button',name='확인하고 문구 열기')).to_be_disabled()
+        self.snap(page, f'match-intro-owner-{width}')
+        request.get_by_role('checkbox').check()
+        request.get_by_role('button',name='확인하고 문구 열기').click()
+        text = request.get_by_role('textbox',name='손님에게 보낼 문구')
+        expect(text).to_be_visible()
+        self.assertNotIn('902호', text.input_value())
+        text.fill('직원이 고친 시험 문구')
+        request.get_by_role('button',name='손님 연락 수단 보기').click()
+        expect(request.get_by_role('link',name='전화하기')).to_have_attribute('href','tel:01000000000')
+        href = request.get_by_role('link',name='문자 앱 열기').get_attribute('href')
+        from urllib.parse import unquote
+        self.assertIn('직원이 고친 시험 문구', unquote(href))
+        self.snap(page, f'match-intro-message-{width}')
+        request.get_by_role('button',name='소개함').click()
+        request.get_by_role('button',name='집 보러 감').click()
+        request.get_by_label('안 맞는 이유').select_option('timing')
+        request.get_by_role('button',name='안 맞음').click()
+        expect(request).to_have_count(0)
+        intro.locator('.match-intro__group').first.get_by_role('button',name='이번엔 안 함').click()
+        expect(intro.get_by_role('heading',name='소개 후보 0건')).to_be_visible()
+        page.evaluate("location.hash = 'dashboard'")
+        expect(task).to_be_hidden()
 
         page.goto(base + '/admin/dashboard.html#properties')
         card = page.locator('[data-admin-listings] > li').filter(has_text='시험 매물: 채광 좋은 집')
@@ -199,9 +258,7 @@ class SeekBrowserTests(unittest.TestCase):
         card.get_by_role('button', name='연락함으로 바꾸기').click()
         expect(card.get_by_text('진행 상태: 연락함')).to_be_visible()
         page.wait_for_function("seekActions.join() === 'contacted'")
-        page.evaluate("location.hash = 'dashboard'")
-        expect(task.get_by_role('status', include_hidden=True)).to_have_text('0건')
-        expect(task).to_be_hidden()
+
 
 
 if __name__ == '__main__':

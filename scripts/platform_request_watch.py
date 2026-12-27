@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 from typing import TypedDict
@@ -29,12 +31,19 @@ from platform_request_kakao import (
 
 DEFAULT_ENV_PATH = Path('/opt/data/.env')
 DEFAULT_STATE_PATH = Path('/opt/data/state/lottereal/platform-request-watch.json')
+DEFAULT_INTRO_STATE_PATH = Path('/opt/data/state/lottereal/platform-match-intro-watch.json')
 INITIAL_CURSOR = '1970-01-01T00:00:00Z'
 STATE_VERSION = 2
 REQUESTS_URL = 'https://lottes.co.kr/admin/dashboard.html#pf-requests'
 MEMBERS_URL = 'https://lottes.co.kr/admin/dashboard.html'
 RECIPIENTS_URL = 'https://lottes.co.kr/admin/alert-recipients.html'
 CONTENT_SINCE = 'LOTTEREAL_KAKAO_CONTENT_SINCE'
+INTRO_ENABLED = 'PLATFORM_REQUEST_MATCH_INTRO_ENABLED'
+INTRO_URL = 'https://lottes.co.kr/admin/dashboard.html#match-intros'
+INTRO_KINDS = ('seeks', 'listings', 'requests', 'states')
+INTRO_PAGE_SIZE = 50
+INTRO_ADAPTER = SCRIPT_DIR / 'platform_match_intro_adapter.mjs'
+COMPLEXES_PATH = SCRIPT_DIR.parent / 'public' / 'jamsilsari' / 'data' / 'complexes.json'
 
 
 def _watch_rpc(values, name, payload, opener):
@@ -165,6 +174,142 @@ def write_state(path: Path, state: dict) -> None:
     payload = validate_state(state)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_private_json(path, payload)
+
+
+def _validate_intro_state(payload: object) -> dict:
+    if (not isinstance(payload, dict) or set(payload) != {'version', 'recipients'}
+            or payload['version'] != 1 or not isinstance(payload['recipients'], dict)):
+        raise InvalidState('invalid match intro state')
+    for label, digests in payload['recipients'].items():
+        if (not valid_label(label) or not isinstance(digests, list)
+                or len(digests) != len(set(digests))
+                or any(not isinstance(item, str) or not re.fullmatch(r'[0-9a-f]{64}', item)
+                       for item in digests)):
+            raise InvalidState('invalid match intro recipient state')
+    return payload
+
+
+def _load_intro_state(path: Path) -> dict:
+    try:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return {'version': 1, 'recipients': {}}
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise InvalidState('unreadable match intro state') from exc
+    return _validate_intro_state(payload)
+
+
+def _write_intro_state(path: Path, state: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_private_json(path, _validate_intro_state(state))
+
+
+def _fetch_intro_rows(values: dict[str, str], *, opener=urlopen) -> dict[str, list[dict]]:
+    result = {}
+    for kind in INTRO_KINDS:
+        rows = []
+        for offset in range(0, 1_000_000, INTRO_PAGE_SIZE):
+            page = _watch_rpc(values, 'pf_match_intro_watch_page',
+                              {'p_kind': kind, 'p_offset': offset}, opener)
+            if (not isinstance(page, list) or len(page) > INTRO_PAGE_SIZE
+                    or any(not isinstance(row, dict) for row in page)):
+                raise ValueError('invalid match intro page')
+            rows.extend(page)
+            if len(page) < INTRO_PAGE_SIZE:
+                break
+        else:
+            raise ValueError('match intro page limit exceeded')
+        result[kind] = rows
+    return result
+
+
+def _intro_candidates(rows: dict[str, list[dict]], *, now: int,
+                      runner=subprocess.run) -> list[dict]:
+    complexes = json.loads(COMPLEXES_PATH.read_text(encoding='utf-8'))
+    payload = {**rows, 'complexes': complexes.get('complexes'), 'now': now * 1000}
+    completed = runner(
+        ['node', str(INTRO_ADAPTER)], input=json.dumps(payload, ensure_ascii=False),
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    if completed.returncode != 0 or completed.stderr:
+        raise RuntimeError('match intro adapter failed')
+    try:
+        candidates = json.loads(completed.stdout)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError('invalid match intro adapter output') from exc
+    if not isinstance(candidates, list):
+        raise RuntimeError('invalid match intro candidates')
+    required = {'seekId', 'source', 'targetId', 'priceKey', 'transaction', 'place', 'price'}
+    for item in candidates:
+        if (not isinstance(item, dict) or set(item) != required
+                or item['source'] not in {'listing', 'request'}
+                or any(not isinstance(item[key], str) or not item[key]
+                       for key in required - {'source'})
+                or item['transaction'] not in {'매매', '전세', '월세', '단기임대'}):
+            raise RuntimeError('invalid match intro candidate')
+    return candidates
+
+
+def _intro_digest(item: dict) -> str:
+    identity = [item['seekId'], item['source'], item['targetId'], item['priceKey']]
+    return hashlib.sha256(json.dumps(identity, ensure_ascii=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def _intro_message(items: list[dict]) -> str:
+    groups: dict[tuple[str, str, str], int] = {}
+    for item in items:
+        key = (item['transaction'], item['place'], item['price'])
+        groups[key] = groups.get(key, 0) + 1
+    lines = [f'소개 후보 {len(items)}건']
+    shown = 0
+    for (transaction, place, price), count in sorted(groups.items()):
+        detail = f'{transaction} {place} / {price} {count}건'
+        remaining = len(items) - shown - count
+        tail = [f'외 {remaining}건', INTRO_URL] if remaining else [INTRO_URL]
+        if len('\n'.join([*lines, detail, *tail]).encode('utf-16-le')) > 400:
+            break
+        lines.append(detail)
+        shown += count
+    if shown < len(items):
+        lines.append(f'외 {len(items) - shown}건')
+    return '\n'.join([*lines, INTRO_URL])
+
+
+def _deliver_match_intros(values, state_path, recipients, entries, now, opener,
+                          deliver, *, runner=subprocess.run) -> bool:
+    """Send at most one grouped intro per recipient; return whether any step failed."""
+    if values.get(INTRO_ENABLED) != '1':
+        return False
+    try:
+        rows = _fetch_intro_rows(values, opener=opener)
+        candidates = _intro_candidates(rows, now=now, runner=runner)
+        if not candidates:
+            return False
+        intro_state = _load_intro_state(state_path)
+        failed = False
+        for label, recipient in recipients.items():
+            if _health(entries[label], remaining_seconds(recipient, now)) in {'expired', 'disconnected'}:
+                continue
+            seen = set(intro_state['recipients'].get(label, []))
+            fresh = []
+            for item in candidates:
+                digest = _intro_digest(item)
+                if digest not in seen:
+                    fresh.append((item, digest))
+                    seen.add(digest)
+            if not fresh:
+                continue
+            message = _intro_message([item for item, _digest in fresh])
+            # Reserve before the network attempt. A timeout after remote acceptance is
+            # ambiguous, so replaying would violate the required at-most-once policy.
+            intro_state['recipients'].setdefault(label, []).extend(digest for _item, digest in fresh)
+            _write_intro_state(state_path, intro_state)
+            if not deliver(label, message, INTRO_URL):
+                failed = True
+        return failed
+    except Exception:
+        print('Match intro watcher failed.', file=sys.stderr)
+        return True
 
 
 def fetch_counts(values: dict[str, str], since: str, *, opener=urlopen) -> CountSnapshot:
@@ -435,6 +580,13 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
             continue
         entry['cursor'] = snapshot['fence_at']
         checkpoint()  # Persist the successful recipient before attempting another send.
+
+    configured_intro_state = os.environ.get('LOTTEREAL_PLATFORM_MATCH_INTRO_STATE')
+    intro_state_path = (Path(configured_intro_state) if configured_intro_state else
+                        DEFAULT_INTRO_STATE_PATH if state_path == DEFAULT_STATE_PATH else
+                        state_path.with_name('platform-match-intro-watch.json'))
+    if _deliver_match_intros(values, intro_state_path, recipients, entries, now, opener, deliver):
+        failed = True
 
     def affected_labels():
         return {label for label, recipient in recipients.items()

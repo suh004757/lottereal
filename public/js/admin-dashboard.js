@@ -39,7 +39,9 @@ import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
 import { mountAdminSeeks } from './adminSeeks.mjs';
-import { loadAllSeekPages, newSeekMatchCount, prepareSeekListings } from './adminSeekMatch.mjs';
+import { loadAllSeekPages, prepareSeekListings } from './adminSeekMatch.mjs';
+import { buildIntroCandidates, loadIntroPages } from './adminMatchIntro.mjs';
+import { mountAdminMatchIntro } from './adminMatchIntroView.mjs';
 import { mountListingSeekMatches } from './adminSeekMatchView.mjs';
 import { loadComplexes } from '../jamsilsari/js/complexData.mjs';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
@@ -62,7 +64,7 @@ let platformApi;
 let platformRequest = null;
 let jointLedger;
 let seekRequests;
-let openNewSeeks = false;
+let matchIntro;
 let portalPosting;
 let jointSource = null;
 
@@ -182,6 +184,14 @@ async function initAdminDashboard() {
     seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
       loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
     });
+    matchIntro = mountAdminMatchIntro(document.querySelector('[data-admin-match-intro]'),platformApi,{
+      load:() => loadMatchIntro(true),
+      async loadPhone(id) {
+        const rows = await platformApi.list(client => client.rpc('pf_admin_list_seeks',{p_status:null,p_offset:0,p_id:id}).select('phone,status'));
+        return rows[0]?.status !== 'done' ? rows[0]?.phone : null;
+      },
+      onChanged:() => refreshToday?.('seeks'),
+    });
     platformAdmin = mountAdminPlatform({
       api: platformApi,
       openRequest: openPlatformRequest,
@@ -225,10 +235,9 @@ async function initAdminDashboard() {
       portalReminders: () => portalPosting.list(),
       onPortalReminder: state => portalPosting.openReminders(state),
       seekMatches: async () => {
-        const [listings,seeks] = await Promise.all([loadSeekListings(),loadSeekCandidates('new')]);
-        return newSeekMatchCount(seeks,listings);
+        const {pending} = await loadMatchIntro();
+        return new Set(pending.map(candidate => candidate.seek.id)).size;
       },
-      onSeekMatches: () => {openNewSeeks = true;},
       onListingFilter(filter) {
         listingSearch.value = '';
         eligibleListingFilter = filter.eligibleOnly === true;
@@ -362,10 +371,9 @@ function activateSection(section) {
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') refreshToday?.();
   if (section === 'joint-listings') jointLedger?.load();
-  if (section === 'seek-requests') {
-    seekRequests?.activate(parseAdminDeepLink(location.hash)?.id,openNewSeeks ? 'new' : '');
-    openNewSeeks = false;
-  }
+  if (section === 'seek-requests') seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
+  if (section === 'match-intros') matchIntro?.activate();
+  else matchIntro?.clear();
   if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);
   memberOffices?.activate(section);
   return true;
@@ -476,6 +484,12 @@ async function loadTodayListings() {
 async function loadSeekListings() {
   const [rows,{complexes}] = await Promise.all([getAdminListings(),loadComplexes()]);
   return prepareSeekListings(rows,complexes);
+}
+
+async function loadMatchIntro(force = false) {
+  const [requests,states] = await Promise.all(['requests','states'].map(kind => loadIntroPages(platformApi,kind)));
+  const [rows,{complexes},seeks] = await Promise.all([getAdminListings(force),loadComplexes(),loadSeekCandidates(null)]);
+  return buildIntroCandidates({listings:prepareSeekListings(rows,complexes),complexes,seeks,states,requests});
 }
 
 function loadSeekCandidates(status, phones = false) {

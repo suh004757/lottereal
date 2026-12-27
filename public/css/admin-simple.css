@@ -129,6 +129,18 @@
 .joint-ledger__form-actions[hidden] { display: none; }
 .joint-ledger__actions .joint-ledger__field { min-width: 140px; }
 .joint-ledger__actions:has(> .joint-ledger__field) { align-items: flex-end; }
+
+.match-intro__group { margin-block: 16px 24px; }
+.match-intro__card { font-size: 14px; overflow-wrap: anywhere; }
+.match-intro__controls { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+.match-intro__controls > .joint-ledger__field { width: min(100%, 40rem); }
+.match-intro__controls p { margin: 0; }
+.match-intro__controls p:empty { display: none; }
+.match-intro__actions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.match-intro__controls :is(button,a,select,textarea) { min-height: 44px; border-radius: 6px; font-size: max(14px, 1em); }
+.match-intro__controls :is(button,a) { display: inline-flex; align-items: center; justify-content: center; padding-inline: 12px; }
+.match-intro__confirm { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.match-intro__confirm input { width: 20px; height: 20px; }
 .joint-ledger__empty { display: block !important; color: var(--admin-muted); }
 
 .admin-portal { width: min(720px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; margin: auto; padding: 16px; border: 1px solid var(--admin-border); border-radius: 6px; background: var(--admin-card); color: inherit; font-size: 14px; overflow-wrap: anywhere; }
