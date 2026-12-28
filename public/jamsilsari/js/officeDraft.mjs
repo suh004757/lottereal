@@ -1,5 +1,5 @@
 import {el} from './shared.mjs';
-import {mountBuildingRegister} from '../../js/buildingRegister.mjs';
+import {markBuildingRegisterFields,mountBuildingRegister} from '../../js/buildingRegister.mjs';
 import {hiddenFloorKnown, memberDisplayComplete, listingDraftFromForm, validListingEvidence} from './memberListingForm.mjs';
 
 const seoulDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -70,13 +70,18 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
   const count = el('button',null,{type:'button',class:'button'});
   form.append(count);
   function firstMissing() {
-    const extra = fields.get('kind').input.value === '기타' || fields.get('fee_unitemized').input.checked;
+    const otherPrice = fields.get('kind').input.value === '기타';
+    const fee = fields.get('fee').input;
+    const flat = fields.get('fee_basis').input.value === '정액 관리비';
+    const noBreakdown = flat && fields.get('fee_unitemized').input.checked;
+    const feeItems = FEE_ITEMS.map(key => fields.get(`fee_item_${key}`).input);
     const metered = fields.get('fee_basis').input.value === '사용량에 따라 부과';
     const feeInputs = FEE_ITEMS.map(key => fields.get(`fee_include_${key}`).input);
     return [...fields].flatMap(([name,{input}]) => {
       if (input.disabled) return [];
       if (metered && input === feeInputs[0] && !feeInputs.some(box => box.checked)) return [input];
-      if (name === 'price_note' && !extra || name === 'floor_band' || name === 'co_brokerage' || name.startsWith('fee_item_') || input.type === 'checkbox') return [];
+      if (flat && input === feeItems[0] && Number(fee.value) >= 10 && !noBreakdown && !feeItems.some(item => item.value !== '')) return [input];
+      if (name === 'price_note' && !(otherPrice || noBreakdown) || name === 'floor_band' || name === 'co_brokerage' || name.startsWith('fee_item_') || input.type === 'checkbox') return [];
       return input.value.trim() ? [] : [input];
     });
   }
@@ -197,14 +202,19 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
     }
     save(draft,today,result,photos ? Array.from(photos.files) : []);
   });
-  function fillBlanks({tx:parsed,fields:values}) {
+  function fillBlanks({tx:parsed,fields:values}, {fromRegister = false} = {}) {
+    const filled = [];
     if (!tx.value && parsed && Object.hasOwn(amountKeys,parsed)) {tx.value = parsed; sync();}
     for (const [name,value] of Object.entries(values)) {
       if ((name === 'price' || name === 'deposit' || name === 'rent') && parsed !== tx.value) continue;
       const input = fields.get(name)?.input;
-      if (input && !input.disabled && !input.value && (typeof value === 'string' || Number.isFinite(value))) input.value = String(value);
+      if (input && !input.disabled && !input.value && (typeof value === 'string' || Number.isFinite(value))) {
+        input.value = String(value);
+        if (input.value) filled.push(name);
+      }
     }
     sync();
+    if (fromRegister) markBuildingRegisterFields(form,filled);
   }
   return {form,fillBlanks,load,submit};
 }

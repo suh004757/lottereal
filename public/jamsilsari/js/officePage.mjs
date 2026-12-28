@@ -219,7 +219,7 @@ async function init() {
   if (canPost) {
     const transfer = takeBuildingTransfer('office',actor);
     if (transfer) {
-      draft.fillBlanks({fields:buildingListingValues(transfer,'location')});
+      draft.fillBlanks({fields:buildingListingValues(transfer,'location')},{fromRegister:true});
       draft.form.querySelector('h2').focus();
     }
   }

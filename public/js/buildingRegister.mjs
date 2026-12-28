@@ -49,6 +49,10 @@ export async function lookupBuildingRegister(client,payload) {
   return {error:unavailable};
 }
 
+export function markBuildingRegisterFields(form, names) {
+  form.dispatchEvent(new CustomEvent('buildingregisterfields',{detail:names}));
+}
+
 export function mountBuildingRegister({form,address,lookup,root = document.createElement('div'),anchor = input => input.closest('label')}) {
   const make = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
   const button = text => Object.assign(make('button',text),{type:'button'});
@@ -101,6 +105,13 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
   unit.addEventListener('keydown',e => {if (e.key === 'Enter') {e.preventDefault(); search.click();}});
   form.addEventListener('reset',() => {unit.value = ''; clear();});
   const field = name => form.elements.namedItem(name);
+  form.addEventListener('buildingregisterfields', event => {
+    for (const name of event.detail) {
+      if (!Object.hasOwn(fieldNames,name) && !['parking','parking_basis'].includes(name)) continue;
+      const input = field(name);
+      if (input?.value) markFilled(input);
+    }
+  });
   const same = (input,value) => input.value === String(value) ||
     (input.type === 'number' && input.value !== '' && Number(input.value) === value);
 
@@ -128,20 +139,22 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
     }
     return notes.get(input);
   }
+  function markFilled(input) {
+    const note = noteFor(input);
+    anchor(input).append(note);
+    note.classList.add('is-filled');
+    note.setAttribute('aria-hidden','true');
+    note.dataset.value = input.value;
+    note.textContent = filled;
+    return fold(input);
+  }
   function replace(entries) {
     let first;
     for (const [input,value] of entries) input.value = String(value);
     for (const [input,value] of entries) {
       if (!same(input,value)) continue;
       input.dispatchEvent(new Event('change',{bubbles:true}));
-      const note = noteFor(input);
-      // Keep the mark inside its own field so it cannot be read as a note on the next one.
-      anchor(input).append(note);
-      note.classList.add('is-filled');
-      note.setAttribute('aria-hidden','true');
-      note.dataset.value = input.value;
-      note.textContent = filled;
-      const details = fold(input);
+      const details = markFilled(input);
       first ||= details;
     }
     return first?.querySelector('summary');

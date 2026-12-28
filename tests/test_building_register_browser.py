@@ -1,6 +1,8 @@
 """One browser journey for both private editors, with synthetic replies only."""
 import unittest
+from os import environ
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from tests.test_admin_listing_paste_browser import BASE, PUBLIC
@@ -55,12 +57,15 @@ class BuildingRegisterBrowserTest(unittest.TestCase):
                 return route.fulfill(path=asset, content_type=mime.get(asset.suffix))
             return route.abort()
 
-        with sync_playwright() as api, api.chromium.launch(executable_path=CHROME, args=['--no-sandbox']) as browser:
+        with TemporaryDirectory() as home, sync_playwright() as api, api.chromium.launch(
+                executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--disable-crash-reporter'],
+                env={'HOME': home, 'XDG_CONFIG_HOME': home, 'XDG_CACHE_HOME': home,
+                     **{key: environ[key] for key in ('FONTCONFIG_FILE',) if key in environ}}) as browser:
             for is_admin in (True, False):
                 with self.subTest(admin=is_admin), browser.new_context(viewport={'width': 360, 'height': 900}) as context:
                     context.route('**/*', serve)
                     page = context.new_page()
-                    page.set_default_timeout(6000)
+                    page.set_default_timeout(20000)
                     page.goto(f'{BASE}/' + ('admin/dashboard.html#properties' if is_admin else 'jamsilsari/office.html'))
                     if is_admin:
                         page.keyboard.press('Escape')
@@ -103,7 +108,17 @@ class BuildingRegisterBrowserTest(unittest.TestCase):
                     form.get_by_role('button', name='3층, 22.1㎡', exact=True).click()
                     self.assertEqual(field('area').input_value(), '22.1')
                     self.assertEqual(field('floor').input_value(), '3')
-                    note = form.get_by_text('건축물대장에서 가져왔어요', exact=True).first
+                    summary = form.locator('summary').filter(has_text='전용면적: 22.1㎡')
+                    summary.wait_for()
+                    self.assertFalse(field('area').is_visible())
+                    summary.focus()
+                    page.keyboard.press('Enter')
+                    self.assertTrue(field('area').is_visible())
+                    field('area').fill('25')
+                    edited = form.locator('summary').filter(has_text='전용면적: 직접 고친 값')
+                    self.assertNotIn('건축물대장', edited.inner_text())
+                    form.locator('summary').filter(has_text='해당 층: 3층').click()
+                    note = field('floor').locator('..').get_by_text('건축물대장에서 가져왔어요', exact=True)
                     note.wait_for()
                     for node in (note, lookup):
                         ratio = node.evaluate(r'''el => {

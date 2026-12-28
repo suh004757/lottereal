@@ -60,6 +60,7 @@ import { mountListingSteps } from './adminListingSteps.mjs';
 import { mountWizardChoices, mountWizardBuildingRegister, mountComplexPicker, suggestedChannel } from './adminListingWizard.mjs';
 import { mountListingDraft } from './adminListingDraft.mjs';
 import {buildingListingValues,takeBuildingTransfer} from './buildingTransfer.mjs';
+import {markBuildingRegisterFields} from './buildingRegister.mjs';
 import { renderListingImages } from './adminListingImages.mjs';
 import { matchComplex } from '../jamsilsari/js/complexData.mjs';
 import { advertisingTermsValue, confirmationValues, inferAdvertisingChoice, inferConfirmationSource, localDateValue, SUCCESS_ACTION_LABELS } from './adminListingConfirmation.mjs';
@@ -276,7 +277,7 @@ async function initAdminDashboard() {
     bindUnifiedListingEditor();
     void requirePlatformAdmin().then(user => {
       const transfer = takeBuildingTransfer('admin',user.id);
-      if (transfer) return openModal(null,'',null,null,buildingListingValues(transfer,'address'));
+      if (transfer) return openModal(null,'',null,null,buildingListingValues(transfer,'address'),false,null,true);
     }).catch(() => {});
     syncListingVisibilityFilter();
     bindListingTabs();
@@ -1194,7 +1195,7 @@ function applyListingPrefill(values = {}) {
   updateMoneyReadouts();
 }
 
-async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null, prefill = null, fromRequest = false, fromImport = null) {
+async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null, prefill = null, fromRequest = false, fromImport = null, fromRegister = false) {
   if ((fromJoint || fromImport || importedSource) && propertyModal.classList.contains('active') && !closeModal()) return;
   const importedDraft = fromImport && importedListingPrefill(fromImport);
   if (importedDraft) prefill = importedDraft.values;
@@ -1298,6 +1299,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   }
   if (prefill) applyListingPrefill(prefill);
   syncUnifiedListingEditor();
+  if (fromRegister) markBuildingRegisterFields(propertyForm,Object.keys(prefill));
   initialPropertyFormSnapshot = listingFormSnapshot(propertyForm);
   if (ownerAnswer && editingHistoryLoaded) {
     for (const [name,value] of Object.entries(ownerPriceFields(ownerAnswer,item.property_type))) propertyForm.elements.namedItem(name).value = value;
