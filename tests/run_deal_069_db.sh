@@ -21,23 +21,20 @@ verify=docs/platform/verify-069-brokered-home-deals.sql
 behavior=tests/deal_069_db_behavior.sql
 "${sql[@]}" -q -f tests/deal_069_db_bootstrap.sql -f "$apply" -f "$verify" -f "$behavior"
 
-# Seed one durable synthetic row, then prove rollback removes RPCs but not records.
-"${sql[@]}" -q <<'SQL'
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000069',false),
-       set_config('request.jwt.claims','{"app_metadata":{"role":"admin"}}',false) \gset
-set role authenticated;
-select public.pf_admin_import_deal_candidates('[{"source":"lifecycle","source_ref":"keep-1","deal_type":"매매","price_text":"합성 1억","dong":"잠실동","lot":"69","advertised_on":"2026-01-01"}]');
-reset role;
-SQL
+# Save a judgment and compare its full record across rollback and reapply.
+"${sql[@]}" -q -f tests/deal_069_db_keep.sql
+record="select row_to_json(g) from public.pf_deal_groups g join public.pf_deal_candidates c on c.group_id=g.id where c.source_ref='keep-fixture' and g.status='not_ours'"
+"${sql[@]}" -Atq -c "$record" >"$instance/before"
+test -s "$instance/before"
 "${sql[@]}" -q -f "$rollback"
 "${sql[@]}" -Atq <<'SQL' >"$instance/rollback-check"
-select count(*) from public.pf_deal_candidates where source='lifecycle' and source_ref='keep-1';
 select to_regprocedure('public.pf_admin_deal_groups()') is null;
+select to_regprocedure('public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[])') is null;
 select to_regprocedure('public.pf_public_brokered_homes()') is null;
 select not has_table_privilege('anon','public.pf_deal_candidates','select');
 SQL
-diff -u <(printf '1\nt\nt\nt\n') "$instance/rollback-check"
+diff -u <(printf 't\nt\nt\nt\n') "$instance/rollback-check"
+diff -u "$instance/before" <("${sql[@]}" -Atq -c "$record")
 "${sql[@]}" -q -f "$apply" -f "$verify" -f "$behavior"
-"${sql[@]}" -Atq -c "select count(*) from public.pf_deal_candidates where source='lifecycle' and source_ref='keep-1'" >"$instance/reapply-check"
-diff -u <(printf '1\n') "$instance/reapply-check"
+diff -u "$instance/before" <("${sql[@]}" -Atq -c "$record")
 printf '069 apply, structure, behavior, rollback preservation and reapply: ok\n'

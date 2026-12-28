@@ -203,9 +203,7 @@ async function initAdminDashboard() {
     });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
-    dealsReview = mountAdminDeals(document.getElementById('deals-section'),platformApi,{
-      onCount: count => navigation.setPendingCount('deals',count),
-    });
+    dealsReview = mountAdminDeals(document.getElementById('deals-section'),platformApi);
     jointLedger = mountAdminJointLedger({
       root: document.getElementById('joint-listings-section'), client: getSupabaseClient(),
       onPrefill: row => openModal(null, 'lotte', row),

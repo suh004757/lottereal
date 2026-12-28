@@ -5,7 +5,7 @@ set local statement_timeout = '30s';
 drop function if exists public.pf_public_brokered_homes();
 drop function if exists public.pf_admin_split_deal(uuid,uuid);
 drop function if exists public.pf_admin_undo_deal(uuid);
-drop function if exists public.pf_admin_judge_deal(uuid,text,date,text,text);
+drop function if exists public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[]);
 drop function if exists public.pf_admin_deal_groups();
 drop function if exists public.pf_admin_import_deal_candidates(jsonb);
 -- pf_deal_key_part and both private tables are retained because table constraints and

@@ -42,8 +42,9 @@ create table if not exists public.pf_deal_groups (
       or (status='waiting' and deal_month is null and home_type is null and area_band is null
           and reviewed_by is null and reviewed_at is null))
 );
-create unique index if not exists pf_deal_groups_primary_key_idx
-  on public.pf_deal_groups(dong,lot,deal_type) where is_primary;
+drop index if exists public.pf_deal_groups_primary_key_idx;
+create unique index if not exists pf_deal_groups_waiting_key_idx
+  on public.pf_deal_groups(dong,lot,deal_type) where is_primary and status='waiting';
 create index if not exists pf_deal_groups_review_idx
   on public.pf_deal_groups(status,deal_month,id);
 alter table public.pf_deal_groups enable row level security;
@@ -91,8 +92,7 @@ begin
        or jsonb_typeof(item->'dong') is distinct from 'string'
        or jsonb_typeof(item->'lot') is distinct from 'string'
        or jsonb_typeof(item->'advertised_on') is distinct from 'string'
-       or char_length(item->>'source') not between 1 and 80
-       or item->>'source' !~ '^[0-9A-Za-z가-힣._-]+$'
+       or item->>'source' <> '직방'
        or char_length(item->>'source_ref') not between 1 and 160
        or item->>'source_ref' !~ '^[0-9A-Za-z._:/-]+$'
        or item->>'deal_type' not in ('매매','전세','월세','단기임대')
@@ -119,9 +119,9 @@ begin
     end if;
     insert into public.pf_deal_groups(dong,lot,deal_type,is_primary)
       values(normalized_dong,normalized_lot,item->>'deal_type',true)
-      on conflict (dong,lot,deal_type) where is_primary do nothing;
+      on conflict (dong,lot,deal_type) where is_primary and status='waiting' do nothing;
     select id into strict g from public.pf_deal_groups
-      where (dong,lot,deal_type,is_primary)=(normalized_dong,normalized_lot,item->>'deal_type',true);
+      where (dong,lot,deal_type,is_primary,status)=(normalized_dong,normalized_lot,item->>'deal_type',true,'waiting') for update;
     insert into public.pf_deal_candidates(group_id,source,source_ref,deal_type,price_text,dong,lot,advertised_on)
       values(g,item->>'source',item->>'source_ref',item->>'deal_type',item->>'price_text',
              normalized_dong,normalized_lot,(item->>'advertised_on')::date);
@@ -137,20 +137,22 @@ begin
   perform public.pf_require_admin();
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',g.id,'status',g.status,'deal_month',g.deal_month,'home_type',g.home_type,'area_band',g.area_band,
-    'candidates',coalesce((select jsonb_agg(jsonb_build_object(
+    'candidates',ads.candidates
+    ) order by ads.latest desc,g.id),'[]'::jsonb) into result
+  from public.pf_deal_groups g
+  cross join lateral (select max(c.advertised_on) latest,jsonb_agg(jsonb_build_object(
       'id',c.id,'source',c.source,'source_ref',c.source_ref,'deal_type',c.deal_type,
       'price_text',c.price_text,'dong',c.dong,'lot',c.lot,'advertised_on',c.advertised_on)
-      order by c.advertised_on,c.id) from public.pf_deal_candidates c where c.group_id=g.id),'[]'::jsonb)
-    ) order by g.created_at,g.id),'[]'::jsonb) into result
-  from public.pf_deal_groups g
-  where exists(select from public.pf_deal_candidates c where c.group_id=g.id);
+      order by c.advertised_on desc,c.id) candidates from public.pf_deal_candidates c where c.group_id=g.id) ads
+  where ads.latest is not null;
   return result;
 end $$;
 
+drop function if exists public.pf_admin_judge_deal(uuid,text,date,text,text);
 create or replace function public.pf_admin_judge_deal(p_group_id uuid,p_status text,p_deal_month date,
-  p_home_type text,p_area_band text) returns void
+  p_home_type text,p_area_band text,p_candidate_ids uuid[]) returns void
 language plpgsql security definer set search_path = pg_catalog,public as $$
-declare actor uuid := public.pf_require_admin(); old_status text;
+declare actor uuid := public.pf_require_admin(); old_status text; actual_ids uuid[]; first_ad date;
 begin
   if p_group_id is null or p_status is null or p_status not in ('ours','not_ours')
      or (p_status='ours' and (p_deal_month is null or p_deal_month<>date_trunc('month',p_deal_month)::date
@@ -159,9 +161,21 @@ begin
      or (p_status='not_ours' and (p_deal_month is not null or p_home_type is not null or p_area_band is not null)) then
     raise exception 'DEAL_JUDGMENT_INVALID' using errcode='22023';
   end if;
+  -- All candidate and judgment writers take this lock before a group row lock.
+  perform pg_advisory_xact_lock(60069,1);
   select status into old_status from public.pf_deal_groups where id=p_group_id for update;
-  if not found then raise exception 'DEAL_GROUP_NOT_FOUND' using errcode='P0002'; end if;
-  if old_status<>'waiting' then raise exception 'DEAL_ALREADY_JUDGED' using errcode='55000'; end if;
+  select array_agg(id order by id),min(advertised_on) into actual_ids,first_ad
+    from public.pf_deal_candidates where group_id=p_group_id;
+  if old_status is distinct from 'waiting' or actual_ids is null or actual_ids is distinct from
+      (select array_agg(id order by id) from unnest(p_candidate_ids) as ids(id)) then
+    raise exception 'DEAL_GROUP_CHANGED' using errcode='LR691';
+  end if;
+  if p_deal_month > date_trunc('month',statement_timestamp() at time zone 'Asia/Seoul')::date then
+    raise exception 'DEAL_MONTH_FUTURE' using errcode='LR692';
+  end if;
+  if p_deal_month < date_trunc('month',first_ad)::date then
+    raise exception 'DEAL_MONTH_BEFORE_AD' using errcode='LR693';
+  end if;
   update public.pf_deal_groups set status=p_status,
     deal_month=case when p_status='ours' then p_deal_month end,
     home_type=case when p_status='ours' then p_home_type end,
@@ -174,8 +188,11 @@ language plpgsql security definer set search_path = pg_catalog,public as $$
 declare changed int;
 begin
   perform public.pf_require_admin();
-  update public.pf_deal_groups set status='waiting',deal_month=null,home_type=null,area_band=null,
-    reviewed_by=null,reviewed_at=null where id=p_group_id and status<>'waiting';
+  perform pg_advisory_xact_lock(60069,1);
+  update public.pf_deal_groups g set status='waiting',deal_month=null,home_type=null,area_band=null,
+    is_primary=g.is_primary and not exists(select from public.pf_deal_groups w
+      where (w.dong,w.lot,w.deal_type,w.is_primary,w.status)=(g.dong,g.lot,g.deal_type,true,'waiting')),
+    reviewed_by=null,reviewed_at=null where g.id=p_group_id and g.status<>'waiting';
   get diagnostics changed=row_count;
   if changed=0 then raise exception 'DEAL_GROUP_NOT_JUDGED' using errcode='55000'; end if;
 end $$;
@@ -185,6 +202,7 @@ language plpgsql security definer set search_path = pg_catalog,public as $$
 declare source_group public.pf_deal_groups; new_group uuid; candidate_count int;
 begin
   perform public.pf_require_admin();
+  perform pg_advisory_xact_lock(60069,1);
   select * into source_group from public.pf_deal_groups where id=p_group_id for update;
   if not found then raise exception 'DEAL_GROUP_NOT_FOUND' using errcode='P0002'; end if;
   if source_group.status<>'waiting' then raise exception 'DEAL_GROUP_ALREADY_JUDGED' using errcode='55000'; end if;
@@ -208,17 +226,17 @@ language sql stable security definer set search_path = pg_catalog,public as $$
     and g.home_type in ('아파트','오피스텔','빌라','단독주택','상가주택')
     and g.deal_type in ('매매','전세','월세','단기임대')
     and (g.area_band is null or g.area_band in ('전용 40㎡ 미만','전용 40~60㎡','전용 60~85㎡','전용 85㎡ 초과'))
-    and g.deal_month between (date_trunc('month',current_date)-interval '35 months')::date
-                         and date_trunc('month',current_date)::date
+    and g.deal_month between (date_trunc('month',statement_timestamp() at time zone 'Asia/Seoul')-interval '35 months')::date
+                         and date_trunc('month',statement_timestamp() at time zone 'Asia/Seoul')::date
   order by g.deal_month desc,g.dong,g.home_type,g.deal_type,g.area_band,g.id
 $$;
 
 revoke all on function public.pf_admin_import_deal_candidates(jsonb),public.pf_admin_deal_groups(),
-  public.pf_admin_judge_deal(uuid,text,date,text,text),public.pf_admin_undo_deal(uuid),
+  public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[]),public.pf_admin_undo_deal(uuid),
   public.pf_admin_split_deal(uuid,uuid),public.pf_public_brokered_homes()
   from public,anon,authenticated,service_role;
 grant execute on function public.pf_admin_import_deal_candidates(jsonb),public.pf_admin_deal_groups(),
-  public.pf_admin_judge_deal(uuid,text,date,text,text),public.pf_admin_undo_deal(uuid),
+  public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[]),public.pf_admin_undo_deal(uuid),
   public.pf_admin_split_deal(uuid,uuid) to authenticated;
 grant execute on function public.pf_public_brokered_homes() to anon,authenticated;
 commit;

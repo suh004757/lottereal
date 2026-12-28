@@ -15,6 +15,9 @@ begin
   assert not has_function_privilege('service_role','public.pf_public_brokered_homes()','execute');
   assert not has_function_privilege('anon','public.pf_admin_deal_groups()','execute');
   assert has_function_privilege('authenticated','public.pf_admin_deal_groups()','execute');
+  assert to_regprocedure('public.pf_admin_judge_deal(uuid,text,date,text,text)') is null;
+  assert has_function_privilege('authenticated','public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[])','execute');
+  assert not has_function_privilege('anon','public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[])','execute');
   select pg_get_function_result('public.pf_public_brokered_homes()'::regprocedure) into result_type;
   assert result_type='TABLE(dong text, home_type text, deal_type text, area_band text, deal_month date)',result_type;
   assert (select count(*)=9 from information_schema.columns

@@ -1,285 +1,203 @@
-const REVIEW_STATUSES = new Set(['ours', 'not_ours']);
+import {brokeredHomeCard} from '../jamsilsari/js/brokeredHomes.mjs';
 
 export const HOME_TYPES = ['아파트', '오피스텔', '빌라', '단독주택', '상가주택'];
 export const AREA_BANDS = ['전용 40㎡ 미만', '전용 40~60㎡', '전용 60~85㎡', '전용 85㎡ 초과'];
-const DEAL_TYPES = new Set(['매매','전세','월세','단기임대']);
-const SONGPA_DONGS = new Set(['잠실동','신천동','삼전동','석촌동','송파동','방이동','가락동','문정동','장지동','위례동','오금동','오륜동','마천동','거여동','풍납동']);
+const PAGE_SIZE = 50;
+const changed = '다른 직원이 이 묶음을 바꿨습니다. 다시 확인해 주세요.';
+const errors = {LR692:'거래한 달은 이번 달보다 뒤일 수 없습니다.', LR693:'거래한 달은 이 묶음의 첫 광고가 올라온 달보다 앞일 수 없습니다.'};
+const lotKey = value => (value ?? '').normalize('NFKC').replace(/\s/g,'');
+const newestFirst = (a,b) => b.advertised_on.localeCompare(a.advertised_on) || a.id.localeCompare(b.id);
 
-const text = (value, limit = 160) => String(value ?? '').normalize('NFKC').trim().slice(0, limit);
-const isMonth = value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
-const isDay = value => /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(value);
-const isOpen = group => group.status === 'waiting';
-const IMPORT_FIELDS = ['source','source_ref','deal_type','price_text','dong','lot','advertised_on'];
-
-export function normalizeDealGroups(value) {
-  const source = typeof value === 'string' ? JSON.parse(value) : value;
-  if (!Array.isArray(source)) throw new Error('Unknown deal groups');
-  return source.map(group => ({
-    id: text(group?.id, 80), status: text(group?.status, 24),
-    deal_month: text(group?.deal_month, 7), home_type: text(group?.home_type, 40), area_band: text(group?.area_band, 40),
-    candidates: Array.isArray(group?.candidates) ? group.candidates.map(candidate => ({
-      id: text(candidate?.id, 80), source: text(candidate?.source, 40), source_ref: text(candidate?.source_ref, 160),
-      deal_type: text(candidate?.deal_type, 20), price_text: text(candidate?.price_text, 80), dong: text(candidate?.dong, 40),
-      lot: text(candidate?.lot, 40), advertised_on: text(candidate?.advertised_on, 10),
-    })).filter(candidate => candidate.id) : [],
-  })).filter(group => group.id && group.candidates.length);
+export function normalizeDealGroups(rows) {
+  return rows.map(group => ({...group,candidates:[...group.candidates].sort(newestFirst)}))
+    .filter(group => group.candidates.length)
+    .sort((a,b) => b.candidates[0].advertised_on.localeCompare(a.candidates[0].advertised_on) || a.id.localeCompare(b.id));
 }
 
-export function dealFilterOptions(groups) {
-  const values = key => [...new Set(groups.flatMap(group => group.candidates.map(candidate => candidate[key]).filter(Boolean)))].sort((a,b) => a.localeCompare(b, 'ko'));
-  return {
-    dongs: values('dong'),
-    years: [...new Set(groups.flatMap(group => group.candidates.map(candidate => /^\d{4}/.exec(candidate.advertised_on)?.[0]).filter(Boolean)))].sort().reverse(),
-    dealTypes: values('deal_type'),
-  };
+export function filterDealGroups(groups,{dong,year,dealType,lot} = {}) {
+  const query = lotKey(lot);
+  return groups.filter(group => group.candidates.some(ad => (!dong || ad.dong === dong) &&
+    (!year || ad.advertised_on.startsWith(year)) && (!dealType || ad.deal_type === dealType) &&
+    (!query || lotKey(ad.lot).includes(query))));
 }
 
-export function filterDealGroups(groups, filters = {}) {
-  const dong = text(filters.dong, 40), year = text(filters.year, 4), dealType = text(filters.dealType, 20);
-  return groups.filter(group => group.candidates.some(candidate =>
-    (!dong || candidate.dong === dong) && (!year || candidate.advertised_on.startsWith(year)) && (!dealType || candidate.deal_type === dealType)
-  ));
+export function judgeDealArgs(group,status,{deal_month,home_type,area_band} = {}) {
+  return {p_group_id:group.id,p_status:status,p_candidate_ids:group.candidates.map(ad => ad.id),
+    p_deal_month:status === 'ours' ? `${deal_month}-01` : null,
+    p_home_type:status === 'ours' ? home_type : null,
+    p_area_band:status === 'ours' ? area_band || null : null};
 }
 
-export function dealProgress(groups) {
-  const done = groups.filter(group => !isOpen(group)).length;
-  return {done, total:groups.length, percent:groups.length ? Math.round(done / groups.length * 100) : 0};
+export function isPublicDeal(month,now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'numeric'}).formatToParts(now);
+  const part = name => Number(parts.find(p => p.type === name).value);
+  const [year, mon] = month.split('-').map(Number);
+  const age = (part('year') - year) * 12 + part('month') - mon;
+  return age >= 0 && age < 36;
 }
 
-export function judgeDealArgs(groupId, status, values = {}) {
-  if (!text(groupId, 80) || !REVIEW_STATUSES.has(status)) throw new Error('판정할 묶음을 확인하지 못했어요.');
-  const args = {p_group_id:text(groupId, 80), p_status:status, p_deal_month:null, p_home_type:null, p_area_band:null};
-  if (status !== 'ours') return args;
-  const month = text(values.deal_month, 7), homeType = text(values.home_type, 40), areaBand = text(values.area_band, 40);
-  if (!isMonth(month)) throw new Error('중개한 달을 골라 주세요.');
-  if (!HOME_TYPES.includes(homeType)) throw new Error('집 종류를 골라 주세요.');
-  if (areaBand && !AREA_BANDS.includes(areaBand)) throw new Error('면적대를 다시 골라 주세요.');
-  return {...args, p_deal_month:`${month}-01`, p_home_type:homeType, p_area_band:areaBand || null};
-}
-
-export function sanitizeCandidateImport(raw) {
-  let rows;
-  try { rows = typeof raw === 'string' ? JSON.parse(raw) : raw; }
-  catch { throw new Error('JSON 형식을 확인해 주세요.'); }
-  if (!Array.isArray(rows) || !rows.length || rows.length > 100) throw new Error('후보를 1건 이상 100건 이하로 넣어 주세요.');
-  return rows.map((row,index) => {
-    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error(`${index + 1}번째 후보 형식을 확인해 주세요.`);
-    if (Object.keys(row).length !== IMPORT_FIELDS.length || IMPORT_FIELDS.some(key => typeof row[key] !== 'string')) {
-      throw new Error(`${index + 1}번째 후보에는 안내에 나온 항목만 넣어 주세요.`);
-    }
-    const candidate = {
-      source:text(row.source,80), source_ref:text(row.source_ref,160), deal_type:text(row.deal_type,20),
-      price_text:text(row.price_text,200), dong:text(row.dong,40), lot:text(row.lot,40), advertised_on:text(row.advertised_on,10),
-    };
-    const parsedDay = new Date(`${candidate.advertised_on}T00:00:00Z`);
-    if (!/^[0-9A-Za-z가-힣._-]+$/u.test(candidate.source) || !/^[0-9A-Za-z._:/-]+$/.test(candidate.source_ref) ||
-      !DEAL_TYPES.has(candidate.deal_type) || !candidate.price_text || !SONGPA_DONGS.has(candidate.dong) ||
-      !/^(?:산)?[0-9]{1,4}(?:-[0-9]{1,4})?$/.test(candidate.lot) || !isDay(candidate.advertised_on) ||
-      Number.isNaN(parsedDay.valueOf()) || parsedDay.toISOString().slice(0,10) !== candidate.advertised_on) {
-      throw new Error(`${index + 1}번째 후보의 출처, 출처 번호, 거래 종류, 동, 지번, 광고 날짜를 확인해 주세요.`);
-    }
-    return candidate;
-  });
-}
-
-function make(tag, textValue = '', className = '') {
+function el(tag,text,attrs = {}) {
   const node = document.createElement(tag);
-  node.textContent = textValue;
-  if (className) node.className = className;
+  if (text !== null) node.textContent = text;
+  for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+  return node;
+}
+function button(text,onClick,className = 'admin-btn') {
+  const node = el('button',text,{type:'button',class:className});
+  node.addEventListener('click',onClick);
+  return node;
+}
+function options(select,values,placeholder) {
+  select.replaceChildren(el('option',placeholder,{value:''}),...values.map(value => el('option',value,{value})));
+}
+function label(text,control) {
+  const node = el('label',null);
+  const caption = el('span',text,{id:`deal-label-${control.name}`});
+  control.setAttribute('aria-labelledby',caption.id);
+  node.append(caption,control);
   return node;
 }
 
-function option(value, label = value) {
-  const node = make('option', label);
-  node.value = value;
-  return node;
-}
+export function mountAdminDeals(root,api) {
+  const find = selector => root.querySelector(selector);
+  const filters = find('[data-deal-filters]'), stage = find('[data-deal-stage]');
+  const count = find('[data-deal-count]'), status = find('[data-deal-status]'), more = find('[data-deal-more]');
+  const views = [...root.querySelectorAll('[data-deal-view]')];
+  let groups = [], view = 'waiting', limit = PAGE_SIZE, open = '', busy = false;
+  const msg = (text,failed = false) => { status.textContent = text; status.dataset.error = String(failed); };
+  const disable = disabled => root.querySelectorAll('button,input,select').forEach(node => { node.disabled = disabled; });
 
-function labelledSelect(labelText, name) {
-  const label = make('label');
-  label.append(make('span',labelText));
-  const select = make('select');
-  select.name = name;
-  label.append(select);
-  return {label,select};
-}
-
-function displayDate(value) {
-  if (!isDay(value)) return value || '날짜 없음';
-  return `${value.slice(0,4)}년 ${Number(value.slice(5,7))}월 ${Number(value.slice(8,10))}일`;
-}
-
-export function mountAdminDeals(root, api, {onCount} = {}) {
-  if (!root) return {activate() {}};
-  const filterForm = root.querySelector('[data-deal-filters]');
-  const progress = root.querySelector('[data-deal-progress]');
-  const progressBar = root.querySelector('progress');
-  const status = root.querySelector('[data-deal-status]');
-  const stage = root.querySelector('[data-deal-stage]');
-  const undo = root.querySelector('[data-deal-undo]');
-  const importForm = root.querySelector('[data-deal-import]');
-  let groups = [], active = false, loading = null, lastJudged = '';
-  const deferred = new Set();
-
-  const message = (value, error = false) => {
-    status.textContent = value;
-    status.dataset.status = error ? 'error' : value ? 'success' : '';
-  };
-  const controls = disabled => root.querySelectorAll('button, select, input, textarea').forEach(node => { node.disabled = disabled; });
-  const currentFilters = () => Object.fromEntries(['dong','year','dealType'].map(name => [name,filterForm.elements.namedItem(name).value]));
-  const focusStage = () => { if (active) stage.querySelector('h2, .deal-empty')?.focus(); };
-
-  function fillFilter(name, values, allLabel) {
-    const select = filterForm.elements.namedItem(name), previous = select.value;
-    select.replaceChildren(option('',allLabel), ...values.map(value => option(value)));
-    if (values.includes(previous)) select.value = previous;
-  }
-
-  function candidateCard(candidate, groupId, canSplit) {
-    const item = make('li','','deal-candidate');
-    const heading = make('div','','deal-candidate__heading');
-    heading.append(make('strong',`${candidate.dong} ${candidate.lot}`),make('span',candidate.deal_type));
-    const facts = make('dl','','deal-candidate__facts');
-    for (const [term,value] of [['가격',candidate.price_text || '가격 없음'],['광고한 날',displayDate(candidate.advertised_on)],['출처',candidate.source],['출처 번호',candidate.source_ref]]) {
-      facts.append(make('dt',term),make('dd',value));
-    }
-    item.append(heading,facts);
-    if (canSplit) {
-      const split = make('button','따로 거래한 건이에요','admin-btn admin-btn--ghost deal-split');
-      split.type = 'button';
-      split.addEventListener('click',async () => {
-        controls(true); message('후보를 따로 나누고 있어요.');
-        try {
-          await api.rpc('pf_admin_split_deal',{p_group_id:groupId,p_candidate_id:candidate.id});
-          await load('후보를 다른 묶음으로 나눴어요.');
-          focusStage();
-        } catch { message('나눴는지 확인하지 못했어요. 목록을 새로 불러와 확인해 주세요.',true); }
-        finally { controls(false); }
-      });
-      item.append(split);
-    }
-    return item;
-  }
-
-  function reviewForm(group) {
-    const form = make('form','','deal-review-form');
-    form.noValidate = true;
-    const question = make('fieldset');
-    question.append(make('legend','이 거래를 우리가 중개했나요?'));
-    const choices = make('div','','deal-review-choices');
-    for (const [value,label] of [['ours','우리가 중개했어요'],['not_ours','아니에요'],['later','잘 모르겠어요(나중에)']]) {
-      const choice = make('label');
-      const radio = make('input'); radio.type = 'radio'; radio.name = 'status'; radio.value = value; radio.required = true;
-      choice.append(radio,make('span',label)); choices.append(choice);
-    }
-    question.append(choices);
-    const details = make('div','','deal-ours-fields'); details.hidden = true;
-    const monthLabel = make('label'); monthLabel.append(make('span','중개한 달'));
-    const month = make('input'); month.type = 'month'; month.name = 'deal_month'; monthLabel.append(month);
-    const home = labelledSelect('집 종류','home_type');
-    home.select.append(option('','골라 주세요'),...HOME_TYPES.map(value => option(value)));
-    const area = labelledSelect('면적대 (선택)','area_band');
-    area.select.append(option('','고르지 않음'),...AREA_BANDS.map(value => option(value)));
-    details.append(monthLabel,home.label,area.label);
-    const save = make('button','확인 결과 저장','admin-primary deal-save'); save.type = 'submit';
-    form.append(question,details,save);
-    form.addEventListener('change',event => {
-      if (event.target.name !== 'status') return;
-      const ours = event.target.value === 'ours'; details.hidden = !ours; month.required = ours; home.select.required = ours;
-    });
-    form.addEventListener('submit',async event => {
-      event.preventDefault();
-      const values = Object.fromEntries(new FormData(form));
-      if (values.status === 'later') {
-        deferred.add(group.id);
-        message('이 묶음은 이번 확인에서 뒤로 미뤘어요.');
-        render();
-        focusStage();
-        return;
+  function inlineForm(group,trigger) {
+    const form = el('form',null,{class:'deal-inline',id:`deal-form-${group.id}`});
+    const month = el('input',null,{type:'month',name:'deal_month',required:''});
+    const home = el('select',null,{name:'home_type',required:''});
+    const area = el('select',null,{name:'area_band'});
+    options(home,HOME_TYPES,'선택하세요'); options(area,AREA_BANDS,'선택하지 않음');
+    const fields = el('div',null,{class:'deal-fields'});
+    fields.append(label('거래한 달',month),label('집 종류',home),label('면적대 (선택)',area));
+    const error = el('p','',{class:'deal-form-error',role:'alert',tabindex:'-1'});
+    form.append(fields);
+    if (group.candidates.length > 1) {
+      const ads = el('ul',null,{class:'deal-ads','aria-label':'같은 거래로 보는 광고'});
+      for (const ad of group.candidates) {
+        const item = el('li',null);
+        item.append(el('span',`${ad.advertised_on} 광고 / ${ad.price_text}`),button('따로 거래한 건이에요',() => mutate(
+          'pf_admin_split_deal',{p_group_id:group.id,p_candidate_id:ad.id},'광고를 따로 나눴습니다.'),'admin-btn admin-btn--ghost'));
+        ads.append(item);
       }
-      let args;
-      try { args = judgeDealArgs(group.id,values.status,values); }
-      catch (error) { message(error.message,true); return; }
-      controls(true); message('확인 결과를 저장하고 있어요.');
-      try {
-        await api.rpc('pf_admin_judge_deal',args);
-        lastJudged = group.id;
-        await load('확인 결과를 저장했어요.');
-        focusStage();
-      } catch { message('저장됐는지 확인하지 못했어요. 목록을 새로 불러와 확인해 주세요.',true); }
-      finally { controls(false); }
+      form.append(el('p',`광고 ${group.candidates.length}건을 같은 거래로 봅니다`,{class:'deal-group-hint'}),ads);
+    }
+    const actions = el('div',null,{class:'deal-actions'});
+    actions.append(el('button','저장',{type:'submit',class:'admin-primary'}),button('취소',() => {
+      open = ''; form.remove(); trigger.setAttribute('aria-expanded','false'); trigger.focus();
+    }));
+    form.append(error,actions);
+    form.addEventListener('submit',event => {
+      event.preventDefault();
+      error.textContent = '';
+      void mutate('pf_admin_judge_deal',judgeDealArgs(group,'ours',Object.fromEntries(new FormData(form))), '중개한 집으로 저장했습니다.',error);
     });
     return form;
   }
 
-  function render() {
-    const options = dealFilterOptions(groups);
-    fillFilter('dong',options.dongs,'모든 동'); fillFilter('year',options.years,'모든 연도'); fillFilter('dealType',options.dealTypes,'모든 거래');
-    const overall = dealProgress(groups);
-    progress.textContent = `전체 ${overall.total}건 중 ${overall.done}건 확인했어요. ${overall.total - overall.done}건 남았어요.`;
-    progressBar.max = Math.max(overall.total,1); progressBar.value = overall.done;
-    progressBar.setAttribute('aria-valuetext',`${overall.total}건 중 ${overall.done}건 확인`);
-    onCount?.(overall.total - overall.done);
-    const filtered = filterDealGroups(groups,currentFilters());
-    const pending = filtered.filter(isOpen);
-    const available = pending.filter(group => !deferred.has(group.id));
-    stage.replaceChildren();
-    undo.hidden = !lastJudged;
-    const emptyState = (tag, value) => { const node = make(tag,value,'deal-empty'); node.tabIndex = -1; stage.append(node); return node; };
-    if (!filtered.length) { emptyState('p','이 조건에 맞는 거래 묶음이 없어요.'); return; }
-    if (!pending.length) { emptyState('p','이 조건에 맞는 거래를 모두 확인했어요.'); return; }
-    if (!available.length) {
-      const empty = emptyState('div','');
-      empty.append(make('p','나중에 보기로 미룬 거래만 남았어요.'));
-      const restart = make('button','미룬 거래 다시 보기','admin-btn admin-btn--ghost'); restart.type = 'button';
-      restart.addEventListener('click',() => { deferred.clear(); render(); focusStage(); });
-      empty.append(restart); return;
+  function renderRow(group,query) {
+    const ad = group.candidates.find(candidate => !query.year || candidate.advertised_on.startsWith(query.year)) ?? group.candidates[0];
+    const item = el('li',null,{class:'deal-item'}), row = el('div',null,{class:'deal-row'});
+    row.append(el('strong',`${ad.dong} ${ad.lot}`),el('span',`${ad.deal_type} ${ad.price_text}`),
+      el('time',`${ad.advertised_on} 광고`,{datetime:ad.advertised_on}));
+    const actions = el('div',null,{class:'deal-actions'});
+    if (view === 'waiting') {
+      const pick = button('우리가 중개했어요',() => {
+        if (open === group.id) {
+          open = ''; item.querySelector('form').remove(); pick.setAttribute('aria-expanded','false'); return;
+        }
+        stage.querySelector('form')?.remove();
+        stage.querySelector('[aria-expanded="true"]')?.setAttribute('aria-expanded','false');
+        open = group.id;
+        const form = inlineForm(group,pick); item.append(form);
+        pick.setAttribute('aria-expanded','true'); form.elements.deal_month.focus();
+      },'admin-primary');
+      pick.setAttribute('aria-expanded','false'); pick.setAttribute('aria-controls',`deal-form-${group.id}`);
+      actions.append(pick,button('아니에요',() => {
+        if (window.confirm(`${ad.dong} ${ad.lot} 광고 ${group.candidates.length}건을 중개하지 않은 거래로 저장하시겠습니까?`)) {
+          void mutate('pf_admin_judge_deal',judgeDealArgs(group,'not_ours'),'중개하지 않은 거래로 저장했습니다.');
+        }
+      },'admin-btn admin-btn--ghost deal-secondary'));
+    } else actions.append(button('되돌리기',() => {
+      if (window.confirm(`${ad.dong} ${ad.lot}의 확인 결과를 되돌리시겠습니까?`)) {
+        void mutate('pf_admin_undo_deal',{p_group_id:group.id},'확인 결과를 되돌렸습니다.');
+      }
+    }));
+    row.append(actions); item.append(row);
+    if (view === 'ours') {
+      const preview = el('ul',null,{class:'deal-preview','aria-label':'손님 화면 미리 보기',role:'list'});
+      preview.append(brokeredHomeCard({...group,dong:ad.dong,deal_type:ad.deal_type}));
+      item.append(el('p',isPublicDeal(group.deal_month) ? '손님 화면 미리 보기' : '공개 기간 밖의 계약입니다. 손님 화면에는 보이지 않습니다.',{class:'deal-preview-label'}),preview);
     }
-    const group = available[0];
-    const article = make('article','','deal-group');
-    const top = make('div','','deal-group__top');
-    top.append(make('p',`이 조건에 남은 묶음 ${pending.length}건`),make('span',`광고 ${group.candidates.length}건`));
-    const first = group.candidates[0];
-    const title = make('h2',`${first.dong} ${first.lot} ${first.deal_type}`); title.tabIndex = -1;
-    article.append(top,title);
-    const list = make('ul','','deal-candidates');
-    group.candidates.forEach(candidate => list.append(candidateCard(candidate,group.id,group.candidates.length > 1)));
-    article.append(list,reviewForm(group)); stage.append(article);
+    return item;
   }
 
-  async function load(success = '') {
-    if (loading) return loading;
-    message(success || '거래 묶음을 불러오고 있어요.');
-    loading = api.rpc('pf_admin_deal_groups').then(result => {
-      groups = normalizeDealGroups(result ?? []); render(); message(success);
-    }).catch(() => { stage.replaceChildren(make('p','거래 묶음을 불러오지 못했어요.','deal-empty')); message('잠시 뒤 다시 불러와 주세요.',true); })
-      .finally(() => { loading = null; });
-    return loading;
+  function render(from = 0) {
+    const query = Object.fromEntries(['dong','year','dealType','lot'].map(key => [key,filters.elements.namedItem(key).value]));
+    const rows = filterDealGroups(groups.filter(group => group.status === view),query);
+    if (!from) { stage.replaceChildren(); open = ''; }
+    const items = rows.slice(from,limit).map(group => renderRow(group,query));
+    stage.append(...items);
+    if (!rows.length) stage.append(el('li','이 조건에 맞는 집이 없습니다.'));
+    more.hidden = rows.length <= limit;
+    if (from && items.length) { items[0].tabIndex = -1; items[0].focus(); }
   }
 
-  filterForm.addEventListener('change',render);
-  filterForm.addEventListener('reset',() => requestAnimationFrame(render));
-  undo.addEventListener('click',async () => {
-    if (!lastJudged) return;
-    controls(true); message('마지막 확인을 되돌리고 있어요.');
-    try { await api.rpc('pf_admin_undo_deal',{p_group_id:lastJudged}); lastJudged = ''; await load('마지막 확인을 되돌렸어요.'); focusStage(); }
-    catch { message('되돌렸는지 확인하지 못했어요. 목록을 새로 불러와 확인해 주세요.',true); }
-    finally { controls(false); }
-  });
-  importForm?.addEventListener('submit',async event => {
-    event.preventDefault();
-    let rows;
-    try { rows = sanitizeCandidateImport(importForm.elements.namedItem('rows').value); }
-    catch (error) { message(error.message,true); return; }
-    controls(true); message(`${rows.length}건을 가져오고 있어요.`);
+  async function load() {
+    groups = normalizeDealGroups(await api.rpc('pf_admin_deal_groups'));
+    const ads = groups.flatMap(group => group.candidates);
+    for (const [name,key,title] of [['dong','dong','모든 동'],['year','advertised_on','모든 연도'],['dealType','deal_type','모든 거래']]) {
+      const input = filters.elements.namedItem(name), previous = input.value;
+      const values = [...new Set(ads.map(ad => name === 'year' ? ad[key].slice(0,4) : ad[key]))].sort((a,b) => a.localeCompare(b,'ko'));
+      if (name === 'year') values.reverse();
+      options(input,values,title);
+      if (values.includes(previous)) input.value = previous;
+    }
+    count.textContent = `고른 집 ${groups.filter(group => group.status === 'ours').length}건`;
+    render();
+  }
+
+  async function mutate(name,args,success,inlineError) {
+    if (busy) return;
+    busy = true; disable(true); msg('확인 결과를 처리하고 있습니다.');
     try {
-      const {inserted,skipped} = await api.rpc('pf_admin_import_deal_candidates',{p_rows:rows});
-      importForm.reset();
-      await load(`${inserted}건을 가져왔어요.${skipped ? ` 이미 있는 ${skipped}건은 그대로 두었어요.` : ''}`);
-    }
-    catch { message('가져왔는지 확인하지 못했어요. 목록을 새로 불러와 확인해 주세요.',true); }
-    finally { controls(false); }
-  });
+      await api.rpc(name,args);
+      await load(); msg(success); if (root.classList.contains('active')) status.focus();
+    } catch (error) {
+      if (error.code === 'LR691') {
+        try { await load(); msg(changed,true); }
+        catch { stage.replaceChildren(); more.hidden = true; msg(`${changed} 목록을 불러오지 못했습니다.`,true); }
+        if (root.classList.contains('active')) status.focus();
+      } else if (inlineError && errors[error.code]) {
+        msg(''); inlineError.textContent = errors[error.code]; inlineError.focus();
+      } else {
+        msg('처리 결과를 확인하지 못했습니다. 목록을 다시 열어 확인해 주세요.',true);
+        if (root.classList.contains('active')) status.focus();
+      }
+    } finally { busy = false; disable(false); }
+  }
 
-  return {activate() { active = true; return load(); }, deactivate() { active = false; }, refresh() { return active ? load() : undefined; }};
+  views.forEach(tab => tab.addEventListener('click',() => {
+    view = tab.dataset.dealView; limit = PAGE_SIZE;
+    views.forEach(node => node.setAttribute('aria-pressed',String(node === tab)));
+    msg(''); render();
+  }));
+  const filter = () => { limit = PAGE_SIZE; render(); };
+  filters.addEventListener('submit',event => event.preventDefault());
+  filters.addEventListener('change',event => { if (event.target.name !== 'lot') filter(); });
+  filters.elements.lot.addEventListener('input',filter);
+  filters.addEventListener('reset',() => requestAnimationFrame(filter));
+  more.addEventListener('click',() => { const from = limit; limit += PAGE_SIZE; render(from); });
+  return {async activate() {
+    if (busy) return;
+    busy = true; disable(true); msg('목록을 불러오고 있습니다.');
+    try { await load(); msg(''); }
+    catch { stage.replaceChildren(); more.hidden = true; msg('목록을 불러오지 못했습니다. 다시 열어 주세요.',true); }
+    finally { busy = false; disable(false); }
+  },deactivate() {}};
 }

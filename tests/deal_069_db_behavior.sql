@@ -1,112 +1,94 @@
--- Behavior checks for 069. All fixtures are synthetic and rolled back.
+-- Synthetic rows only. Nothing persists beyond this test.
 begin;
 set local plpgsql.check_asserts=on;
+set local time zone 'Pacific/Honolulu';
 do $$
-declare admin_id constant uuid := '00000000-0000-4000-8000-000000000069';
-  payload jsonb; groups jsonb; primary_group uuid; split_group uuid; split_candidate uuid;
-  other_group uuid; old_group uuid; future_group uuid; no_band_group uuid; before_group uuid; public_row record;
+declare actor constant uuid := '00000000-0000-4000-8000-000000000069';
+  this_month date := date_trunc('month',statement_timestamp() at time zone 'Asia/Seoul')::date;
+  ad jsonb := '{"source":"직방","source_ref":"sample-a","deal_type":"전세","price_text":"시험 5억","dong":"잠실동","lot":"9999-9999","advertised_on":"2020-01-01"}';
+  listed jsonb; g uuid; split uuid; new_group uuid; a uuid; b uuid; batch integer; elapsed interval; started timestamptz;
 begin
-  -- The role may execute admin RPCs, but a non-admin member is denied by pf_require_admin.
-  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000169',true);
+  perform set_config('request.jwt.claim.sub',actor::text,true);
   perform set_config('request.jwt.claims','{"app_metadata":{"role":"member"}}',true);
-  execute 'set local role authenticated';
-  begin
-    perform public.pf_admin_deal_groups();
-    assert false,'member reached admin groups';
+  set local role authenticated;
+  begin perform public.pf_admin_deal_groups(); assert false,'member list';
   exception when insufficient_privilege then null; end;
-  execute 'reset role';
-  execute 'set local role anon';
-  begin
-    perform public.pf_admin_deal_groups();
-    assert false,'anon reached admin groups';
+  reset role;
+  set local role anon;
+  begin perform public.pf_admin_deal_groups(); assert false,'anon list';
   exception when insufficient_privilege then null; end;
-  execute 'reset role';
-
-  perform set_config('request.jwt.claim.sub',admin_id::text,true);
+  begin perform * from public.pf_deal_candidates; assert false,'anon table';
+  exception when insufficient_privilege then null; end;
+  reset role;
   perform set_config('request.jwt.claims','{"app_metadata":{"role":"admin"}}',true);
-  execute 'set local role authenticated';
-  payload := public.pf_admin_import_deal_candidates(jsonb_build_array(
-    jsonb_build_object('source','portal_a','source_ref','same-1','deal_type','매매','price_text','12억','dong',' 잠실동 ','lot','12 - 3','advertised_on','2026-01-02'),
-    jsonb_build_object('source','portal_b','source_ref','same-2','deal_type','매매','price_text','12억 5천','dong','잠실동','lot','12-3','advertised_on','2026-01-03'),
-    jsonb_build_object('source','portal_a','source_ref','other','deal_type','전세','price_text','8억','dong','삼전동','lot','7','advertised_on','2026-01-04'),
-    jsonb_build_object('source','portal_a','source_ref','old','deal_type','월세','price_text','1억/100','dong','석촌동','lot','8','advertised_on','2026-01-05'),
-    jsonb_build_object('source','portal_a','source_ref','future','deal_type','전세','price_text','9억','dong','송파동','lot','9','advertised_on','2026-01-06'),
-    jsonb_build_object('source','portal_a','source_ref','no-band','deal_type','매매','price_text','7억','dong','가락동','lot','10','advertised_on','2026-01-07')));
-  assert payload='{"inserted":6,"skipped":0}'::jsonb,payload::text;
-  groups := public.pf_admin_deal_groups();
-  assert (select count(*)=5 from jsonb_array_elements(groups) g
-    where g->'candidates'->0->>'source' like 'portal_%'),groups::text;
-  assert not exists(select from jsonb_array_elements(groups) g
-    where (select array_agg(k order by k) from jsonb_object_keys(g) k)
-      <> array['area_band','candidates','deal_month','home_type','id','status']);
-  assert not exists(select from jsonb_array_elements(groups) g cross join lateral jsonb_array_elements(g->'candidates') c
-    where (select array_agg(k order by k) from jsonb_object_keys(c) k)
-      <> array['advertised_on','deal_type','dong','id','lot','price_text','source','source_ref']);
-  execute 'reset role';
-
-  select g.id into strict primary_group from public.pf_deal_groups g
-    where (g.dong,g.lot,g.deal_type,g.is_primary)=('잠실동','12-3','매매',true);
-  assert (select count(*)=2 from public.pf_deal_candidates where group_id=primary_group);
-  select id into strict split_candidate from public.pf_deal_candidates where source_ref='same-2';
-
-  execute 'set local role authenticated';
-  split_group := public.pf_admin_split_deal(primary_group,split_candidate);
-  assert split_group<>primary_group;
-  before_group := split_group;
-  payload := public.pf_admin_import_deal_candidates('[{"source":"portal_b","source_ref":"same-2","deal_type":"전세","price_text":"변경값","dong":"가락동","lot":"999","advertised_on":"2026-02-02"}]');
-  assert payload='{"inserted":0,"skipped":1}'::jsonb;
-  execute 'reset role';
-  assert (select group_id=before_group and deal_type='매매' and price_text='12억 5천' and dong='잠실동' and lot='12-3'
-    from public.pf_deal_candidates where id=split_candidate),'reimport overwrote or regrouped';
-
-  execute 'set local role authenticated';
-  perform public.pf_admin_judge_deal(primary_group,'ours',date_trunc('month',current_date)::date,'아파트','전용 60~85㎡');
-  perform public.pf_admin_judge_deal(split_group,'ours',date_trunc('month',current_date)::date,'아파트','전용 60~85㎡');
-  begin
-    perform public.pf_admin_judge_deal(primary_group,'not_ours',null,null,null);
-    assert false,'group judged twice';
-  exception when object_not_in_prerequisite_state then null; end;
-  execute 'reset role';
-  assert (select reviewed_by=admin_id and reviewed_at is not null from public.pf_deal_groups where id=primary_group);
-
-  select id into strict other_group from public.pf_deal_groups where dong='삼전동';
-  select id into strict old_group from public.pf_deal_groups where dong='석촌동';
-  select id into strict future_group from public.pf_deal_groups where dong='송파동';
-  select id into strict no_band_group from public.pf_deal_groups where dong='가락동';
-  execute 'set local role authenticated';
-  perform public.pf_admin_judge_deal(other_group,'not_ours',null,null,null);
-  perform public.pf_admin_judge_deal(old_group,'ours',(date_trunc('month',current_date)-interval '36 months')::date,'빌라','전용 40~60㎡');
-  perform public.pf_admin_judge_deal(future_group,'ours',(date_trunc('month',current_date)+interval '1 month')::date,'오피스텔','전용 40㎡ 미만');
-  perform public.pf_admin_judge_deal(no_band_group,'ours',date_trunc('month',current_date)::date,'단독주택',null);
-  execute 'reset role';
-
-  -- Anonymous output keeps duplicate public tuples and has exactly the five contracted fields.
-  execute 'set local role anon';
-  assert (select count(*)=3 from public.pf_public_brokered_homes());
-  assert (select count(*)=2 from public.pf_public_brokered_homes()
-    where (dong,home_type,deal_type,area_band,deal_month)=('잠실동','아파트','매매','전용 60~85㎡',date_trunc('month',current_date)::date));
-  for public_row in select * from public.pf_public_brokered_homes() loop
-    assert (select array_agg(k order by k) from jsonb_object_keys(to_jsonb(public_row)) k)
-      = array['area_band','deal_month','deal_type','dong','home_type'];
-    assert to_jsonb(public_row)::text !~ '(source|source_ref|price|lot|review)';
-  end loop;
-  execute 'reset role';
-
-  execute 'set local role authenticated';
-  perform public.pf_admin_undo_deal(split_group);
-  execute 'reset role';
-  assert (select status='waiting' and deal_month is null and home_type is null and area_band is null
-      and reviewed_by is null and reviewed_at is null from public.pf_deal_groups where id=split_group);
-  execute 'set local role anon';
-  assert (select count(*)=2 from public.pf_public_brokered_homes());
-  execute 'reset role';
-
-  execute 'set local role authenticated';
-  begin
-    perform public.pf_admin_import_deal_candidates('[{"source":"portal_x","source_ref":"private","deal_type":"매매","price_text":"010-1234-5678","dong":"잠실동","lot":"1","advertised_on":"2026-01-01"}]');
-    assert false,'private value accepted';
+  set local role authenticated;
+  assert public.pf_admin_import_deal_candidates(jsonb_build_array(ad))='{"inserted":1,"skipped":0}';
+  listed := public.pf_admin_deal_groups();
+  select (r->>'id')::uuid,(r->'candidates'->0->>'id')::uuid into strict g,a
+    from jsonb_array_elements(listed) r where r->'candidates'->0->>'source_ref'='sample-a';
+  perform public.pf_admin_import_deal_candidates(jsonb_build_array(ad||jsonb_build_object('source_ref','sample-b','advertised_on',this_month::text)));
+  listed := public.pf_admin_deal_groups();
+  select (r->'candidates'->0->>'id')::uuid into strict b from jsonb_array_elements(listed) r where r->>'id'=g::text;
+  assert a<>b;
+  begin perform public.pf_admin_judge_deal(g,'not_ours',null,null,null,array[a]); assert false,'stale membership';
+  exception when sqlstate 'LR691' then null; end;
+  begin perform public.pf_admin_judge_deal(g,'not_ours',null,null,null,array[a,b,b]); assert false,'duplicate ids';
+  exception when sqlstate 'LR691' then null; end;
+  begin perform public.pf_admin_judge_deal(g,'ours',(this_month+interval '1 month')::date,'빌라',null,array[b,a]); assert false,'future month';
+  exception when sqlstate 'LR692' then null; end;
+  begin perform public.pf_admin_judge_deal(g,'ours','2019-12-01','빌라',null,array[b,a]); assert false,'before first ad';
+  exception when sqlstate 'LR693' then null; end;
+  split := public.pf_admin_split_deal(g,b);
+  begin perform public.pf_admin_judge_deal(g,'not_ours',null,null,null,array[a,b]); assert false,'stale after split';
+  exception when sqlstate 'LR691' then null; end;
+  -- Old ad can have an old contract; exactly 36 months back stays private.
+  perform public.pf_admin_judge_deal(g,'ours',(this_month-interval '36 months')::date,'빌라',null,array[a]);
+  perform public.pf_admin_judge_deal(split,'ours',this_month,'빌라',null,array[b]);
+  assert public.pf_admin_import_deal_candidates(jsonb_build_array(ad||'{"price_text":"변경값"}'::jsonb))='{"inserted":0,"skipped":1}';
+  perform public.pf_admin_import_deal_candidates(jsonb_build_array(ad||'{"source_ref":"sample-c"}'::jsonb,ad||'{"source_ref":"sample-d"}'::jsonb));
+  listed := public.pf_admin_deal_groups();
+  select (r->>'id')::uuid into strict new_group from jsonb_array_elements(listed) r
+    where r->>'status'='waiting' and r->'candidates' @> '[{"source_ref":"sample-c"},{"source_ref":"sample-d"}]';
+  assert (select r->'candidates' @> '[{"source_ref":"sample-a","price_text":"시험 5억"}]' and jsonb_array_length(r->'candidates')=1
+    from jsonb_array_elements(listed) r where r->>'id'=g::text),'judged group mutated';
+  assert new_group<>g and new_group<>split;
+  begin perform public.pf_admin_import_deal_candidates(jsonb_build_array(ad||'{"source":"다른광고"}'::jsonb)); assert false,'foreign source';
   exception when invalid_parameter_value then null; end;
-  execute 'reset role';
+  begin perform public.pf_admin_import_deal_candidates(jsonb_build_array(ad||'{"source_ref":"010-0000-0000"}'::jsonb)); assert false,'private value';
+  exception when invalid_parameter_value then null; end;
+  reset role;
+  assert (select reviewed_by=actor and reviewed_at is not null from public.pf_deal_groups where id=split);
+  set local role anon;
+  assert (select count(*)=1 from public.pf_public_brokered_homes() where deal_month=this_month and area_band is null);
+  assert (select count(*)=1 from public.pf_public_brokered_homes() where dong='잠실동');
+  assert (select (select array_agg(key order by key) from jsonb_object_keys(to_jsonb(r)) key)=
+    array['area_band','deal_month','deal_type','dong','home_type'] from public.pf_public_brokered_homes() r where dong='잠실동');
+  reset role;
+  set local role authenticated;
+  perform public.pf_admin_undo_deal(g); -- must not collide with the new waiting group
+  perform public.pf_admin_undo_deal(split);
+  perform public.pf_admin_judge_deal(split,'not_ours',null,null,null,array[b]);
+  perform public.pf_admin_undo_deal(split);
+  reset role;
+  assert (select status='waiting' and reviewed_by is null and reviewed_at is null and not is_primary from public.pf_deal_groups where id=g);
+  assert (select status='waiting' from public.pf_deal_groups where id=split);
+
+  set local role authenticated;
+  for batch in 0..2 loop
+    perform public.pf_admin_import_deal_candidates((select jsonb_agg(ad||jsonb_build_object(
+      'source_ref','perf-'||i,'lot','9998-'||((i-1)%464+5000),'advertised_on',(this_month-i)::text))
+      from generate_series(batch*200+1,least(batch*200+200,557)) i));
+  end loop;
+  started := clock_timestamp();
+  listed := public.pf_admin_deal_groups();
+  elapsed := clock_timestamp()-started;
+  assert (select count(*)=464 and sum(jsonb_array_length(r->'candidates'))=557
+    from jsonb_array_elements(listed) r where r->'candidates'->0->>'source_ref' like 'perf-%');
+  assert not exists (select from (select r->'candidates'->0->>'advertised_on' as newest,
+    lag(r->'candidates'->0->>'advertised_on') over (order by n) as prev
+    from jsonb_array_elements(listed) with ordinality j(r,n)) s where prev<newest);
+  assert elapsed < interval '1 second',elapsed::text;
+  raise notice '069 list: 557 synthetic ads / 464 groups, %',elapsed;
+  reset role;
 end $$;
 rollback;
-select '069 behavior: ok';

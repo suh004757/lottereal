@@ -80,7 +80,7 @@ def run(args):
         thirty['pf_public_listing_verifications_h1'].append(dict(data['pf_public_listing_verifications_h1'][0], listing_id=listing_id(i)))
     scenarios = dict(full=data, small=small, thirty=thirty, empty={}, member={'pf_public_member_listings':[member]})
     case = dict(dong='삼전동', home_type='빌라', deal_type='전세', area_band=None, deal_month='2026-12-01')
-    cases = [case, case, dict(case, dong='석촌동', area_band='전용 40~60㎡')]
+    cases = [case, case, *[dict(case, dong='석촌동', area_band='전용 40~60㎡') for _ in range(5)]]
     catalog = json.loads((args.public / 'jamsilsari/data/complexes.json').read_text())
     catalog['complexes'][-1]['name'] = '아주 긴 아파트 단지 이름의 표시를 확인하는 잠실 복합주거단지'
     public = args.public.resolve()
@@ -172,8 +172,13 @@ def run(args):
                 expect(page.locator('#count')).to_have_text('28건')
                 if not args.baseline:
                     section = page.get_by_role('region', name='롯데부동산이 중개한 집')
-                    expect(section.get_by_role('listitem')).to_have_count(3)
+                    expect(section.get_by_role('listitem')).to_have_count(6)
                     expect(section.get_by_text('삼전동 빌라', exact=True)).to_have_count(2)
+                    expect(section.get_by_text('2026년 12월 계약', exact=True)).to_have_count(6)
+                    section.get_by_role('button', name='더 보기').click()
+                    expect(section.get_by_role('listitem')).to_have_count(7)
+                    expect(section.get_by_role('listitem').last).to_be_focused()
+                    expect(section.get_by_role('button', name='더 보기')).to_have_count(0)
                     expect(section.locator('li :is(a,button,img)')).to_have_count(0)
                     expect(section.get_by_role('link')).to_have_count(2)
                     expect(section.get_by_role('link', name='비슷한 집 구하기')).to_have_attribute('href', 'seek.html')
