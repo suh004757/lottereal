@@ -7,7 +7,7 @@ test('local residential and known roads suggest Jamsilsari without inventing an 
   assert.equal(suggestedChannel({address:'서울 송파구 잠실동 1',use:'공동주택(아파트)'})[0],'jamsilsari');
   assert.equal(suggestedChannel({address:'서울 송파구 올림픽로 99',use:'아파트',complexDong:'잠실동'})[0],'jamsilsari');
   assert.equal(suggestedChannel({address:'서울 송파구 잠실동 1',use:'사무실'})[0],'lotte');
-  assert.equal(suggestedChannel({address:'서울 송파구 삼전동 1',use:'주택'})[0],'lotte');
+  assert.equal(suggestedChannel({address:'서울 송파구 삼전동 1',use:'주택'})[0],'jamsilsari');
 });
 
 test('draft excludes sensitive fields and confirmation evidence; expiration and unavailable storage are safe', () => {

@@ -27,7 +27,7 @@ test('listing tasks count only stale and eligible Lotte listings', () => {
     {address:'방이동 1',closed_at:null,last_verified_at:'2026-12-20',visibility:'롯데부동산'},
     {address:'신천동 1',closed_at:null,last_verified_at:'2026-12-20',visibility:'잠실살이'}
   ];
-  assert.deepEqual(listingTasks(rows,now),{stale:1,lotteEligible:1});
+  assert.deepEqual(listingTasks(rows,now),{stale:1,lotteEligible:2});
   assert.throws(() => listingTasks(null,now));
 });
 

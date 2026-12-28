@@ -1,5 +1,6 @@
 import {complexNames} from '../jamsilsari/js/complexData.mjs';
 import {COMPLEX_ADDRESSES} from '../jamsilsari/js/listingRequestForm.mjs';
+import {SERVICE_DONGS} from '../jamsilsari/js/legalListing.mjs';
 import {formatManwonAmount} from './utils/propertyPrice.mjs';
 
 // Fill the 잠실살이 publication form from pasted listing text (직방·다방 copy,
@@ -109,10 +110,13 @@ function isoDate(y, m, d) {
 
 const DATE = '(\\d{4})\\s*[.\\-/년]\\s*(\\d{1,2})\\s*[.\\-/월]\\s*(\\d{1,2})(?![\\d층호동대평])\\s*일?';
 
+// A bare "가동" or "단일동" is a building, so an unknown name counts only after its 구.
+const ADDRESS_DONG = new RegExp(`[가-힣]+구\\s*[가-힣]+\\d{0,2}동(?![가-힣])|(?<![가-힣])(?:${SERVICE_DONGS.join('|')})(?![가-힣])`);
+
 function location(text) {
-  const line = text.split(/\n|,|·/).find(part => /(잠실|신천|송파)동(?![가-힣])/.test(part));
+  const line = text.split(/\n|,|·/).find(part => ADDRESS_DONG.test(part));
   if (!line) return null;
-  const start = line.search(/서울|송파구|(잠실|신천|송파)동/);
+  const start = line.search(new RegExp(`서울|${ADDRESS_DONG.source}`));
   // One-line posts run the address into price and features; the address ends there.
   const cleaned = line.slice(start)
     .replace(/\s*(?:매매|전세|월세|보증금|관[리라]비|전용|공급|입주|주차|욕실|화장실|방\s*\d|\d+\s*룸|[남북동서]{1,2}향(?![가-힣])|\d+(?:\.\d+)?\s*(?:억|㎡|m2|m²|평)|(?:B|-)?\d+\s*(?:층\s*)?\/\s*(?:총\s*)?\d+).*$/i, '')

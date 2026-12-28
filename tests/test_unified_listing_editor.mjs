@@ -26,7 +26,8 @@ test('canonical transaction values feed both storage contracts without drift', (
 test('Jamsilsari allows only three legal dongs and sale, jeonse or monthly rent with no unit number', () => {
   assert.deepEqual(channelEligibility('jamsilsari',{transactionType:'전세',address:'서울 송파구 잠실동 40, 101동'}),{eligible:true,reason:''});
   assert.match(channelEligibility('jamsilsari',{transactionType:'단기임대',address:'서울 송파구 잠실동 40'}).reason,/매매·전세·월세/);
-  assert.match(channelEligibility('jamsilsari',{transactionType:'월세',address:'서울 송파구 방이동 1'}).reason,/잠실동·신천동·송파동/);
+  assert.match(channelEligibility('jamsilsari',{transactionType:'월세',address:'서울 송파구'}).reason,/동 이름/);
+  assert.equal(channelEligibility('jamsilsari',{transactionType:'월세',address:'서울 송파구 삼전동 59-2'}).eligible,true);
   assert.match(channelEligibility('jamsilsari',{transactionType:'매매',address:'서울 송파구 잠실동 40, 101호'}).reason,/호수/);
   assert.deepEqual(channelEligibility('lotte',{transactionType:'단기임대',address:'서울 중구'}),{eligible:true,reason:''});
 });

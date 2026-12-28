@@ -49,12 +49,12 @@ test('closed_at always wins over channel state', () => {
   assert.deepEqual(LISTING_VISIBILITIES,['롯데부동산','잠실살이','거래 완료','불러오지 못함']);
 });
 
-test('publication CTA uses the existing neighborhood boundary and never offers closed rows', () => {
+test('publication CTA needs a neighbourhood name and never offers closed rows', () => {
   assert.deepEqual(publicationEligibility({address:'서울 송파구 잠실동 1',closed_at:null}),{eligible:true,reason:''});
-  assert.equal(publicationEligibility({address:'서울 송파구 방이동 1'}).eligible,false);
-  assert.match(publicationEligibility({address:'서울 송파구 방이동 1'}).reason,/잠실동·신천동·송파동/);
+  assert.equal(publicationEligibility({address:'서울 송파구 방이동 1'}).eligible,true);
+
   for (const address of ['서울 송파구 올림픽로 99 (잠실동)','서울 송파구 잠실동40','서울 송파구 잠실동, 리센츠']) assert.equal(publicationEligibility({address}).eligible,true,address);
-  assert.match(publicationEligibility({address:'서울 송파구 오금로 1 (방이동)'}).reason,/잠실동·신천동·송파동/);
+  assert.equal(publicationEligibility({address:'서울 송파구 오금로 1 (방이동)'}).eligible,true);
   assert.equal(publicationEligibility({address:'서울 송파구 1'}).reason,'주소에 동 이름을 적어 주세요.');
   assert.match(publicationEligibility({address:'서울 송파구 잠실동 1',closed_at:'x'}).reason,/거래 완료/);
 });

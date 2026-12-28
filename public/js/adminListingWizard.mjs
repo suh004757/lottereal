@@ -1,9 +1,9 @@
 import {loadComplexes, matchComplex} from '../jamsilsari/js/complexData.mjs';
 import {COMPLEX_ADDRESSES} from '../jamsilsari/js/listingRequestForm.mjs';
-import {channelEligibility} from './unifiedListingEditor.mjs';
+import {SERVICE_DONGS,dongOf} from '../jamsilsari/js/legalListing.mjs';
 
 export function suggestedChannel({address, use, transactionType, complexDong}) {
-  const addressOk = channelEligibility('jamsilsari', {address,transactionType:'전세'}).eligible || ['잠실동','신천동','송파동'].includes(complexDong);
+  const addressOk = SERVICE_DONGS.includes(dongOf(address)) || SERVICE_DONGS.includes(complexDong);
   const home = !use?.trim() || /아파트|주택|빌라|오피스텔|주거/.test(use);
   if (addressOk && home && transactionType !== '단기임대') return ['jamsilsari','잠실살이에서 다루는 동네의 집이라 잠실살이를 골랐어요.'];
   return ['lotte',address ? '잠실살이에서 다루는 동네나 매물 종류가 아니라 롯데부동산을 골랐어요.' : '주소를 적으면 어느 곳에 올릴지 다시 골라 드려요.'];

@@ -75,12 +75,13 @@ test('fee basis normalization uses the shared legal values and omits incompatibl
  assert.equal(Object.hasOwn(payload.legal_display,'fee_items'),false);
 });
 
-test('dong comes only from the legal 소재지 and covers the three service dongs', async () => {
+test('dong comes only from the legal 소재지 and is not limited to a few names', async () => {
   const { dongOf } = await import('../public/jamsilsari/js/legalListing.mjs');
   assert.equal(dongOf('서울 송파구 잠실동 40'), '잠실동');
   assert.equal(dongOf('송파구 송파동 1'), '송파동');
   assert.equal(dongOf('서울 송파구 신천동'), '신천동');
-  for (const other of ['송파구 가락동', '송파구 잠실본동', null, '']) assert.equal(dongOf(other), null);
+  assert.equal(dongOf('서울시 송파구 삼전동 59-2, 단일동'), '삼전동');
+  for (const other of ['서울 강동구', '송파구', null, '']) assert.equal(dongOf(other), null);
 });
 
 test('the 동 filter matches the dong parsed from 소재지, not the district', async () => {

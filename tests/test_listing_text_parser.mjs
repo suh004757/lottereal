@@ -34,9 +34,9 @@ test('전세 and 매매 read their own price; slash shorthand works for 월세',
   assert.equal(parseListingText('송파동 빌라 월세 1000/80').fields.rent, 80);
 });
 
-test('unit numbers never reach the public 소재지, other dongs are not filled', () => {
+test('unit numbers never reach the public 소재지, any dong is filled', () => {
   assert.equal(parseListingText('서울 송파구 잠실동 22 엘스 105동 1502호 월세').fields.location, '서울 송파구 잠실동 22 엘스 105동');
-  assert.equal(parseListingText('송파구 가락동 12 월세').fields.location, undefined);
+  assert.equal(parseListingText('송파구 가락동 12 월세').fields.location, '송파구 가락동 12');
 });
 
 test('ambiguous or invalid values are left for the admin', () => {

@@ -1,5 +1,5 @@
 // Used only by the readiness-gated family admin publication pane.
-import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, PARKING_BASES, legalFacts, memberLegalFacts, tenantLabel} from '../jamsilsari/js/legalListing.mjs';
+import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, LOT, PARKING_BASES, legalFacts, memberLegalFacts, tenantLabel} from '../jamsilsari/js/legalListing.mjs';
 const legal = {location:'소재지(지번·동까지, 호수 제외. 예: 서울 송파구 잠실동 40, 101동)',area:'전용면적(㎡)',use:'용도',total_floors:'총층수',floor:'해당 층',move_in:'입주가능일(즉시 또는 YYYY-MM-DD)',rooms:'방 수',baths:'욕실 수',approved_on:'사용승인일',parking:'주차대수',fee:'관리비(만원)',fee_basis:'관리비 부과 방식',direction:'방향',direction_basis:'방향 기준'};
 const checks = {office_verified:'등록증과 신고 전화 일치 확인',landlord_consent:'집주인 동의 확인',landlord_instruction:'집주인 중개 의뢰 확인',price_confirmed:'집주인에게 가격 확인',move_in_confirmed:'집주인에게 입주일 확인'};
 const evidence = {authority:'의뢰자 권한',requested_on:'의뢰일',advertising_terms:'광고 조건',visited_on:'해당 호실 방문일',visitor:'방문자',visit_scope:'확인 범위',visit_evidence:'사진 내부 참조 또는 점검 메모'};
@@ -7,7 +7,7 @@ const numeric = new Set(['area','total_floors','floor','rooms','baths','parking'
 const prices = {매매:{price:'매매 예정가(만원)'},전세:{deposit:'보증금(만원)'},월세:{deposit:'보증금(만원)',rent:'월 차임(만원)'}};
 const visitKeys = ['visited_on','visitor','visit_scope','visit_evidence'];
 const checkKeys = method => method === 'new_lease' ? ['landlord_instruction','price_confirmed','move_in_confirmed'] : ['sublet','assignment'].includes(method) ? ['landlord_consent'] : [];
-const lot = /(잠실|신천|송파)동\s+(산\s*)?\d+(-\d+)?(?![\d-]|\s*동)/;
+
 const validDate = value => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 const textOf = (data,key) => String(data.get(key) ?? '').trim();
 
@@ -34,7 +34,7 @@ export function publicationFieldErrors(data,{tier,tx,ownFields=false}) {
     if (!terms[key]) errors[key] = '이 칸을 채워 주세요.';
     else if (terms[key].length > 160) errors[key] = '160자 이내로 적어 주세요.';
   }
-  if (terms.location && !lot.test(terms.location)) errors.location = '잠실동·신천동·송파동의 지번까지 적고 호수는 빼 주세요.';
+  if (terms.location && !LOT.test(terms.location)) errors.location = '동 이름과 지번까지 적고 호수는 빼 주세요.';
   const finite = (key,min=0) => Number.isFinite(terms[key]) && terms[key] >= min;
   for (const [key,min] of [['area',0.01],['rooms',0],['baths',0],['parking',0],['fee',0]]) if (!finite(key,min)) errors[key] = '0 이상의 올바른 숫자를 적어 주세요.';
   if (!Number.isInteger(terms.total_floors) || terms.total_floors < 1 || terms.total_floors > 500) errors.total_floors = '1~500 사이의 총층수를 적어 주세요.';
@@ -90,7 +90,7 @@ export function buildPublicationForm(client,context) {
     const wrap=document.createElement('label'), input=document.createElement('input');
     input.name=key; input.type=kind; input.required=required;
     if (kind==='number') input.step='any'; else if(kind==='text') input.maxLength=300;
-    if (key==='location') { input.pattern='.*(잠실|신천|송파)동\\s+(산\\s*)?[0-9]+(-[0-9]+)?([^0-9].*)?'; input.title='잠실동, 신천동, 송파동의 지번을 넣고 호수는 빼 주세요. 예: 서울 송파구 잠실동 40'; }
+    if (key==='location') { input.pattern='.*[가-힣]+[0-9]{0,2}동\\s+(산\\s*)?[0-9]+(-[0-9]+)?([^0-9].*)?'; input.title='동 이름과 지번을 넣고 호수는 빼 주세요. 예: 서울 송파구 잠실동 40'; }
     wrap.append(label,input); parent.append(wrap); return input;
   };
   const select = (parent,name,label,values,entries=false)=>{

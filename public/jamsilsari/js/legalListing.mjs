@@ -3,9 +3,10 @@ import {wonFromManwon as money} from './displayMoney.mjs';
 export const STAMP_NOTE = '확인일은 광고주 사무소가 매물 상태를 마지막으로 확인한 날입니다. 방문 표시는 표시된 사무소가 해당 날짜에 방문한 기록으로, 잠실살이의 공식 인증이나 현재 거래 가능성·권리관계의 보증이 아닙니다.';
 export const BROKER_FEE = '중개보수는 거래 유형·금액에 따른 법정 상한 이내에서 협의합니다.';
 const tenant = Object.freeze({sublet:['세입자가 다시 빌려주는 집','집주인 동의 확인'],assignment:['지금 계약을 이어받는 집','집주인 동의 확인'],new_lease:['세입자가 나가고 집주인과 새로 계약하는 집','집주인 의뢰 확인']});
-export const SERVICE_DONGS = ['잠실동','신천동','송파동'];
-// 법정동은 소재지(법정 표시 항목)에서만 읽는다. 다른 동이면 null.
-export const dongOf = location => String(location ?? '').match(/(잠실|신천|송파)동(?![가-힣])/)?.[0] ?? null;
+// 동네 고르기에 보이는 이름. 매물 등록은 이 목록으로 막지 않는다.
+export const SERVICE_DONGS = ['잠실동','신천동','송파동','삼전동','석촌동','방이동','가락동','문정동','오금동','풍납동','거여동','마천동','장지동'];
+// 법정동은 소재지(법정 표시 항목)의 첫 동 이름에서 읽는다. 없으면 null.
+export const dongOf = location => String(location ?? '').match(/(?<![가-힣])[가-힣]+\d{0,2}동(?![가-힣])/)?.[0] ?? null;
 export const tenantLabel = key => Object.hasOwn(tenant,key) ? tenant[key] : null;
 const text = x => typeof x === 'string' && x === x.trim() && x.length > 0 && x.length <= 160 && !/^(미확인|확인 중|해당 없음|미정|[-–—])$/.test(x);
 const number = (x,min=0,max=100000000000) => typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max;
@@ -17,7 +18,7 @@ export const FEE_BASES = ['정액 관리비','사용량에 따라 부과','관�
 export const FEE_ITEMS = ['공용','전기','수도','가스','난방','인터넷','TV','기타'];
 export const PARKING_BASES = ['세대당','건축물대장상 총'];
 export const FLOOR_BANDS = ['저층','중층','고층'];
-const LOT = /(잠실|신천|송파)동\s+(산\s*)?\d+(-\d+)?(?![\d-]|\s*동)/;
+export const LOT = /(?<![가-힣])[가-힣]+\d{0,2}동\s+(산\s*)?\d+(-\d+)?(?![\d-]|\s*동)/;
 // Apartments must name the building; "단일동" covers a one-building complex.
 export const hasBuilding = d => !/아파트|공동주택/.test(d?.use ?? '') || /동\s+(?:산\s*)?\d+(?:-\d+)?[^\d-].*[\dA-Za-z가-힣]\s*동(?![가-힣])/.test(d?.location ?? '');
 const round = x => Math.round(x * 10000) / 10000;

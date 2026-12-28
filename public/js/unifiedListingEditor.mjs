@@ -1,7 +1,7 @@
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const PUBLIC_TYPES = new Set(['매매', '전세', '월세']);
 const ACTIVE_TIERS = new Set(['owner_listed', 'site_visit', 'tenant_listed']);
-const PUBLIC_DONG = /(?:^|\s|구\s)(잠실동|신천동|송파동)(?=\s|\d|$)/;
+const PUBLIC_DONG = /(?:^|\s)[가-힣]+\d{0,2}동(?=\s|\d|$)/;
 const UNIT_NUMBER = /(?:^|[\s,])(?:제?\s*)?\d+\s*호(?:\s|$)/;
 
 function numberOrNull(value) {
@@ -34,7 +34,7 @@ export function channelEligibility(channel, values = {}) {
   if (!PUBLIC_TYPES.has(values.transactionType)) return {eligible:false, reason:'잠실살이는 매매·전세·월세만 올릴 수 있습니다.'};
   const address = String(values.address || '').trim();
   if (UNIT_NUMBER.test(address)) return {eligible:false, reason:'잠실살이 소재지에는 호수를 적을 수 없습니다.'};
-  if (!PUBLIC_DONG.test(address)) return {eligible:false, reason:'잠실살이는 잠실동·신천동·송파동 매물만 올릴 수 있습니다.'};
+  if (!PUBLIC_DONG.test(address)) return {eligible:false, reason:'주소에 동 이름을 적어 주세요.'};
   return {eligible:true, reason:''};
 }
 
