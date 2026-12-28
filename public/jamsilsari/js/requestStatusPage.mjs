@@ -2,6 +2,7 @@ import {hasSession} from './shared.mjs';
 import {LABELS,TYPES,listingHref,price,validStatus} from './requestStatusModel.mjs';
 import {saveToAccount} from './memberRequests.mjs';
 import {PRIVATE_TOKEN,callPublicRpc,takeTokenFromFragment} from './privateLink.mjs';
+import {readCheckpoint} from './requestCheckpoint.mjs';
 
 const $ = selector => document.querySelector(selector);
 const storageKey = 'jamsilsari.request-status';
@@ -58,6 +59,11 @@ function render(value) {
   $('#request-type').textContent = TYPES[value.transaction_type] || value.transaction_type;
   $('#request-price-label').textContent = value.kind === 'seek' ? '예산' : '희망 금액';
   $('#request-price').textContent = price(value);
+  const checkpoint = ['done','published','rejected'].includes(value.status) ? null : readCheckpoint(value.kind,value.checkpoint);
+  $('#status-checkpoint').hidden = !checkpoint;
+  $('#checkpoint-result').textContent = checkpoint?.line ?? '';
+  $('#checkpoint-date').dateTime = checkpoint?.date ?? '';
+  $('#checkpoint-date').textContent = checkpoint?.date.replaceAll('-','.') ?? '';
   paintHistory(value);
   $('#listings-title').textContent = value.kind === 'seek' ? '소개해 드린 매물' : '공개된 매물';
   paintListings(value.listings);
@@ -68,9 +74,10 @@ function render(value) {
 function paintHistory(value) {
   const history = [...value.history];
   if (history.at(-1)?.status !== value.status) history.push({status:value.status,date:null});
-  $('#status-history').replaceChildren(...history.map((item,index) => {
+  const changes = history.filter((item,index) => item.status !== history[index+1]?.status);
+  $('#status-history').replaceChildren(...changes.map((item,index) => {
     const row = document.createElement('li');
-    const isCurrent = index === history.length - 1;
+    const isCurrent = index === changes.length - 1;
     if (isCurrent) { row.className = 'current'; row.setAttribute('aria-current','step'); }
     const label = document.createElement('strong');
     label.textContent = `${isCurrent ? '지금: ' : ''}${LABELS[value.kind][item.status]}`;

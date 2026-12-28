@@ -25,6 +25,7 @@
 </section>
 <section id="status-content" hidden>
 <div class="status-summary"><h2 id="request-title"></h2><dl><div><dt>거래</dt><dd id="request-type"></dd></div><div><dt id="request-price-label">금액</dt><dd id="request-price"></dd></div></dl></div>
+<section id="status-checkpoint" class="status-progress" aria-labelledby="checkpoint-title" hidden><h2 id="checkpoint-title">최근 확인 결과</h2><p id="checkpoint-result"></p><p>다음 확인일: <time id="checkpoint-date"></time></p></section>
 <section class="status-progress" aria-labelledby="progress-title"><h2 id="progress-title">진행 기록</h2><ol id="status-history"></ol></section>
 <section id="status-listings" class="status-listings" hidden aria-labelledby="listings-title"><h2 id="listings-title">연결된 매물</h2><ul></ul></section>
 <section id="seek-actions" class="seek-status-actions" hidden aria-labelledby="seek-actions-title"><h2 id="seek-actions-title">요청 관리</h2><div id="seek-open-actions"><button type="button" class="button" id="show-end-confirm">집을 구했거나 그만 찾을래요</button></div><div id="end-confirm" class="end-confirm" hidden tabindex="-1"><p><strong>정말 요청을 끝낼까요?</strong></p><p>공개한 글은 바로 내려가고 매물 소개가 멈춰요.</p><button type="button" class="button danger" id="end-request">끝내기</button><button type="button" class="button" id="cancel-end">계속 찾기</button></div><div id="seek-ended-actions" hidden><p>내가 이 요청을 끝냈어요.</p><p class="status-warning">되돌리면 중개사무소에서 다시 살펴봐요. 공개 글은 자동으로 올라가지 않아요.</p><button type="button" class="button" id="resume-request">종료 되돌리기</button></div></section>

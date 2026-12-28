@@ -44,6 +44,7 @@ import { mountAdminMatchIntro } from './adminMatchIntroView.mjs';
 import { mountListingSeekMatches } from './adminSeekMatchView.mjs';
 import { loadComplexes } from '../jamsilsari/js/complexData.mjs';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
+import { mountAdminRequestCheckpoint } from './adminRequestCheckpoint.mjs';
 import { mountAdminOwnerCheck, ownerFreshness, ownerPriceFields } from './adminOwnerCheck.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
@@ -84,6 +85,7 @@ let jointSource = null;
 
 const serviceStatusEl = document.querySelector('[data-service-status]');
 let refreshToday;
+let refreshCheckpoints;
 let ownerCheck, editingOwnerAnswer;
 let listingSteps;
 const listingsTbody = document.querySelector('[data-admin-listings]');
@@ -172,6 +174,7 @@ async function initAdminDashboard() {
       client: getSupabaseClient(), beforeWrite: refreshAdminSession, onChanged: () => refreshToday?.(),
     });
     platformApi = createAdminPlatformApi(getSupabaseClient(), requirePlatformAdmin);
+    refreshCheckpoints = mountAdminRequestCheckpoint(document.querySelector('[data-admin-checkpoint]'),platformApi);
     siteFeedback = mountAdminFeedback(document.querySelector('[data-admin-feedback]'),platformApi,{
       onChanged:() => refreshToday?.('feedback'),
     });
@@ -376,7 +379,7 @@ function activateSection(section) {
   navigation.select(section);
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
-  if (section === 'dashboard') refreshToday?.();
+  if (section === 'dashboard') {refreshToday?.();refreshCheckpoints?.();}
   if (section === 'joint-listings') jointLedger?.load();
   if (section === 'inquiries') inquiryBoard?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'seek-requests') seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);

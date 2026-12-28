@@ -16,6 +16,7 @@ LISTINGS = [
 # Keys match the response contract asserted by verify-053-request-status.sql.
 SEEK = dict(kind='seek', transaction_type='월세', places=['잠실동', '삼전동'], amount=12000, monthly=150,
             status='searching', ended_by_self=False, listings=LISTINGS,
+            checkpoint=dict(result='no_match', next_on='2026-12-29'),
             history=[dict(status='new', date='2026-12-20'), dict(status='searching', date='2026-12-22')])
 REQUEST = dict(kind='owner', transaction_type='매매', places=[], amount=125000, monthly=None,
                status='rejected', ended_by_self=False, listings=[], history=[dict(status='new', date='2026-12-20')])
@@ -30,7 +31,7 @@ class RequestStatusBrowserTest(unittest.TestCase):
             try:
                 with sync_playwright() as pw:
                     with pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage']) as browser:
-                        for width in (390, 1280):
+                        for width in (360, 390, 1280):
                             with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as context:
                                 self.exercise(context, f'http://127.0.0.1:{server.server_port}', width)
             finally:
@@ -72,6 +73,8 @@ class RequestStatusBrowserTest(unittest.TestCase):
         expect(page.locator('#request-price')).to_have_text('보증금 1억 2,000만원, 월 150만원')
         expect(page.locator('#request-price-label')).to_have_text('예산')
         expect(page.locator('#status-history [aria-current]')).to_contain_text('매물을 찾고 있어요')
+        expect(page.locator('#checkpoint-result')).to_have_text('조건에 맞는 매물을 아직 찾지 못했어요.')
+        expect(page.locator('#checkpoint-date')).to_have_attribute('datetime', '2026-12-29')
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
         if captures := os.environ.get('LOTTEREAL_OWNER_CAPTURES'):
             page.screenshot(path=str(Path(captures) / f'request-status-{width}.png'), full_page=True)
