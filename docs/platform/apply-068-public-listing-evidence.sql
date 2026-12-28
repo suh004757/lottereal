@@ -17,6 +17,8 @@ create table if not exists public.pf_listing_official_field_evidence (
   field text not null check (field in ('use','approved_on','total_floors','parking')),
   official_value jsonb not null check (jsonb_typeof(official_value) in ('string','number')),
   checked_at timestamptz not null,
+  verified_location text not null,
+  listing_address text,
   primary key (verification_id,field)
 );
 alter table public.pf_listing_official_field_evidence enable row level security;
@@ -31,12 +33,14 @@ grant select,insert,update,delete on public.pf_listing_official_field_evidence t
 create function public.pf_capture_listing_official_evidence() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public as $$
 declare parts text[]; dong_code text; cache_row public.building_register_cache; item jsonb;
-  chosen jsonb; matches integer := 0; building_dong text;
+  chosen jsonb; matches integer := 0; building_dong text; address_dongs text[];
+  location_text text := new.legal_display->>'location'; current_address text;
 begin
   if jsonb_typeof(new.legal_display) is distinct from 'object' then return new; end if;
-  parts := regexp_match(new.legal_display->>'location',
-    '(잠실동|신천동|풍납동|송파동|석촌동|삼전동|가락동|문정동|장지동|방이동|오금동|거여동|마천동)[[:space:]]+(산[[:space:]]*)?([0-9]{1,4})(?:[[:space:]]*-[[:space:]]*([0-9]{1,4}))?');
-  if parts is null then return new; end if;
+  if location_text ~ '[0-9]+[[:space:]]*호' then return new; end if;
+  parts := regexp_match(location_text,
+    '(?:^|[[:space:]])(잠실동|신천동|풍납동|송파동|석촌동|삼전동|가락동|문정동|장지동|방이동|오금동|거여동|마천동)[[:space:]]+(산[[:space:]]*)?([0-9]{1,4})(?:[[:space:]]*-[[:space:]]*([0-9]{1,4}))?(?:[[:space:]]*번지)?(?=$|[[:space:],()])(.*)$');
+  if parts is null or parts[5] ~ '^[[:space:]]*-' then return new; end if;
   dong_code := case parts[1] when '잠실동' then '10100' when '신천동' then '10200' when '풍납동' then '10300'
     when '송파동' then '10400' when '석촌동' then '10500' when '삼전동' then '10600' when '가락동' then '10700'
     when '문정동' then '10800' when '장지동' then '10900' when '방이동' then '11100' when '오금동' then '11200'
@@ -46,21 +50,25 @@ begin
       lpad(parts[3],4,'0'),lpad(coalesce(parts[4],''),4,'0'))
       and c.fetched_at>statement_timestamp()-interval '30 days';
   if not found then return new; end if;
-  if jsonb_array_length(cache_row.buildings)=1 then
+  select array_agg(hit[1]) into address_dongs
+    from regexp_matches(parts[5], '(?<![0-9A-Za-z가-힣-])([0-9A-Za-z가-힣-]+[[:space:]]*동)(?![0-9A-Za-z가-힣-])', 'g') hit;
+  if coalesce(cardinality(address_dongs),0)>1 then return new; end if;
+  building_dong := upper(regexp_replace(regexp_replace(address_dongs[1],'[[:space:]]','','g'), '^0+(?=[0-9])',''));
+  if building_dong is null then
+    if jsonb_array_length(cache_row.buildings)<>1 then return new; end if;
     chosen := cache_row.buildings->0;
   else
     for item in select value from jsonb_array_elements(cache_row.buildings) loop
-      building_dong := item->>'dong';
-      if building_dong is not null and new.legal_display->>'location' ~
-          ('(^|[^0-9A-Za-z가-힣])'||regexp_replace(building_dong,'([.\\+*?\[\](){}^$|])','\\\1','g')||'([^0-9A-Za-z가-힣]|$)') then
+      if upper(regexp_replace(regexp_replace(item->>'dong','[[:space:]]','','g'),'^0+(?=[0-9])',''))=building_dong then
         chosen := item; matches := matches+1;
       end if;
     end loop;
     if matches<>1 then return new; end if;
   end if;
   if jsonb_typeof(chosen) is distinct from 'object' then return new; end if;
-  insert into public.pf_listing_official_field_evidence(verification_id,field,official_value,checked_at)
-  select new.id,x.field,x.value,cache_row.fetched_at from (values
+  select p.address into current_address from public.property_listings p where p.id=new.listing_id;
+  insert into public.pf_listing_official_field_evidence(verification_id,field,official_value,checked_at,verified_location,listing_address)
+  select new.id,x.field,x.value,cache_row.fetched_at,location_text,current_address from (values
     ('use',chosen->'mainUse'),('approved_on',chosen->'approvalDate'),
     ('total_floors',chosen->'aboveFloors'),('parking',chosen->'parking')) x(field,value)
   where jsonb_typeof(x.value) in ('string','number') and x.value=new.legal_display->x.field
@@ -78,6 +86,8 @@ create or replace view public.pf_public_listing_verifications_h1 with (security_
       'checked_on',(e.checked_at at time zone 'Asia/Seoul')::date
     )) from public.pf_listing_official_field_evidence e
       where e.verification_id=v.id
+        and e.verified_location=v.legal_display->>'location'
+        and e.listing_address is not distinct from (select p.address from public.property_listings p where p.id=v.listing_id)
         and e.official_value=v.legal_display->e.field
         and (e.field<>'parking' or v.legal_display->>'parking_basis'='건축물대장상 총')),'{}'::jsonb)
       as official_field_evidence

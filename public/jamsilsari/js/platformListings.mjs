@@ -2,6 +2,7 @@ import {dongOf} from './legalListing.mjs';
 import {listingStatus} from './listingStatus.mjs';
 import {
   isJamsilsariPublicVerification,
+  JAMSILSARI_LEGACY_VERIFICATION_PROJECTION,
   JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION,
   JAMSILSARI_PUBLIC_VERIFICATION_SOURCE
 } from './publicVerification.mjs';
@@ -97,24 +98,33 @@ async function dataOf(request) {
   if (error) throw error;
   return data;
 }
-async function verificationData(request) {
-  const {data,error} = await request;
-  // The public view is intentionally absent in the frontend-only rollout.
-  if (error?.code === 'PGRST205' || error?.code === '42P01') return null;
-  if (error) throw error;
-  return data;
+function verificationReader() {
+  let fields = projection;
+  return async read => {
+    let {data,error} = await read(fields);
+    if (fields === projection && ['42703','PGRST204'].includes(error?.code) && /\bofficial_field_evidence\b/i.test(error.message ?? '')) {
+      fields = JAMSILSARI_LEGACY_VERIFICATION_PROJECTION;
+      ({data,error} = await read(fields));
+    }
+    // The public view is intentionally absent in the frontend-only rollout.
+    if (fields === projection && ['PGRST205','42P01'].includes(error?.code)) return null;
+    if (error) throw error;
+    return data;
+  };
 }
 // Only the M1 active-view IDs are used. This client is anonymous even when the
 // visitor has a member session; the legacy anon RLS excludes closed rows as well.
 export function browseRepository(client) {
   return {
     async all() {
+      const verificationData = verificationReader();
       const verifications = [], listings = [];
       let cursor;
       while (true) {
-        let query = client.from(source).select(projection).order('listing_id').limit(100);
-        if (cursor) query = query.gt('listing_id',cursor);
-        const result = await verificationData(query);
+        const result = await verificationData(fields => {
+          const query = client.from(source).select(fields).order('listing_id').limit(100);
+          return cursor ? query.gt('listing_id',cursor) : query;
+        });
         if (result === null) return {listings:[],verifications:[]};
         const page = result;
         if (!page.length) break;
@@ -127,7 +137,7 @@ export function browseRepository(client) {
       return {listings,verifications};
     },
     async fetchVerification(id) {
-      const row = await verificationData(client.from(source).select(projection).eq('listing_id',id).maybeSingle());
+      const row = await verificationReader()(fields => client.from(source).select(fields).eq('listing_id',id).maybeSingle());
       return publishable(row) ? row : null;
     },
     fetchListing:id => getPublicListingFromSupabase(client,safeFields,id),

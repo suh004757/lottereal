@@ -10,7 +10,7 @@ import {KAKAO_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
-import {officialEvidenceBadge} from './officialListingEvidence.mjs';
+import {officialEvidenceBadge,separateVerifiedTotalFloors} from './officialListingEvidence.mjs';
 const formatter = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
 const shortDate = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
 const regions = row => [row.district,row.dong].filter(Boolean).join(' ') || row.city || '';
@@ -256,7 +256,7 @@ export async function showDetail(repo,account) {
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});
   media.append(gallery(row.images));
   const info = el('section',null,{class:'legal-info'}), ledger = el('dl');
-  for (const [label,value] of display) {
+  for (const [label,value] of separateVerifiedTotalFloors(display,row.officialFieldEvidence,row.legalDisplay)) {
     const line = el('div');
     const detail = el('dd',value);
     const evidence = officialEvidenceBadge(label,row.officialFieldEvidence,row.legalDisplay,el);
