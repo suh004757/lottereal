@@ -33,7 +33,8 @@ async function init() {
       setMessage('관리자 확인 완료. 관리 화면으로 이동합니다.', 'success');
       let building = false;
       try {building = Number(sessionStorage.getItem(buildingReturn)) > Date.now();sessionStorage.removeItem(buildingReturn);} catch { /* Use the usual landing page. */ }
-      window.location.href = building ? '../jamsilsari/building.html?view=admin' : `./dashboard.html${consumeAdminDeepLink()}`;
+      if (building) window.location.href = '../jamsilsari/building.html?view=admin';
+      else window.location.href = `./dashboard.html${consumeAdminDeepLink()}`;
       return;
     }
     if (existingUser) {

@@ -16,7 +16,7 @@ class PlatformPagesTest(unittest.TestCase):
         for name, path in files.items():
             with self.subTest(name=name):
                 text = path.read_text()
-                robots = {'index.html':'index,follow','seek.html':'index,follow','guide.html':'index,follow','request.html':'index,follow','complex.html':'noindex,follow','listing.html':'noindex,follow'}.get(name,'noindex,nofollow')
+                robots = {'index.html':'index,follow','seek.html':'index,follow','guide.html':'index,follow','request.html':'index,follow','building.html':'index,follow','complex.html':'noindex,follow','listing.html':'noindex,follow'}.get(name,'noindex,nofollow')
                 self.assertIn(f'<meta name="robots" content="{robots}">', text)
                 sitemap = (PUBLIC / 'Sitemap.xml').read_text(encoding='utf-8')
                 url = 'https://lottes.co.kr/jamsilsari/' + ('' if name == 'index.html' else name)
