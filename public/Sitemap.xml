@@ -156,7 +156,7 @@
   <!-- 송파 리포트 허브 -->
   <url>
     <loc>https://lottes.co.kr/songpa-market-report.html</loc>
-    <lastmod>2026-09-21</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
@@ -164,7 +164,7 @@
   <!-- 잠실 리포트 허브 -->
   <url>
     <loc>https://lottes.co.kr/jamsil-market-report.html</loc>
-    <lastmod>2026-10-20</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
@@ -782,12 +782,12 @@
   </url>
   <url>
     <loc>https://lottes.co.kr/reports/2026-03-20-korea-real-estate-weekly.html</loc>
-    <lastmod>2026-09-14</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>monthly</changefreq>
   </url>
   <url>
     <loc>https://lottes.co.kr/reports/2026-03-12-korea-real-estate-weekly.html</loc>
-    <lastmod>2026-09-11</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>monthly</changefreq>
   </url>
   <url>
