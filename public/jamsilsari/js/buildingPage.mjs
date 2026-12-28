@@ -137,7 +137,7 @@ async function start() {
     if (found.selected != null && found.buildings[found.selected]) return choose(found.buildings[found.selected],found.selected);
     paint('building','목록을 가져왔어요. 건물을 골라 주세요.');
     found.buildings.forEach((row,index) => {
-      const button = el('button',[`건물 ${index+1}`,row.name,row.dong,row.mainUse,row.approvalDate].filter(Boolean).join(' · '),{type:'button'});
+      const button = el('button',[`건물 ${index+1}`,row.name,row.dong,specificUse(row),row.approvalDate].filter(Boolean).join(', '),{type:'button'});
       button.onclick = () => void run(() => choose(row,index));choices.append(button);
     });
   }
