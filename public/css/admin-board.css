@@ -68,6 +68,12 @@
 .admin-board .board-detail-table { table-layout: fixed; text-align: left; }
 .admin-board .board-detail-table th { width: 35%; max-width: 9em; background: var(--admin-selected); }
 .admin-board .board-detail-table td { white-space: pre-wrap; }
+[data-imported-file-form] { justify-content: flex-start; }
+[data-imported-file-form] input { width: 100%; max-width: 19rem; min-width: 0; }
+[data-imported-file-form] input::file-selector-button { min-height: 44px; }
+[data-imported-file-form] .board-notice { flex-basis: 100%; }
+[data-import-review-note] { display: block; font-weight: 600; margin-top: .25rem; overflow-wrap: anywhere; }
+[data-import-review-summary] { overflow-wrap: anywhere; }
 .admin-board .board-extra:not(:empty) { margin-top: 22px; }
 .admin-board .board-extra form { margin-top: 12px; }
 .admin-board .board-extra textarea { display: block; width: 100%; padding: 8px; margin-block: 4px 8px; }

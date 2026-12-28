@@ -2,7 +2,7 @@ import './adminTextSize.mjs';
 
 const groups = [
   ['', [['dashboard','오늘 할 일']]],
-  ['매물', [['properties','우리 매물'],['joint-listings','공동중개 매물'],['pf-requests','집 내놓기 요청']]],
+  ['매물', [['properties','우리 매물'],['imported-listings','가져온 매물'],['joint-listings','공동중개 매물'],['pf-requests','집 내놓기 요청']]],
   ['손님', [['inquiries','손님 문의'],['seek-requests','집 구하는 손님'],['match-intros','소개할 손님'],['member-withdrawals','회원 탈퇴 요청'],['site-feedback','사이트 의견']]],
   ['기록', [['pf-metrics','성과'],['reports','시장 글']]],
   ['설정', [['alert-recipients.html','알림 받는 사람'],['pf-offices','함께하는 중개사무소']]],

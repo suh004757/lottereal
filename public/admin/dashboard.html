@@ -112,6 +112,19 @@
       <div data-admin-seeks></div>
     </section>
 
+    <section id="imported-listings-section" class="admin-section" aria-labelledby="imported-listings-title">
+      <div class="admin-section__header"><div><h1 id="imported-listings-title" tabindex="-1">가져온 매물</h1></div></div>
+      <div data-imported-panel>
+        <form class="admin-board board-bar" data-imported-file-form>
+          <label for="imported-listings-file">파일에서 불러오기</label>
+          <input class="board-control" id="imported-listings-file" type="file" accept=".json,application/json" required>
+          <button class="board-control board-primary" type="submit">목록에 담기</button>
+          <p class="board-notice" role="status"></p>
+        </form>
+        <p>목록에 담기만 하면 손님에게 보이지 않습니다. 이름이나 전화번호가 없는 변환 파일을 한 번에 100건까지 담을 수 있어요.</p>
+        <div data-imported-board></div>
+      </div>
+    </section>
     <section id="site-feedback-section" class="admin-section" aria-labelledby="site-feedback-title">
       <div class="admin-section__header"><div>
         <h1 id="site-feedback-title">사이트 의견</h1>
@@ -250,6 +263,7 @@
             <p data-paste-status role="status"></p>
           </fieldset>
           <div data-step="1"><p data-paste-summary role="status" hidden></p>
+            <div data-import-review-summary hidden><strong>옮기지 않은 내용</strong><ul></ul></div>
             <div data-paste-review hidden><div data-paste-notes><strong>확인할 것</strong><ul></ul></div><div data-paste-filled><strong>글에서 읽은 값</strong><ul></ul></div></div>
           </div>
           <fieldset data-step="2"><legend>가격</legend>

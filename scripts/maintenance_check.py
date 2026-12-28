@@ -2,6 +2,7 @@
 """Static-site and Supabase maintenance check for 롯데부동산."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -420,14 +421,17 @@ def check_supabase() -> dict:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--local-only', action='store_true', help='Run static checks without contacting Supabase.')
+    args = parser.parse_args()
     public_content_only = os.environ.get("LOTTEREAL_PUBLIC_CONTENT_ONLY") == "1"
     link_errors = check_local_links(PUBLIC_CONTENT_HTML if public_content_only else None)
     js_errors = check_js_syntax(PUBLIC_CONTENT_JS if public_content_only else None)
     vendor_errors = check_vendor_integrity()
     security_policy_errors = check_html_security_policy()
-    supabase = check_supabase()
+    supabase = {"skipped": "local-only"} if args.local_only else check_supabase()
     report = {
-        "ok": not link_errors and not js_errors and not vendor_errors and not security_policy_errors and supabase.get("ok"),
+        "ok": not link_errors and not js_errors and not vendor_errors and not security_policy_errors and (args.local_only or supabase.get("ok")),
         "link_errors": link_errors[:50],
         "js_errors": js_errors[:50],
         "vendor_errors": vendor_errors[:50],

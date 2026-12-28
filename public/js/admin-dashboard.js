@@ -37,6 +37,7 @@ import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailabilit
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
 import { mountAdminSeeks } from './adminSeeks.mjs';
 import { mountAdminFeedback } from './adminFeedback.mjs';
+import { importedListingPrefill, mountAdminImportedListings, showImportedReviewNotes } from './adminImportedListings.mjs';
 import { loadAllSeekPages, prepareSeekListings } from './adminSeekMatch.mjs';
 import { buildIntroCandidates, loadIntroPages } from './adminMatchIntro.mjs';
 import { mountAdminMatchIntro } from './adminMatchIntroView.mjs';
@@ -70,6 +71,7 @@ let platformRequest = null;
 let jointLedger;
 let seekRequests;
 let siteFeedback;
+let importedBoard, importedSource;
 let inquiryBoard;
 let matchIntro;
 let portalPosting;
@@ -172,6 +174,10 @@ async function initAdminDashboard() {
     siteFeedback = mountAdminFeedback(document.querySelector('[data-admin-feedback]'),platformApi,{
       onChanged:() => refreshToday?.('feedback'),
     });
+    importedBoard = mountAdminImportedListings(document.getElementById('imported-listings-section'),platformApi,{
+      onOpen:row => openModal(null,'jamsilsari',null,null,null,false,row),
+      onChanged:() => refreshToday?.('imported'),
+    });
     seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
       loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
     });
@@ -236,6 +242,8 @@ async function initAdminDashboard() {
       onOwnerChecks:ownerCheck.openTasks,
       siteCounts:loadTodaySiteCounts,
       feedbackCount:() => platformApi.rpc('pf_admin_feedback_unread_count'),
+      importedCount:importedBoard.countWaiting,
+      onImportedWaiting:() => importedBoard.activate('','waiting'),
       jointReviews: () => platformApi.rpc('pf_admin_joint_list'),
       onJointReview: () => jointLedger.showReviews?.(),
       portalReminders: () => portalPosting.list(),
@@ -368,6 +376,7 @@ function activateSection(section) {
   if (section === 'inquiries') inquiryBoard?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'seek-requests') seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'site-feedback') siteFeedback?.activate(parseAdminDeepLink(location.hash)?.id);
+  if (section === 'imported-listings') importedBoard?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'match-intros') matchIntro?.activate();
   else matchIntro?.clear();
   if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);
@@ -1000,6 +1009,7 @@ function syncUnifiedListingEditor() {
   const complexDong = complexPicker.dong();
   const [suggested, explanation] = suggestedChannel({...Object.fromEntries(new FormData(propertyForm)),complexDong});
   if (!channelChosen && !editingId && !jointSource) fields.namedItem('listingChannel').value = suggested;
+  if (importedSource) fields.namedItem('listingChannel').value = 'jamsilsari';
   const channel = selectedListingChannel();
   const title = fields.namedItem('title');
   if (!editingId && !titleEdited && (!title.value || title.value === automaticTitle)) {
@@ -1146,6 +1156,7 @@ async function logout() {
   listingDraft?.clear();
   platformAdmin?.activate('');
   memberOffices?.activate('');
+  if (importedSource) closeModal(true);
   if (platformRequest) closeModal();
   await signOutAdmin();
   redirectToLogin();
@@ -1171,19 +1182,22 @@ function applyListingPrefill(values = {}) {
   updateMoneyReadouts();
 }
 
-async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null, prefill = null, fromRequest = false) {
-  if (fromJoint && propertyModal.classList.contains('active') && !closeModal()) return;
+async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null, prefill = null, fromRequest = false, fromImport = null) {
+  if ((fromJoint || fromImport || importedSource) && propertyModal.classList.contains('active') && !closeModal()) return;
+  const importedDraft = fromImport && importedListingPrefill(fromImport);
+  if (importedDraft) prefill = importedDraft.values;
   listingDraft.close();
   channelChosen = Boolean(requestedChannel);
   automaticTitle = '';
-  titleEdited = false;
+  titleEdited = Boolean(fromImport);
   listingSteps.show(item || prefill || fromJoint || fromRequest ? 1 : 0);
   if (platformRequest) {
     platformRequest = null;
     setPlatformModalMode(false);
   }
-  document.getElementById(fromJoint ? 'joint-listings-section' : 'properties-section')?.append(propertyModal);
+  document.getElementById(fromImport ? 'imported-listings-section' : fromJoint ? 'joint-listings-section' : 'properties-section')?.append(propertyModal);
   jointSource = fromJoint;
+  importedSource = fromImport ? {id:fromImport.id,posted:false} : null;
   propertyForm.toggleAttribute('data-from-request',fromRequest);
   propertyForm.reset();
   propertyFormContext.invalidate();
@@ -1194,6 +1208,8 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   propertyImagesPending = false;
   togglePropertyFormDisabled(false);
   propertyModalReturnFocus = document.activeElement;
+  if (fromImport) document.querySelector('[data-imported-panel]').hidden = true;
+  showImportedReviewNotes(propertyForm,importedDraft?.notes);
   editingId = item?.id || null;
   editingOwnerAnswer = ownerAnswer;
   const openContext = propertyFormContext.capture(editingId);
@@ -1244,8 +1260,10 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   } else {
     document.getElementById('modalTitle').textContent = '매물 올리기';
     propertyForm.elements.namedItem('contactPhone').value = SAFE_CONTACT_PHONE;
-    propertyForm.elements.namedItem('requested_on').value = localDateValue();
-    propertyForm.elements.namedItem('direction_basis').value = '거실 창 기준';
+    if (!fromImport) {
+      propertyForm.elements.namedItem('requested_on').value = localDateValue();
+      propertyForm.elements.namedItem('direction_basis').value = '거실 창 기준';
+    }
     transactionTypeSelect?.dispatchEvent(new Event('change'));
     renderPropertyFieldErrors();
     existingImages = [];
@@ -1277,7 +1295,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   propertyModal?.classList.add('active');
   propertyModal.scrollIntoView({block:'start'});
   syncUnifiedListingEditor();
-  if (!editingId && !fromJoint && !fromRequest) listingDraft.open(true);
+  if (!editingId && !fromJoint && !fromRequest && !fromImport) listingDraft.open(true);
   if (prefill && editingId) {
     listingSteps.show(2,true);
     const priceName = Object.hasOwn(prefill,'price') ? 'price' : Object.hasOwn(prefill,'deposit') ? 'deposit' : 'monthlyRent';
@@ -1365,6 +1383,10 @@ function closeModal(force = false) {
       !window.confirm('저장하지 않고 닫을까요? 입력한 내용은 사라집니다.')) return false;
   propertyFormContext.invalidate();
   jointSource = null;
+  const finishedImport = importedSource?.posted;
+  if (importedSource) document.querySelector('[data-imported-panel]').hidden = false;
+  importedSource = null;
+  showImportedReviewNotes(propertyForm);
   delete propertyForm.dataset.saved;
   delete propertyForm.dataset.saving;
   propertyForm.querySelector('[type=submit]').hidden = false;
@@ -1397,6 +1419,7 @@ function closeModal(force = false) {
   clearPropertyFormMessage();
   propertyModalReturnFocus?.focus?.();
   propertyModalReturnFocus = null;
+  if (finishedImport) void importedBoard.refresh();
   return true;
 }
 
@@ -1428,6 +1451,7 @@ function setPlatformModalMode(enabled) {
 }
 
 function openPlatformRequest(request) {
+  if (importedSource && !closeModal()) return;
   activateSection('properties');
   window.history.replaceState(null, '', '#properties');
   openModal(null,'',null,null,null,true);
@@ -1595,6 +1619,7 @@ function bindPropertyForm() {
     const eligibility = channelEligibility(channel, propertyData);
     if (channel && propertyData.transactionType && propertyData.address && !eligibility.eligible) fieldErrors.address = complexPicker.dong() ? '지번 주소를 적어 주세요. 아파트는 건물 동까지 적고 호수는 빼 주세요.' : eligibility.reason;
     let publication = null;
+    if (importedSource && channel !== 'jamsilsari') fieldErrors.listingChannel = '가져온 매물은 잠실살이에 올려 주세요.';
     if (channel === 'jamsilsari') {
       if (!String(propertyData.tier || '').trim()) fieldErrors.tier = '확인 등급을 선택해 주세요.';
       const publicationData = new Map(formData.entries());
@@ -1716,6 +1741,7 @@ function bindPropertyForm() {
         publication.listing_id = listingId;
         const outcome = await publishUnifiedListing(listingId, publication, editingPublication);
         if (outcome !== 'published') return;
+        if (importedSource && !await finishImportedPublication(importedSource,listingId)) return;
       } else if (submittedEditingId && editingChannel === 'jamsilsari') {
         const outcome = await unlistUnifiedListing(listingId);
         if (outcome !== 'unlisted') return;
@@ -1874,6 +1900,7 @@ function showPublicationFailure(visible) {
     const outcome = await publishUnifiedListing(listingId,payload,before);
     retry.disabled = false;
     if (outcome === 'published' && propertyFormContext.isCurrent(context, editingId)) {
+      if (importedSource && !await finishImportedPublication(importedSource,listingId)) return;
       if (platformRequest?.listingId === listingId && !await linkPendingListingRequest(platformRequest)) return;
       await loadListingsAdmin(true);
       if (propertyFormContext.isCurrent(context, editingId)) {
@@ -1884,8 +1911,32 @@ function showPublicationFailure(visible) {
   propertyFormMessage.append(' ',retry);
 }
 
+async function finishImportedPublication(source,listingId) {
+  if (source !== importedSource || source.linking) return false;
+  source.linking = true;
+  try {
+    await importedBoard.markPosted(source.id,listingId);
+    source.posted = true;
+    if (source !== importedSource) { void importedBoard.refresh('',false); return false; }
+    return true;
+  } catch {
+    if (source !== importedSource) return false;
+    setPropertyFormMessage('잠실살이에는 올렸지만 가져온 목록의 상태를 바꾸지 못했습니다. 매물은 다시 올리지 말고 상태만 다시 바꿔 주세요.', 'error');
+    const retry = createAdminButton('상태만 다시 바꾸기','admin-primary');
+    retry.addEventListener('click',async () => {
+      if (retry.disabled || source !== importedSource) return;
+      retry.disabled = true;
+      if (!await finishImportedPublication(source,listingId)) return;
+      await loadListingsAdmin(true);
+      if (source === importedSource) showUnifiedCompletion(listingId,'jamsilsari',false);
+    });
+    propertyFormMessage.append(' ',retry);
+    return false;
+  } finally { source.linking = false; }
+}
+
 function showUnifiedCompletion(listingId, channel, edited) {
-  if (!edited && !jointSource && !propertyForm.hasAttribute('data-from-request')) listingDraft.clear();
+  if (!edited && !jointSource && !importedSource && !propertyForm.hasAttribute('data-from-request')) listingDraft.clear();
   const message = edited ? '수정한 내용을 저장했습니다.' : channel === 'jamsilsari' ? '잠실살이에 올렸습니다.' : '롯데부동산에 올렸습니다.';
   setPropertyFormMessage(message, 'success');
   const actions = document.createElement('span');
@@ -1997,6 +2048,7 @@ function togglePropertyFormDisabled(isDisabled) {
   } else {
     propertyForm?.classList.remove('is-disabled');
     propertyForm.querySelector('[name="listingChannel"][value="jamsilsari"]').disabled = Boolean(jointSource);
+    propertyForm.querySelector('[name="listingChannel"][value="lotte"]').disabled = Boolean(importedSource);
     const photoDisabled = Boolean(jointSource && !jointSource.photo_allowed);
     propertyForm.querySelector('[data-listing-image-picker]').disabled = propertyImagesInput.disabled = photoDisabled;
     const note = propertyForm.querySelector('[data-joint-editor-note]');
