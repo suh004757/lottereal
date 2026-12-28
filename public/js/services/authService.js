@@ -5,6 +5,7 @@
 
 import { getSupabaseClient } from '../config/supabaseConfig.js';
 import { APP_CONFIG } from '../config/appConfig.js';
+import { clearBuildingTransfers } from '../buildingTransfer.mjs';
 
 // 세션 타임아웃 설정 (분 단위)
 const SESSION_TIMEOUT_MS = Math.max(1, Number(APP_CONFIG.ADMIN_SESSION_TIMEOUT_MINUTES || 30)) * 60 * 1000;
@@ -38,6 +39,7 @@ function ensureClient() {
       armSessionTimer(started);
     }
     if (event === 'SIGNED_OUT') {
+      clearBuildingTransfers();
       clearSessionTimer();
       clearSessionStart();
     }
@@ -223,6 +225,7 @@ export async function signOutAdmin(options = {}) {
   } catch (err) {
     console.warn('[Auth] Sign-out failed:', err);
   } finally {
+    clearBuildingTransfers();
     clearSessionTimer();
     clearSessionStart();
     if (options?.onSignedOut) options.onSignedOut();

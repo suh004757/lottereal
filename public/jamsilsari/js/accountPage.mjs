@@ -124,7 +124,7 @@ export async function showLogin(client) {
     const cancel = el('button','가입 취소',{type:'button'});
     cancel.addEventListener('click',async () => {
       try {
-        await requireResult(client.auth.signOut({scope:'local'}));
+        await signOutHere(client);
         if (inviteLogin) {
           inviteContinuation(window.sessionStorage).clear();
           location.replace('/jamsilsari/me.html');

@@ -7,6 +7,11 @@ PUBLIC = REPO / "public"
 
 
 class AdminAuthGuardTest(unittest.TestCase):
+    def test_admin_signout_clears_building_handoffs(self):
+        source = (PUBLIC / 'js' / 'services' / 'authService.js').read_text(encoding='utf-8')
+        logout = source.split('export async function signOutAdmin', 1)[1].split('export async function', 1)[0]
+        self.assertIn('clearBuildingTransfers();', logout)
+
     def test_login_redirects_admin_to_dashboard_landing_and_rejects_non_admin(self):
         source = (PUBLIC / 'js' / 'admin-login.js').read_text(encoding='utf-8')
         self.assertIn("app_metadata?.role === 'admin'", source)

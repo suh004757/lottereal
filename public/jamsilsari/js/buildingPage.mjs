@@ -1,6 +1,6 @@
 import {$,el,guardAccountScreen,paintAuthLink} from './shared.mjs';
 import {unitReasons,parcelFromAddress,specificUse} from '../../js/buildingRegister.mjs';
-import {saveBuildingTransfer,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
+import {clearBuildingTransfers,saveBuildingTransfer,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
 import {downloadBuildingPdf} from './buildingPdf.mjs';
 
 const dongs = '가락동 거여동 마천동 문정동 방이동 삼전동 석촌동 송파동 신천동 오금동 장지동 잠실동 풍납동'.split(' ');
@@ -48,13 +48,16 @@ async function start() {
   const client = adminView ? (await import('../../js/config/supabaseConfig.js')).getSupabaseClient() : (await import('./client.mjs')).getClient(true);
   const {data} = await client.auth.getSession();
   if (!data?.session?.user?.id) {
+    clearBuildingTransfers();
     if (adminView) $('#building-login a').href = '../admin/login.html?return=building';
     return;
   }
   const actor = data.session.user.id;
   if (!adminView) guardAccountScreen();
   else addEventListener('storage', event => {if (!event.key || /^sb-.*-auth-token$/.test(event.key)) {
-    void client.auth.getSession().then(({data}) => {if (data?.session?.user?.id !== actor) location.reload();});
+    void client.auth.getSession().then(({data}) => {
+      if (data?.session?.user?.id !== actor) {clearBuildingTransfers();location.reload();}
+    });
   }});
   paintAuthLink(true);
   const seed = takeBuildingTransfer('lookup',actor);
