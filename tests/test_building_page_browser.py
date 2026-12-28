@@ -89,9 +89,11 @@ class BuildingPageBrowserTest(unittest.TestCase):
                         target.mkdir(parents=True, exist_ok=True)
                         page.evaluate('window.scrollTo(0,0)')
                         page.screenshot(path=target / f'building-{width}.png', full_page=True)
-                    with page.expect_download() as handle:
+                    with page.expect_download(timeout=20000) as handle:
                         page.get_by_role('button',name='PDF로 받기').click()
                     pdf = Path(handle.value.path()).read_bytes()
+                    page.locator('#building-action-status').filter(has_text='PDF를 내려받았어요.').wait_for()
+                    self.assertTrue(page.locator('#building-pdf').is_enabled())
                     self.assertTrue(pdf.startswith(b'%PDF-1.4'))
                     self.assertIn(b'/Count 1',pdf)
                     self.assertIn(b'/MediaBox [0 0 595.28 841.89]',pdf)

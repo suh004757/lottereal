@@ -172,10 +172,16 @@ async function start() {
   $('#retry-building').onclick = () => void run(buildingStep);
   $('#retry-unit').onclick = () => void run(unitStep);
   $('#building-pdf').onclick = async () => {
+    const pdfButton = $('#building-pdf');
+    if (pdfButton.disabled) return;
+    pdfButton.disabled = true;actionStatus.textContent = 'PDF를 만들고 있어요. 몇 초 걸릴 수 있어요.';
+    // Let the message paint before the page is busy drawing.
+    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
     try {await downloadBuildingPdf({address:$('#building-address').textContent,
       buildingCheckedAt:$('#building-building-time').textContent,
-      unitCheckedAt:unitCheckedAt ? $('#building-unit-time').textContent : '',rows});}
+      unitCheckedAt:unitCheckedAt ? $('#building-unit-time').textContent : '',rows});actionStatus.textContent = 'PDF를 내려받았어요.';}
     catch {actionStatus.textContent = 'PDF를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.';}
+    finally {pdfButton.disabled = false;}
   };
   $('#building-handoff').onclick = () => {
     const target = ['admin','office'].includes(role) ? role : 'customer';
