@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {memberListingPayload, listingDraftFromForm, memberVisitPayload} from '../public/jamsilsari/js/memberListingForm.mjs';
+import {hiddenFloorKnown, memberListingPayload, listingDraftFromForm, memberVisitPayload} from '../public/jamsilsari/js/memberListingForm.mjs';
 
 test('visit record accepts only evidence fields and rejects incomplete or future visits',()=>{
   const valid={visited_on:'2026-12-19',visitor:'합성 담당자',scope:'현장 확인'};
@@ -65,4 +65,19 @@ test('card facts name the management fee',async()=>{
   const {factLine}=await import('../public/jamsilsari/js/complexData.mjs');
   const line=factLine({legal_display:{...base.legal_display,fee:25},legal:[]});
   assert.ok(line.includes('관리비 25만원'),line.join());
+});
+test('a hidden floor stays in the private record and is always required',()=>{
+  const f=new FormData();for(const [k,v] of Object.entries({floor:'3',total_floors:'8',floor_band:'중층'})) f.set(k,v);
+  const draft=listingDraftFromForm(f);
+  assert.equal('floor' in draft.legal_display,false);
+  assert.equal(draft.legal_display.floor_band,'중층');
+  assert.equal(draft.mandate_basis.floor_actual,3);
+  assert.equal(hiddenFloorKnown(draft),true);
+  const {floor,...rest}=base.legal_display;
+  const banded={...base,legal_display:{...rest,floor_band:'중층'}};
+  assert.equal(convert(banded),null);
+  assert.equal(convert({...banded,mandate_basis:{...base.mandate_basis,floor_actual:9}}),null);
+  const saved=convert({...banded,mandate_basis:{...base.mandate_basis,floor_actual:3}});
+  assert.equal(saved.mandate_basis.floor_actual,3);
+  assert.equal(JSON.stringify(saved.legal_display).includes('floor_actual'),false);
 });

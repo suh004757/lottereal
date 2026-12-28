@@ -1028,8 +1028,6 @@ function syncUnifiedListingEditor() {
     propertyForm.querySelector('[data-move-in-date]').hidden = moveMode.value !== 'date';
     moveValue.value = moveMode.value === '즉시' ? '즉시' : moveMode.value === 'date' ? moveDate?.value || '' : '';
   }
-  const floor = propertyForm.elements.namedItem('floor');
-  if (floor?.closest('.admin-field')) floor.closest('.admin-field').hidden = Boolean(propertyForm.elements.namedItem('floor_band').value);
   wizardChoices.sync();
   syncConfirmationIntake();
   renderTierChecks();
@@ -1115,9 +1113,8 @@ function requiredUnifiedFields() {
   if (['매매','전세','단기임대'].includes(tx)) names.push('price');
   if (tx === '월세') names.push('deposit','monthlyRent');
   if (selectedListingChannel() === 'jamsilsari') {
-    names.push('area','use','total_floors','move_in','rooms','baths','approved_on','parking','parking_basis','fee','fee_basis','direction','direction_basis','confirmation_source','confirmation_visited','intake_channel','requested_on','advertising_terms','office_verified');
+    names.push('area','use','floor','total_floors','move_in','rooms','baths','approved_on','parking','parking_basis','fee','fee_basis','direction','direction_basis','confirmation_source','confirmation_visited','intake_channel','requested_on','advertising_terms','office_verified');
     if (propertyForm.elements.namedItem('confirmation_source').value === 'delegate') names.push('delegation_confirmed');
-    if (!propertyForm.elements.namedItem('floor_band').value) names.push('floor');
     names.push(...[...propertyForm.querySelectorAll('[data-check-group]:not([hidden]) :is(input,select)')].map(control => control.name));
   }
   return names;
@@ -1293,6 +1290,7 @@ function fillPublicationForm(publication) {
   const values = {...(publication?.legal_display || {}), ...(publication?.verification_evidence || {}), tier:publication?.tier,
     intake_channel:publication?.intake_channel, tenant_method:publication?.tenant_method};
   if (values.location) values.address = values.location;
+  if (values.floor_band) values.floor = values.floor_actual;
   for (const [key,value] of Object.entries(values.fee_items || {})) values[`fee_item_${key}`] = value;
   for (const [name,value] of Object.entries(values)) {
     const control = propertyForm.elements.namedItem(name);

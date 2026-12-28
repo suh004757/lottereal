@@ -12,7 +12,7 @@ export function suggestedChannel({address, use, transactionType, complexDong}) {
 const choices = {
   transactionType:['어떤 거래인가요?'], rooms:['방 수','1','2','3','4'], baths:['욕실 수','1','2','3'],
   direction:['방향','남향','남동향','남서향','동향','서향','북향','북동향','북서향'],
-  move_in_mode:['언제 들어올 수 있나요?'], fee_basis:['관리비는 어떻게 내나요?'], parking_basis:['주차대수는 어떤 기준인가요?'], floor_band:['층은 어떻게 표시할까요?'],
+  move_in_mode:['언제 들어올 수 있나요?'], fee_basis:['관리비는 어떻게 내나요?'], parking_basis:['주차대수는 어떤 기준인가요?'], floor_band:['손님에게 층을 어떻게 보여줄까요?'],
 };
 
 export function mountWizardChoices(form) {
@@ -34,7 +34,7 @@ export function mountWizardChoices(form) {
     heading.textContent = group.getAttribute('aria-label');
     group.replaceChildren(heading);
     const select = control.tagName === 'SELECT';
-    const values = select ? [...control.options].filter(option => option.value || name === 'floor_band').map(option => [option.value, option.value ? option.text : '층 숫자 직접 적기']) : [...options.map(value => [value, name === 'area' ? `${value}㎡` : value]),['__custom','직접 적기']];
+    const values = select ? [...control.options].filter(option => option.value || name === 'floor_band').map(option => [option.value, option.text]) : [...options.map(value => [value, name === 'area' ? `${value}㎡` : value]),['__custom','직접 적기']];
     for (const [value,text] of values) {
       const label = document.createElement('label');
       const input = document.createElement('input');

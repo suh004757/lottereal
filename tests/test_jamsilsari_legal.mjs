@@ -66,6 +66,9 @@ test('admin publication validation explains invalid legal values beside their fi
  const partial=new Map(base).set('fee_item_공용','5');
  assert.deepEqual(publicationFieldErrors(partial,context),{});
  assert.ok(publicationPayload(partial,{listingId:'fixture',...context}));
+ const hidden=publicationPayload(new Map(partial).set('floor_band','중층').set('floor','3'),{listingId:'fixture',...context});
+ assert.equal(hidden.verification_evidence.floor_actual,3);assert.equal('floor' in hidden.legal_display,false);
+ assert.match(publicationFieldErrors(new Map(partial).set('floor_band','중층').set('floor',''),context).floor,/해당 층/);
 });
 
 test('fee basis normalization uses the shared legal values and omits incompatible items',()=>{

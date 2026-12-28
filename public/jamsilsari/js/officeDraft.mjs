@@ -1,15 +1,15 @@
 import {el} from './shared.mjs';
-import {memberDisplayComplete, listingDraftFromForm, validListingEvidence} from './memberListingForm.mjs';
+import {hiddenFloorKnown, memberDisplayComplete, listingDraftFromForm, validListingEvidence} from './memberListingForm.mjs';
 
 const seoulDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 export function todayInSeoul() {
   const parts = Object.fromEntries(seoulDate.formatToParts().map(({type,value}) => [type,value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
-import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, PARKING_BASES, dongOf, memberLegalFacts} from './legalListing.mjs';
+import {FEE_BASES, FEE_ITEMS, FLOOR_CHOICES, FLOOR_HINT, PARKING_BASES, dongOf, memberLegalFacts} from './legalListing.mjs';
 
 const facts = [
-  ['location','주소'],['area','전용면적(㎡)','number'],['use','용도'],['floor','해당 층','number'],['floor_band','층을 숨길 때만 고르기','text',FLOOR_BANDS],['total_floors','총층수','number'],
+  ['location','주소'],['area','전용면적(㎡)','number'],['use','용도'],['floor','해당 층','number'],['floor_band','손님에게 층을 어떻게 보여줄까요?','text',FLOOR_CHOICES],['total_floors','총층수','number'],
   ['rooms','방 수','number'],['baths','욕실 수','number'],['direction','방향'],['direction_basis','방향 기준'],['approved_on','사용승인일','date'],
   ['move_in','입주할 수 있는 날'],['parking','주차대수','number'],['parking_basis','주차대수 기준','text',PARKING_BASES],['fee','관리비(만원)','number'],['fee_basis','관리비 부과 방식','text',FEE_BASES],
   ...FEE_ITEMS.map(key => [`fee_item_${key}`,`관리비 중 ${key}(만원, 아는 것만)`,'number']),
@@ -21,8 +21,8 @@ const HINTS = {
   location:'번지와 건물 동까지 적고 호수는 빼 주세요. 한 동뿐이면 단일동. 예: 서울 송파구 잠실동 40, 101동',
   area:'건축물대장의 전용면적이에요. 공급면적이 아니에요.',
   use:'건축물대장에 적힌 그대로. 예: 아파트, 다세대주택',
-  floor:'집주인이 층을 숨기고 싶어 하면 비워 두세요.',
-  floor_band:'층을 비웠을 때 저층, 중층, 고층 중에 고르세요.',
+  floor:'실제 층을 숫자로 적어요. 지하 1층은 -1.',
+  floor_band:FLOOR_HINT,
   total_floors:'건물 전체 층수예요.',
   direction:'예: 남향, 남동향',
   direction_basis:'어디를 보고 정한 방향인지 적어요. 예: 거실 창 기준',
@@ -48,7 +48,7 @@ export function officeDraft({save,allowPhotos = false} = {}) {
   const fields = new Map();
   function field(group,name,label,type='text',options) {
     const input = options ? el('select',null,{name}) : el('input',null,{name,type});
-    if (options) for (const option of ['',...options]) {
+    if (options) for (const option of options === FLOOR_CHOICES ? options : ['',...options]) {
       const [value,text] = Array.isArray(option) ? option : [option,option || '골라 주세요'];
       input.append(el('option',text,{value}));
     }
@@ -110,7 +110,7 @@ export function officeDraft({save,allowPhotos = false} = {}) {
   function load(draft) {
     existing = draft;
     form.reset();
-    const initial = {...draft.legal_display,...draft.mandate_basis,...draft.price_basis,
+    const initial = {floor:draft.mandate_basis.floor_actual,...draft.legal_display,...draft.mandate_basis,...draft.price_basis,
       title:draft.title,transaction_type:draft.transaction_type,price_note:draft.price_basis.note};
     delete initial.note;
     for (const [key,value] of Object.entries(initial.fee_items ?? {})) initial[`fee_item_${key}`] = value;
@@ -140,6 +140,9 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     const today = todayInSeoul();
     if (!draft.title || !dongOf(d.location) || /\d\s*호(?![가-힣])/.test(d.location) || !memberLegalFacts(d,draft.transaction_type)) {
       result.textContent = '빠졌거나 잘못 적은 칸이 있어요. 주소, 거래형태, 가격부터 다시 봐 주세요.'; return;
+    }
+    if (!hiddenFloorKnown(draft)) {
+      result.textContent = '실제 층을 총층수 이하의 숫자로 적어 주세요. 층을 숨겨도 사무소 기록에는 필요해요.'; return;
     }
     if (!memberDisplayComplete(d)) {
       result.textContent = '아파트는 주소에 건물 동을 적고, 사용량에 따라 부과하는 관리비는 포함된 항목을 골라 주세요.'; return;

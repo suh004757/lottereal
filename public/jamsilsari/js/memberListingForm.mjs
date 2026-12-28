@@ -1,4 +1,4 @@
-import {FEE_ITEMS, dongOf, hasBuilding, memberLegalFacts} from './legalListing.mjs';
+import {FEE_ITEMS, dongOf, floorValid, hasBuilding, memberLegalFacts} from './legalListing.mjs';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const common = 'location area use floor total_floors move_in rooms baths approved_on parking parking_basis fee fee_basis direction direction_basis'.split(' ');
@@ -9,6 +9,8 @@ const isDate = value => typeof value === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.
 const optional = ['floor_band','fee_items','fee_unitemized','fee_includes'];
 // Extra member-only rules on top of the shared disclosure check.
 export const memberDisplayComplete = d => hasBuilding(d) && (d.fee_basis !== '사용량에 따라 부과' || Array.isArray(d.fee_includes));
+// A hidden floor is kept in the private record, never in the public display.
+export const hiddenFloorKnown = ({legal_display:d,mandate_basis:m}) => d.floor_band == null ? m.floor_actual === undefined : floorValid(m.floor_actual,d.total_floors);
 const pick = (record, keys) => Object.fromEntries(keys.map(key => [key,record[key]]));
 
 export function listingDraftFromForm(form) {
@@ -22,6 +24,7 @@ export function listingDraftFromForm(form) {
     const value = text(key);
     return [key,numeric.has(key) ? (value && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : null) : value];
   }));
+  const floor_actual = legal_display.floor;
   if (text('floor_band')) { delete legal_display.floor; legal_display.floor_band = text('floor_band'); }
   if (legal_display.fee_basis === '정액 관리비') {
     const items = FEE_ITEMS.map(key => [key,text(`fee_item_${key}`)]).filter(([,value]) => value)
@@ -38,7 +41,8 @@ export function listingDraftFromForm(form) {
   const note = text('price_note');
   return {title:text('title'),transaction_type,legal_display,
     mandate_basis:{client_role,requested_on:text('requested_on'),scope:text('scope'),
-      ...(client_role === '공동중개사무소' ? {co_broker_office:text('co_broker_office')} : {})},
+      ...(client_role === '공동중개사무소' ? {co_broker_office:text('co_broker_office')} : {}),
+      ...(text('floor_band') ? {floor_actual} : {})},
     price_basis:{kind,checked_on:text('checked_on'),...(note ? {note} : {})},
     co_brokerage:form.get('co_brokerage') === 'on',photo_paths:[]};
 }
@@ -64,7 +68,7 @@ export function memberListingPayload(input, {officeId, today}) {
   const {title, transaction_type, legal_display, mandate_basis, price_basis, co_brokerage, photo_paths, description} = input;
   const priceKeys = Object.hasOwn(prices,transaction_type) ? prices[transaction_type] : null;
   if (!priceKeys || !typedText(title,60) || !memberLegalFacts(legal_display,transaction_type) || !memberDisplayComplete(legal_display) || !dongOf(legal_display.location) || /\d\s*호(?![가-힣])/.test(legal_display.location)) return null;
-  if (!validListingEvidence(mandate_basis, price_basis, today)) return null;
+  if (!validListingEvidence(mandate_basis, price_basis, today) || !hiddenFloorKnown(input)) return null;
   if (legal_display.fee_unitemized && !typedText(price_basis.note,300)) return null; // The reason stays in the private evidence.
   const mandate = mandate_basis;
   const price = price_basis;
@@ -73,7 +77,7 @@ export function memberListingPayload(input, {officeId, today}) {
   const prefix = `member/${officeId}/`;
   if (photo_paths.some(path => typeof path !== 'string' || !path.startsWith(prefix) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:jpg|jpeg|png|webp)$/.test(path.slice(prefix.length)))) return null;
   return {title,transaction_type,legal_display:pick(legal_display,[...common,...priceKeys,...optional].filter(key => legal_display[key] != null)),
-    mandate_basis:pick(mandate,['client_role','requested_on','scope',...(shared ? ['co_broker_office'] : [])]),
+    mandate_basis:pick(mandate,['client_role','requested_on','scope',...(shared ? ['co_broker_office'] : []),...(legal_display.floor_band ? ['floor_actual'] : [])]),
     price_basis:pick(price,['kind','checked_on',...(price.note != null ? ['note'] : [])]),
     co_brokerage,photo_paths:[...photo_paths],...(description != null ? {description} : {})};
 }

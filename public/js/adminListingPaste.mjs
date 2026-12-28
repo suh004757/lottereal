@@ -84,8 +84,6 @@ export function mountListingPaste(form, {focusField, refresh, complete = () => {
       if (!(control('move_in_mode').value === 'date' && !has('move_in_date'))) delete values.move_in_date;
       delete values.move_in_mode;
     }
-    if (has('floor_band')) delete values.floor;
-    if (has('floor_band') && fields.floor != null) reviewNotes.push(['floor_band', '입력한 층 구분을 유지했어요. 해당 층을 확인해 주세요.']);
     if (has('fee_basis') || has('fee')) {
       if (control('fee_basis').value === '관리비 없음') delete values.fee;
       if (has('fee') && control('fee').value !== '0' && values.fee_basis === '관리비 없음') delete values.fee_basis;

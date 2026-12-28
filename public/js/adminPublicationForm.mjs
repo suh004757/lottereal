@@ -1,5 +1,5 @@
 // Used only by the readiness-gated family admin publication pane.
-import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, LOT, PARKING_BASES, legalFacts, memberLegalFacts, tenantLabel} from '../jamsilsari/js/legalListing.mjs';
+import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, FLOOR_CHOICES, FLOOR_HINT, LOT, PARKING_BASES, floorValid, legalFacts, memberLegalFacts, tenantLabel} from '../jamsilsari/js/legalListing.mjs';
 const legal = {location:'소재지(지번·동까지, 호수 제외. 예: 서울 송파구 잠실동 40, 101동)',area:'전용면적(㎡)',use:'용도',total_floors:'총층수',floor:'해당 층',move_in:'입주가능일(즉시 또는 YYYY-MM-DD)',rooms:'방 수',baths:'욕실 수',approved_on:'사용승인일',parking:'주차대수',fee:'관리비(만원)',fee_basis:'관리비 부과 방식',direction:'방향',direction_basis:'방향 기준'};
 const checks = {office_verified:'등록증과 신고 전화 일치 확인',landlord_consent:'집주인 동의 확인',landlord_instruction:'집주인 중개 의뢰 확인',price_confirmed:'집주인에게 가격 확인',move_in_confirmed:'집주인에게 입주일 확인'};
 const evidence = {authority:'의뢰자 권한',requested_on:'의뢰일',advertising_terms:'광고 조건',visited_on:'해당 호실 방문일',visitor:'방문자',visit_scope:'확인 범위',visit_evidence:'사진 내부 참조 또는 점검 메모'};
@@ -10,6 +10,8 @@ const checkKeys = method => method === 'new_lease' ? ['landlord_instruction','pr
 
 const validDate = value => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 const textOf = (data,key) => String(data.get(key) ?? '').trim();
+
+const floorOf = data => textOf(data,'floor') === '' ? null : Number(textOf(data,'floor'));
 
 function publicationTerms(data,tx,ownFields) {
   const terms = Object.fromEntries(Object.keys({...legal,...prices[tx]}).map(key => [key,numeric.has(key) ? (textOf(data,key) === '' ? null : Number(textOf(data,key))) : textOf(data,key)]));
@@ -38,8 +40,9 @@ export function publicationFieldErrors(data,{tier,tx,ownFields=false}) {
   const finite = (key,min=0) => Number.isFinite(terms[key]) && terms[key] >= min;
   for (const [key,min] of [['area',0.01],['rooms',0],['baths',0],['parking',0],['fee',0]]) if (!finite(key,min)) errors[key] = '0 이상의 올바른 숫자를 적어 주세요.';
   if (!Number.isInteger(terms.total_floors) || terms.total_floors < 1 || terms.total_floors > 500) errors.total_floors = '1~500 사이의 총층수를 적어 주세요.';
-  if (!terms.floor_band && (!Number.isInteger(terms.floor) || terms.floor === 0 || terms.floor < -100)) errors.floor = '해당 층을 올바른 정수로 적어 주세요.';
-  if (!terms.floor_band && Number.isInteger(terms.floor) && Number.isInteger(terms.total_floors) && terms.floor > terms.total_floors) errors.floor = '해당 층은 총층수보다 클 수 없습니다.';
+  const floor = floorOf(data);
+  if (!floorValid(floor)) errors.floor = '해당 층을 올바른 정수로 적어 주세요.';
+  else if (!floorValid(floor,terms.total_floors)) errors.floor = '해당 층은 총층수보다 클 수 없습니다.';
   if (!(terms.move_in === '즉시' || validDate(terms.move_in))) errors.move_in = '즉시 또는 올바른 날짜를 선택해 주세요.';
   if (!validDate(terms.approved_on)) errors.approved_on = '올바른 사용승인일을 선택해 주세요.';
   if (ownFields && !FLOOR_BANDS.includes(terms.floor_band) && terms.floor_band) errors.floor_band = '층 구분을 다시 선택해 주세요.';
@@ -76,11 +79,13 @@ export function publicationPayload(data,{listingId,tier,tx,ownFields=false}) {
   const terms = publicationTerms(data,tx,ownFields);
   const selected = ['authority','requested_on','advertising_terms',...(tier === 'site_visit' ? visitKeys : [])];
   const confirmed = ['office_verified',...checkKeys(method)];
+  const hidden = terms.floor_band ? {floor_actual:floorOf(data)} : {}; // Private: buyers see only the band.
+  if (terms.floor_band && !floorValid(hidden.floor_actual,terms.total_floors)) return null;
   if (!['owner_listed','site_visit','tenant_listed'].includes(tier) || !(ownFields ? memberLegalFacts(terms,tx) : legalFacts(terms,tx)) || !['방문','전화'].includes(text('intake_channel')) ||
       selected.some(k=>!text(k) || text(k).length > 300) || !confirmed.every(k=>data.get(k)==='on') ||
       (tier === 'tenant_listed' && (!tenantLabel(method) || !['월세','전세'].includes(tx)))) return null;
   return {listing_id:listingId,tier,transaction_type:tx,intake_channel:text('intake_channel'),listing_scope:'unknown',note:null,legal_display:terms,
-    verification_evidence:Object.fromEntries([...selected.map(k=>[k,text(k)]),...confirmed.map(k=>[k,true])]),tenant_method:method};
+    verification_evidence:{...Object.fromEntries([...selected.map(k=>[k,text(k)]),...confirmed.map(k=>[k,true])]),...hidden},tenant_method:method};
 }
 export function buildPublicationForm(client,context) {
   const {tier,tx,ownFields=false} = context;
@@ -102,12 +107,11 @@ export function buildPublicationForm(client,context) {
   const legalField = (parent,key) => field(parent,key,{...legal,...prices[tx]}[key],numeric.has(key)?'number':key==='approved_on'?'date':'text');
   heading('기본 정보');
   for(const key of ['location','area','use']) legalField(form,key);
+  legalField(form,'floor');
   if(ownFields) {
-    const floorMode=select(form,'floor_mode','층 표시 방식',['실제 층','저·중·고']), floorFields=document.createElement('div');
-    floorMode.value='실제 층';
-    const syncFloor=()=>{floorFields.replaceChildren(); if(floorMode.value==='저·중·고') select(floorFields,'floor_band','층 구간',FLOOR_BANDS); else legalField(floorFields,'floor');};
-    floorMode.addEventListener('change',syncFloor); syncFloor(); form.append(floorFields);
-  } else legalField(form,'floor');
+    const band=select(form,'floor_band','손님에게 층을 어떻게 보여줄까요?',FLOOR_CHOICES.slice(1),true);
+    band.required=false; band.options[0].textContent=FLOOR_CHOICES[0][1]; band.title=FLOOR_HINT;
+  }
   for(const key of ['total_floors','rooms','baths','direction','direction_basis','approved_on','parking']) legalField(form,key);
   if(ownFields) select(form,'parking_basis','주차대수 기준',PARKING_BASES);
   legalField(form,'move_in');

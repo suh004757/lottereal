@@ -18,6 +18,10 @@ export const FEE_BASES = ['정액 관리비','사용량에 따라 부과','관�
 export const FEE_ITEMS = ['공용','전기','수도','가스','난방','인터넷','TV','기타'];
 export const PARKING_BASES = ['세대당','건축물대장상 총'];
 export const FLOOR_BANDS = ['저층','중층','고층'];
+export const FLOOR_CHOICES = [['','층 숫자 그대로'],...FLOOR_BANDS.map(band => [band,`${band}으로만 보여주기`])];
+export const FLOOR_HINT = '집주인이 층을 숨기고 싶어 하면 저층, 중층, 고층 중에 고르세요. 실제 층은 우리 사무소만 봐요.';
+// The office always records the real floor, even when buyers see only a band.
+export const floorValid = (floor,total) => Number.isInteger(floor) && floor !== 0 && floor >= -100 && (!Number.isInteger(total) || floor <= total);
 export const LOT = /(?<![가-힣])[가-힣]+\d{0,2}동\s+(산\s*)?\d+(-\d+)?(?![\d-]|\s*동)/;
 // Apartments must name the building; "단일동" covers a one-building complex.
 export const hasBuilding = d => !/아파트|공동주택/.test(d?.use ?? '') || /동\s+(?:산\s*)?\d+(?:-\d+)?[^\d-].*[\dA-Za-z가-힣]\s*동(?![가-힣])/.test(d?.location ?? '');
