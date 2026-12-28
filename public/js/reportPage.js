@@ -12,6 +12,7 @@ import { buildAbsoluteUrl, renderJsonLd, updateSeoMeta } from './utils/seo.js';
 import { legacyReportRedirectHref, legacyReportRobots, reportStaticHref, reportStaticUrl } from './utils/reportUrls.mjs';
 import {
   compareReportsByPublication,
+  isPinnedReport,
   formatReportDateMeta,
   getPublicationDate,
   getRevisionDate
@@ -232,9 +233,10 @@ function renderNeighbors() {
   const container = document.getElementById('report-neighbors');
   if (!container) return;
 
-  const index = publishedReports.findIndex((report) => report.slug === currentReport.slug);
-  const newerReport = index > 0 ? publishedReports[index - 1] : null;
-  const olderReport = index >= 0 && index < publishedReports.length - 1 ? publishedReports[index + 1] : null;
+  const byDate = [...publishedReports].sort(compareReportsByPublication);
+  const index = byDate.findIndex((report) => report.slug === currentReport.slug);
+  const newerReport = index > 0 ? byDate[index - 1] : null;
+  const olderReport = index >= 0 && index < byDate.length - 1 ? byDate[index + 1] : null;
 
   if (!newerReport && !olderReport) {
     container.innerHTML = '<div class="lr-report-hub__empty">이동할 이전 또는 다음 리포트가 없습니다.</div>';
@@ -291,6 +293,7 @@ function renderReportCards(container, reports, emptyMessage) {
 }
 
 function getReportLabel(report) {
+  if (isPinnedReport(report)) return '고정 안내';
   const type = String(report?.metadata?.content_type || '').toLowerCase();
   if (type === 'dispute_case') return '계약·분쟁 사례';
   if (type.includes('legal')) return '계약 체크리스트';

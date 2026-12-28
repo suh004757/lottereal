@@ -1,7 +1,7 @@
 import { getSupabaseClient } from '../config/supabaseConfig.js';
 import { APP_CONFIG } from '../config/appConfig.js';
 import { collectPaginatedReports } from './knowledgeReportPager.mjs';
-import { compareReportsByPublication } from '../utils/reportDates.mjs';
+import { comparePinnedThenPublication } from '../utils/reportDates.mjs';
 import { EXPORTED_REPORT_SLUGS } from '../generated/reportSlugs.mjs';
 
 const VIEWED_REPORTS_KEY = 'lottereal:viewedReports';
@@ -263,7 +263,11 @@ async function listReportsSupabase({ status, limit, excludeSlug }) {
 
   let query = supabase
     .from('market_reports')
-    .select('id, slug, title, summary, status, updated_at, created_at, view_count, metadata')
+    .select('id, slug, title, summary, status, updated_at, created_at, view_count, metadata');
+  if (status === 'published') {
+    query = query.order('metadata->>pinned', { ascending: false, nullsFirst: false });
+  }
+  query = query
     .order('created_at', { ascending: false })
     .order('slug', { ascending: true })
     .limit(limit);
@@ -305,7 +309,7 @@ function listReportsMock({ status, limit = 10, excludeSlug } = {}) {
   if (excludeSlug) {
     reports = reports.filter((report) => report.slug !== excludeSlug);
   }
-  reports.sort(compareReportsByPublication);
+  reports.sort(comparePinnedThenPublication);
   return reports.slice(0, limit).map(cloneReport);
 }
 

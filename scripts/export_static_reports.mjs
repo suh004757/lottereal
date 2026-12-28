@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { readReportEntry, renderFeed } from './build_report_feed.mjs';
 import { findMatchingLandingConfigs, getReportLandingConfigByKey, reportBreadcrumbSection, selectLandingReports } from '../public/js/config/reportLandingConfig.js';
-import { compareReportsByPublication } from '../public/js/utils/reportDates.mjs';
+import { comparePinnedThenPublication, isPinnedReport } from '../public/js/utils/reportDates.mjs';
 import { editReportLinks, publicTextFiles, remainingReportLinks } from './report_link_withdrawal.mjs';
 
 const require = createRequire(import.meta.url);
@@ -536,7 +536,7 @@ function renderSlugManifest(reports, withdrawn) {
 }
 
 function newestFirst(reports) {
-  return [...reports].sort(compareReportsByPublication);
+  return [...reports].sort(comparePinnedThenPublication);
 }
 
 // Crawlers that skip JavaScript (Naver's Yeti) see these links where the page script
@@ -577,9 +577,9 @@ function updateReportArchive(reportPageText, reports) {
       || reportPageText.lastIndexOf(ARCHIVE_END) !== end) {
     throw new Error('invalid report archive markers');
   }
-  const ordered = [...reports].sort(compareReportsByPublication);
+  const ordered = newestFirst(reports);
   const items = ordered.map((report) => (
-    `                        <li><a href="reports/${report.slug}.html">${escapeHtml(String(report.title || '').trim())}</a></li>`
+    `                        <li>${isPinnedReport(report) ? '<strong>고정</strong> ' : ''}<a href="reports/${report.slug}.html">${escapeHtml(String(report.title || '').trim())}</a></li>`
   )).join('\n');
   const archive = `${ARCHIVE_START}\n`
     + '                <div class="lr-report-archive-all" id="report-archive-all-static">\n'

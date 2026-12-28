@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  comparePinnedThenPublication,
   compareReportsByPublication,
   formatReportDateMeta,
   getPublicationDate,
@@ -45,4 +46,10 @@ test('English metadata uses published and updated labels', () => {
 test('invalid dates fall back safely without throwing', () => {
   assert.equal(getPublicationDate({ created_at: 'bad', updated_at: 'also-bad' }), null);
   assert.equal(formatReportDateMeta({ created_at: 'bad' }), '');
+});
+
+test('a pinned report stays above newer ones',() => {
+  const pinned = {...oldEdited,slug:'p',metadata:{pinned:true}};
+  assert.deepEqual([newUntouched,pinned,oldEdited].sort(comparePinnedThenPublication),[pinned,newUntouched,oldEdited]);
+  assert.deepEqual([oldEdited,newUntouched,{...oldEdited,metadata:{pinned:'false'}}].sort(comparePinnedThenPublication)[0],newUntouched);
 });

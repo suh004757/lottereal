@@ -1,6 +1,6 @@
 import { listPublishedReports } from './services/reportAdapter.js';
 import { filterContentForLanguage } from './localizedHomeContent.mjs';
-import { formatReportDateMeta } from './utils/reportDates.mjs';
+import { formatReportDateMeta, isPinnedReport } from './utils/reportDates.mjs';
 import { reportStaticHref } from './utils/reportUrls.mjs';
 
 const section = document.querySelector('[data-report-section]');
@@ -18,6 +18,8 @@ const MARKET_COVER = `
       <circle class="lrc-dot" cx="203" cy="68" r="5"/>
     </svg>
   </div>`;
+
+const PINNED_COVER = '<div class="lr-report-cover" aria-hidden="true" style="background:url(img/bg-img/slide1-card.webp) center/cover"></div>';
 
 const DISPUTE_COVER = `
   <div class="lr-report-cover lr-report-cover--dispute" aria-hidden="true">
@@ -51,6 +53,7 @@ if (section) {
         errorTitle: 'Failed to load reports.',
         errorSummary: 'Please try again later.',
         published: 'Published',
+        pinned: 'Pinned',
         legal: 'Checklist',
         market: 'Market Report',
         dispute: 'Contract & Dispute',
@@ -64,6 +67,7 @@ if (section) {
         errorTitle: '리포트를 불러오지 못했습니다.',
         errorSummary: '잠시 후 다시 시도해 주세요.',
         published: '발행됨',
+        pinned: '고정 안내',
         legal: '계약 체크리스트',
         market: '시장 리포트',
         dispute: '계약·분쟁 사례',
@@ -137,7 +141,9 @@ if (section) {
     }
   }
 
-  function selectRepresentativeReports(reports) {
+  function selectRepresentativeReports(allReports) {
+    const pinned = allReports.filter(isPinnedReport).slice(0, 1);
+    const reports = allReports.filter((report) => !isPinnedReport(report));
     const dispute = reports.find((report) => {
       const content_type = String(report.metadata?.content_type || '').toLowerCase();
       return content_type === 'dispute_case';
@@ -147,7 +153,7 @@ if (section) {
       return content_type !== 'dispute_case';
     });
     const selected = [market, dispute].filter(Boolean);
-    return selected.length === 2 ? selected : reports.slice(0, 2);
+    return [...pinned, ...(selected.length === 2 ? selected : reports.slice(0, 2))];
   }
 
   function renderFeatureCard(report) {
@@ -188,6 +194,7 @@ if (section) {
   }
 
   function renderCover(report) {
+    if (isPinnedReport(report)) return PINNED_COVER;
     const isDispute = String(report.metadata?.content_type || '').toLowerCase() === 'dispute_case';
     return isDispute ? DISPUTE_COVER : MARKET_COVER;
   }
@@ -217,6 +224,7 @@ if (section) {
   }
 
   function getReportLabel(report) {
+    if (isPinnedReport(report)) return copy.pinned;
     const type = String(report.metadata?.content_type || '').toLowerCase();
     if (type === 'dispute_case') return copy.dispute;
     if (type.includes('legal')) return copy.legal || copy.published;

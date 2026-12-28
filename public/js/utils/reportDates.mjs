@@ -24,6 +24,13 @@ export function compareReportsByPublication(a = {}, b = {}) {
   return String(a.slug ?? '').localeCompare(String(b.slug ?? ''), 'en');
 }
 
+export const isPinnedReport = (report = {}) => report?.metadata?.pinned === true;
+
+// 고정한 글은 새 글이 올라와도 목록 맨 위에 둔다.
+export function comparePinnedThenPublication(a = {}, b = {}) {
+  return Number(isPinnedReport(b)) - Number(isPinnedReport(a)) || compareReportsByPublication(a, b);
+}
+
 export function formatReportDateMeta(report = {}, { locale = 'ko-KR', timeZone = 'Asia/Seoul' } = {}) {
   const published = getPublicationDate(report);
   if (!published) return '';
