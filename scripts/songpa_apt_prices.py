@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -44,6 +44,13 @@ SAFE_SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GUIDE_AREAS = {"잠실동": "jamsil", "삼전동": "samjeon", "석촌동": "seokchon", "송파동": "songpa",
                "방이동": "bangi", "가락동": "garak", "문정동": "munjeong"}
 JAMSIL_AREA = {"잠실동", "신천동"}
+# Fixed title variant; all other slugs keep their existing title.
+SHORT_TITLE_SLUGS = frozenset({
+    "e-pyeonhan-songpa-park-central", "garak-kumho", "geoyeo-1", "geoyeo-4",
+    "helio-city", "jamsil-jugong-5", "jamsil-woosung", "jangmi-2", "lake-palace",
+    "munjeong-raemian", "olympic-village-2", "park-habio", "pungnap-hyundai-riverville-1",
+    "ricenz", "songpa-the-centre", "terra-feliche-songpa", "wirye-24-kkumegreen",
+})
 
 
 # ---------------------------------------------------------------- fetch
@@ -341,7 +348,16 @@ def _sources_note(months: list[str], as_of: str) -> str:
 """
 
 
-def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: str, siblings: list[dict]) -> str:
+def recent_top_band_sale(top: dict, snapshot_day: date) -> str:
+    """Describe the latest valid sale in the most traded 13-month area band."""
+    contract, area, _, amount, _ = top["latest"]  # collected rows exclude cancellations
+    if not 0 <= (snapshot_day - date.fromisoformat(contract)).days <= 90:
+        return ""
+    return f"최근 실거래는 전용 {area:g}㎡ {format_price(amount)}원({format_date(contract)} 계약)입니다."
+
+
+def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: str,
+                        siblings: list[dict], snapshot_day: date) -> str:
     name, umd, slug = complex_["name"], complex_["umd"], complex_["slug"]
     trades = slot["trades"]
     summary = summarize(trades, months)
@@ -353,13 +369,17 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
     build_year = slot.get("build_year") or ""
     url = f"{SITE}/apartments/{slug}.html"
     title = f"{name} 실거래가 | 매매·전세 시세 | 송파구 {umd} 아파트 | 롯데부동산"
-    lead = (f"최근 13개월({_period(months)}) 동안 {name}에서 매매 {summary['count']}건, 전월세 {rent['count']}건이 신고됐습니다. "
-            f"가장 많이 거래된 전용 {top['band']}㎡는 매매 중간값 {format_price(top['median'])}이고, "
-            f"최근 거래는 {format_date(top['latest'][0])} {format_price(top['latest'][3])}({top['latest'][2]}층)입니다.")
+    if slug in SHORT_TITLE_SLUGS:
+        title_name = f"잠실 {name}" if umd == "잠실동" and "잠실" not in name else name
+        title = f"{title_name} 실거래가 | 면적별 매매·전세"
+    sale = recent_top_band_sale(top, snapshot_day)
+    sale_prefix = f"{sale} " if sale else ""
+    lead = (f"{sale_prefix}최근 13개월({_period(months)}) 동안 {name}에서 매매 {summary['count']}건, 전월세 {rent['count']}건이 신고됐습니다. "
+            f"가장 많이 거래된 전용 {top['band']}㎡의 매매 중간값은 {format_price(top['median'])}입니다.")
     if ratio:
         lead += f" 같은 면적 {top_rent['jeonse_basis']} 전세 중간값은 {format_price(top_rent['jeonse_median'])}(매매가의 약 {ratio}%)입니다."
-    description = (f"{name}({umd}{', ' + build_year + '년 준공' if build_year else ''}) 매매 실거래 {summary['count']}건과 전월세 {rent['count']}건을 "
-                   "면적별 매매·전세 중간값, 전세가율, 월별 거래량, 최근 거래 목록으로 정리했습니다. 국토교통부 공개자료 기준.")
+    description = (f"{sale_prefix}{name}의 {_period(months)} 매매 {summary['count']}건과 전월세 {rent['count']}건을 "
+                   "면적별 매매·전세 중간값, 전세가율, 월별 거래량으로 정리했습니다. 국토교통부 공개자료 기준.")
     ld = [
         _breadcrumb_ld([("롯데부동산", f"{SITE}/"), ("송파 아파트 실거래가", f"{SITE}/{HUB_NAME}"), (f"{name} 실거래가", url)]),
         {"@context": "https://schema.org", "@type": "ApartmentComplex", "name": name, "url": url,
@@ -639,6 +659,9 @@ def build_site(data: dict, config: dict) -> dict[Path, str]:
         return max(rows[0][0] for rows in (slot["trades"], slot.get("rents", [])) if rows)
 
     as_of = max(last_contract(data["complexes"][c["slug"]]) for c in complexes)
+    collected_at = data.get("collected_at")
+    snapshot_day = (datetime.fromisoformat(collected_at).astimezone(timezone(timedelta(hours=9))).date()
+                    if collected_at else date.fromisoformat(as_of))
     rows = []
     for c in complexes:
         slot = data["complexes"][c["slug"]]
@@ -653,7 +676,7 @@ def build_site(data: dict, config: dict) -> dict[Path, str]:
         others = [r for r in sorted(rows, key=lambda r: -r["count"]) if r["umd"] != c["umd"] and r["slug"] != c["slug"]]
         siblings = (sorted(same, key=lambda r: -r["count"]) + others)[:6]
         slot = data["complexes"][c["slug"]]
-        outputs[PAGES / f"{c['slug']}.html"] = render_complex_page(c, slot, months, as_of, siblings)
+        outputs[PAGES / f"{c['slug']}.html"] = render_complex_page(c, slot, months, as_of, siblings, snapshot_day)
         entries.append((f"{SITE}/apartments/{c['slug']}.html", last_contract(slot)))
     outputs[HUB] = render_hub(rows, months, as_of)
     outputs[SITEMAP] = update_sitemap(SITEMAP.read_text(encoding="utf-8"), entries)

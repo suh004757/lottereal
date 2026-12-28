@@ -7,27 +7,22 @@ PAGE = PUBLIC / "brokerage-fee-calculator.html"
 
 
 class BrokerageFeeCalculatorPageTests(unittest.TestCase):
-    def test_search_snippet_and_first_heading_match_observed_fee_query(self):
+    def test_search_and_social_metadata_lead_with_deposit_and_rent(self):
         page = PAGE.read_text(encoding="utf-8")
 
-        self.assertIn(
-            "<title>2026 서울 중개수수료 계산기: 매매·전세·월세 중개보수 상한액 | 롯데부동산</title>",
-            page,
-        )
-        self.assertIn(
-            '<meta name="description" content="서울 중개수수료가 얼마인지 매매·전세·월세 금액을 넣어 바로 계산하세요. 월세 환산금액, 적용 요율, 법정 중개보수 상한액을 함께 보여드립니다.">',
-            page,
-        )
-        self.assertIn(
-            '<meta property="og:title" content="서울 부동산 중개수수료 계산기 | 롯데부동산">',
-            page,
-        )
+        title = "서울 중개수수료 계산기 | 보증금·월세로 바로 계산"
+        description = ("보증금·월세로 바로 계산하는 서울 중개수수료 계산기입니다. "
+                       "매매·전세도 거래금액을 넣으면 적용 요율과 법정 중개보수 상한액을 확인할 수 있습니다.")
+        self.assertIn(f"<title>{title}</title>", page)
+        self.assertIn(f'<meta name="description" content="{description}">', page)
+        self.assertIn(f'<meta property="og:title" content="{title}">', page)
+        self.assertIn(f'<meta property="og:description" content="{description}">', page)
         self.assertIn('"name": "서울 부동산 중개수수료 계산기"', page)
         self.assertIn("<h1>서울 부동산 중개수수료<br>상한액 계산</h1>", page)
 
     def test_page_has_search_metadata_and_local_calculator_controls(self):
         page = PAGE.read_text(encoding="utf-8")
-        self.assertIn("<title>2026 서울 중개수수료 계산기", page)
+
         self.assertIn('rel="canonical" href="https://lottes.co.kr/brokerage-fee-calculator.html"', page)
         self.assertIn('id="brokerage-fee-form"', page)
         self.assertIn('name="propertyType"', page)

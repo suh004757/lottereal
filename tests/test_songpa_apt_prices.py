@@ -127,6 +127,34 @@ class RentSummaryTest(unittest.TestCase):
         self.assertEqual(sap.rent_label(["2026-09-01", 84.9, 5, 50000, 250, ""]), "월세")
 
 
+class SearchSnippetTest(unittest.TestCase):
+    def test_render_uses_latest_valid_sale_in_most_traded_band(self):
+        config = {"complexes": [{"slug": "jamsil-els", "name": "잠실엘스", "umd": "잠실동", "apt_nm": "잠실엘스"}]}
+        parsed, _ = sap.parse_trade_xml(SAMPLE_XML)
+        standard, cancelled, other_area, _ = parsed
+        slots = sap.collect([
+            standard,
+            {**standard, "date": "2026-09-19", "area": 84.97},
+            {**cancelled, "date": "2026-09-23"},
+            {**other_area, "date": "2026-09-22"},
+        ], config)
+        data = {"months": sap.month_window(date(2026, 12, 20)), "complexes": slots,
+                "collected_at": "2026-12-19T15:00:00+00:00"}
+        path = sap.PAGES / "jamsil-els.html"
+        page = sap.build_site(data, config)[path]  # Dec 20 in Korea: exactly 90 days after Sep 21
+        sentence = "최근 실거래는 전용 84.8㎡ 32억원(2026.09.21 계약)입니다."
+        self.assertIn(f'<meta name="description" content="{sentence} ', page)
+        self.assertIn(f'<meta property="og:description" content="{sentence} ', page)
+        self.assertIn(f'<p class="lr-lead">{sentence} ', page)
+        self.assertNotIn("2026.09.23", page)
+
+        data["collected_at"] = "2026-12-20T15:00:00+00:00"
+        page = sap.build_site(data, config)[path]  # day 91: the other band cannot replace it
+        self.assertIn('<meta name="description" content="잠실엘스의 2025년 12월~2026년 12월 매매 3건과 전월세 0건', page)
+        self.assertNotRegex(page, r'<meta name="description" content="[^"]*최근 실거래는')
+        self.assertNotIn(sentence, page)
+
+
 class SitemapTest(unittest.TestCase):
     BASE = """<?xml version="1.0"?>\n<urlset>\n  <url>\n    <loc>https://lottes.co.kr/</loc>\n  </url>\n</urlset>\n"""
 
@@ -154,6 +182,27 @@ class GeneratedSiteTest(unittest.TestCase):
         self.assertEqual(stale, [], "run: python3 scripts/songpa_apt_prices.py render")
         on_disk = {p.name for p in sap.PAGES.glob("*.html")}
         self.assertEqual(on_disk, {p.name for p in self.outputs if p.parent == sap.PAGES})
+
+    def test_title_experiment_splits_active_pages_and_preserves_control_titles(self):
+        featured = {"jamsil-jugong-5", "jamsil-els", "helio-city", "ricenz", "jangmi-1",
+                    "lake-palace", "olympic-family-town", "trizium"}
+        active = {p.stem for p in self.outputs if p.parent == sap.PAGES}
+        variants = sap.SHORT_TITLE_SLUGS & active
+        self.assertLessEqual(abs(len(active - variants) - len(variants)), 1)
+        self.assertTrue(featured <= active)
+        self.assertEqual(len(featured & variants), 4)
+        for c in self.config["complexes"]:
+            slug, name, umd = c["slug"], c["name"], c["umd"]
+            if slug not in active:
+                continue
+            page = self.outputs[sap.PAGES / f"{slug}.html"]
+            with self.subTest(slug=slug):
+                if slug in variants:
+                    self.assertRegex(page, rf"<title>(?:잠실 )?{re.escape(name)} 실거래가 \| 면적별 매매·전세</title>")
+                    self.assertNotIn("<title>잠실 잠실", page)
+                else:
+                    self.assertIn(f"<title>{name} 실거래가 | 매매·전세 시세 | 송파구 {umd} 아파트 | 롯데부동산</title>", page)
+        self.assertIn("<title>잠실 리센츠 실거래가 | 면적별 매매·전세</title>", self.outputs[sap.PAGES / "ricenz.html"])
 
     def test_every_page_is_linked_from_hub_and_listed_once_in_sitemap(self):
         hub = self.outputs[sap.HUB]
