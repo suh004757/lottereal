@@ -27,7 +27,7 @@ class IntakeReviewBrowserTest(unittest.TestCase):
               await window.refreshQueue();
               window.shrinkQueue = () => {rows.pop();return window.refreshQueue();};
             }''')
-            hint = page.get_by_text('먼저 볼 25건만 보여요.',exact=False)
+            hint = page.get_by_text('한 번에 25건까지 보여요.',exact=False)
             expect(hint).to_be_visible(timeout=2500)
             page.evaluate('window.shrinkQueue()')
             expect(hint).to_be_hidden()
