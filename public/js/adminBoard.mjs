@@ -75,7 +75,8 @@ export function boardDetailTable(fields, label) {
 export function mountAdminBoard(root, config) {
   if (!root) return {activate() {},refresh() {}};
 
-  const {title,route,statuses,newStatus,columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra,searchLabel='이름, 전화번호, 내용'} = config;
+  const {title,route,statuses,newStatus,columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra,
+    actionable,searchLabel='이름, 전화번호, 내용'} = config;
   const listHash = adminDeepLink(route);
   const scroller = root.closest('.admin-main') || document.scrollingElement;
   const list = el('div');
@@ -112,7 +113,7 @@ export function mountAdminBoard(root, config) {
   let records = null, loading = null, dataEpoch = 0;
   let viewEpoch = 0, activeId = '', activated = false;
   let page = 1, filters = {}, returnFocus = '', listScroll = 0, returning = false;
-  let previous, next;
+  let previous, next, detailProgress;
   const idOf = row => String(row.id).toLowerCase();
   const blank = el('p',null,'board-notice');
   blank.setAttribute('role','status');
@@ -166,6 +167,12 @@ export function mountAdminBoard(root, config) {
   }
 
   function updateNeighbors() {
+    if (detailProgress) {
+      const queue = (records || []).filter(row => actionable?.(row));
+      const index = queue.findIndex(row => idOf(row) === activeId);
+      detailProgress.textContent = index < 0 ? '' : `${index + 1} / ${queue.length}`;
+      detailProgress.hidden = index < 0;
+    }
     if (!previous || !next) return;
     const filtered = matching().map(entry => entry.row);
     const rows = filtered.some(row => idOf(row) === activeId) ? filtered : records || [];
@@ -286,7 +293,10 @@ export function mountAdminBoard(root, config) {
     const header = el('div',null,'board-bar board-top');
     const name = el('h2',`${title} 상세`);
     name.tabIndex = -1;
-    header.append(name,sizeButton());
+    detailProgress = el('p',null,'board-detail-progress');
+    detailProgress.setAttribute('aria-label','검토 진행');
+    detailProgress.hidden = true;
+    header.append(name,detailProgress,sizeButton());
     const subject = el('h3',boardText(detailTitle(row)),'board-subject');
     const live = el('p',savedMessage,'board-notice');
     live.setAttribute('role','status');
@@ -296,7 +306,16 @@ export function mountAdminBoard(root, config) {
       live.textContent = text;
       live.classList.toggle('board-error',Boolean(error));
     };
-    const ctx = {refresh:() => refresh(live.textContent,isCurrent()),message,button,select,isCurrent};
+    const advanceAfterAction = () => {
+      const queue = (records || []).filter(item => actionable?.(item));
+      const index = queue.findIndex(item => idOf(item) === activeId);
+      const target = index < 0 ? null : queue[index + 1] || queue[index - 1] || null;
+      if (!target) return refresh();
+      ++dataEpoch;
+      loading = records = null;
+      moveTo(target,false);
+    };
+    const ctx = {refresh:() => refresh(live.textContent,isCurrent()),message,button,select,isCurrent,advanceAfterAction};
     const number = String(phone(row) || '').trim();
     if (/^\+?[0-9\s().-]+$/.test(number) && /\d/.test(number)) {
       const dial = number.replace(/[^+\d]/g,'');
@@ -329,7 +348,7 @@ export function mountAdminBoard(root, config) {
   async function showDetail(id, row = null, focus = false, savedMessage = '') {
     const epoch = ++viewEpoch;
     activeId = id;
-    previous = next = null;
+    previous = next = detailProgress = null;
     list.hidden = true;
     detail.hidden = false;
     function progress(text, retry) {

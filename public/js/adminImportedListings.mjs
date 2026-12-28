@@ -1,6 +1,6 @@
-import {boardText, mountAdminBoard} from './adminBoard.mjs';
+import {boardDetailTable,boardText,mountAdminBoard} from './adminBoard.mjs';
 
-const statuses = {waiting:'확인 전',posted:'올림',skipped:'안 올림'};
+const statuses = {waiting:'확인 전',posted:'올림',ended:'거래 끝남',later:'나중에 보기'};
 const fields = {
   address:'동과 지번',use:'용도',transaction_type:'거래',price:'매매가',deposit:'보증금',rent:'월세',
   area:'전용면적',land_area:'대지면적',approved_on:'사용승인일',move_in:'입주 가능일',floor:'해당 층',
@@ -12,7 +12,7 @@ const formFields = {
   address:'address',use:'use',transaction_type:'transactionType',price:'price',deposit:'deposit',rent:'monthlyRent',
   area:'area',approved_on:'approved_on',move_in:'move_in_mode',floor:'floor',total_floors:'total_floors',
   rooms:'rooms',baths:'baths',parking:'parking',direction:'direction',direction_basis:'direction_basis',
-  fee:'fee',title:'title',description:'description',
+  fee:'fee',title:'title',
 };
 const maxBytes = 1048576;
 const unitPattern = /\d+\s*호(?![가-힣])/u;
@@ -23,6 +23,14 @@ const price = ({facts:f}) => f.transaction_type === '월세'
   : money(f.transaction_type === '전세' ? f.deposit : f.price);
 const date = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
   new Date(value).toISOString().slice(0,10) === value;
+
+export function importedListingTitle(facts = {}) {
+  const address = String(facts.address ?? '').normalize('NFKC').trim();
+  const place = address.match(/[가-힣]+동(?=\s|$)/u)?.[0] || address.split(/\s+/u)[0] || '';
+  const parts = [place,typeof facts.area === 'number' ? `전용 ${facts.area}㎡` : '',
+    ['매매','전세','월세'].includes(facts.transaction_type) ? facts.transaction_type : ''].filter(Boolean);
+  return parts.length >= 2 ? parts.join(' ') : '';
+}
 
 export function importedListingPrefill({facts, checks, unit_note}) {
   const values = {}, notes = [];
@@ -67,6 +75,8 @@ export function importedListingPrefill({facts, checks, unit_note}) {
   for (const {field,reason} of checks) if (Object.hasOwn(fields,field)) note(field,reason);
   // The sale price and the jeonse deposit share one control. A flagged value wins over any other input for that control.
   for (const {name} of notes) if (name) delete values[name];
+  const factualTitle = importedListingTitle(facts);
+  if (factualTitle) values.title = factualTitle;
   return {values,notes};
 }
 
@@ -117,6 +127,57 @@ function detailValue(row,key) {
   return wrapper;
 }
 
+function textNode(value,className = '') {
+  const node = document.createElement('span');
+  node.className = className;
+  node.textContent = boardText(value);
+  return node;
+}
+
+function keyDetails(row) {
+  return [
+    ['동과 지번',textNode(row.facts.address,'imported-key-value')],
+    ['직원 확인 호수',textNode(row.unit_note,'imported-key-value')],
+    ['거래 가격',textNode(price(row),'imported-key-value')],
+    ['전용면적',textNode(area(row.facts.area),'imported-key-value')],
+    ['해당 층',textNode(row.facts.floor,'imported-key-value')],
+  ];
+}
+
+function foldedDetails(summaryText,content) {
+  const details = document.createElement('details');
+  details.className = 'imported-fold';
+  const summary = document.createElement('summary');
+  summary.textContent = summaryText;
+  details.append(summary,content);
+  return details;
+}
+
+function renderReviewGroups(row,extra) {
+  const differences = document.createElement('ul');
+  differences.className = 'imported-differences';
+  if (!row.checks.length) {
+    const item = document.createElement('li');
+    item.textContent = '직방 내용과 장부에서 바로 확인할 차이가 없습니다.';
+    differences.append(item);
+  } else for (const {field,reason} of row.checks) {
+    const item = document.createElement('li');
+    const source = document.createElement('span');
+    const raw = row.facts[field];
+    const sourceValue = ['price','deposit','rent'].includes(field) ? money(raw) : field === 'fee' ? money(raw,'원') :
+      ['area','land_area'].includes(field) ? area(raw) : Array.isArray(raw) ? raw.join(', ') : raw;
+    source.textContent = `직방 ${fields[field] || field}: ${boardText(sourceValue)}`;
+    const difference = document.createElement('strong');
+    difference.textContent = `장부와 다른 점: ${reason}`;
+    item.append(source,difference);
+    differences.append(item);
+  }
+  const core = new Set(['address','transaction_type','price','deposit','rent','area','floor']);
+  const reference = boardDetailTable(Object.entries(fields).filter(([key]) => !core.has(key))
+    .map(([key,label]) => [label,detailValue(row,key)]),'직방 참고 내용');
+  extra.append(foldedDetails(`꼭 확인 ${row.checks.length}개`,differences),foldedDetails('참고',reference));
+}
+
 export function mountAdminImportedListings(root,api,{onOpen,onChanged}) {
   const list = (p_status,p_limit,p_offset) => api.rpc('admin_list_imported_listings',{p_status,p_limit,p_offset});
   const setStatus = (p_id,p_status,p_listing_id = null) => api.rpc('admin_set_imported_listing',{p_id,p_status,p_listing_id});
@@ -136,22 +197,26 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged}) {
     },
     trade,phone:() => '',searchLabel:'동과 지번, 매물 이름',searchFields:[address,row => row.facts.title],
     detailTitle:address,
-    detailFields:row => [['상태',statuses[row.status]],...Object.entries(fields).map(([key,label]) => [label,detailValue(row,key)]),
-      ['호수(손님에게 안 보임, 직방 표기라 실제와 다를 수 있음)',row.unit_note]],
-    renderActions(row,bar,{refresh,message,button}) {
-      if (row.status === 'waiting') bar.append(button('이 내용으로 매물 올리기',() => onOpen(row),true));
+    detailFields:row => [['상태',statuses[row.status]],...keyDetails(row)],
+    actionable:row => row.status === 'waiting',
+    renderExtra:renderReviewGroups,
+    renderActions(row,bar,{message,button,advanceAfterAction}) {
+      if (row.status === 'waiting') bar.append(button('지금도 있어요',() => onOpen(row),true));
       if (row.status === 'posted') return;
-      const next = row.status === 'waiting' ? 'skipped' : 'waiting';
-      bar.append(button(next === 'skipped' ? '안 올리기' : '다시 확인 전으로',async () => {
+      const change = async next => {
         const controls = [...bar.querySelectorAll('button')];
         controls.forEach(item => { item.disabled = true; });
         try {
           await setStatus(row.id,next);
           onChanged();
-          await refresh();
+          if (row.status === 'waiting') await advanceAfterAction();
+          else await board.refresh('다시 확인할 매물로 돌렸습니다.');
         } catch { message('상태를 바꾸지 못했습니다. 다시 시도해 주세요.',true); }
         finally { controls.forEach(item => { item.disabled = false; }); }
-      }));
+      };
+      if (row.status === 'waiting') {
+        bar.append(button('거래 끝났어요',() => change('ended')),button('나중에 볼게요',() => change('later')));
+      } else bar.append(button('다시 확인할게요',() => change('waiting')));
     },
   });
   const form = root.querySelector('[data-imported-file-form]');

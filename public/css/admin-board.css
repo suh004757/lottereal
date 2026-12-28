@@ -65,6 +65,7 @@
 .admin-board .board-trade-rent { background: var(--admin-success); }
 .admin-board .board-trade-short { background: var(--admin-warning); }
 .admin-board .board-subject { padding: 12px; border: 1px solid var(--admin-input-border); background: var(--admin-card); text-align: center; font-size: 1.15em; }
+.admin-board .board-detail-progress { margin: 0; font-size: 1.1em; font-weight: 800; }
 .admin-board .board-detail-table { table-layout: fixed; text-align: left; }
 .admin-board .board-detail-table th { width: 35%; max-width: 9em; background: var(--admin-selected); }
 .admin-board .board-detail-table td { white-space: pre-wrap; }
@@ -74,6 +75,14 @@
 [data-imported-file-form] .board-notice { flex-basis: 100%; }
 [data-import-review-note] { display: block; font-weight: 600; margin-top: .25rem; overflow-wrap: anywhere; }
 [data-import-review-summary] { overflow-wrap: anywhere; }
+.admin-board .imported-key-value { display: block; font-size: clamp(1.1rem,4.8vw,1.45rem); font-weight: 800; line-height: 1.35; }
+.admin-board .imported-fold { margin-top: 12px; border: 1px solid var(--admin-input-border); background: var(--admin-card); }
+.admin-board .imported-fold > summary { padding: 10px 12px; background: var(--admin-selected); font-size: 1.08em; font-weight: 800; cursor: pointer; }
+.admin-board .imported-fold > :not(summary) { margin: 10px 12px; }
+.admin-board .imported-differences { padding-left: 1.25em; }
+.admin-board .imported-differences li + li { margin-top: 10px; }
+.admin-board .imported-differences :is(span,strong) { display: block; }
+.admin-board .imported-differences strong { color: var(--admin-danger); }
 .admin-board .board-extra:not(:empty) { margin-top: 22px; }
 .admin-board .board-extra form { margin-top: 12px; }
 .admin-board .board-extra textarea { display: block; width: 100%; padding: 8px; margin-block: 4px 8px; }
