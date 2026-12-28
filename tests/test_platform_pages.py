@@ -43,7 +43,7 @@ class PlatformPagesTest(unittest.TestCase):
         self.assertNotIn('/admin', login + office)
         self.assertTrue((PUBLIC / 'downloads/jamsilsari-office-guide.pdf').is_file())
         guide = (PUBLIC / 'jamsilsari/guide.html').read_text(encoding='utf-8')
-        for name in ('econtract-guide.pdf', 'econtract-office-guide.pdf'):
+        for name in ('econtract-guide.pdf', 'econtract-office-guide.pdf', 'lease-guide.pdf', 'trade-guide.pdf', 'landlord-guide.pdf'):
             self.assertIn(f'href="../downloads/{name}"', guide)
             self.assertTrue((PUBLIC / 'downloads' / name).is_file())
 

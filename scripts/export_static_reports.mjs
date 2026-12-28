@@ -242,6 +242,40 @@ function renderGlance(report, bodyHtml) {
     + '</ul>';
 }
 
+// Every article ends with one way into 잠실살이, matched to what the reader came for.
+// The text is template chrome, so it is not part of the content hash.
+export function jamsilsariForReport(report) {
+  const slug = String(report?.slug || '');
+  if (/jamsilsari/.test(slug)) return null;
+  const title = String(report?.title || '');
+  const topics = Array.isArray(report?.metadata?.content_topics) ? report.metadata.content_topics.join(' ') : '';
+  const prices = ['../jamsilsari/#towns', '우리 단지 실거래가 보기'];
+  const seek = ['../jamsilsari/seek.html', '원하는 조건 남기기'];
+  const request = ['../jamsilsari/request.html', '집 내놓기'];
+  for (const text of [title, topics]) {
+    if (/사무실|사옥|상가|음식점|오피스(?!텔)|강남|꼬마빌딩/.test(text)) break;
+    if (/전세|월세|임대차|전입|확정일자|세입자|임차/.test(text)) {
+      return { lead: '전세나 월세를 찾고 계시면 예산과 입주 시기만 남겨 주세요. 맞는 집을 찾아 연락드립니다. 가입하지 않아도 됩니다.', links: [seek, prices] };
+    }
+    if (/매매|매수|매도|집을 살|집을 팔|토지거래|토허|실거래|시세|취득세|양도/.test(text)) {
+      return { lead: '잠실 주요 단지가 최근 얼마에 거래됐는지 면적별로 보고, 사거나 팔 조건도 바로 남기실 수 있습니다.', links: [prices, seek, request] };
+    }
+  }
+  return { lead: '단지별 실거래가를 보고, 원하는 집의 조건을 남기거나 집을 내놓으실 수 있습니다. 가입하지 않아도 됩니다.', links: [seek, request, prices] };
+}
+
+function renderJamsilsari(report) {
+  const promo = jamsilsariForReport(report);
+  if (!promo) return '';
+  const links = promo.links.map(([href, label], index) => (
+    `<a class="lr-btn ${index ? 'lr-btn--ghost' : 'lr-btn--primary'}" href="${href}">${label}</a>`
+  )).join('');
+  return '<section class="lr-section lr-report-jamsilsari" aria-labelledby="report-jamsilsari-title"><div class="lr-container">'
+    + '<h2 id="report-jamsilsari-title">잠실에서 집을 구하거나 내놓으신다면, 잠실살이</h2>'
+    + `<p>롯데부동산이 운영하는 잠실 부동산 사이트입니다. ${promo.lead}</p>`
+    + `<div class="lr-actions">${links}</div></div></section>`;
+}
+
 function renderReportCta(report) {
   if (isContractGuidance(report)) {
     return '<section class="lr-section"><div class="lr-container lr-cta"><div>'
@@ -469,6 +503,7 @@ export function renderStaticReport(report, siteUrl = 'https://lottes.co.kr', opt
     </div></section>
     <section class="lr-section"><div class="lr-container"><article class="lr-report-body">${body}</article></div></section>
     <section class="lr-section lr-section--muted"><div class="lr-container"><div class="lr-disclaimer"><strong>자료 출처</strong><ul>${renderEvidence(report?.evidence_json)}</ul><p>공개 자료를 바탕으로 정리한 정보 제공용 자료이며, 특정 거래나 수익을 보장하지 않습니다. 실제 계약 전에는 최신 서류와 현장을 다시 확인해 주세요.</p></div></div></section>
+    ${renderJamsilsari(report)}
     ${renderAreaGuide(report)}
     ${renderHubLinks(report)}
     ${renderRelatedReports(report, options.related || [])}

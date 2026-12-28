@@ -36,7 +36,7 @@ JAMSILSARI = PUBLIC / "jamsilsari" / "data" / "complexes.json"
 SITEMAP = PUBLIC / "Sitemap.xml"
 SITE = "https://lottes.co.kr"
 HUB_NAME = "songpa-apartment-prices.html"
-JAMSILSARI_DONGS = {"잠실동", "신천동", "송파동"}
+JAMSILSARI_DONGS = {"잠실동", "신천동", "송파동", "삼전동", "석촌동", "방이동", "가락동", "문정동"}
 ENDPOINT = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade"
 RENT_ENDPOINT = "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent"
 MONTHS = 13
@@ -423,7 +423,8 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
     </section>
 
 """ if rents else ""
-    seek_link = '<a class="lr-btn lr-btn--ghost" href="../jamsilsari/seek.html">원하는 조건 남기기</a>'
+    seek_link = '<a class="lr-btn lr-btn--ghost" href="../jamsilsari/seek.html">잠실살이에 원하는 조건 남기기</a>'
+    home_link = '<a class="lr-btn lr-btn--ghost" href="../jamsilsari/">잠실살이에서 매물 찾기</a>'
     sibling_links = "".join(f'<li><a href="{e(s["slug"])}.html">{e(s["name"])}</a><span>{e(s["umd"])} · {s["count"]}건</span></li>' for s in siblings)
     body = f"""  <main>
     <div class="lr-breadcrumb"><div class="lr-container"><nav aria-label="현재 위치"><a href="../">홈</a> › <a href="../{HUB_NAME}">송파 아파트 실거래가</a> › <span>{e(name)}</span></nav></div></div>
@@ -490,7 +491,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
 
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">다음 단계</p><h2>{e(name)} 매물과 시세, 현장에서 확인하세요</h2><p class="lr-lead">실거래가는 이미 끝난 계약입니다. 지금 나와 있는 호가와 동·향별 차이는 현장 중개사가 함께 확인해 드립니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="../contact.html#inquiry-options">{e(name)} 상담 문의</a>{seek_link if umd in JAMSILSARI_DONGS else ''}<a class="lr-btn lr-btn--ghost" href="../listings.html">현재 매물 보기</a></div></div>
+        <div><p class="lr-kicker">다음 단계</p><h2>{e(name)} 매물과 시세, 현장에서 확인하세요</h2><p class="lr-lead">실거래가는 이미 끝난 계약입니다. 지금 나와 있는 호가와 동·향별 차이는 현장 중개사가 함께 확인해 드립니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="../contact.html#inquiry-options">{e(name)} 상담 문의</a>{seek_link if umd in JAMSILSARI_DONGS else home_link}<a class="lr-btn lr-btn--ghost" href="../listings.html">현재 매물 보기</a></div></div>
       </div>
     </section>
   </main>
@@ -546,7 +547,7 @@ def render_hub(rows: list[dict], months: list[str], as_of: str) -> str:
 {_sources_note(months, as_of)}
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">다음 단계</p><h2>관심 단지의 지금 매물을 확인하세요</h2><p class="lr-lead">실거래가는 지난 계약입니다. 현재 호가와 동·향별 차이는 현장 상담으로 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="contact.html#inquiry-options">단지 상담 문의</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>
+        <div><p class="lr-kicker">다음 단계</p><h2>관심 단지의 지금 매물을 확인하세요</h2><p class="lr-lead">실거래가는 지난 계약입니다. 현재 호가와 동·향별 차이는 현장 상담으로 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="contact.html#inquiry-options">단지 상담 문의</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/">잠실살이에서 매물 찾기</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>
       </div>
     </section>
   </main>

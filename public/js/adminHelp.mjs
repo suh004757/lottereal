@@ -86,6 +86,9 @@ const ECONTRACT_GUIDES = [
   ['우리 사무소용: 계약서 쓰기부터 마지막 서명까지', 'econtract-staff-guide.pdf'],
   ['손님에게 보낼 것: 휴대폰으로 서명하기', 'econtract-guide.pdf'],
   ['공동중개 사무소에 보낼 것', 'econtract-office-guide.pdf'],
+  ['세입자에게 보낼 것: 전세, 월세 계약 안내', 'lease-guide.pdf'],
+  ['사고파는 분에게 보낼 것: 매매 계약 안내', 'trade-guide.pdf'],
+  ['집주인에게 보낼 것: 세놓기 안내', 'landlord-guide.pdf'],
   ['국토교통부 공식 매뉴얼(187쪽, 화면 사진 있음)', 'https://irts.molit.go.kr/dist/data/manual.pdf'],
 ];
 
@@ -205,7 +208,7 @@ export function mountAdminHelp({root = document, firstVisit = false, storage = g
       item.append(link);
       papers.append(item);
     });
-    body.append(summary, sequenceTitle, list, caution, element('h3', '', '전자계약 안내서'), papers);
+    body.append(summary, sequenceTitle, list, caution, element('h3', '', '전자계약과 계약 안내서'), papers);
     footer.replaceChildren();
     const replay = element('button', 'admin-help-secondary', '처음 안내 다시 보기');
     replay.type = 'button';
