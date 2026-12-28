@@ -20,7 +20,7 @@ begin
   assert not (select customer_enabled from public.building_register_settings);
   insert into auth.users(id,email,raw_app_meta_data) values
     (guest,'verify063-customer@example.invalid','{}'),(admin_id,'verify063-admin@example.invalid','{"role":"admin"}');
-  insert into public.pf_members(user_id,display_name) values(guest,'시험');
+  insert into public.pf_members(user_id,display_name,consent_version) values(guest,'시험','2026-12-25-kakao');
   assert public.building_register_access(guest,'lookup')->>'code' = 'disabled';
   assert public.building_register_access(gen_random_uuid(),'lookup')->>'code' = 'forbidden';
   update public.building_register_settings set customer_enabled=true;
