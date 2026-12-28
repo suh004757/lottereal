@@ -1,5 +1,7 @@
 const title = '건축물대장 정보 조회 결과';
-const notice = '이 문서는 조회 결과를 정리한 참고 자료이며 정부가 발급한 건축물대장 등본이 아닙니다. 제출용은 정부24에서 발급받으세요.';
+const resultNotice = '국토교통부 건축물대장에 등록된 정보를 조회한 결과입니다.';
+const issueNotice = '은행이나 관공서에 낼 서류가 필요하면 정부24에서 건축물대장을 발급받으세요.';
+const footerNotice = '이 문서는 롯데공인중개사사무소가 조회 결과를 정리한 것으로, 발급된 등본을 대신하지 않습니다.';
 const encoder = new TextEncoder();
 
 export function jpegAsA4(jpeg,width,height) {
@@ -23,7 +25,7 @@ export function jpegAsA4(jpeg,width,height) {
   return new Blob(chunks,{type:'application/pdf'});
 }
 
-export function paintBuildingPdf({address,checkedAt,rows}) {
+export function paintBuildingPdf({address,buildingCheckedAt,unitCheckedAt,rows}) {
   const canvas = document.createElement('canvas');
   canvas.width = 1240;canvas.height = 1754;
   const ctx = canvas.getContext('2d',{alpha:false});
@@ -41,13 +43,15 @@ export function paintBuildingPdf({address,checkedAt,rows}) {
   };
   const text = (lines,x,y,height) => lines.forEach((line,i) => ctx.fillText(line,x,y+i*height));
   ctx.fillStyle = '#172922';font(53,true);ctx.fillText(title,72,83);
-  font(29,true);const addressLines = wrap(address,1096);text(addressLines,72,157,42);
-  let y = 160 + addressLines.length*42;
-  font(26);ctx.fillText(`조회 시각: ${checkedAt}`,72,y);ctx.fillText('출처: 국토교통부 건축물대장 정보',72,y+40);
-  y += 105;
-  font(27,true);const warning = wrap(notice,1032);
-  ctx.fillStyle='#eef3ef';ctx.fillRect(72,y,1096,warning.length*40+44);
-  ctx.fillStyle='#173a2b';text(warning,104,y+22,40);y+=warning.length*40+75;
+  font(29,true);const addressLines = wrap(address,1096);text(addressLines,72,154,42);
+  let y = 157 + addressLines.length*42;
+  font(24);ctx.fillText('출처: 국토교통부 건축물대장 정보',72,y);
+  ctx.fillText(`건물 정보 받은 날: ${buildingCheckedAt}`,72,y+36);
+  if (unitCheckedAt) ctx.fillText(`호수 정보 조회 시각: ${unitCheckedAt}`,72,y+72);
+  y += unitCheckedAt ? 125 : 89;
+  ctx.fillStyle='#172922';font(27,true);const resultLines = wrap(resultNotice,1096);text(resultLines,72,y,39);
+  y += resultLines.length*39+14;
+  font(25);const issueLines = wrap(issueNotice,1096);text(issueLines,72,y,37);y += issueLines.length*37+32;
   // Reserve the footer even for records with long descriptions and many unit rows.
   const bottom = 1540;
   let size = 26, layout;
@@ -66,9 +70,9 @@ export function paintBuildingPdf({address,checkedAt,rows}) {
     ctx.fillStyle = '#172922';font(size,true);ctx.fillText(label,90,y+7);
     font(size);text(shown,365,y+7,step);y+=height;
   }
-  font(23);ctx.fillStyle = '#46564e';ctx.fillText('위반건축물 여부와 소유자는 정부24에서 확인해 주세요.',72,1573);
-  font(25,true);ctx.fillText('롯데공인중개사사무소 0507-1402-5055',72,1632);
-  font(24);ctx.fillText('lottes.co.kr/jamsilsari',72,1671);
+  font(19);ctx.fillStyle = '#46564e';const footerLines = wrap(footerNotice,1096);text(footerLines,72,1562,29);
+  font(23,true);ctx.fillStyle = '#172922';ctx.fillText('롯데공인중개사사무소 0507-1402-5055',72,1640);
+  font(22);ctx.fillText('lottes.co.kr/jamsilsari',72,1677);
   return canvas;
 }
 

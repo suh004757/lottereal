@@ -30,7 +30,7 @@ export async function submitListingRequest(client,payload,enabled) {
   }
   const keys = ['transaction_type','property_type','address_text','district','price_manwon','deposit_manwon',
     'monthly_rent_manwon','available_from','area_m2','description','owner_name','owner_phone','owner_role',
-    'privacy_consent','brokerage_consent','seek_public_id'];
+    'privacy_consent','brokerage_consent','seek_public_id','complex_name'];
   const args = Object.fromEntries(keys.map(key => [`p_${key}`,payload[key] ?? null]));
   return statusToken(await requireResult(client.rpc('pf_submit_listing_request_with_status',args)));
 }

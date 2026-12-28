@@ -1,7 +1,7 @@
 import {$,el} from './shared.mjs';
 import {ENABLE_REQUESTS} from './config.mjs';
 import {PUBLIC_UUID} from './seekModel.mjs';
-import {AMOUNTS,COMPLEX_ADDRESSES,PROPERTY_TYPES,OWNER_ROLES,REQUIRED_AMOUNTS,formatManwon,submissionErrorMessage,validateRequest} from './listingRequestForm.mjs';
+import {AMOUNTS,COMPLEX_ADDRESSES,PROPERTY_TYPES,OWNER_ROLES,REQUIRED_AMOUNTS,complexAutofill,formatManwon,submissionErrorMessage,validateRequest} from './listingRequestForm.mjs';
 import {appendStatusReceipt,requestStatusEnabled,submitListingRequest} from './requestStatusIntegration.mjs';
 import {sessionUser} from './shared.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
@@ -53,11 +53,11 @@ export async function showRequest(getAnonymousClient) {
       fields('privacy_consent','필수 정보의 수집·이용에 동의합니다 (필수).','input',{...required,type:'checkbox'}),
       fields('optional_consent','선택 정보의 수집·이용에 동의합니다 (선택).','input',{type:'checkbox'}),
       fields('brokerage_consent','롯데공인중개사사무소에 이 매물의 중개를 의뢰하고, 거래 조건과 광고 권한을 확인해 달라고 요청합니다. 확인이 끝난 뒤 매물 정보를 광고하는 데 동의합니다. 이름과 전화번호는 광고에 공개하지 않습니다 (필수).','input',{...required,type:'checkbox'})));
-  const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary'});
+  const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary',disabled:''});
   const owner = sessionUser(); // The account named in the notice, even if another tab changes it later.
   const address = controls.get('address_text');
   const buildingLink = el('a','건물 정보 불러오기',{class:'button',href:'building.html'});
-  buildingLink.addEventListener('click',() => saveBuildingTransfer('lookup',{address:address.input.value}));
+  buildingLink.addEventListener('click',() => { saveBuildingTransfer('lookup',{address:address.input.value},owner); });
   address.box.append(buildingLink,el('p','조회하려면 로그인해야 해요. 조회 없이도 접수할 수 있어요.',{class:'step-help'}));
   const transfer = takeBuildingTransfer('customer',owner);
   if (transfer) {
@@ -69,12 +69,13 @@ export async function showRequest(getAnonymousClient) {
   const submitCopy = submit.textContent;
   const type = controls.get('transaction_type').input;
   const complex = controls.get('complex_name').input;
+  let complexAutofilled = {};
   function fillComplex() {
-    const street = Object.hasOwn(COMPLEX_ADDRESSES,complex.value) ? COMPLEX_ADDRESSES[complex.value] : '';
-    const dong = preset?.name === complex.value ? preset.dong : street ? (complex.value === '파크리오' ? '신천동' : '잠실동') : '';
-    if (!dong) return;
-    controls.get('district').input.value = dong;
-    if (street) address.input.value = `${street} ${complex.value}`;
+    const district = controls.get('district').input;
+    const next = complexAutofill(complex.value,{district:district.value,address_text:address.input.value},complexAutofilled,preset);
+    district.value = next.values.district;
+    address.input.value = next.values.address_text;
+    complexAutofilled = next.autofilled;
   }
   complex.addEventListener('change',fillComplex);
   if (preset && !transfer) {complex.value = preset.name;fillComplex();}
@@ -152,5 +153,6 @@ export async function showRequest(getAnonymousClient) {
       submit.textContent = submitCopy;
     }
   });
+  submit.disabled = false;
   $('#request-closed').hidden = true; form.hidden = false; form.classList.add('request-form');
 }

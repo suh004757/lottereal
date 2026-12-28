@@ -11,6 +11,9 @@ const fold = value => String(value ?? '').replace(/\s/g,'').toLocaleLowerCase('k
 export async function showSeek(getAnonymousClient) {
   const form = $('#seek-form');
   if (!form) return;
+  const submit = form.querySelector('[type=submit]');
+  // Block native navigation before any catalog or client request can settle.
+  form.addEventListener('submit',event => event.preventDefault());
   const notice = $('#seek-unavailable');
   let client, statusEnabled;
   try {
@@ -135,7 +138,7 @@ export async function showSeek(getAnonymousClient) {
       const status = $('#seek-status');status.hidden = false;status.textContent = `${Object.keys(errors).length}개 항목을 확인해 주세요.`;
       const focus = first === 'places' ? placeInput : first === 'budget' ? form.elements.budget_manwon : first === 'monthly' ? form.elements.monthly_rent_manwon : form.elements[first];focus?.focus();return;
     }
-    const submit = form.querySelector('[type=submit]'), original = submit.textContent;
+    const original = submit.textContent;
     $('#seek-status').hidden = true;pending = true;submit.setAttribute('aria-disabled','true');submit.textContent = '보내는 중…';
     try {
       const token = await submitSeek(client,seekPayload(value),statusEnabled);
@@ -149,4 +152,5 @@ export async function showSeek(getAnonymousClient) {
       const status = $('#seek-status');status.hidden = false;status.textContent = '조건을 보내지 못했습니다. 잠시 후 다시 시도하거나 전화해 주세요.';status.focus();
     } finally {pending = false;submit.removeAttribute('aria-disabled');submit.textContent = original;}
   });
+  submit.disabled = false;
 }

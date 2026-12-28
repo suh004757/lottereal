@@ -83,7 +83,7 @@ export async function recordBatch(rpc, rows, defaults) {
 
 export function requestDraft(row) {
   return {
-    title: `${row.district || ''} ${row.transaction_type || ''}`.trim(),
+    title: `${row.complex_name || row.district || ''} ${row.transaction_type || ''}`.trim(),
     district: row.district || '', transactionType: row.transaction_type || '',
     price: row.price_manwon ?? '', deposit: row.deposit_manwon ?? '', monthlyRent: row.monthly_rent_manwon ?? ''
   };

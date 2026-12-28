@@ -56,3 +56,4 @@ form.addEventListener('submit',async event => {
     submit.textContent = '보내기';
   }
 });
+submit.disabled = false;

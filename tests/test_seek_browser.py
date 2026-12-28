@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import unittest
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -13,8 +14,63 @@ ROW = {'transaction_type': '전세', 'places': ['잠실엘스', '잠실동'], 'b
 FONTS = ('https://fonts.googleapis.com/', 'https://fonts.gstatic.com/')
 
 
+class DelayedCatalogHandler(QuietHandler):
+    def do_GET(self):
+        if self.path.endswith('/jamsilsari/data/complexes.json'):
+            time.sleep(0.8)
+        super().do_GET()
+
+
 @unittest.skipUnless(sync_playwright and (os.environ.get('LOTTEREAL_E2E_CHROME') or Path(CHROME).is_file()), 'Chromium required')
 class SeekBrowserTests(unittest.TestCase):
+    def test_submit_stays_inert_during_delayed_catalog_and_failed_script(self):
+        from playwright.sync_api import expect
+        with ThreadingHTTPServer(('127.0.0.1', 0), partial(DelayedCatalogHandler, directory=str(PUBLIC))) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage'])
+                    base = f'http://127.0.0.1:{server.server_port}'
+
+                    def api(route):
+                        if route.request.url.startswith(base + '/') or route.request.url.startswith(FONTS):
+                            return route.continue_()
+                        if route.request.url.endswith('/pf_seek_enabled'):
+                            return route.fulfill(json=True, headers={'access-control-allow-origin': '*'})
+                        if route.request.url.endswith('/pf_request_status_enabled'):
+                            return route.fulfill(json=False, headers={'access-control-allow-origin': '*'})
+                        return route.abort()
+
+                    context = browser.new_context()
+                    context.route('**/*', api)
+                    page = context.new_page()
+                    page.goto(base + '/jamsilsari/seek.html', wait_until='domcontentloaded')
+                    submit = page.get_by_role('button', name='조건 보내기')
+                    self.assertTrue(submit.is_disabled())
+                    submit.wait_for(state='visible')
+                    expect(submit).to_be_enabled(timeout=8000)
+                    context.close()
+
+                    context = browser.new_context()
+                    methods = []
+                    context.on('request', lambda request: methods.append((request.method, request.url)))
+                    context.route('**/*', api)
+                    context.route('**/jamsilsari/js/page.mjs', lambda route: route.fulfill(status=500, body='failed fixture'))
+                    page = context.new_page()
+                    page.goto(base + '/jamsilsari/seek.html')
+                    submit = page.locator('#seek-form button[type=submit]')
+                    self.assertTrue(submit.is_disabled())
+                    submit.evaluate('node => node.click()')
+                    page.wait_for_timeout(100)
+                    self.assertEqual([item for item in methods if item[0] == 'POST'], [])
+                    self.assertTrue(page.url.endswith('/jamsilsari/seek.html'))
+                    context.close()
+                    browser.close()
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_visitor_and_admin_flow(self):
         with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(PUBLIC))) as server:
             thread = Thread(target=server.serve_forever, daemon=True)

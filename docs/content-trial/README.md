@@ -11,14 +11,7 @@
 
 ## 검수 출처
 
-- 프로필: `/opt/data/profiles/legalbot`
-- 실행 파일: `/opt/hermes/.venv/bin/hermes`
-- 실제 경로: `-p legalbot --in /opt/data/cache/scratch -z`
-- 프로필 확인 당시 모델: `gpt-6.3-astra (openai-codex)`
-- 각 실행 제한 시간: 600초
-- 부모 환경에서 이름이 `SUPABASE` 또는 `GITHUB`로 시작하는 변수를 제거한 뒤 실행했다.
-- `legalbot` 프로필 자체 `.env`에도 위 접두사의 키가 0개임을 값 출력 없이 확인했다.
-- 프로필, 권한, 도구 설정은 바꾸지 않았다.
+- 글 검수 전용 환경에서 공개 원문과 원고를 대조했다.
 
 두 응답 모두 검수 대상의 canonical SHA-256과 일치했고, 스키마·허용 verdict·최대 5개 수정 제한을 확인했다. 두 결과는 `EDIT`이며 `OK`로 바꾸어 부르지 않는다. RED FLAG는 없었다.
 

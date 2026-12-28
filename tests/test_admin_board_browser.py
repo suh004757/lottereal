@@ -9,7 +9,7 @@ export const admin = {id:'00000000-0000-4000-8000-000000000001',app_metadata:{ro
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const entries = Array.from({length:52},(_,i) => ({id:id(i+10),created_at:'2026-12-27T03:40:00Z',name:`예시 손님 ${i+1}`,phone:i===51?'010-0000-0052':'010-0000-0000',transaction_type:i%2?'전세':'월세',status:i%2?'read':'unread',listing_title:i===51?null:`예시 아파트 ${i+1}`,message:i===51?'특수문자 %_(), " 시험\n둘째 줄':'봄에 입주할 수 있는지 궁금합니다.'}));
 const seeks = entries.map((r,i) => ({...r,status:i%2?'contacted':'new',places:[`예시 동네 ${i+1}`],rooms:'2개',move_in:'즉시',budget_manwon:90000,needs:[r.message], publication_consent_version:null}));
-const requests = entries.map((r,i) => ({...r,status:i%2?'reviewing':'new',owner_name:r.name,owner_phone:r.phone,address_text:`예시동 ${i+1}번지`,property_type:'아파트',deposit_manwon:40000, description:r.message}));
+const requests = entries.map((r,i) => ({...r,status:i%2?'reviewing':'new',owner_name:r.name,owner_phone:r.phone,address_text:`예시동 ${i+1}번지`,complex_name:i===0?'잠실엘스':null,property_type:'아파트',deposit_manwon:40000, description:r.message}));
 const notes = [{inquiry_id:id(10),created_at:entries[0].created_at,body:'다음 주에 다시 연락하기로 함'}];
 const state = globalThis.boardFixture = {entries,seeks,requests,notes,writes:0,fail:false,failWrite:false};
 function query(rows=[], cfg={}) {
@@ -117,6 +117,8 @@ class AdminBoardBrowserTests(unittest.TestCase):
                         page.keyboard.press('Enter')
                         detail = board.get_by_role('table',name=title+' 내용')
                         expect(detail).to_be_visible()
+                        if route == 'listing-requests' and not large:
+                            expect(detail.get_by_text('잠실엘스', exact=True)).to_be_visible()
                         expect(board.get_by_role('heading',name=title+' 상세')).to_be_focused()
                         expect(board.get_by_role('link',name='전화하기')).to_have_attribute('href','tel:01000000000')
                         expect(board.get_by_role('link',name='문자 보내기')).to_have_attribute('href','sms:01000000000')

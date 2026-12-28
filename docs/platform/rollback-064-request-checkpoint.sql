@@ -1,11 +1,5 @@
 begin;
 set local lock_timeout = '2s';
 set local statement_timeout = '30s';
-drop function public.pf_admin_request_checkpoint_save(text,uuid,text,date);
-drop function public.pf_admin_request_checkpoint_queue();
-drop function public.pf_request_status_payload(text,uuid);
-alter function public.pf_request_status_payload_053(text,uuid) rename to pf_request_status_payload;
-drop function public.pf_request_checkpoint_enabled();
-drop table public.pf_request_checkpoints;
-alter table public.pf_request_status_config drop column checkpoint_enabled;
+update public.pf_request_status_config set checkpoint_enabled=false where singleton;
 commit;

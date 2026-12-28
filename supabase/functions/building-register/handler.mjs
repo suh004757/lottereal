@@ -154,25 +154,34 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
       cache.searchParams.set('select','buildings');
       cache.searchParams.set('fetched_at',`gt.${new Date(started-CACHE_DAYS*86400000).toISOString()}`);
       const titleArgs = {p_dong:parcel.bjdongCd,p_land:parcel.platGbCd,p_bun:parcel.bun,p_ji:parcel.ji};
-      const read = memberAccess ? await rpc('building_register_title_cache',titleArgs).catch(() => null) :
+      const read = memberAccess ? await rpc('building_register_title_snapshot',titleArgs).catch(() => null) :
         await internal(cache,{headers:privateHeaders,signal:AbortSignal.timeout(Math.min(6000,remaining()))});
       if (!read?.ok) return fail('unavailable',continuation);
       const storedRows = await read.json();
-      const cached = memberAccess ? storedRows == null ? [] : [{buildings:storedRows}] : storedRows;
-      if (!Array.isArray(cached) || (cached.length && !Array.isArray(cached[0].buildings))) return fail('unavailable',continuation);
-      let buildings;
+      const cached = memberAccess ? storedRows == null ? [] : [storedRows] : storedRows;
+      if (!Array.isArray(cached) || (cached.length && (!Array.isArray(cached[0].buildings) || (memberAccess &&
+        (typeof cached[0].fetched_at !== 'string' || !Number.isFinite(Date.parse(cached[0].fetched_at))))))) return fail('unavailable',continuation);
+      let buildings, buildingCheckedAt;
       if (cached.length) {
         buildings = cached[0].buildings;
+        buildingCheckedAt = cached[0].fetched_at;
       } else {
         if (stage === 'unit') return fail('expired');
         const result = await getRows('getBrTitleInfo');
         if (result.error) return fail(Object.hasOwn(errors,result.error) ? result.error : 'unavailable',
           stage ? {...continuation,reason:result.error} : undefined);
         buildings = normalizeTitles(result.rows,safeText);
-        if (memberAccess) await rpc('building_register_title_cache',{...titleArgs,p_buildings:buildings}).catch(() => {});
-        else await internal('/rest/v1/building_register_cache',{method:'POST',signal:AbortSignal.timeout(Math.min(6000,remaining())),
+        buildingCheckedAt = new Date(now()).toISOString();
+        if (memberAccess) {
+          const written = await rpc('building_register_title_cache',{...titleArgs,p_buildings:buildings}).catch(() => null);
+          if (written?.ok) {
+            const saved = await written.json().catch(() => null);
+            const savedAt = typeof saved === 'string' ? saved : saved?.fetched_at;
+            if (typeof savedAt === 'string' && Number.isFinite(Date.parse(savedAt))) buildingCheckedAt = savedAt;
+          }
+        } else await internal('/rest/v1/building_register_cache',{method:'POST',signal:AbortSignal.timeout(Math.min(6000,remaining())),
           headers:{...privateHeaders,Prefer:'resolution=merge-duplicates,return=minimal'},
-          body:JSON.stringify({...cacheKey,buildings,fetched_at:new Date(now()).toISOString()})}).catch(() => {});
+          body:JSON.stringify({...cacheKey,buildings,fetched_at:buildingCheckedAt})}).catch(() => {});
       }
       const selected = selectBuilding(buildings,query);
       let units = [];
@@ -187,7 +196,8 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
         }
       }
       return reply(200,{buildings,selected,units,...(unitStatus ? {unitStatus} : {}),
-        ...(stage ? {...continuation,checkedAt:new Date(now()).toISOString()} : {})});
+        ...(stage ? {...continuation,buildingCheckedAt,
+          ...(unit && selected !== null && units.length ? {unitCheckedAt:new Date(now()).toISOString()} : {})} : {})});
     } catch {
       // Do not log or forward upstream errors: they may contain the URL and service key.
       return fail('unavailable');

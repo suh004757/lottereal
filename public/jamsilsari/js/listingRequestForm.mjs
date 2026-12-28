@@ -10,6 +10,19 @@ export const COMPLEX_ADDRESSES = {
   '잠실주공5단지':'서울특별시 송파구 송파대로 567',
   '파크리오':'서울특별시 송파구 올림픽로 435'
 };
+export function complexAutofill(name,current,previous = {},preset = null) {
+  const street = Object.hasOwn(COMPLEX_ADDRESSES,name) ? COMPLEX_ADDRESSES[name] : '';
+  const district = preset?.name === name ? preset.dong : street ? (name === '파크리오' ? '신천동' : '잠실동') : '';
+  const suggested = {district,address_text:street ? `${street} ${name}` : ''};
+  const values = {}, autofilled = {};
+  for (const key of Object.keys(suggested)) {
+    const present = String(current?.[key] ?? '');
+    const canReplace = !present || present === previous?.[key];
+    values[key] = canReplace ? suggested[key] : present;
+    if (canReplace && suggested[key]) autofilled[key] = suggested[key];
+  }
+  return {values,autofilled};
+}
 const characters = text => [...text].length;
 export function formatManwon(value) {
   const digits = String(value ?? '').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
@@ -36,6 +49,9 @@ export function validateRequest(fields) {
     if (characters(value) < min || characters(value) > max) errors[key] = `${min ? `${min}~` : '최대 '}${max}자로 입력해 주세요.`;
     else if (value) payload[key] = value;
   }
+  const complex = String(fields.complex_name ?? '').trim();
+  if (characters(complex) > 100) errors.complex_name = '단지 이름은 최대 100자로 입력해 주세요.';
+  else if (complex) payload.complex_name = complex;
   const phone = String(fields.owner_phone ?? '').replace(/[ -]/g,'');
   if (!/^[0-9]{9,11}$/.test(phone)) errors.owner_phone = '연락 가능한 전화번호를 숫자 9~11자리로 입력해 주세요.';
   else payload.owner_phone = phone;
@@ -47,7 +63,7 @@ export function validateRequest(fields) {
     else payload[key] = BigInt(value).toString();
   }
   if (fields.area_m2 != null && fields.area_m2 !== '') {
-    if (!/^\d{1,5}(\.\d{1,2})?$/.test(fields.area_m2) || Number(fields.area_m2) <= 0) errors.area_m2 = '0보다 큰 면적을 소수 둘째 자리까지 입력해 주세요.';
+    if (!/^\d{1,5}(\.\d{1,6})?$/.test(fields.area_m2) || Number(fields.area_m2) <= 0) errors.area_m2 = '0보다 큰 면적을 소수 여섯째 자리까지 입력해 주세요.';
     else payload.area_m2 = Number(fields.area_m2);
   }
   if (fields.available_from) {

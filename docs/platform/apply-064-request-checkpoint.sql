@@ -2,9 +2,9 @@ begin;
 set local lock_timeout = '2s';
 set local statement_timeout = '30s';
 
-alter table public.pf_request_status_config add column checkpoint_enabled boolean not null default false;
+alter table public.pf_request_status_config add column if not exists checkpoint_enabled boolean not null default false;
 
-create table public.pf_request_checkpoints (
+create table if not exists public.pf_request_checkpoints (
   seek_id uuid unique references public.pf_seek_requests(id) on delete cascade,
   owner_id uuid unique references public.pf_listing_requests(id) on delete cascade,
   result text not null check (result in ('conditions_checked','no_match','reviewing_matches','details_checked','waiting_documents','checking_terms')),
@@ -15,14 +15,18 @@ alter table public.pf_request_checkpoints enable row level security;
 alter table public.pf_request_checkpoints force row level security;
 revoke all on public.pf_request_checkpoints from public, anon, authenticated, service_role;
 
-create function public.pf_request_checkpoint_enabled() returns boolean
+create or replace function public.pf_request_checkpoint_enabled() returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $$
   select coalesce((select enabled and checkpoint_enabled from public.pf_request_status_config where singleton),false);
 $$;
 
 -- Keep the existing payload and its callers' link, expiry and ownership checks.
-alter function public.pf_request_status_payload(text,uuid) rename to pf_request_status_payload_053;
-create function public.pf_request_status_payload(p_kind text,p_id uuid) returns jsonb
+do $$ begin
+  if to_regprocedure('public.pf_request_status_payload_053(text,uuid)') is null then
+    alter function public.pf_request_status_payload(text,uuid) rename to pf_request_status_payload_053;
+  end if;
+end $$;
+create or replace function public.pf_request_status_payload(p_kind text,p_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public as $$
 declare payload jsonb := public.pf_request_status_payload_053(p_kind,p_id); checkpoint jsonb;
 begin
@@ -36,7 +40,7 @@ begin
 end;
 $$;
 
-create function public.pf_admin_request_checkpoint_queue() returns jsonb
+create or replace function public.pf_admin_request_checkpoint_queue() returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, auth as $$
 begin
   perform public.pf_require_admin();
@@ -55,7 +59,7 @@ begin
 end;
 $$;
 
-create function public.pf_admin_request_checkpoint_save(p_kind text,p_id uuid,p_result text,p_next_on date) returns boolean
+create or replace function public.pf_admin_request_checkpoint_save(p_kind text,p_id uuid,p_result text,p_next_on date) returns boolean
 language plpgsql volatile security definer set search_path = pg_catalog, public, auth as $$
 declare today date := (statement_timestamp() at time zone 'Asia/Seoul')::date;
 begin

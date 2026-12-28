@@ -2,6 +2,12 @@ import {CHECKPOINT_RESULTS} from '../jamsilsari/js/requestCheckpoint.mjs';
 import {adminDeepLink} from './adminDeepLinks.mjs';
 
 const localDay = date => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',dateStyle:'short'}).format(date);
+export function checkpointDateBounds(date) {
+  const min = localDay(date);
+  const limit = new Date(`${min}T00:00:00Z`);
+  limit.setUTCDate(limit.getUTCDate()+30);
+  return {min,max:limit.toISOString().slice(0,10)};
+}
 
 export function mountAdminRequestCheckpoint(root,api) {
   const form = root.querySelector('form'), request = form.elements.request;
@@ -15,7 +21,8 @@ export function mountAdminRequestCheckpoint(root,api) {
     const choices = Object.hasOwn(CHECKPOINT_RESULTS,row?.kind) ? CHECKPOINT_RESULTS[row.kind] : {};
     result.replaceChildren(new Option('골라 주세요',''),...Object.entries(choices).map(([code,line]) => new Option(line,code)));
     result.value = Object.hasOwn(choices,row?.result) ? row.result : '';
-    next.min = localDay(new Date());
+    Object.assign(next,checkpointDateBounds(new Date()));
+    next.setCustomValidity('');
     next.value = row?.next_on ?? '';
     save.disabled = result.disabled = next.disabled = !row;
     open.hidden = !row;
@@ -44,10 +51,21 @@ export function mountAdminRequestCheckpoint(root,api) {
   }
   reload.addEventListener('click',() => load());
   request.addEventListener('change',() => {notice.textContent = '';paint();});
+  function validateDate() {
+    Object.assign(next,checkpointDateBounds(new Date()));
+    const message = next.validity.rangeOverflow ? `다음 확인일을 ${next.max}까지로 골라 주세요. (오늘부터 30일 이내)` :
+      next.validity.rangeUnderflow ? '다음 확인일을 오늘 이후로 골라 주세요.' : '';
+    next.setCustomValidity(message);
+    return message;
+  }
+  next.addEventListener('input',() => {notice.textContent = validateDate();});
+  next.addEventListener('invalid',() => {const message = validateDate();if (message) notice.textContent = message;});
   form.addEventListener('submit',async event => {
     event.preventDefault();
     const row = selected();
-    if (!row || busy || !form.reportValidity()) return;
+    if (!row || busy) return;
+    validateDate();
+    if (!form.reportValidity()) return;
     busy = save.disabled = request.disabled = true;
     let message;
     try {

@@ -2,6 +2,7 @@ import {BRAND_NAME} from './brand.mjs';
 import {ENABLE_SIGN_IN} from './config.mjs';
 import {SAFE_CONTACT_TEL,getPhoneButtonLabel} from '../../js/utils/contactPhone.mjs';
 import {isListingId} from './platformListings.mjs';
+import {clearBuildingTransfers} from '../../js/buildingTransfer.mjs';
 export const $ = (selector, root = document) => root.querySelector(selector);
 export function el(tag, text, attrs = {}) {
   const node = document.createElement(tag);
@@ -20,7 +21,7 @@ export const sessionUser = () => {try {return JSON.parse(localStorage.getItem(SE
 // Another tab may sign out or change accounts while this one still shows the previous person's data.
 export function guardAccountScreen() {
   const shown = sessionUser();
-  const check = () => {if (sessionUser() !== shown) {$('#main').replaceChildren();location.reload();}};
+  const check = () => {if (sessionUser() !== shown) {clearBuildingTransfers();$('#main').replaceChildren();location.reload();}};
   addEventListener('storage',event => {if (event.key === null || event.key === SESSION) check();});
   addEventListener('pageshow',event => {if (event.persisted) check();});
   document.addEventListener('visibilitychange',() => {if (!document.hidden) check();});
@@ -29,6 +30,7 @@ export function guardAccountScreen() {
 export async function signOutHere(client) {
   await requireResult(client.auth.signOut({scope:'local'}));
   rememberOffice(false);
+  clearBuildingTransfers();
   try {sessionStorage.removeItem('jamsilsari.request-status');} catch { /* Nothing was kept. */ }
 }
 export function rememberOffice(belongs) {

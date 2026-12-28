@@ -90,6 +90,7 @@ export function mountAdminListingRequestsBoard(root, {api, openRequest, requestD
     searchFields:[
       row => row.address_text,
       row => row.district,
+      row => row.complex_name,
       row => row.owner_name,
       row => row.owner_phone,
       row => row.description,
@@ -97,6 +98,7 @@ export function mountAdminListingRequestsBoard(root, {api, openRequest, requestD
     detailTitle:row => shown(row.address_text || row.district),
     detailFields:row => [
       ['주소',shown(row.address_text || row.district)],
+      ['선택한 단지',shown(row.complex_name)],
       ['집 종류',shown(row.property_type)],
       ['신청인 구분',shown(row.owner_role)],
       ['이름',shown(row.owner_name)],

@@ -37,7 +37,7 @@ test('intake falls back before a write only, never on an ambiguous result',async
 });
 
 test('owner intake sends exactly the parameters the database function accepts',async()=>{
-  const sql = readFileSync(new URL('../docs/platform/apply-053-request-status.sql',import.meta.url),'utf8');
+  const sql = readFileSync(new URL('../docs/platform/apply-066-request-complex-area.sql',import.meta.url),'utf8');
   const signature = sql.match(/create function public\.pf_submit_listing_request_with_status\(([^)]*)\)/)[1];
   let sent;
   const client = {rpc:async (name,args)=>{sent = args;return {data:{token}};}};

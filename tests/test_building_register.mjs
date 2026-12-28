@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createBuildingRegisterHandler} from '../supabase/functions/building-register/handler.mjs';
 import {normalizeTitles, parseLookup} from '../supabase/functions/building-register/policy.mjs';
 import {parcelFromAddress,specificUse} from '../public/js/buildingRegister.mjs';
 import {buildingListingValues} from '../public/js/buildingTransfer.mjs';
+import {resultRows} from '../public/jamsilsari/js/buildingPage.mjs';
+import {paintBuildingPdf} from '../public/jamsilsari/js/buildingPdf.mjs';
 
 test('both entry points keep the specific housing use', () => {
   const building = {mainUse:'공동주택',otherUse:'공동 주택(다세대 주택)'};
@@ -12,6 +15,42 @@ test('both entry points keep the specific housing use', () => {
   assert.equal(specificUse({mainUse:'공동주택',otherUse:'아파트 및 부대시설'}),'공동주택(아파트)');
   assert.equal(specificUse({mainUse:'제2종근린생활시설',otherUse:'다가구주택'}),'제2종근린생활시설');
   assert.equal(specificUse({mainUse:'공동주택',otherUse:null}),'공동주택');
+});
+
+test('standalone result rows distinguish unknowns, summarize totals, and omit zero counts', () => {
+  const rows = resultRows({mainUse:'공동주택',otherUse:'다세대 주택',structure:null,households:0,families:0,
+    parking:7,elevators:0},[{floor:3,area:22.1},{floor:4,area:31.25}],true,'','2026-12-28T00:00:00Z');
+  assert.ok(rows.some(row => row[0] === '주용도' && row[1] === '공동주택(다세대주택)'));
+  assert.ok(rows.some(row => row[0] === '구조' && row[1] === '확인 안 됨'));
+  assert.ok(rows.some(row => row[0] === '세대·가구 수' && row[1] === '확인 안 됨'));
+  assert.equal(rows.some(row => ['세대 수','가구 수'].includes(row[0])),false);
+  assert.ok(rows.some(row => row[0] === '주차' && row[1] === '건물 전체 7대'));
+  assert.ok(rows.some(row => row[0] === '해당 층' && row[1] === '3층, 4층'));
+  assert.ok(rows.some(row => row[0] === '전용면적' && row[1] === '22.1㎡, 31.25㎡'));
+  assert.equal(resultRows({structure:'대장에 없음',households:2,families:0},[],false,'','2026-12-28T00:00:00Z')
+    .find(row => row[0] === '구조')[1],'대장에 없음');
+});
+
+test('standalone HTML and PDF use exact result, issuance, footer, and split timestamp copy', () => {
+  const html = readFileSync(new URL('../public/jamsilsari/building.html',import.meta.url),'utf8');
+  for (const copy of ['국토교통부 건축물대장에 등록된 정보를 조회한 결과예요.',
+    '정부24에서 건축물대장을 발급받으세요.','발급된 등본을 대신하지 않아요.',
+    '건물 정보 받은 날','호수 정보 조회 시각']) assert.ok(html.includes(copy));
+  const drawn = [];
+  const ctx = {font:'',fillStyle:'',textBaseline:'',fillRect(){},measureText(value){return {width:String(value).length*20};},
+    fillText(value,x,y){drawn.push({value,x,y,font:this.font});}};
+  globalThis.document = {createElement:() => ({width:0,height:0,getContext:() => ctx})};
+  paintBuildingPdf({address:'서울 송파구 삼전동 9999-9999, A동, 9909호',
+    buildingCheckedAt:'2026. 12. 28. 오전 8:55',unitCheckedAt:'2026. 12. 28. 오전 9:00',rows:[['구조','확인 안 됨']]});
+  delete globalThis.document;
+  const result = drawn.find(row => row.value === '국토교통부 건축물대장에 등록된 정보를 조회한 결과입니다.');
+  const issue = drawn.find(row => row.value === '은행이나 관공서에 낼 서류가 필요하면 정부24에서 건축물대장을 발급받으세요.');
+  const footer = drawn.find(row => row.value === '이 문서는 롯데공인중개사사무소가 조회 결과를 정리한 것으로, 발급된 등본을 대신하지 않습니다.');
+  assert.match(result.font,/700/);
+  assert.match(issue.font,/400/);
+  assert.ok(result.y < issue.y && issue.y < footer.y);
+  assert.ok(drawn.some(row => row.value.startsWith('건물 정보 받은 날: 2026. 12. 28.')));
+  assert.ok(drawn.some(row => row.value === '호수 정보 조회 시각: 2026. 12. 28. 오전 9:00'));
 });
 
 const key = 'fixture+only=/not-valid';
@@ -148,7 +187,7 @@ test('staged Edge requests charge one lookup, use POST cache RPC, and bind conti
   const kinds = [], calls = [];
   let cache = null, gate = 'allowed';
   const handler = createBuildingRegisterHandler({base:'https://db.example.invalid',anonKey:'fixture-anon',serviceKey:'fixture-role',governmentKey:key,
-    memberAccess:true, async fetchImpl(url,options) {
+    memberAccess:true,now:() => Date.parse('2026-06-01T00:00:00Z'), async fetchImpl(url,options) {
       if (url.pathname === '/auth/v1/user') {
         if (options.headers.Authorization === 'Bearer invalid') return new Response(null,{status:401});
         return Response.json({id:options.headers.Authorization === 'Bearer changed' ? nonce : actor});
@@ -160,13 +199,20 @@ test('staged Edge requests charge one lookup, use POST cache RPC, and bind conti
         if (p_kind === 'continue') assert.equal(p_ticket,nonce);
         return Response.json({code:gate,role:'customer',...(p_kind === 'lookup' && gate === 'allowed' ? {ticket:nonce} : {})});
       }
-      if (url.pathname.endsWith('/building_register_title_cache')) {
+      if (url.pathname.endsWith('/building_register_title_snapshot')) {
         assert.equal(options.method,'POST');
         assert.equal(url.search,'');
         const args = JSON.parse(options.body);
         assert.equal('unit' in args || 'ticket' in args || 'user_id' in args,false);
-        if (args.p_buildings) {cache = args.p_buildings;return Response.json(null);}
-        return Response.json(cache);
+        return Response.json(cache && {buildings:cache,fetched_at:'2026-05-31T23:55:00.000Z'});
+      }
+      if (url.pathname.endsWith('/building_register_title_cache')) {
+        assert.equal(options.method,'POST');
+        assert.equal(url.search,'');
+        const args = JSON.parse(options.body);
+        assert.ok(args.p_buildings);
+        cache = args.p_buildings;
+        return Response.json({buildings:cache,fetched_at:'2026-06-01T00:00:00.000Z'});
       }
       assert.equal(url.host,'apis.data.go.kr');
       const isTitle = url.pathname.endsWith('getBrTitleInfo');
@@ -184,11 +230,16 @@ test('staged Edge requests charge one lookup, use POST cache RPC, and bind conti
   const [status,building] = await send(start);
   assert.equal(status,200);
   assert.equal(building.buildings[0].structure,'철근콘크리트구조');
+  assert.equal(building.buildingCheckedAt,'2026-06-01T00:00:00.000Z');
+  assert.equal(building.unitCheckedAt,undefined);
   const follow = {...start,stage:'unit',ticket:building.ticket};
   assert.equal((await send({...follow,lot:'1'}))[1].error,'expired');
   assert.equal((await send({...follow,unit:'9908'}))[1].error,'expired');
   assert.equal((await send(follow,'changed'))[1].error,'expired');
-  assert.deepEqual((await send(follow))[1].units,[{area:31.25,floor:-1}]);
+  const unitResult = (await send(follow))[1];
+  assert.deepEqual(unitResult.units,[{area:31.25,floor:-1}]);
+  assert.equal(unitResult.buildingCheckedAt,'2026-05-31T23:55:00.000Z');
+  assert.equal(unitResult.unitCheckedAt,'2026-06-01T00:00:00.000Z');
   assert.deepEqual(kinds,['lookup','upstream','continue','upstream']);
   assert.deepEqual(calls,['title','unit']);
   assert.equal((await send(start))[0],200);

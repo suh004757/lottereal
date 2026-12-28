@@ -31,12 +31,12 @@
 <button type="button" class="answer answer-price" data-answer="price"><span aria-hidden="true">₩</span><strong>금액이 바뀌었어요</strong><small>바뀐 금액을 적을게요</small></button>
 </div>
 </div>
-<form id="price-form" class="price-form" hidden novalidate>
+<form id="price-form" class="price-form" method="post" hidden novalidate>
 <h2>바뀐 금액을 적어주세요</h2><p>숫자만, 만원 단위로 입력해 주세요.</p>
 <div id="amount-field"><label for="amount">금액 <span>만원</span></label><input id="amount" name="amount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="9"></div>
 <div id="monthly-field" hidden><label for="monthly">월 금액 <span>만원</span></label><input id="monthly" name="monthly" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="7"></div>
 <p id="price-error" class="form-error" role="alert"></p>
-<button type="submit" class="continue-button">입력한 내용 확인</button><button type="button" class="text-button" data-back>다른 답 고르기</button>
+<button type="submit" class="continue-button" disabled>입력한 내용 확인</button><button type="button" class="text-button" data-back>다른 답 고르기</button>
 </form>
 <section id="review" class="review-panel" hidden tabindex="-1" aria-labelledby="review-title">
 <h2 id="review-title"></h2><p id="review-detail"></p><div class="review-actions"><button type="button" id="submit-answer" class="submit-button">이대로 보내기</button><button type="button" class="edit-button" data-edit>답 고치기</button></div><p class="send-note">보내면 중개사무소가 매물 안내에 반영합니다.</p>

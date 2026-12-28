@@ -85,6 +85,7 @@ elements['price-form'].addEventListener('submit', (event) => {
   elements['price-error'].textContent = '';
   openReview({answer: 'price', amount, monthly});
 });
+elements['price-form'].querySelector('[type=submit]').disabled = false;
 
 document.querySelector('[data-back]').addEventListener('click', resetQuestion);
 document.querySelector('[data-edit]').addEventListener('click', () => {

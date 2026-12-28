@@ -6,6 +6,7 @@ import {isListingId,listingPrice,transactionType} from './platformListings.mjs';
 import {browseCard,browseRows} from './browsePage.mjs';
 import {listingFacts} from './complexData.mjs';
 import {showMyRequests} from './memberRequests.mjs';
+import {clearBuildingTransfers} from '../../js/buildingTransfer.mjs';
 
 async function currentMember(client) {
   const session = (await requireResult(client.auth.getSession()))?.session;
@@ -46,21 +47,24 @@ export async function accountState(client,repo) {
 function inputLabel(label,attrs) {const wrap = el('label',label), input = el('input',null,attrs);wrap.append(input);return [wrap,input];}
 function actionForm(form,button,action,alternatives = []) {
   let pending = false;
-  const label = button.textContent;
+  const label = button.textContent, controls = [button,...alternatives];
+  form.method = 'post';
+  for (const control of controls) control.disabled = true;
   form.addEventListener('submit',async event => {
     event.preventDefault();
     if (pending) return;
     const submitter = event.submitter || button;
     const original = submitter === button ? label : submitter.textContent;
     pending = true;submitter.textContent = '처리 중…';
-    for (const control of [button,...alternatives]) control.setAttribute('aria-disabled','true');
+    for (const control of controls) control.setAttribute('aria-disabled','true');
     try {await action(submitter);}
     catch {setMessage('처리하지 못했습니다. 잠시 후 다시 시도해 주세요.');}
     finally {
       pending = false;submitter.textContent = original;
-      for (const control of [button,...alternatives]) control.removeAttribute('aria-disabled');
+      for (const control of controls) control.removeAttribute('aria-disabled');
     }
   });
+  for (const control of controls) control.disabled = false;
 }
 function consentForm(action) {
   const form = el('form',null,{class:'form-stack'});
@@ -81,6 +85,7 @@ function consentForm(action) {
 }
 export async function showLogin(client) {
   if (!ENABLE_SIGN_IN) return;
+  clearBuildingTransfers();
   const url = new URL(location.href);
   const returnTo = safeReturn(url.searchParams.get('return'));
   const choose = url.searchParams.get('switch') === '1';
