@@ -1,33 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {filterDealGroups, isPublicDeal, judgeDealArgs, normalizeDealGroups} from '../public/js/adminDeals.mjs';
+import {filterPastAdGroups,isPastAdHidden,normalizePastAdGroups,pastAdVisibilityArgs} from '../public/js/adminDeals.mjs';
 
-const ad = {dong:'잠실동', lot:'9999-9999', deal_type:'전세'};
-const groups = normalizeDealGroups([
-  {id:'a',candidates:[{...ad,id:'old',advertised_on:'2025-12-02'},{...ad,id:'new',advertised_on:'2026-12-01'}]},
-  {id:'b',candidates:[{...ad,id:'mid',lot:'9999-9998',advertised_on:'2026-11-01'}]},
+const ad = {dong:'잠실동',lot:'9999-9999',deal_type:'전세',price_text:'5억'};
+const groups = normalizePastAdGroups([
+  {id:'a',status:'visible',active_excluded:false,visibility_version:'v2',candidates:[{...ad,id:'old',advertised_on:'2025-12-02'},{...ad,id:'new',advertised_on:'2026-12-01'}]},
+  {id:'b',status:'not_ours',active_excluded:true,visibility_version:'v1',candidates:[{...ad,id:'mid',lot:'9999-9998',advertised_on:'2026-11-01'}]},
+  {id:'c',status:'not_ours',hidden:false,active_excluded:false,visibility_version:'v3',candidates:[{...ad,id:'explicit',advertised_on:'2026-10-01'}]},
 ]);
 
-test('sorts by most recent ad and filters by the whole group', () => {
-  assert.deepEqual(groups.map(g => g.id),['a','b']);
-  assert.deepEqual(groups[0].candidates.map(c => c.id),['new','old']);
-  assert.deepEqual(filterDealGroups(groups,{dong:'잠실동',year:'2025',dealType:'전세',lot:'９９９９ -９９９９'}),[groups[0]]);
+test('normalizes newest ads first and honors explicit hidden before legacy status', () => {
+  assert.deepEqual(groups.map(group => group.id),['a','b','c']);
+  assert.deepEqual(groups[0].candidates.map(candidate => candidate.id),['new','old']);
+  assert.equal(isPastAdHidden(groups[1]),true);
+  assert.equal(isPastAdHidden(groups[2]),false);
 });
 
-test('both judgments send a snapshot of all candidates and the area is optional', () => {
-  const snapshot = {p_group_id:'a',p_candidate_ids:['new','old'],p_area_band:null};
-  assert.deepEqual(judgeDealArgs(groups[0],'ours',{deal_month:'2026-12',home_type:'아파트'}),{
-    ...snapshot,p_status:'ours',p_deal_month:'2026-12-01',p_home_type:'아파트',
-  });
-  assert.deepEqual(judgeDealArgs(groups[0],'not_ours'),{
-    ...snapshot,p_status:'not_ours',p_deal_month:null,p_home_type:null,
-  });
+test('filters the whole group with normalized Korean-width search', () => {
+  assert.deepEqual(filterPastAdGroups(groups,{dong:'잠실동',year:'2025',dealType:'전세',search:'９９９９ -９９９９'}).map(group => group.id),['a']);
+  assert.deepEqual(filterPastAdGroups(groups,{year:'2026',search:'5억'}).map(group => group.id),['a','b','c']);
 });
 
-test('public preview respects the Seoul month at a UTC month boundary', () => {
-  const now = new Date('2026-09-30T15:00:00Z');
-  assert.equal(isPublicDeal('2026-10',now),true);
-  assert.equal(isPublicDeal('2023-11',now),true);
-  assert.equal(isPublicDeal('2023-10',now),false);
-  assert.equal(isPublicDeal('2026-11',now),false);
+test('visibility mutation matches the database RPC contract exactly', () => {
+  assert.deepEqual(pastAdVisibilityArgs(groups[0],true),{p_group_id:'a',p_hidden:true,p_visibility_version:'v2'});
+  assert.deepEqual(pastAdVisibilityArgs(groups[1],false),{p_group_id:'b',p_hidden:false,p_visibility_version:'v1'});
+});
+
+test('drops unusable groups rather than issuing writes without a version snapshot', () => {
+  assert.deepEqual(normalizePastAdGroups([{id:'x',status:'visible',candidates:[ad]},{id:'y',visibility_version:'v',candidates:[]}]),[]);
+  assert.deepEqual(normalizePastAdGroups(null),[]);
 });

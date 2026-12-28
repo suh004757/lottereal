@@ -8,7 +8,7 @@ import {showComplex} from './complexPage.mjs';
 import {showRequest} from './requestPage.mjs';
 import {showSeek} from './seekPage.mjs';
 import {showPublicSeeks} from './publicSeeks.mjs';
-import {showBrokeredHomes} from './brokeredHomes.mjs';
+import {showPastAds} from './pastAds.mjs';
 import {showLogin,showMe,accountState} from './accountPage.mjs';
 
 shell();
@@ -25,7 +25,7 @@ async function init() {
   }
   if (page === 'index') {
     void showPublicSeeks(asyncAnonymous());
-    void showBrokeredHomes(asyncAnonymous());
+    void showPastAds(asyncAnonymous());
   }
   const browse = ['index','listing','complex'].includes(page);
   if (browse || page === 'me') setMessage(page === 'complex' ? '단지 시세를 불러오는 중입니다.' : '매물을 불러오는 중입니다.');
