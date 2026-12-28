@@ -7,7 +7,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
-from playwright.sync_api import sync_playwright
+from tests.test_international_browser_e2e import CHROME, sync_playwright
 
 PUBLIC = Path(__file__).resolve().parents[1] / 'public'
 
@@ -17,6 +17,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+@unittest.skipUnless(sync_playwright and CHROME, 'Playwright and Chromium required')
 class FeedbackBrowserTest(unittest.TestCase):
     def test_feedback_journey(self):
         server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=PUBLIC))
