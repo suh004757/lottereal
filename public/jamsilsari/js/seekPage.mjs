@@ -1,5 +1,6 @@
 import {$,el,requireResult} from './shared.mjs';
 import {loadComplexes} from './complexData.mjs';
+import {formComplex} from './formComplex.mjs';
 import {SEEK_NEIGHBORHOODS,formatManwon,seekPayload,seekSummary,validateSeek} from './seekModel.mjs';
 import {appendStatusReceipt,requestStatusEnabled,submitSeek} from './requestStatusIntegration.mjs';
 import {sessionUser} from './shared.mjs';
@@ -23,10 +24,10 @@ export async function showSeek(getAnonymousClient) {
   const selectedPlaces = [];
   let catalog = [];
   try {catalog = (await loadComplexes()).complexes;} catch { /* Neighborhood choices remain available. */ }
-  const choices = [...new Map([...catalog.map(item => [item.name,{name:item.name,slug:item.slug}]),...SEEK_NEIGHBORHOODS.map(name => [name,{name}])]).values()];
   const params = new URLSearchParams(location.search);
-  const requested = catalog.find(item => item.slug === params.get('complex'))?.name;
-  if (requested) selectedPlaces.push(requested);
+  const requested = await formComplex(params);
+  if (requested) selectedPlaces.push(...new Set([requested.name,requested.dong]));
+  const choices = [...new Set([...catalog.map(item => item.name),...SEEK_NEIGHBORHOODS,...selectedPlaces])].map(name => ({name}));
   const type = params.get('type');
   const typeControl = form.elements.transaction_type;
   if ([...typeControl].some(input => input.value === type)) typeControl.value = type;

@@ -33,6 +33,7 @@ PUBLIC = REPO / "public"
 PAGES = PUBLIC / "apartments"
 HUB = PUBLIC / "songpa-apartment-prices.html"
 JAMSILSARI = PUBLIC / "jamsilsari" / "data" / "complexes.json"
+FORM_COMPLEXES = JAMSILSARI.with_name("form-complexes.json")
 SITEMAP = PUBLIC / "Sitemap.xml"
 SITE = "https://lottes.co.kr"
 HUB_NAME = "songpa-apartment-prices.html"
@@ -443,8 +444,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
     </section>
 
 """ if rents else ""
-    seek_link = '<a class="lr-btn lr-btn--ghost" href="../jamsilsari/seek.html">잠실살이에 원하는 조건 남기기</a>'
-    home_link = '<a class="lr-btn lr-btn--ghost" href="../jamsilsari/">잠실살이에서 매물 찾기</a>'
+
     sibling_links = "".join(f'<li><a href="{e(s["slug"])}.html">{e(s["name"])}</a><span>{e(s["umd"])} · {s["count"]}건</span></li>' for s in siblings)
     body = f"""  <main>
     <div class="lr-breadcrumb"><div class="lr-container"><nav aria-label="현재 위치"><a href="../">홈</a> › <a href="../{HUB_NAME}">송파 아파트 실거래가</a> › <span>{e(name)}</span></nav></div></div>
@@ -465,7 +465,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
 
     <section class="lr-section">
       <div class="lr-container">
-        <div class="lr-section__head"><div><p class="lr-kicker">면적별 시세</p><h2>전용면적별 실거래 요약</h2><p class="lr-lead">같은 면적이라도 층·향·동 위치와 수리 상태에 따라 가격 차이가 큽니다. 중간값을 기준으로 보고, 최고·최저는 범위로만 참고하세요.</p></div></div>
+        <div class="lr-section__head"><div><p class="lr-kicker">면적별 시세</p><h2>전용면적별 실거래 요약</h2><p class="lr-lead">같은 면적이라도 층·향·동 위치와 수리 상태에 따라 가격 차이가 큽니다. 중간값을 먼저 보고 최고·최저는 범위로만 참고합니다.</p></div></div>
         <div class="ap-table-wrap">
           <table class="ap-table">
             <thead><tr><th scope="col">면적</th><th scope="col">중간값</th><th scope="col">최근 거래</th><th scope="col">거래</th><th scope="col">최저~최고</th></tr></thead>
@@ -473,6 +473,11 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
 {band_rows}
             </tbody>
           </table>
+        </div>
+        <div class="lr-actions ap-next" role="group" aria-label="{e(name)} 중개 문의">
+          <a class="lr-btn lr-btn--primary" href="../jamsilsari/seek.html?complex={e(slug)}">이 단지에 집 구하기</a>
+          <a class="lr-btn lr-btn--ghost" href="../jamsilsari/request.html?complex={e(slug)}">이 단지 집 내놓기</a>
+          <a class="lr-btn lr-btn--ghost" href="tel:050714025055">전화 문의 0507-1402-5055</a>
         </div>
       </div>
     </section>
@@ -511,7 +516,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
 
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">다음 단계</p><h2>{e(name)} 매물과 시세, 현장에서 확인하세요</h2><p class="lr-lead">실거래가는 이미 끝난 계약입니다. 지금 나와 있는 호가와 동·향별 차이는 현장 중개사가 함께 확인해 드립니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="../contact.html#inquiry-options">{e(name)} 상담 문의</a>{seek_link if umd in JAMSILSARI_DONGS else home_link}<a class="lr-btn lr-btn--ghost" href="../listings.html">현재 매물 보기</a></div></div>
+        <div><p class="lr-kicker">다음 단계</p><h2>{e(name)} 현재 매물</h2><p class="lr-lead">실거래가는 이미 끝난 계약입니다. 지금 나와 있는 호가와 동·향별 차이는 현장 중개사가 함께 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--ghost" href="../listings.html">현재 매물 보기</a></div></div>
       </div>
     </section>
   </main>
@@ -679,6 +684,10 @@ def build_site(data: dict, config: dict) -> dict[Path, str]:
         outputs[PAGES / f"{c['slug']}.html"] = render_complex_page(c, slot, months, as_of, siblings, snapshot_day)
         entries.append((f"{SITE}/apartments/{c['slug']}.html", last_contract(slot)))
     outputs[HUB] = render_hub(rows, months, as_of)
+    outputs[FORM_COMPLEXES] = json.dumps([
+        {"slug": c["slug"], "name": c["name"], "dong": c["umd"]} for c in config["complexes"]
+        if SAFE_SLUG.fullmatch(c["slug"])
+    ], ensure_ascii=False, indent=2) + "\n"
     outputs[SITEMAP] = update_sitemap(SITEMAP.read_text(encoding="utf-8"), entries)
     # Some synthetic/legacy callers only supply the page-rendering fields.
     if "collected_at" in data and "source" in data:

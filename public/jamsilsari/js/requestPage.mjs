@@ -6,8 +6,11 @@ import {appendStatusReceipt,requestStatusEnabled,submitListingRequest} from './r
 import {sessionUser} from './shared.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 import {saveBuildingTransfer,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
-export function showRequest(getAnonymousClient) {
+import {formComplex} from './formComplex.mjs';
+export async function showRequest(getAnonymousClient) {
   if (!ENABLE_REQUESTS) return;
+  const preset = await formComplex(new URLSearchParams(location.search));
+  const complexNames = [...new Set([...Object.keys(COMPLEX_ADDRESSES),...(preset ? [preset.name] : [])])];
   const form = $('#request-form'), controls = new Map();
   const summary = el('p',null,{id:'request-status',role:'status',tabindex:'-1',hidden:''});
   const fields = (name,label,options,attrs = {}) => {
@@ -34,7 +37,7 @@ export function showRequest(getAnonymousClient) {
   form.append(summary,
     group(1,'어떤 집인가요?','선택 칸은 비워도 접수돼요. 면적과 입주 희망일까지 적어 주시면 다시 여쭤볼 일이 줄고, 매물도 더 빨리 준비할 수 있어요.',fields('transaction_type','거래 유형 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
       fields('property_type','매물 종류 (필수)',PROPERTY_TYPES,required),
-      fields('complex_name','아파트 단지 (선택)',Object.keys(COMPLEX_ADDRESSES)),
+      fields('complex_name','아파트 단지 (선택)',complexNames),
       fields('district','동 이름 (필수)','input',{...required,maxlength:'30',placeholder:'예: 잠실동'}),
       fields('address_text','매물 주소 (필수)','input',{...required,maxlength:'200'}),
       fields('area_m2','면적 (㎡, 선택)','input',{inputmode:'decimal'}),fields('available_from','입주 희망일 (선택)','input',{type:'date'})),
@@ -66,12 +69,15 @@ export function showRequest(getAnonymousClient) {
   const submitCopy = submit.textContent;
   const type = controls.get('transaction_type').input;
   const complex = controls.get('complex_name').input;
-  complex.addEventListener('change',() => {
-    const address = COMPLEX_ADDRESSES[complex.value];
-    if (!address) return;
-    controls.get('district').input.value = complex.value === '파크리오' ? '신천동' : '잠실동';
-    controls.get('address_text').input.value = `${address} ${complex.value}`;
-  });
+  function fillComplex() {
+    const street = Object.hasOwn(COMPLEX_ADDRESSES,complex.value) ? COMPLEX_ADDRESSES[complex.value] : '';
+    const dong = preset?.name === complex.value ? preset.dong : street ? (complex.value === '파크리오' ? '신천동' : '잠실동') : '';
+    if (!dong) return;
+    controls.get('district').input.value = dong;
+    if (street) address.input.value = `${street} ${complex.value}`;
+  }
+  complex.addEventListener('change',fillComplex);
+  if (preset && !transfer) {complex.value = preset.name;fillComplex();}
   for (const key of Object.keys(AMOUNTS)) {
     const entry = controls.get(key), live = el('output',null,{class:'amount-live','aria-live':'polite',for:entry.input.name});
     entry.box.append(live);

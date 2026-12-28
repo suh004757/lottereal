@@ -39,7 +39,7 @@ nav a:hover {background:var(--lake)}
 nav a[aria-current] {background:var(--navy); color:#fff}
 @media (max-width:40rem) {
   .head-row {flex-wrap:wrap; gap:0; padding-top:.25rem}
-  nav {margin-left:0; width:100%; justify-content:space-between; padding-bottom:.35rem}
+  nav {margin-left:0; width:100%; flex-wrap:wrap; justify-content:space-between; padding-bottom:.35rem}
   nav a {padding-inline:.22rem; font-size:.8125rem; white-space:nowrap}
   nav a.wide-only {display:none}
 }

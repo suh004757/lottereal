@@ -38,6 +38,16 @@
   font-size: 0.95rem;
 }
 
+.ap-next {
+  margin-top: 1.25rem;
+}
+
+.ap-next .lr-btn {
+  font-size: 1.125rem;
+  min-height: 48px;
+  white-space: normal;
+}
+
 .ap-table th,
 .ap-table td {
   padding: 12px 14px;
