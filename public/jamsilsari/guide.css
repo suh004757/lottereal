@@ -1,0 +1,25 @@
+.guide {padding-bottom:3rem}
+.guide h2 {font-size:1.6rem; margin:0 0 .5rem}
+.guide :is(li,p,summary) {font-size:1.06rem; line-height:1.7}
+.how-jump {display:flex; flex-wrap:wrap; justify-content:flex-start; gap:.5rem; margin:0 0 1.5rem}
+.how-jump a {border:1px solid var(--line); background:var(--paper)}
+.how,.how-plain {scroll-margin-top:7rem; padding:2rem 0; border-top:1px solid var(--line)}
+.how {display:grid; gap:1.5rem}
+.how img {width:100%; height:auto; border-radius:.75rem}
+.how ol {padding-left:1.4rem; margin:.8rem 0 1rem}
+.how li {margin-bottom:.4rem}
+.how-tip {background:#fff4d6; border-radius:.5rem; padding:1rem 1.15rem; margin-bottom:1.1rem}
+.how-tip p {margin:.35rem 0 0}
+.how-check {margin:1rem 0 0; padding-left:1.4rem}
+.how-check li {padding:.7rem 0}
+.how-check :is(strong,span) {display:block}
+.how-plain details {border-bottom:1px solid var(--line)}
+.how-plain summary {min-height:48px; padding:.85rem 0; font-weight:600; cursor:pointer}
+.how-plain details p {margin:0 0 1.1rem}
+.how-end {display:grid; gap:1rem; padding:1.5rem; background:#edf2f9; border-radius:.75rem}
+.how-end p {margin:0}
+@media (min-width:900px) {
+  .how {grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:3rem; align-items:center}
+  .how-plain {max-width:46rem}
+  .how-end {grid-template-columns:1fr auto; align-items:center}
+}

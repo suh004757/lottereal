@@ -29,7 +29,7 @@ export function showRequest(getAnonymousClient) {
     '동의를 거부할 수 있습니다. 필수 정보에 동의하지 않으면 온라인 접수가 어렵지만, 선택 정보는 적지 않아도 접수됩니다.',
     '열람·정정·삭제와 동의 철회는 0507-1402-5055로 요청해 주세요.'].map(text => el('li',text)));
   form.append(summary,
-    group(1,'어떤 집인가요?','아는 내용만 천천히 적으세요.',fields('transaction_type','거래 유형 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
+    group(1,'어떤 집인가요?','선택 칸은 비워도 접수돼요. 면적과 입주 희망일까지 적어 주시면 다시 여쭤볼 일이 줄고, 매물도 더 빨리 준비할 수 있어요.',fields('transaction_type','거래 유형 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
       fields('property_type','매물 종류 (필수)',PROPERTY_TYPES,required),
       fields('complex_name','아파트 단지 (선택)',Object.keys(COMPLEX_ADDRESSES)),
       fields('district','동 이름 (필수)','input',{...required,maxlength:'30',placeholder:'예: 잠실동'}),
@@ -37,7 +37,7 @@ export function showRequest(getAnonymousClient) {
       fields('area_m2','면적 (㎡, 선택)','input',{inputmode:'decimal'}),fields('available_from','입주 희망일 (선택)','input',{type:'date'})),
     group(2,'가격을 알려 주세요','만원 단위 숫자로 적으면 읽기 쉽게 바로 보여 드립니다.',
       ...Object.entries(AMOUNTS).map(([key,label]) => fields(key,`${label} (만원)`,'input',{inputmode:'numeric',maxlength:'19',placeholder:'예: 334000'})),
-      fields('description','전할 내용','textarea',{maxlength:'1000',rows:'3'})),
+      fields('description','전할 내용 (선택)','textarea',{maxlength:'1000',rows:'4',placeholder:'예: 세입자 계약이 내년 3월에 끝나요. 평일 저녁에 집을 볼 수 있어요. 관리비는 월 20만원쯤이고 작년에 욕실을 고쳤어요.'})),
     group(3,'연락받을 분','접수 확인을 위해 전화드립니다.',fields('owner_role','의뢰인 구분 (필수)',OWNER_ROLES,required),
       fields('owner_name','이름 (필수)','input',{...required,autocomplete:'name',maxlength:'30'}),
       fields('owner_phone','전화번호 (필수)','input',{...required,type:'tel',autocomplete:'tel',inputmode:'tel',maxlength:'20'}),

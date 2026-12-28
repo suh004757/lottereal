@@ -10,7 +10,7 @@ class ReportDateIntegritySurfaceTest(unittest.TestCase):
         adapter = (PUBLIC / 'js/services/reportAdapter.js').read_text(encoding='utf-8')
         self.assertIn(".order('created_at', { ascending: false })", adapter)
         self.assertNotIn(".order('updated_at', { ascending: false })", adapter)
-        self.assertIn('compareReportsByPublication', adapter)
+        self.assertIn('comparePinnedThenPublication', adapter)
 
     def test_public_report_surfaces_use_shared_date_integrity_helper(self):
         for relative in ('js/homeReportPreview.js', 'js/reportLandingPage.js', 'js/reportPage.js'):

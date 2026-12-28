@@ -35,7 +35,7 @@
 <nav aria-label="잠실살이 메뉴"><a href="index.html">매물 찾기</a><a href="seek.html" aria-current="page">집 구해요</a><a href="request.html">집 내놓기</a><a href="me.html">찜한 매물</a><a href="login.html" data-auth-link>로그인</a></nav>
 </div></header>
 <main class="wrap" id="main" tabindex="-1">
-<header class="intro seek-intro"><h1>어떤 집을 찾으세요?</h1><p>조건을 남기면 롯데부동산이 맞는 매물을 찾아 연락드립니다. 가입하지 않아도 됩니다.</p></header>
+<header class="intro seek-intro"><h1>어떤 집을 찾으세요?</h1><p>조건을 남기면 롯데부동산이 맞는 매물을 찾아 연락드립니다. 가입하지 않아도 됩니다. <a href="guide.html#seek">사용 방법 보기</a></p></header>
 <p id="message" role="status"></p>
 <div class="request-layout"><section class="panel" id="seek-unavailable" tabindex="-1"><h2>온라인 접수를 잠시 쉬고 있어요</h2><p>지금은 전화로 원하는 조건을 알려주세요.</p></section><form class="panel form-stack seek-form" id="seek-form" novalidate hidden>
 <p id="seek-status" class="seek-status" role="status" tabindex="-1" hidden></p>
@@ -54,10 +54,10 @@
 <fieldset class="seek-q"><legend>입주</legend><div class="types seek-chips">
 <label><input type="radio" name="move_in" value="빨리"><span>빨리</span></label><label><input type="radio" name="move_in" value="3개월 안" checked><span>3개월 안</span></label><label><input type="radio" name="move_in" value="6개월 안"><span>6개월 안</span></label><label><input type="radio" name="move_in" value="아직 몰라요"><span>아직 몰라요</span></label>
 </div></fieldset>
-<fieldset class="seek-q"><legend>꼭 필요한 것</legend><p class="fine" id="needs-help">선택, 3개까지</p><div class="types seek-chips" aria-describedby="needs-help error-needs">
+<fieldset class="seek-q"><legend>꼭 필요한 것</legend><p class="fine" id="needs-help">선택이에요. 골라 주시면 맞지 않는 집은 빼고 연락드려요. 3개까지 됩니다.</p><div class="types seek-chips" aria-describedby="needs-help error-needs">
 <label><input type="checkbox" name="needs" value="주차"><span>주차</span></label><label><input type="checkbox" name="needs" value="엘리베이터"><span>엘리베이터</span></label><label><input type="checkbox" name="needs" value="반려동물"><span>반려동물</span></label><label><input type="checkbox" name="needs" value="초등학교 가까이"><span>초등학교 가까이</span></label><label><input type="checkbox" name="needs" value="지하철 가까이"><span>지하철 가까이</span></label>
 </div><span class="field-error" id="error-needs"></span></fieldset>
-<div class="seek-contact"><label for="seek-phone">전화번호 (필수)<input id="seek-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" aria-describedby="error-phone" placeholder="010-0000-0000" required></label><span class="field-error" id="error-phone"></span><label for="seek-name">이름 (선택)<input id="seek-name" name="name" autocomplete="name" maxlength="30" placeholder="예: 김잠실"></label></div>
+<div class="seek-contact"><label for="seek-phone">전화번호 (필수)<input id="seek-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" aria-describedby="error-phone" placeholder="010-0000-0000" required></label><span class="field-error" id="error-phone"></span><label for="seek-name">이름 (선택, 전화드릴 때 불러 드려요)<input id="seek-name" name="name" autocomplete="name" maxlength="30" placeholder="예: 김잠실"></label></div>
 <div class="seek-show"><label class="check"><input type="checkbox" id="publish-preview" name="publish_preview" aria-describedby="publish-help"><strong>집주인도 볼 수 있게 조건만 올리기 (선택)</strong></label><p class="fine" id="publish-help">이름과 전화번호는 올리지 않습니다. 확인한 뒤 30일 동안 보이고, 언제든 내릴 수 있어요. 선택하지 않아도 상담할 수 있습니다. <a href="../privacy.html#seek-privacy">공개 범위 보기</a></p><ul class="wants" id="seek-preview" hidden></ul></div>
 <label class="check seek-consent"><input type="checkbox" name="privacy_consent" required><span>상담을 위한 개인정보 수집·이용에 동의합니다 (필수). <a href="../privacy.html#seek-privacy">자세히</a></span></label><span class="field-error" id="error-privacy_consent"></span>
 <button class="primary seek-send" type="submit">조건 보내기</button></form>
