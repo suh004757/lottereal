@@ -90,7 +90,9 @@ create or replace view public.pf_public_listing_verifications_h1 with (security_
       as official_field_evidence
   from public.pf_listing_verifications v
   where public.pf_verification_is_visible(v.id,v.listing_id)
-    and coalesce(v.legal_display->>'location','') !~ '[0-9]+[[:space:]]*호';
+    -- Publishing already refuses unit numbers. Keep this no wider than that check, so a
+    -- place such as a line-9 station never makes a published home disappear silently.
+    and coalesce(v.legal_display->>'location','') !~ '[0-9][[:space:]]*호($|실|[^가-힣])';
 revoke all on public.pf_public_listing_verifications_h1 from public,anon,authenticated,service_role;
 grant select on public.pf_public_listing_verifications_h1 to anon,authenticated;
 commit;
