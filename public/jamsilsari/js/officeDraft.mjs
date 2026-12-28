@@ -9,14 +9,38 @@ export function todayInSeoul() {
 import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, PARKING_BASES, dongOf, memberLegalFacts} from './legalListing.mjs';
 
 const facts = [
-  ['location','소재지 (지번·동까지, 호수 제외. 아파트는 건물 동 필수, 한 동뿐이면 단일동. 예: 서울 송파구 잠실동 40, 101동)'],['area','전용면적(㎡)','number'],['use','용도'],['floor','해당 층','number'],['floor_band','층수 공개를 원하지 않을 때만: 저·중·고','text',FLOOR_BANDS],['total_floors','총층수','number'],
+  ['location','주소'],['area','전용면적(㎡)','number'],['use','용도'],['floor','해당 층','number'],['floor_band','층을 숨길 때만 고르기','text',FLOOR_BANDS],['total_floors','총층수','number'],
   ['rooms','방 수','number'],['baths','욕실 수','number'],['direction','방향'],['direction_basis','방향 기준'],['approved_on','사용승인일','date'],
-  ['move_in','입주가능일(즉시 또는 YYYY-MM-DD)'],['parking','주차대수','number'],['parking_basis','주차대수 기준','text',PARKING_BASES],['fee','관리비(만원)','number'],['fee_basis','관리비 부과 방식','text',FEE_BASES],
-  ...FEE_ITEMS.map(key => [`fee_item_${key}`,`관리비 중 ${key} (만원, 확인된 금액만)`,'number']),
+  ['move_in','입주할 수 있는 날'],['parking','주차대수','number'],['parking_basis','주차대수 기준','text',PARKING_BASES],['fee','관리비(만원)','number'],['fee_basis','관리비 부과 방식','text',FEE_BASES],
+  ...FEE_ITEMS.map(key => [`fee_item_${key}`,`관리비 중 ${key}(만원, 아는 것만)`,'number']),
   ...FEE_ITEMS.map(key => [`fee_include_${key}`,`관리비에 ${key} 포함`,'checkbox']),
-  ['fee_unitemized','비목별 금액을 확인할 수 없음 (사유를 가격 근거 메모에 적기)','checkbox'],
+  ['fee_unitemized','관리비 내역을 알 수 없음','checkbox'],
 ];
-const amounts = [['price','매매 예정가(만원)'],['deposit','보증금(만원)'],['rent','월 차임(만원)']];
+const HINTS = {
+  title:'손님 목록에 보이는 이름이에요. 예: 잠실엘스 전세 84㎡ 남향',
+  location:'번지와 건물 동까지 적고 호수는 빼 주세요. 한 동뿐이면 단일동. 예: 서울 송파구 잠실동 40, 101동',
+  area:'건축물대장의 전용면적이에요. 공급면적이 아니에요.',
+  use:'건축물대장에 적힌 그대로. 예: 아파트, 다세대주택',
+  floor:'집주인이 층을 숨기고 싶어 하면 비워 두세요.',
+  floor_band:'층을 비웠을 때 저층, 중층, 고층 중에 고르세요.',
+  total_floors:'건물 전체 층수예요.',
+  direction:'예: 남향, 남동향',
+  direction_basis:'어디를 보고 정한 방향인지 적어요. 예: 거실 창 기준',
+  approved_on:'건축물대장에 있는 날짜예요.',
+  move_in:'바로 들어올 수 있으면 즉시, 아니면 2027-01-31처럼 적어요.',
+  parking_basis:'한 집에 몇 대인지, 건물 전체에 몇 대인지 고르세요.',
+  fee:'한 달 금액이에요. 없으면 0을 적어요.',
+  fee_unitemized:'이유를 맨 아래 덧붙일 말에 적어 주세요.',
+  price:'8억 5,000만원이면 85000', deposit:'8억 5,000만원이면 85000. 없으면 0',
+  requested_on:'전화나 문자로 허락받은 날이에요.',
+  scope:'집주인이 말한 대로 고르세요.',
+  co_broker_office:'그 사무소에서 광고해도 된다고 확인받은 매물만 올려 주세요.',
+  checked_on:'가격이 바뀌면 다시 확인하고 날짜도 고쳐 주세요.',
+  price_note:'기타를 골랐거나 관리비 내역을 모르면 꼭 적어 주세요.',
+};
+// What the client allowed, stored as written.
+const SCOPES = ['잠실살이에만','인터넷 광고 모두','인터넷과 사무소 게시물 모두'];
+const amounts = [['price','매매가(만원)'],['deposit','보증금(만원)'],['rent','월세(만원)']];
 const amountKeys = {매매:['price'],전세:['deposit'],월세:['deposit','rent']};
 
 export function officeDraft({save,allowPhotos = false} = {}) {
@@ -24,34 +48,40 @@ export function officeDraft({save,allowPhotos = false} = {}) {
   const fields = new Map();
   function field(group,name,label,type='text',options) {
     const input = options ? el('select',null,{name}) : el('input',null,{name,type});
-    if (options) for (const option of ['',...options]) input.append(el('option',option || '선택',{value:option}));
+    if (options) for (const option of ['',...options]) {
+      const [value,text] = Array.isArray(option) ? option : [option,option || '골라 주세요'];
+      input.append(el('option',text,{value}));
+    }
     if (type === 'number') input.step = 'any';
     if (type === 'text' && !options) input.maxLength = name === 'title' ? 60 : 300;
-    const wrap = el('label',label); wrap.append(input); group.append(wrap);
+    const wrap = el('label',label,type === 'checkbox' ? {class:'check-line'} : {});
+    if (type === 'checkbox') wrap.prepend(input); else wrap.append(input);
+    if (HINTS[name]) wrap.append(el('small',HINTS[name])); group.append(wrap);
     fields.set(name,{input,wrap});
     return input;
   }
-  function group(label) {
-    const box = el('fieldset'); box.append(el('legend',label)); form.append(box); return box;
+  function group(label,hint) {
+    const box = el('fieldset'); box.append(el('legend',label));
+    if (hint) box.append(el('p',hint,{class:'fine fieldset-hint'})); form.append(box); return box;
   }
-  const heading = el('h2','광고 표시 입력',{id:'office-draft-heading',tabindex:'-1'});
-  form.append(heading,el('p',save ? '필수 광고 표시와 근거를 확인한 뒤 게시하거나 수정합니다.' : '이 화면은 입력 검토용입니다. 서버에 저장하거나 게시하지 않습니다.'));
+  const heading = el('h2','매물 내용 적기',{id:'office-draft-heading',tabindex:'-1'});
+  form.append(heading,el('p',save ? '손님에게 보여 줄 내용이에요. 대부분 건축물대장에 있으니 옆에 두고 적으면 금방 끝나요.' : '이 화면은 입력 검토용입니다. 서버에 저장하거나 게시하지 않습니다.'));
   const basics = group('매물 기본 정보');
   field(basics,'title','제목');
   const tx = field(basics,'transaction_type','거래형태','text',Object.keys(amountKeys));
   for (const [name,label,type,options] of facts) field(basics,name,label,type,options);
-  const cost = group('거래 예정 가격');
+  const cost = group('가격');
   for (const [name,label] of amounts) field(cost,name,label,'number');
-  const mandate = group('광고 의뢰 근거');
-  const role = field(mandate,'client_role','의뢰인 구분','text',['소유자','임차인','공동중개사무소']);
-  field(mandate,'requested_on','의뢰일','date');
-  field(mandate,'scope','광고 허락 범위');
-  field(mandate,'co_broker_office','허락한 사무소');
-  const price = group('가격 확인 근거');
-  field(price,'kind','확인 자료','text',['의뢰인 제시','계약서 확인','등기·공부 확인','기타']);
-  field(price,'checked_on','가격 확인일','date');
-  field(price,'price_note','가격·관리비 근거 메모(기타, 비목 확인 불가 시 필수)');
-  field(price,'co_brokerage','공동중개 가능','checkbox');
+  const mandate = group('집주인이 광고를 허락했나요?','허락받은 기록이에요. 손님에게는 보이지 않고, 나중에 확인이 필요할 때만 씁니다.');
+  const role = field(mandate,'client_role','누가 허락했나요?','text',[['소유자','집주인'],['임차인','세입자'],['공동중개사무소','집주인에게 의뢰받은 다른 중개사무소']]);
+  field(mandate,'requested_on','언제 허락받았나요?','date');
+  field(mandate,'scope','어디까지 올려도 된다고 했나요?','text',SCOPES);
+  field(mandate,'co_broker_office','그 중개사무소 이름');
+  const price = group('가격은 어떻게 확인했나요?','이 내용도 손님에게는 보이지 않아요.');
+  field(price,'kind','무엇을 보고 확인했나요?','text',[['의뢰인 제시','맡긴 분에게 직접 들음'],['계약서 확인','계약서'],['등기·공부 확인','등기부등본 같은 서류'],'기타']);
+  field(price,'checked_on','언제 확인했나요?','date');
+  field(price,'price_note','덧붙일 말');
+  field(price,'co_brokerage','다른 중개사무소와 함께 중개할 수 있어요','checkbox');
   function showField(name,visible) {
     const {input,wrap} = fields.get(name);
     wrap.hidden = !visible; input.disabled = !visible;
@@ -68,7 +98,7 @@ export function officeDraft({save,allowPhotos = false} = {}) {
   }
   tx.addEventListener('change',sync); role.addEventListener('change',sync); fields.get('fee_basis').input.addEventListener('change',sync); sync();
   const result = el('p',null,{role:'status'});
-  const submit = el('button',save ? '게시 내용 확인' : '광고 표시 검토',{type:'submit',class:'button'});
+  const submit = el('button',save ? '게시 내용 확인' : '광고 표시 검토',{type:'submit',class:'button primary'});
   let photos;
   if (save && allowPhotos) {
     photos = el('input',null,{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:''});
@@ -88,11 +118,17 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     for (const key of FEE_ITEMS) fields.get(`fee_include_${key}`).input.checked = (initial.fee_includes ?? []).includes(key);
     delete initial.fee_items; delete initial.fee_unitemized; delete initial.fee_includes;
     for (const [name,value] of Object.entries(initial)) {
-      if (value != null && fields.has(name)) fields.get(name).input.value = String(value);
+      if (value == null || !fields.has(name)) continue;
+      const {input} = fields.get(name);
+      input.value = String(value);
+      if (name === 'scope' && value && input.value !== value) { // Written before the choices existed.
+        input.append(el('option',value,{value}));
+        input.value = value;
+      }
     }
     fields.get('co_brokerage').input.checked = draft.co_brokerage;
     sync();
-    heading.textContent = '광고 표시 수정';
+    heading.textContent = '매물 내용 고치기';
     submit.textContent = '수정 내용 확인';
     result.textContent = '기존 사진과 설명은 유지합니다.';
     heading.focus();
@@ -103,16 +139,16 @@ export function officeDraft({save,allowPhotos = false} = {}) {
     const d = draft.legal_display;
     const today = todayInSeoul();
     if (!draft.title || !dongOf(d.location) || /\d\s*호(?![가-힣])/.test(d.location) || !memberLegalFacts(d,draft.transaction_type)) {
-      result.textContent = '필수 광고 표시가 비어 있거나 올바르지 않습니다. 소재지와 거래형태, 가격 등 입력값을 확인해 주세요.'; return;
+      result.textContent = '빠졌거나 잘못 적은 칸이 있어요. 주소, 거래형태, 가격부터 다시 봐 주세요.'; return;
     }
     if (!memberDisplayComplete(d)) {
-      result.textContent = '아파트는 소재지에 건물 동을 적고, 사용량에 따라 부과하는 관리비는 포함된 항목을 골라 주세요.'; return;
+      result.textContent = '아파트는 주소에 건물 동을 적고, 사용량에 따라 부과하는 관리비는 포함된 항목을 골라 주세요.'; return;
     }
     if (d.fee_unitemized && !draft.price_basis.note) {
-      result.textContent = '비목별 관리비를 확인할 수 없는 사유를 근거 메모에 적어 주세요.'; return;
+      result.textContent = '관리비 내역을 알 수 없는 이유를 덧붙일 말에 적어 주세요.'; return;
     }
     if (!validListingEvidence(draft.mandate_basis,draft.price_basis,today)) {
-      result.textContent = '광고 의뢰 근거와 가격 확인 근거를 확인해 주세요.'; return;
+      result.textContent = '누가 언제 광고를 허락했는지, 가격은 어떻게 확인했는지 빠진 칸이 있어요. 날짜는 오늘까지만 적을 수 있어요.'; return;
     }
     if (!save) {result.textContent = '광고 표시와 근거를 확인했습니다. 서버에 저장되지 않았습니다.'; return;}
     if (existing) {

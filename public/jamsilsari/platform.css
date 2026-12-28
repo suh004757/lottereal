@@ -428,7 +428,7 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .office-ledger summary {min-height:44px; display:list-item; padding-top:.6rem; cursor:pointer}
 #office-list > .panel {margin-top:1.25rem}
 #office-list form.panel {display:grid; gap:1.6rem; max-width:none}
-#office-list fieldset {grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); align-items:end}
+#office-list fieldset {grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); align-items:start}
 #office-list legend {grid-column:1/-1}
 
 .stamp-note {color:var(--muted); font-size:.875rem; margin:.35rem 0 .8rem}
@@ -454,3 +454,5 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .login-join {border-block:1px solid var(--line)}
 .login-join summary {min-height:48px; padding:.75rem 0; font-weight:600; cursor:pointer}
 .login-join form {padding-bottom:1.25rem}
+.fieldset-hint {grid-column:1/-1; margin:0}
+#office-list label small {display:block; margin-top:.3rem; font-weight:400; font-size:.88rem; line-height:1.5; color:var(--muted)}

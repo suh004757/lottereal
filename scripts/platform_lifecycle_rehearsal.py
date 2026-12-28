@@ -313,10 +313,10 @@ try:
         assert invite_page.locator('select[name=transaction_type]').input_value() == '월세'
         assert invite_page.locator('input[name=deposit]').input_value() == '0'
         assert invite_page.locator('input[name=rent]').input_value() == '90'
-        for name,val in [('client_role','소유자'),('kind','의뢰인 제시'),('parking_basis',payload['legal_display']['parking_basis']),('fee_basis',payload['legal_display']['fee_basis'])]:
+        for name,val in [('client_role','소유자'),('scope','인터넷 광고 모두'),('kind','의뢰인 제시'),('parking_basis',payload['legal_display']['parking_basis']),('fee_basis',payload['legal_display']['fee_basis'])]:
             invite_page.locator(f'select[name={name}]').select_option(val)
         invite_page.locator('[name=co_brokerage]').check()
-        fields={'title':payload['title'],**payload['legal_display'],'requested_on':today,'scope':'월세 광고 허락','checked_on':today}
+        fields={'title':payload['title'],**payload['legal_display'],'requested_on':today,'checked_on':today}
         for name,val in fields.items():
             if name in ('parking_basis','fee_basis'): continue
             invite_page.locator(f'input[name={name}]').fill(str(val))

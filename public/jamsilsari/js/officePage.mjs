@@ -121,7 +121,7 @@ async function init() {
   const draft = officeDraft({allowPhotos:MEMBER_PHOTOS_ENABLED,save:canPost ? (input,today,result,files) => {
     if (draftSaved || running || unknown || !active) return;
     const command = listingCommand(context,editTarget,editTarget ? 'edit' : 'post',input,today);
-    if (!command) { result.textContent = '광고 표시와 근거를 다시 확인해 주세요.'; return; }
+    if (!command) { result.textContent = '빠졌거나 잘못 적은 칸이 있는지 다시 봐 주세요.'; return; }
     if (files.length && input.photo_paths.length + files.length > MEMBER_PHOTO_LIMIT) { result.textContent = '기존 사진을 포함하여 최대 8장까지 가능합니다.'; return; }
     if (!window.confirm(editTarget ? '이 매물의 수정 내용을 저장할까요?' : '확인한 내용으로 매물을 게시할까요?')) return;
     run(command,result,() => {
