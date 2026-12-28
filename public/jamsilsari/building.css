@@ -27,3 +27,6 @@
 .building-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(min-width:48rem){.building-fields{grid-template-columns:repeat(4,minmax(0,1fr))}.building-main th{width:32%}}
 @media(max-width:580px){.building-fields,.building-stages{grid-template-columns:minmax(0,1fr)}.building-actions>*{flex:1 1 100%}}
+.building-source{max-width:none}
+.building-source h2{margin-top:0;font-size:1.25rem}
+.building-source ol{padding-inline-start:1.3rem;display:grid;gap:.45rem}
