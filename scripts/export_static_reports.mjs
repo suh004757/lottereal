@@ -270,10 +270,10 @@ function renderJamsilsari(report) {
   const links = promo.links.map(([href, label], index) => (
     `<a class="lr-btn ${index ? 'lr-btn--ghost' : 'lr-btn--primary'}" href="${href}">${label}</a>`
   )).join('');
-  return '<section class="lr-section lr-report-jamsilsari" aria-labelledby="report-jamsilsari-title"><div class="lr-container">'
+  return '<section class="lr-section lr-report-jamsilsari" aria-labelledby="report-jamsilsari-title"><div class="lr-container"><div class="lr-report-jamsilsari__card">'
     + '<h2 id="report-jamsilsari-title">잠실에서 집을 구하거나 내놓으신다면, 잠실살이</h2>'
     + `<p>롯데부동산이 운영하는 잠실 부동산 사이트입니다. ${promo.lead}</p>`
-    + `<div class="lr-actions">${links}</div></div></section>`;
+    + `<div class="lr-actions">${links}</div></div></div></section>`;
 }
 
 function renderReportCta(report) {

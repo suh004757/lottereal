@@ -23,3 +23,6 @@
   .how-plain {max-width:46rem}
   .how-end {grid-template-columns:1fr auto; align-items:center}
 }
+
+.how-plain .actions + p {margin-top:.9rem}
+.how-check + p {margin-top:1.1rem}
