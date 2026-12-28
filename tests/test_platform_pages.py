@@ -33,6 +33,16 @@ class PlatformPagesTest(unittest.TestCase):
                     self.assertIn(field, text)
                 self.assertNotIn('보증', text.replace('보증금', ''))
 
+    def test_offices_have_their_own_way_in(self):
+        home = (PUBLIC / 'jamsilsari/index.html').read_text(encoding='utf-8')
+        login = (PUBLIC / 'jamsilsari/login.html').read_text(encoding='utf-8')
+        office = (PUBLIC / 'jamsilsari/office.html').read_text(encoding='utf-8')
+        self.assertIn('href="office.html"', home)
+        self.assertIn('href="login.html?return=%2Fjamsilsari%2Foffice.html" data-login-kind="office"', login)
+        self.assertIn('data-login-kind="visitor"', login)
+        self.assertNotIn('/admin', login + office)
+        self.assertTrue((PUBLIC / 'downloads/jamsilsari-office-guide.pdf').is_file())
+
     def test_no_default_activation(self):
         js = PUBLIC / 'jamsilsari/js'
         for name in ('ENABLE_EMAIL_SIGN_IN', 'ENABLE_CONTRACTS', 'MEMBER_PHOTOS_ENABLED', 'MEMBER_INQUIRY_ROUTING_ENABLED'):

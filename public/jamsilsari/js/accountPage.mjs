@@ -84,7 +84,16 @@ export async function showLogin(client) {
   const returnTo = safeReturn(url.searchParams.get('return'));
   const issue = ENABLE_KAKAO_SIGN_IN ? oauthIssue(url) : null;
   const inviteLogin = ENABLE_CONTRACTS && returnTo === '/jamsilsari/invite.html';
+  const officeLogin = returnTo === '/jamsilsari/office.html';
   const target = $('#login-controls');
+  if (officeLogin) {
+    $('.page-intro h1').textContent = '중개사무소 로그인';
+    $('.page-intro p').textContent = '우리 사무소 매물을 올리고 관리하는 곳이에요. 초대받은 계정으로 로그인해 주세요.';
+    for (const tab of document.querySelectorAll('[data-login-kind]')) {
+      if (tab.dataset.loginKind === 'office') tab.setAttribute('aria-current','page');
+      else tab.removeAttribute('aria-current');
+    }
+  }
   const identity = await currentMember(client);
   // Supabase processes PKCE before getSession resolves. Keep only the safe return.
   history.replaceState(null,'',`login.html?return=${encodeURIComponent(returnTo)}`);
@@ -116,7 +125,7 @@ export async function showLogin(client) {
     target.append(form,cancel,el('p',ENABLE_KAKAO_SIGN_IN ? '가입을 취소하면 로그인 제공자로부터 받은 계정 정보는 담당자가 확인해 지웁니다.' : '가입을 취소하면 구글에서 받은 계정 정보는 담당자가 확인해 지웁니다.',{class:'fine'}));
   } else {
     const {form,boxes} = consentForm('구글로 계속하기');
-    form.prepend(el('p','가입하면 찜한 매물을 다른 기기에서도 볼 수 있습니다. 로그인하면 이 기기에 저장한 찜도 계정으로 옮겨집니다.'));
+    form.prepend(el('p',officeLogin ? '아직 초대받지 않으셨다면 0507-1402-5055로 전화해 주세요. 사무소를 확인하고 초대 링크를 보내드려요.' : '가입하면 찜한 매물을 다른 기기에서도 볼 수 있습니다. 로그인하면 이 기기에 저장한 찜도 계정으로 옮겨집니다.'));
     const google = form.querySelector('button');
     const kakao = ENABLE_KAKAO_SIGN_IN ? el('button','카카오로 계속하기',{class:'kakao-sign-in',type:'submit'}) : null;
     if (kakao) google.before(kakao);
@@ -127,6 +136,7 @@ export async function showLogin(client) {
       catch (error) {if (ENABLE_KAKAO_SIGN_IN) takeConsent(sessionStorage);throw error;}
     },kakao ? [google] : []);
     target.append(form);
+    if (officeLogin) target.append(link('공동중개업소 이용 안내 (PDF)','../downloads/jamsilsari-office-guide.pdf'));
     if (kakao && /KAKAOTALK/i.test(navigator.userAgent)) {
       target.append(el('p','카카오톡에서 로그인이 계속되지 않으면 메뉴에서 외부 브라우저로 연 뒤, 그 브라우저에서 다시 로그인해 주세요.',{class:'fine'}));
     }

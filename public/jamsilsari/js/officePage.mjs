@@ -58,14 +58,18 @@ async function init() {
   if (error) throw error;
   const session = data?.session;
   if (!session?.user?.id || !session.access_token) {
-    message.textContent = '회원 사무소 계정으로 로그인해 주세요.';
+    message.textContent = '초대받은 중개사무소 계정으로 로그인해 주세요.';
     list.append(el('a','로그인',{href:`login.html?return=${encodeURIComponent('/jamsilsari/office.html')}`,class:'button primary'}));
     return;
   }
   actor = session.user.id;
   const {data:rows,error:failed} = await officeInviteClient(session.access_token).rpc('member_list_my_listings');
   if (!active) return;
-  if (failed?.code === '42501') { message.textContent = '소속 사무소가 확인된 계정만 매물 목록을 볼 수 있습니다.'; return; }
+  if (failed?.code === '42501') {
+    message.textContent = '이 계정은 아직 사무소와 연결되지 않았어요. 초대 링크를 받으셨다면 그 링크를 열어 주세요. 처음이시면 0507-1402-5055로 전화해 주세요.';
+    list.append(el('a','공동중개업소 이용 안내 (PDF)',{href:'../downloads/jamsilsari-office-guide.pdf',class:'button'}));
+    return;
+  }
   if (failed || !Array.isArray(rows)) throw Error('Office list unavailable');
   let contextResult = null;
   try {
