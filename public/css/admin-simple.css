@@ -21,8 +21,9 @@
 .admin-today-empty,.admin-sites article { padding: 16px; background: var(--admin-card); border: 1px solid var(--admin-border); border-radius: 6px; }
 .admin-sites-heading { margin-top: 24px; }
 .admin-checkpoint { margin-top: 24px; padding: 16px; background: var(--admin-card); border: 1px solid var(--admin-border); border-radius: 6px; }
-.admin-checkpoint form:not([hidden]) { display: grid; gap: 12px; margin-block: 12px; max-width: 36rem; }
-.admin-checkpoint label { display: grid; gap: 4px; min-width: 0; }
+.admin-checkpoint form:not([hidden]) { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; margin-block: 12px; max-width: 36rem; }
+.admin-checkpoint label { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; min-width: 0; }
+.admin-checkpoint :is(select,input) { min-width: 0; }
 .admin-checkpoint :is(select,input,button,a) { min-height: 44px; max-width: 100%; }
 .admin-checkpoint [hidden] { display: none; }
 .admin-sites { display: grid; gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)); }
