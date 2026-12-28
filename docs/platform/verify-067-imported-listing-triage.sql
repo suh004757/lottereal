@@ -4,6 +4,8 @@ set local statement_timeout = '30s';
 set local plpgsql.check_asserts = on;
 do $$
 declare target uuid; before_count bigint;
+  winner uuid := '10000000-0000-4000-8000-000000000067';
+  other uuid := '20000000-0000-4000-8000-000000000067';
 begin
   assert (select pg_get_constraintdef(oid) from pg_constraint
     where conrelid='public.pf_imported_listings'::regclass and conname='pf_imported_listings_status_check')
@@ -27,6 +29,19 @@ begin
   exception when invalid_parameter_value then assert sqlerrm='IMPORT_INVALID'; end;
   execute 'reset role';
   assert (select status='later' from public.pf_imported_listings where id=target);
+  insert into public.property_listings(id,title) values(winner,'합성 첫 매물'),(other,'합성 두 번째 매물');
+  execute 'set local role authenticated';
+  perform public.admin_set_imported_listing(target,'posted',winner);
+  begin
+    perform public.admin_set_imported_listing(target,'posted',other);
+    assert false, 'posted link was replaced';
+  exception when sqlstate 'LR067' then assert sqlerrm='IMPORT_ALREADY_POSTED'; end;
+  begin
+    perform public.admin_set_imported_listing(target,'waiting');
+    assert false, 'posted link was cleared';
+  exception when sqlstate 'LR067' then null; end;
+  execute 'reset role';
+  assert (select status='posted' and listing_id=winner from public.pf_imported_listings where id=target);
   delete from public.pf_imported_listings where id=target;
   assert (select count(*) from public.pf_imported_listings)=before_count;
   raise notice '067 imported listing triage verify: ok';

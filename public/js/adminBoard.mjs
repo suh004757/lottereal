@@ -414,7 +414,8 @@ export function mountAdminBoard(root, config) {
     ++dataEpoch;
     loading = records = null;
     if (activeId) return showDetail(activeId,null,focus,savedMessage);
-    return ensureList();
+    await ensureList();
+    if (savedMessage && records && !list.hidden) notice.textContent = `${savedMessage} ${notice.textContent}`;
   }
   form.addEventListener('submit',event => {
     event.preventDefault();

@@ -1,6 +1,8 @@
 import {boardDetailTable,boardText,mountAdminBoard} from './adminBoard.mjs';
 
 const statuses = {waiting:'확인 전',posted:'올림',ended:'거래 끝남',later:'나중에 보기'};
+export const importedAlreadyPosted = error => error?.code === 'LR067';
+export const importedAlreadyPostedMessage = '다른 직원이 이미 올렸어요.';
 const fields = {
   address:'동과 지번',use:'용도',transaction_type:'거래',price:'매매가',deposit:'보증금',rent:'월세',
   area:'전용면적',land_area:'대지면적',approved_on:'사용승인일',move_in:'입주 가능일',floor:'해당 층',
@@ -24,12 +26,13 @@ const price = ({facts:f}) => f.transaction_type === '월세'
 const date = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
   new Date(value).toISOString().slice(0,10) === value;
 
-export function importedListingTitle(facts = {}) {
-  const address = String(facts.address ?? '').normalize('NFKC').trim();
-  const place = address.match(/[가-힣]+동(?=\s|$)/u)?.[0] || address.split(/\s+/u)[0] || '';
-  const parts = [place,typeof facts.area === 'number' ? `전용 ${facts.area}㎡` : '',
-    ['매매','전세','월세'].includes(facts.transaction_type) ? facts.transaction_type : ''].filter(Boolean);
-  return parts.length >= 2 ? parts.join(' ') : '';
+function importedListingTitle(values) {
+  const address = String(values.address ?? '').normalize('NFKC').trim();
+  const place = address.match(/(?:^|\s)([가-힣]+(?:\d{1,2})?동)(?=\s+(?:산\s*)?\d)/u)?.[1];
+  const kind = /^(?:아파트|오피스텔|빌라|다세대주택|연립주택|다가구주택|단독주택)$/u.test(values.use) ? values.use : '';
+  const rooms = Number(values.rooms);
+  if (!place || !values.transactionType || (!kind && !(rooms > 0))) return '';
+  return [place,kind,rooms > 0 ? `방 ${rooms}개` : '',values.transactionType].filter(Boolean).join(' ');
 }
 
 export function importedListingPrefill({facts, checks, unit_note}) {
@@ -41,9 +44,9 @@ export function importedListingPrefill({facts, checks, unit_note}) {
   const unit = String(unit_note ?? '').normalize('NFKC').trim();
   for (const [field,raw] of Object.entries(facts)) {
     const name = control(field);
-    if (!name || blocked.has(field) || raw == null || raw === '') continue;
+    if (!name || field === 'title' || blocked.has(field) || raw == null || raw === '') continue;
     let value = raw;
-    if (['address','title','description'].includes(field)) {
+    if (field === 'address') {
       const text = String(raw).normalize('NFKC');
       const bareUnit = unit.replace(/\s*호$/u,'');
       const containsUnit = unit && (/^\d{2,}$/.test(bareUnit)
@@ -56,6 +59,7 @@ export function importedListingPrefill({facts, checks, unit_note}) {
     if (field === 'rooms' && typeof raw === 'string') {
       value = /방\s*(\d+)/u.exec(raw)?.[1] ?? (/원룸/u.test(raw) ? 1 : raw === '투룸' ? 2 : raw === '쓰리룸' ? 3 : null);
     }
+    if (field === 'rooms' && (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)))) value = null;
     if (['floor','total_floors'].includes(field) && typeof raw === 'string') {
       const match = /^(지하\s*)?(-?\d+)\s*층?$/u.exec(raw);
       value = match ? (match[1] ? -Math.abs(Number(match[2])) : Number(match[2])) : null;
@@ -75,7 +79,7 @@ export function importedListingPrefill({facts, checks, unit_note}) {
   for (const {field,reason} of checks) if (Object.hasOwn(fields,field)) note(field,reason);
   // The sale price and the jeonse deposit share one control. A flagged value wins over any other input for that control.
   for (const {name} of notes) if (name) delete values[name];
-  const factualTitle = importedListingTitle(facts);
+  const factualTitle = importedListingTitle(values);
   if (factualTitle) values.title = factualTitle;
   return {values,notes};
 }
@@ -195,7 +199,12 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged}) {
         onChanged();
         if (row.status === 'waiting') await advanceAfterAction();
         else await board.refresh('다시 확인할 매물로 돌렸습니다.');
-      } catch { message('상태를 바꾸지 못했습니다. 다시 시도해 주세요.',true); }
+      } catch (error) {
+        if (importedAlreadyPosted(error)) {
+          onChanged();
+          await board.refresh(importedAlreadyPostedMessage);
+        } else message('상태를 바꾸지 못했습니다. 다시 시도해 주세요.',true);
+      }
       finally { controls.forEach(item => { item.disabled = false; }); }
     };
     if (row.status === 'waiting') {

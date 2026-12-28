@@ -37,7 +37,7 @@ import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailabilit
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
 import { mountAdminSeeks } from './adminSeeks.mjs';
 import { mountAdminFeedback } from './adminFeedback.mjs';
-import { importedListingPrefill, mountAdminImportedListings, showImportedReviewNotes } from './adminImportedListings.mjs';
+import { importedAlreadyPosted, importedAlreadyPostedMessage, importedListingPrefill, mountAdminImportedListings, showImportedReviewNotes } from './adminImportedListings.mjs';
 import { loadAllSeekPages, prepareSeekListings } from './adminSeekMatch.mjs';
 import { buildIntroCandidates, loadIntroPages } from './adminMatchIntro.mjs';
 import { mountAdminMatchIntro } from './adminMatchIntroView.mjs';
@@ -1933,7 +1933,13 @@ async function finishImportedPublication(source,listingId) {
     source.posted = true;
     if (source !== importedSource) { void importedBoard.refresh('',false); return false; }
     return true;
-  } catch {
+  } catch (error) {
+    if (importedAlreadyPosted(error)) {
+      if (source === importedSource) closeModal(true);
+      await importedBoard.refresh(importedAlreadyPostedMessage);
+      refreshToday?.('imported');
+      return false;
+    }
     if (source !== importedSource) return false;
     setPropertyFormMessage('잠실살이에는 올렸지만 가져온 목록의 상태를 바꾸지 못했습니다. 매물은 다시 올리지 말고 상태만 다시 바꿔 주세요.', 'error');
     const retry = createAdminButton('상태만 다시 바꾸기','admin-primary');

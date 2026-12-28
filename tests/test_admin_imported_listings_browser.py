@@ -32,12 +32,14 @@ client.rpc = (name,args) => {
   }
   if (name === 'admin_set_imported_listing') {
     const {p_id,p_status,p_listing_id} = args;
+    const row = imports.find(row => row.id === p_id);
+    if (row.status === 'posted') return {error:{code:'LR067',message:'IMPORT_ALREADY_POSTED'}};
     if (p_status === 'posted' && globalThis.importFixture.failLink) {
       globalThis.importFixture.failLink = false;
       return {error:{message:'fixture link failed'}};
     }
     if (p_status === 'posted' && !publications.some(row => row.listing_id === p_listing_id)) throw new Error('published first');
-    Object.assign(imports.find(row => row.id === p_id),{status:p_status,listing_id:p_listing_id});
+    Object.assign(row,{status:p_status,listing_id:p_listing_id});
     return {data:null};
   }
   return originalRpc(name,args);
@@ -124,7 +126,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         button = lambda name: editor.get_by_role('button',name=name,exact=True)
         expect(field('address')).to_have_value(address)
         expect(field('approved_on')).to_have_value('')
-        expect(field('title')).to_have_value('가상예시동 전용 56.2㎡ 전세')
+        expect(field('title')).to_have_value('가상예시동 다세대주택 방 3개 전세')
         expect(field('description')).to_have_value('')
         expect(editor.locator('#propertyImages')).to_have_value('')
         expect(editor.locator('#imagePreview').locator('img')).to_have_count(0)
@@ -162,6 +164,17 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         editor.locator('#propertyFormMessage').get_by_role('button',name='목록으로').click()
         expect(root.locator('.board-detail-table').get_by_text('올림',exact=True)).to_be_visible()
         expect(root.get_by_role('button',name='지금도 있어요')).to_have_count(0)
+        root.get_by_role('button',name='목록',exact=True).first.click()
+        root.get_by_role('button',name=next_address).click()
+        undo = root.get_by_role('button',name='다시 확인할게요')
+        expect(undo).to_be_visible()
+        linked = '00000000-0000-4000-8000-000000000067'
+        page.evaluate('id => Object.assign(importFixture.imports[1],{status:"posted",listing_id:id})',linked)
+        undo.click()
+        expect(root.get_by_text('다른 직원이 이미 올렸어요.',exact=True)).to_be_visible()
+        expect(root.locator('.board-detail-table').get_by_text('올림',exact=True)).to_be_visible()
+        expect(undo).to_have_count(0)
+        self.assertEqual(page.evaluate('importFixture.imports[1].listing_id'),linked)
         self.assertEqual(errors,[])
 
     def geometry(self,page,root):
