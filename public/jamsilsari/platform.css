@@ -467,3 +467,9 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .login-join form {padding-bottom:1.25rem}
 .fieldset-hint {grid-column:1/-1; margin:0}
 #office-list label small {display:block; margin-top:.3rem; font-weight:400; font-size:.88rem; line-height:1.5; color:var(--muted)}
+.view-switch {display:block; margin:0; background:var(--navy)}
+.view-switch .wrap {display:flex; gap:.25rem; padding-block:.35rem}
+.view-switch a {white-space:nowrap; display:inline-flex; align-items:center; min-height:44px; padding:0 1rem; border-radius:.5rem; color:white; font-weight:600; text-decoration:none}
+.view-switch a[aria-current] {background:white; color:var(--navy)}
+.view-switch a:focus-visible {outline:3px solid var(--yellow); outline-offset:-3px}
+.account-id {overflow-wrap:anywhere}

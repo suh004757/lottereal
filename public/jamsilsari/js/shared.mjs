@@ -12,6 +12,33 @@ export function el(tag, text, attrs = {}) {
 export const link = (text,href,classes = '') => el('a',text,{href,class:classes});
 export function callLink(label = '전화 문의') { return link(getPhoneButtonLabel(label), SAFE_CONTACT_TEL, 'button primary'); }
 export function listingLink(id) { return `listing.html?id=${encodeURIComponent(id)}`; }
+// Which screens to offer is a display hint only; the database decides what each account can do.
+const OFFICE_HINT = 'jamsilsari:office';
+export const hasSession = () => {try {return Boolean(localStorage.getItem('jamsilsari-member-session'));} catch {return false;}};
+export function rememberOffice(belongs) {
+  try {if (belongs) localStorage.setItem(OFFICE_HINT,'1');else localStorage.removeItem(OFFICE_HINT);} catch { /* The switch is only a shortcut. */ }
+}
+export function paintViewSwitch() {
+  let belongs = false;
+  try {belongs = localStorage.getItem(OFFICE_HINT) === '1';} catch { /* No shortcut without storage. */ }
+  $('.view-switch')?.remove();
+  if (!belongs || !hasSession()) return;
+  const bar = el('nav',null,{class:'view-switch','aria-label':'화면 바꾸기'}), row = el('div',null,{class:'wrap'});
+  const here = link('손님 화면','index.html');here.setAttribute('aria-current','true');
+  row.append(here,link('중개사무소 화면','office.html'));bar.append(row);$('.site-head').before(bar);
+}
+export function paintAuthLink(signedIn) {
+  const authLink = $('[data-auth-link]');
+  if (!authLink || !ENABLE_SIGN_IN || document.body.dataset.page === 'login') return;
+  authLink.textContent = signedIn ? '내 계정' : '로그인';
+  authLink.href = signedIn ? 'me.html#account' : `login.html?return=${encodeURIComponent(location.pathname + location.search)}`;
+  authLink.hidden = false;
+}
+export async function changeAccount(client,target) {
+  await requireResult(client.auth.signOut({scope:'local'}));
+  rememberOffice(false);
+  location.replace(`login.html?return=${encodeURIComponent(target)}&switch=1`);
+}
 export function shell() {
   $('[data-brand]').textContent = BRAND_NAME;
   document.title = `${document.title || $('h1').textContent} | ${BRAND_NAME}`;
@@ -21,12 +48,8 @@ export function shell() {
     if (document.body.dataset.page === 'complex') towns.setAttribute('aria-current','page');
     first.after(towns);
   }
-  const authLink = $('[data-auth-link]');
-  if (authLink && ENABLE_SIGN_IN && document.body.dataset.page !== 'login') {
-    const target = location.pathname + location.search;
-    authLink.href = `login.html?return=${encodeURIComponent(target)}`;
-    authLink.hidden = false;
-  }
+  paintAuthLink(hasSession());
+  if (ENABLE_SIGN_IN) paintViewSwitch();
 }
 export function readIds(kind) {
   try {

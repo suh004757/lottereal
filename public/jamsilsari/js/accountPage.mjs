@@ -1,4 +1,4 @@
-import {$,el,link,readIds,saveIds,setMessage,requireResult} from './shared.mjs';
+import {$,el,link,readIds,saveIds,setMessage,requireResult,rememberOffice,paintViewSwitch,changeAccount} from './shared.mjs';
 import {CONSENT_VERSION,ENABLE_CONTRACTS,ENABLE_EMAIL_SIGN_IN,ENABLE_KAKAO_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
 import {inviteContinuation} from './tenancyContract.mjs';
 import {safeReturn,syncFavorites,startGoogle,startKakao,sendMagicLink,rememberConsent,takeConsent,oauthIssue} from './platformAuth.mjs';
@@ -82,10 +82,14 @@ export async function showLogin(client) {
   if (!ENABLE_SIGN_IN) return;
   const url = new URL(location.href);
   const returnTo = safeReturn(url.searchParams.get('return'));
+  const choose = url.searchParams.get('switch') === '1';
   const issue = ENABLE_KAKAO_SIGN_IN ? oauthIssue(url) : null;
   const inviteLogin = ENABLE_CONTRACTS && returnTo === '/jamsilsari/invite.html';
   const officeLogin = returnTo === '/jamsilsari/office.html';
   const target = $('#login-controls');
+  if (choose) for (const tab of document.querySelectorAll('[data-login-kind]')) {
+    const next = new URL(tab.href);next.searchParams.set('switch','1');tab.href = next.href;
+  }
   if (officeLogin) {
     $('.page-intro h1').textContent = '중개사무소 로그인';
     $('.page-intro p').textContent = '우리 사무소 매물을 올리고 관리하는 곳이에요. 초대받은 계정으로 로그인해 주세요.';
@@ -96,7 +100,7 @@ export async function showLogin(client) {
   }
   const identity = await currentMember(client);
   // Supabase processes PKCE before getSession resolves. Keep only the safe return.
-  history.replaceState(null,'',`login.html?return=${encodeURIComponent(returnTo)}`);
+  history.replaceState(null,'',`login.html?return=${encodeURIComponent(returnTo)}${choose ? '&switch=1' : ''}`);
   if (identity?.member) {location.replace(returnTo);return;}
   if (issue || (ENABLE_KAKAO_SIGN_IN && !identity)) takeConsent(sessionStorage);
   const join = async () => {
@@ -132,7 +136,7 @@ export async function showLogin(client) {
     actionForm(form,kakao || google,async submitter => {
       if (!boxes.every(box => box.checked)) return;
       rememberConsent(sessionStorage);
-      try {await requireResult((submitter === kakao ? startKakao : startGoogle)(client,returnTo));}
+      try {await requireResult((submitter === kakao ? startKakao : startGoogle)(client,returnTo,choose));}
       catch (error) {if (ENABLE_KAKAO_SIGN_IN) takeConsent(sessionStorage);throw error;}
     },kakao ? [google] : []);
     // Members only pick a provider. A new account that lands here is asked for consent when it comes back.
@@ -142,7 +146,7 @@ export async function showLogin(client) {
     signIn.append(...[kakaoIn,googleIn].filter(Boolean));
     actionForm(signIn,kakaoIn || googleIn,submitter => {
       if (ENABLE_KAKAO_SIGN_IN) takeConsent(sessionStorage);
-      return requireResult((submitter === kakaoIn ? startKakao : startGoogle)(client,returnTo));
+      return requireResult((submitter === kakaoIn ? startKakao : startGoogle)(client,returnTo,choose));
     },kakaoIn ? [googleIn] : []);
     const signUp = el('details',null,{class:'login-join'});
     signUp.append(el('summary','처음이세요? 가입하기'),form);
@@ -170,6 +174,17 @@ export async function showLogin(client) {
   target.hidden = false;
   $('#login-closed').hidden = true;
 }
+async function showOfficeEntry(target,token) {
+  if (!token) return;
+  try {
+    const {officeInviteClient} = await import('./client.mjs');
+    const {error} = await officeInviteClient(token).rpc('member_list_my_listings');
+    if (error && error.code !== '42501') return;
+    rememberOffice(!error);paintViewSwitch();
+    if (!error) target.append(el('p','이 계정으로 손님 화면과 중개사무소 화면을 모두 쓸 수 있어요. 다시 로그인하지 않아도 됩니다.'),
+      link('중개사무소 화면으로 가기','office.html','button primary'));
+  } catch { /* The account itself still works without the shortcut. */ }
+}
 export async function showMe(repo,account,memberClient) {
   const fav = $('#favorites'), recent = $('#recent');
   const lists = {favorites:fav,recent};
@@ -186,13 +201,24 @@ export async function showMe(repo,account,memberClient) {
     const section = $('#account');
     section.hidden = false;
     section.append(el('h2','내 계정'));
+    const {session} = await requireResult(memberClient.auth.getSession());
+    const provider = {kakao:'카카오',google:'구글'}[session?.user?.app_metadata?.provider];
+    if (provider) section.append(el('p',`${provider}로 로그인했어요.${session.user.email ? ` ${session.user.email}` : ''}`,{class:'account-id'}));
+    const office = el('div');section.append(office);
+    void showOfficeEntry(office,session?.access_token);
     if (account.pending) section.append(el('p','일부 찜은 계정으로 옮기지 못해 이 기기에 남아 있습니다.'));
     const logout = el('button','로그아웃',{type:'button'});
     logout.addEventListener('click',async () => {
-      try {await requireResult(memberClient.auth.signOut({scope:'local'}));location.replace('me.html');}
+      try {await requireResult(memberClient.auth.signOut({scope:'local'}));rememberOffice(false);location.replace('me.html');}
       catch {setMessage('로그아웃하지 못했습니다. 다시 시도해 주세요.');}
     });
-    section.append(logout);
+    const change = el('button','다른 계정으로 로그인',{type:'button'});
+    change.addEventListener('click',async () => {
+      try {await changeAccount(memberClient,'/jamsilsari/me.html');}
+      catch {setMessage('계정을 바꾸지 못했습니다. 다시 시도해 주세요.');}
+    });
+    const accountActions = el('div',null,{class:'actions'});
+    accountActions.append(change,logout);section.append(accountActions);
     if (account.member.deletion_requested_at) section.append(el('p','회원 탈퇴 요청을 받았습니다.'));
     else {
       const actions = el('form',null,{class:'actions'});

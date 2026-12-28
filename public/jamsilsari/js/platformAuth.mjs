@@ -9,7 +9,7 @@ export function safeReturn(value) {
     const id = new URLSearchParams(query).get('id');
     return isListingId(id) ? `${path}?id=${id}` : fallback;
   }
-  return ['/jamsilsari/','/jamsilsari/index.html','/jamsilsari/request.html','/jamsilsari/office.html',fallback].includes(path) ? path : fallback;
+  return ['/jamsilsari/','/jamsilsari/index.html','/jamsilsari/request.html','/jamsilsari/seek.html','/jamsilsari/office.html',fallback].includes(path) ? path : fallback;
 }
 export async function syncFavorites(local, read, add) {
   const saved = new Set(await read()), pending = [];
@@ -20,15 +20,16 @@ export async function syncFavorites(local, read, add) {
   return {saved:[...saved],pending};
 }
 const signInOnly = () => { if (!ENABLE_SIGN_IN) throw new Error('Sign-in disabled'); };
-export function startGoogle(client, target) {
+// Someone changing accounts must be asked which one; providers otherwise reuse the last.
+export function startGoogle(client, target, choose = false) {
   signInOnly();
-  return client.auth.signInWithOAuth({provider:'google', options:{redirectTo:callback(target)}});
+  return client.auth.signInWithOAuth({provider:'google', options:{redirectTo:callback(target),...(choose ? {queryParams:{prompt:'select_account'}} : {})}});
 }
-export function startKakao(client, target) {
+export function startKakao(client, target, choose = false) {
   signInOnly();
   if (!ENABLE_KAKAO_SIGN_IN) throw new Error('Kakao sign-in disabled');
   // `scopes` adds to the provider defaults; the authorize `scope` replaces them.
-  return client.auth.signInWithOAuth({provider:'kakao', options:{redirectTo:callback(target),queryParams:{scope:'account_email'}}});
+  return client.auth.signInWithOAuth({provider:'kakao', options:{redirectTo:callback(target),queryParams:{scope:'account_email',...(choose ? {prompt:'select_account'} : {})}}});
 }
 export function sendMagicLink(client, email, target) {
   signInOnly();

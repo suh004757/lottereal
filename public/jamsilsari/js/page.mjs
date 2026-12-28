@@ -1,7 +1,7 @@
 import {ENABLE_SIGN_IN,MEMBER_LISTINGS_ENABLED,MEMBER_PHOTOS_ENABLED} from './config.mjs';
 import {APP_CONFIG} from '../../js/config/appConfig.js';
 import {fetchPublicMemberListing,fetchPublicMemberListings} from './publicMemberListings.mjs';
-import {$,el,link,shell,setMessage} from './shared.mjs';
+import {$,el,link,shell,setMessage,paintAuthLink} from './shared.mjs';
 import {browseRepository} from './platformListings.mjs';
 import {showDetail,showIndex} from './browsePage.mjs';
 import {showComplex} from './complexPage.mjs';
@@ -37,7 +37,7 @@ async function init() {
   }
   let memberClient, account, accountUnavailable = false;
   if (ENABLE_SIGN_IN) {
-    try {memberClient = (await getClient())(true);account = await accountState(memberClient,repo);}
+    try {memberClient = (await getClient())(true);account = await accountState(memberClient,repo);paintAuthLink(Boolean(account));}
     catch {accountUnavailable = true;}
   }
   if (page === 'index') await showIndex(repo,account);

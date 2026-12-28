@@ -1,5 +1,5 @@
 import {ENABLE_SIGN_IN,MEMBER_PHOTOS_ENABLED} from './config.mjs';
-import {el} from './shared.mjs';
+import {el,rememberOffice,changeAccount} from './shared.mjs';
 import {parseListingText} from '../../js/listingTextParser.mjs';
 import {officeDraft, todayInSeoul} from './officeDraft.mjs';
 import {editDraftFromRow, listingCommand, officeContext, reviewDue} from './memberOfficeActions.mjs';
@@ -66,11 +66,16 @@ async function init() {
   const {data:rows,error:failed} = await officeInviteClient(session.access_token).rpc('member_list_my_listings');
   if (!active) return;
   if (failed?.code === '42501') {
+    rememberOffice(false);
     message.textContent = '이 계정은 아직 사무소와 연결되지 않았어요. 초대 링크를 받으셨다면 그 링크를 열어 주세요. 처음이시면 0507-1402-5055로 전화해 주세요.';
     list.append(el('a','공동중개업소 이용 안내 (PDF)',{href:'../downloads/jamsilsari-office-guide.pdf',class:'button'}));
+    const change = el('button','다른 계정으로 로그인',{type:'button',class:'button'});
+    change.addEventListener('click',() => changeAccount(client,'/jamsilsari/office.html').catch(() => {message.textContent = '계정을 바꾸지 못했습니다. 다시 시도해 주세요.';}));
+    list.append(' ',change);
     return;
   }
   if (failed || !Array.isArray(rows)) throw Error('Office list unavailable');
+  rememberOffice(true);
   let contextResult = null;
   try {
     contextResult = await officeInviteClient(session.access_token).rpc('member_my_office_context');
