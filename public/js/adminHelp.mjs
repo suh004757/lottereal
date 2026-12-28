@@ -86,6 +86,7 @@ const ECONTRACT_GUIDES = [
   ['우리 사무소용: 계약서 쓰기부터 마지막 서명까지', 'econtract-staff-guide.pdf'],
   ['손님에게 보낼 것: 휴대폰으로 서명하기', 'econtract-guide.pdf'],
   ['공동중개 사무소에 보낼 것', 'econtract-office-guide.pdf'],
+  ['국토교통부 공식 매뉴얼(187쪽, 화면 사진 있음)', 'https://irts.molit.go.kr/dist/data/manual.pdf'],
 ];
 
 export function storageHasSeenGuide(storage = globalThis.localStorage) {
@@ -197,7 +198,7 @@ export function mountAdminHelp({root = document, firstVisit = false, storage = g
     const papers = element('ul', 'admin-help-papers');
     ECONTRACT_GUIDES.forEach(([label, file]) => {
       const link = element('a', '', label);
-      link.href = `../downloads/${file}`;
+      link.href = file.startsWith('https://') ? file : `../downloads/${file}`;
       link.target = '_blank';
       link.rel = 'noopener';
       const item = element('li');
