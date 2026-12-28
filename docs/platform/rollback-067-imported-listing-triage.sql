@@ -4,6 +4,7 @@ set local lock_timeout = '2s';
 set local statement_timeout = '30s';
 lock table public.pf_imported_listings in share row exclusive mode;
 alter table public.pf_imported_listings drop constraint pf_imported_listings_status_check;
+update public.pf_imported_listings set triage_before_rollback=status where status in ('ended','later');
 update public.pf_imported_listings set status='skipped' where status in ('ended','later');
 alter table public.pf_imported_listings add constraint pf_imported_listings_status_check
   check (status in ('waiting','posted','skipped'));
@@ -17,7 +18,7 @@ begin
     raise exception 'IMPORT_INVALID' using errcode='22023';
   end if;
   update public.pf_imported_listings p set status=p_status,listing_id=p_listing_id,
-    updated_at=clock_timestamp(),handled_by=actor where p.id=p_id;
+    updated_at=clock_timestamp(),handled_by=actor,triage_before_rollback=null where p.id=p_id;
   get diagnostics changed = row_count;
   if changed=0 then raise exception 'IMPORT_NOT_FOUND' using errcode='P0002'; end if;
 end $$;

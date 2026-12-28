@@ -7,15 +7,12 @@ do $$ begin
      or to_regclass('public.pf_public_listing_verifications_h1') is null then
     raise exception '068 prerequisite missing';
   end if;
-  if to_regclass('public.pf_listing_official_field_evidence') is not null then
-    raise exception '068 already or partially applied';
-  end if;
 end $$;
 
 -- Only a trusted server process may write rows after comparing a public title-register
 -- snapshot with the exact immutable verification. Unit identifiers and unit-derived
 -- area/floor values have no representable column or allowed field here.
-create table public.pf_listing_official_field_evidence (
+create table if not exists public.pf_listing_official_field_evidence (
   verification_id uuid not null references public.pf_listing_verifications(id) on delete cascade,
   field text not null check (field in ('use','approved_on','total_floors','parking')),
   official_value jsonb not null check (jsonb_typeof(official_value) in ('string','number')),
