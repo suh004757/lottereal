@@ -76,7 +76,7 @@ export function mountAdminBoard(root, config) {
   if (!root) return {activate() {},refresh() {}};
 
   const {title,route,statuses,newStatus,columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra,
-    actionable,searchLabel='이름, 전화번호, 내용'} = config;
+    actionable,listActions,searchLabel='이름, 전화번호, 내용'} = config;
   const listHash = adminDeepLink(route);
   const scroller = root.closest('.admin-main') || document.scrollingElement;
   const list = el('div');
@@ -168,10 +168,10 @@ export function mountAdminBoard(root, config) {
 
   function updateNeighbors() {
     if (detailProgress) {
-      const queue = (records || []).filter(row => actionable?.(row));
-      const index = queue.findIndex(row => idOf(row) === activeId);
-      detailProgress.textContent = index < 0 ? '' : `${index + 1} / ${queue.length}`;
-      detailProgress.hidden = index < 0;
+      const total = records?.length || 0;
+      const pending = records?.filter(row => actionable?.(row)).length || 0;
+      detailProgress.textContent = `${total}건 중 ${total - pending}건 확인`;
+      detailProgress.hidden = !actionable || !total;
     }
     if (!previous || !next) return;
     const filtered = matching().map(entry => entry.row);
@@ -229,6 +229,12 @@ export function mountAdminBoard(root, config) {
           control.classList.add('board-title-link');
           control.dataset.boardId = idOf(row);
           cell.append(control);
+        } else if (key === 'reviewActions' && listActions) {
+          const bar = el('div',null,'board-bar');
+          const show = () => moveTo(row,true);
+          listActions(row,bar,{button,show,message:text => {notice.textContent = text;},
+            advanceAfterAction:() => advanceAfterAction(idOf(row),true)});
+          cell.append(bar);
         } else if (key === 'trade') {
           const tag = boardTrade(trade(row));
           cell.append(el('span',boardText(tag),`board-trade board-trade-${trades[tag] || 'other'}`));
@@ -287,6 +293,16 @@ export function mountAdminBoard(root, config) {
     }
   }
 
+  function advanceAfterAction(id,fromList = false) {
+    const queue = (records || []).filter(item => actionable?.(item));
+    const index = queue.findIndex(item => idOf(item) === id);
+    const target = index < 0 ? null : queue[index + 1] || queue[index - 1] || null;
+    if (!target) return refresh();
+    ++dataEpoch;
+    loading = records = null;
+    moveTo(target,fromList);
+  }
+
   function renderDetail(row, focus, savedMessage = '') {
     const epoch = viewEpoch;
     const bar = el('div',null,'board-bar');
@@ -306,16 +322,8 @@ export function mountAdminBoard(root, config) {
       live.textContent = text;
       live.classList.toggle('board-error',Boolean(error));
     };
-    const advanceAfterAction = () => {
-      const queue = (records || []).filter(item => actionable?.(item));
-      const index = queue.findIndex(item => idOf(item) === activeId);
-      const target = index < 0 ? null : queue[index + 1] || queue[index - 1] || null;
-      if (!target) return refresh();
-      ++dataEpoch;
-      loading = records = null;
-      moveTo(target,false);
-    };
-    const ctx = {refresh:() => refresh(live.textContent,isCurrent()),message,button,select,isCurrent,advanceAfterAction};
+    const ctx = {refresh:() => refresh(live.textContent,isCurrent()),message,button,select,isCurrent,
+      advanceAfterAction:() => isCurrent() ? advanceAfterAction(idOf(row)) : refresh()};
     const number = String(phone(row) || '').trim();
     if (/^\+?[0-9\s().-]+$/.test(number) && /\d/.test(number)) {
       const dial = number.replace(/[^+\d]/g,'');

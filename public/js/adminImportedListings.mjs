@@ -183,10 +183,29 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged}) {
   const setStatus = (p_id,p_status,p_listing_id = null) => api.rpc('admin_set_imported_listing',{p_id,p_status,p_listing_id});
   const trade = row => row.facts.transaction_type;
   const address = row => row.facts.address;
+  function actions(row,bar,{message,button,advanceAfterAction,show}) {
+    if (row.status === 'waiting') bar.append(button('지금도 있어요',() => {show?.(); onOpen(row);},true));
+    if (row.status === 'posted') return;
+    const change = async next => {
+      const controls = [...bar.querySelectorAll('button')];
+      controls.forEach(item => { item.disabled = true; });
+      message('확인 결과를 저장하고 있습니다.');
+      try {
+        await setStatus(row.id,next);
+        onChanged();
+        if (row.status === 'waiting') await advanceAfterAction();
+        else await board.refresh('다시 확인할 매물로 돌렸습니다.');
+      } catch { message('상태를 바꾸지 못했습니다. 다시 시도해 주세요.',true); }
+      finally { controls.forEach(item => { item.disabled = false; }); }
+    };
+    if (row.status === 'waiting') {
+      bar.append(button('거래 끝났어요',() => change('ended')),button('나중에 볼게요',() => change('later')));
+    } else bar.append(button('다시 확인할게요',() => change('waiting')));
+  }
   const board = mountAdminBoard(root.querySelector('[data-imported-board]'),{
     title:'가져온 매물',route:'imported-listings',statuses,newStatus:'waiting',
     columns:[['trade','거래',trade],['title','동과 지번',address],['price','가격',price],
-      ['area','면적',row => area(row.facts.area)],['review','재확인',row => `재확인 ${row.checks.length}개`],['status','상태']],
+      ['area','면적',row => area(row.facts.area)],['review','재확인',row => `재확인 ${row.checks.length}개`],['status','상태'],['reviewActions','확인 결과']],
     loadPage:async offset => (await list(null,50,offset)).rows,
     async loadOne(id) {
       for (let offset = 0;; offset += 50) {
@@ -200,24 +219,7 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged}) {
     detailFields:row => [['상태',statuses[row.status]],...keyDetails(row)],
     actionable:row => row.status === 'waiting',
     renderExtra:renderReviewGroups,
-    renderActions(row,bar,{message,button,advanceAfterAction}) {
-      if (row.status === 'waiting') bar.append(button('지금도 있어요',() => onOpen(row),true));
-      if (row.status === 'posted') return;
-      const change = async next => {
-        const controls = [...bar.querySelectorAll('button')];
-        controls.forEach(item => { item.disabled = true; });
-        try {
-          await setStatus(row.id,next);
-          onChanged();
-          if (row.status === 'waiting') await advanceAfterAction();
-          else await board.refresh('다시 확인할 매물로 돌렸습니다.');
-        } catch { message('상태를 바꾸지 못했습니다. 다시 시도해 주세요.',true); }
-        finally { controls.forEach(item => { item.disabled = false; }); }
-      };
-      if (row.status === 'waiting') {
-        bar.append(button('거래 끝났어요',() => change('ended')),button('나중에 볼게요',() => change('later')));
-      } else bar.append(button('다시 확인할게요',() => change('waiting')));
-    },
+    renderActions:actions,listActions:actions,
   });
   const form = root.querySelector('[data-imported-file-form]');
   const file = form.querySelector('input');
