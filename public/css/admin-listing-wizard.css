@@ -1,5 +1,8 @@
 .admin-listing-editor .admin-wizard {grid-template-columns:minmax(0,1fr) minmax(180px,280px);gap:16px 24px}
-.admin-wizard > :is(nav,[data-listing-draft]) {grid-column:1 / -1}
+.admin-wizard > :is(nav,[data-listing-draft],[data-required-remaining]) {grid-column:1 / -1}
+.admin-wizard > [data-required-remaining] {justify-self:start}
+.admin-listing-editor .admin-paired-fields > .register-field-summary {grid-column:1 / -1}
+.admin-listing-editor .building-register [role="status"] {color:var(--admin-text)}
 .admin-listing-editor [data-listing-steps] {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .admin-listing-editor [data-listing-steps] li {margin:0}
 .admin-listing-editor [data-listing-steps] button {min-height:44px;text-align:center;border:0;border-top:3px solid var(--admin-border);border-radius:0;font-size:14px}
