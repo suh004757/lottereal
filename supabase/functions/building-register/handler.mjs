@@ -46,6 +46,8 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
   return async request => {
     if (request.method === 'OPTIONS') return reply(204);
     if (request.method !== 'POST') return fail('method');
+    const started = now();
+    const remaining = () => Math.max(0,50_000 - (now() - started));
     try {
       const token = request.headers.get('Authorization');
       if (!/^Bearer [^\s]+$/i.test(token ?? '')) return fail('login');
@@ -64,6 +66,7 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
 
       async function take(kind) {
         const res = await internal('/rest/v1/rpc/building_register_take_quota',{method:'POST',headers:privateHeaders,
+          signal:AbortSignal.timeout(Math.min(6000,remaining())),
           body:JSON.stringify({p_user_id:id,p_kind:kind})});
         if (!res.ok) return 'unavailable';
         const code = await res.json();
@@ -72,7 +75,6 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
       const allowed = await take('lookup');
       if (allowed !== 'allowed') return fail(allowed);
 
-      const started = now();
       const {parcel,unit} = query;
       async function getRows(method) {
         const rows = [];
@@ -81,21 +83,34 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
           url.search = new URLSearchParams({serviceKey:key,sigunguCd:'11710',...parcel,numOfRows:'100',pageNo:String(pageNo),_type:'json'});
           let page;
           for (let attempt = 0; attempt <= 3; attempt++) {
-            if (now() - started >= 50_000) return {error:'unavailable'};
-            const quota = await take('upstream');
-            if (quota !== 'allowed') return {error:quota};
-            const upstream = await fetchImpl(url,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(6500)});
-            let json;
-            try { json = await upstream.json(); }
-            catch {
-              if (attempt === 3) return {error:'unavailable'};
-              await sleep(200 * (attempt + 1));
-              continue;
+            if (!remaining()) return {error:'timeout'};
+            try {
+              const quota = await take('upstream');
+              if (quota !== 'allowed') return {error:quota};
+              if (!remaining()) return {error:'timeout'};
+              const signal = AbortSignal.timeout(Math.min(method === 'getBrTitleInfo' ? 6500 : 15000, remaining()));
+              const upstream = await fetchImpl(url,{headers:{Accept:'application/json'},redirect:'error',signal});
+              if (upstream.status === 429) {
+                void upstream.body?.cancel().catch(() => {});
+                return {error:'limit'};
+              }
+              if (!upstream.ok) {
+                void upstream.body?.cancel().catch(() => {});
+                page = {error:'busy'};
+              } else {
+                try { page = parsePage(await upstream.json()); }
+                catch (error) {page = {error:signal.aborted || error?.name === 'TimeoutError' ? 'timeout' : error instanceof SyntaxError ? 'format' : 'busy'};}
+                if (!page.error && (rows.length + page.rows.length > page.count || (!page.rows.length && rows.length < page.count))) page = {error:'format'};
+              }
+            } catch (error) {
+              page = {error:error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'busy'};
             }
-            page = upstream.ok ? parsePage(json) : null;
-            break;
+            if (!page.error) break;
+            if (attempt === 3 || page.error === 'limit') return page;
+            const delay = 200 * (attempt + 1);
+            if (remaining() <= delay) return {error:'timeout'};
+            await sleep(delay);
           }
-          if (!page || (pageNo - 1) * 100 + page.rows.length !== Math.min(pageNo * 100,page.count)) return {error:'unavailable'};
           rows.push(...page.rows);
           if (rows.length >= page.count) return {rows};
         }
@@ -106,7 +121,7 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
       for (const [field,value] of Object.entries(cacheKey)) cache.searchParams.set(field,`eq.${value}`);
       cache.searchParams.set('select','buildings');
       cache.searchParams.set('fetched_at',`gt.${new Date(started-CACHE_DAYS*86400000).toISOString()}`);
-      const read = await internal(cache,{headers:privateHeaders});
+      const read = await internal(cache,{headers:privateHeaders,signal:AbortSignal.timeout(Math.min(6000,remaining()))});
       if (!read.ok) return fail('unavailable');
       const cached = await read.json();
       if (!Array.isArray(cached) || (cached.length && !Array.isArray(cached[0].buildings))) return fail('unavailable');
@@ -115,21 +130,25 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
         buildings = cached[0].buildings;
       } else {
         const result = await getRows('getBrTitleInfo');
-        if (result.error) return fail(result.error);
+        if (result.error) return fail(errors[result.error] ? result.error : 'unavailable');
         buildings = normalizeTitles(result.rows,safeText);
-        const stored = await internal('/rest/v1/building_register_cache',{method:'POST',
+        await internal('/rest/v1/building_register_cache',{method:'POST',signal:AbortSignal.timeout(Math.min(6000,remaining())),
           headers:{...privateHeaders,Prefer:'resolution=merge-duplicates,return=minimal'},
-          body:JSON.stringify({...cacheKey,buildings,fetched_at:new Date(now()).toISOString()})});
-        if (!stored.ok) return fail('unavailable');
+          body:JSON.stringify({...cacheKey,buildings,fetched_at:new Date(now()).toISOString()})}).catch(() => {});
       }
       const selected = selectBuilding(buildings,query);
       let units = [];
+      let unitStatus;
       if (unit && selected !== null) {
         const result = await getRows('getBrExposPubuseAreaInfo');
-        if (result.error) return fail(result.error);
-        units = normalizeUnit(result.rows,{...query,building:buildings[selected],buildings});
+        if (result.error) unitStatus = result.error === 'global_limit' ? 'limit' :
+          ['timeout','busy','format','limit'].includes(result.error) ? result.error : 'busy';
+        else {
+          units = normalizeUnit(result.rows,{...query,building:buildings[selected],buildings});
+          if (!units.length) unitStatus = 'not_found';
+        }
       }
-      return reply(200,{buildings,selected,units});
+      return reply(200,{buildings,selected,units,...(unitStatus ? {unitStatus} : {})});
     } catch {
       // Do not log or forward upstream errors: they may contain the URL and service key.
       return fail('unavailable');

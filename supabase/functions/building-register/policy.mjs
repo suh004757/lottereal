@@ -75,10 +75,13 @@ export function normalizeUnit(rows, {unit,building,buildings,buildingDong}) {
 
 export function parsePage(value) {
   const {header,body} = value?.response ?? {};
-  if (header?.resultCode !== '00' || !body) return null;
+  const code = header?.resultCode;
+  if (code === '03') return {count:0,rows:[]};
+  if (typeof code !== 'string' || (code === '00' && !body)) return {error:'format'};
+  if (code !== '00') return {error:code === '22' ? 'limit' : 'busy'};
   const count = number(body.totalCount);
   const items = body.items === '' ? '' : body.items?.item;
   const rows = Array.isArray(items) ? items : items === '' ? [] : items && typeof items === 'object' ? [items] : null;
-  if (count === null || !rows || rows.length > 100 || rows.length > count || !rows.every(r => r && typeof r === 'object' && !Array.isArray(r))) return null;
+  if (count === null || !rows || rows.length > 100 || rows.length > count || !rows.every(r => r && typeof r === 'object' && !Array.isArray(r))) return {error:'format'};
   return {count,rows};
 }

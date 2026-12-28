@@ -4,6 +4,8 @@ const filled = '건축물대장에서 가져왔어요. 맞는지 확인해 주�
 const totalBasis = '건축물대장상 총';
 const floorText = floor => floor < 0 ? `지하 ${-floor}층` : `${floor}층`;
 const descriptions = {total_floors:floorText,floor:floorText,area:value => `${value}㎡`};
+export const unitReasons = Object.freeze({timeout:'정부 서버가 늦어 못 가져왔어요',busy:'정부 서버가 응답하지 않아 못 가져왔어요',
+  format:'정부 서버 응답을 읽을 수 없었어요',not_found:'대장에서 이 호수를 찾지 못했어요',limit:'오늘 정부 조회 한도에 닿았어요'});
 
 export function parcelFromAddress(value) {
   // Only take the legal dong, lot and optional building dong from a lot-based address.
@@ -183,6 +185,10 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
       if (!buildings[selected]) {status.textContent = '주소에 적은 건물 동을 찾지 못했어요. 동을 확인하거나 직접 적어 주세요.'; return;}
       showTitle(buildings[selected]);
       showUnits(units,Boolean(payload.unit));
+      if (payload.unit && Object.hasOwn(unitReasons,result.unitStatus)) {
+        const label = /호$/.test(payload.unit) ? payload.unit : `${payload.unit}호`;
+        status.textContent = `건물은 가져왔어요. ${label}: ${unitReasons[result.unitStatus]}. ${manual}`;
+      }
     } catch {
       if (fresh()) status.textContent = unavailable;
     } finally {search.disabled = false;}

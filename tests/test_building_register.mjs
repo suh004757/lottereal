@@ -116,6 +116,19 @@ test('provider pagination, XML retry cap and non-leaking errors and titles', asy
     assert.equal(text.includes(key) || text.includes(encodeURIComponent(key)) || text.includes('apis.data.go.kr'),false);
     assert.equal(failed.writes.length,0);
     assert.equal(failed.counts.length,failed.pages.length + 1);
-    assert.equal(failed.pages.length,failed.delays.length ? 4 : 1);
+    assert.equal(failed.pages.length,4);
   }
+});
+
+test('retried timeout, short pages and unit failure preserve title', async () => {
+  const f = fixture({answer:(url,attempt) => {
+    if (attempt === 1 || url.pathname.endsWith('AreaInfo')) throw new DOMException('fixture','TimeoutError');
+    return page([title],2);
+  }});
+  const response = await f.call({...body,buildingDong:'A동',buildingIndex:0,unit:'501'});
+  assert.equal(response.status,200);
+  const result = await response.json();
+  assert.equal(result.buildings.length,2);
+  assert.equal(result.unitStatus,'timeout');
+  assert.deepEqual(f.pages,[[true,1],[true,1],[true,2],[false,1],[false,1],[false,1],[false,1]]);
 });
