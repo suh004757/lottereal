@@ -106,6 +106,7 @@
   .admin-board .board-list-table [data-board-column="phone"] { grid-column: span 7; }
   .admin-board .board-list-table [data-board-column="price"] { grid-column: span 7; }
   .admin-board .board-list-table [data-board-column="info"] { grid-column: span 5; }
+  .admin-board .board-list-table [data-board-column="reviewActions"] { grid-column: 1 / -1; }
   .admin-board .board-mobile-label { display: inline; font-weight: 700; }
   .admin-board .board-filters :is(select,input) { flex: 1 1 42%; }
 }
