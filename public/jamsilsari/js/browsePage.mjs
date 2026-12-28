@@ -5,7 +5,7 @@ import {loadComplexes,factLine,matchComplex,complexHref} from './complexData.mjs
 import {gallery,tradePanel,detailActions,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
 import {listingShare,shareButton} from './publicShare.mjs';
 import {bindFilters,filterRows,initSearch,confirmed} from './browseFilters.mjs';
-import {paintTowns,conditionLink} from './complexPage.mjs';
+import {paintTowns,initHomeKinds,conditionLink} from './complexPage.mjs';
 import {KAKAO_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
@@ -119,6 +119,7 @@ export async function showIndex(repo, account) {
   });
   const {complexes} = catalog;
   if (complexes.length) {paintTowns(complexes);initSearch(complexes);$('#complex-search').disabled = false;}
+  void initHomeKinds();
   let active, current = [];
   const {active:rows,verifications} = await browseRows(repo);
   active = rows;

@@ -239,10 +239,21 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .town-list span {font-size:.85rem; color:var(--muted)}
 .town-list .deal {display:grid; grid-template-columns:2.4rem 1fr; font-size:.9rem; color:var(--ink); font-variant-numeric:tabular-nums}
 .town-list .deal i {font-style:normal; color:var(--muted)}
+.home-kinds {margin:.8rem 0; flex-wrap:wrap}
+.home-kinds[hidden] {display:none}
+.home-list {grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))}
+.home-list > li {padding:.9rem 1rem 1rem; border-radius:.6rem; background:var(--lake)}
+.home-list h3 {margin:0; font-family:var(--display); font-size:1.15rem}
+.home-list table {width:100%; margin:.5rem 0; border-collapse:collapse; font-size:.95rem; font-variant-numeric:tabular-nums}
+.home-list :is(th,td) {white-space:nowrap; padding:.5rem .4rem .5rem 0; text-align:left; vertical-align:top; border-top:1px solid var(--line)}
+.home-list thead th {border-top:0; color:var(--muted); font-size:.85rem; font-weight:500}
+.home-list tbody th {font-weight:500}
+.home-list small {display:block; color:var(--muted); font-size:.85rem}
+.home-list li a {display:inline; padding:0; min-height:0; background:none; text-decoration:underline; text-underline-offset:.2em}
 #towns,#listings {scroll-margin-top:8rem}
 .complex-section {padding:1.35rem 0; border-top:1px solid var(--line)}
 .complex-tabs {display:flex; gap:.5rem; margin-bottom:1rem}
-.complex-tabs [aria-selected=true] {background:var(--navy); color:white}
+.complex-tabs :is([aria-selected=true],[aria-pressed=true]) {background:var(--navy); color:white}
 .ledger-scroll {max-width:100%; overflow-x:auto}
 .price-ledger {width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums}
 .price-ledger caption {text-align:left; color:var(--muted)}

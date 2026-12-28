@@ -23,6 +23,44 @@ export function paintTowns(complexes) {
     const li = el('li');li.append(a);return li;
   }));
 }
+const homeCard = (area,kind) => {
+  const li = el('li'), grid = el('table'), head = el('tr'), body = el('tbody'), top = el('thead');
+  head.append(...['면적','월세','전세'].map(text => el('th',text,{scope:'col'})));top.append(head);
+  for (const band of area.bands) {
+    const row = el('tr'), size = el('th',band.label,{scope:'row'}), rent = el('td',band.wolse ? `월 ${money(band.wolse[1])}` : '—');
+    if (kind === 'villa') size.append(el('small',band.hint.split('·')[0]));
+    if (band.wolse) rent.append(el('small',`보증금 ${money(band.wolse[0])}`));
+    row.append(size,rent,el('td',band.jeonse ? money(band.jeonse) : '—'));body.append(row);
+  }
+  grid.append(top,body);
+  li.append(el('h3',area.dong),el('small',`전월세 ${area.count.toLocaleString('ko-KR')}건`),grid);
+  if (kind === 'villa') li.append(link(`${area.dong} 빌라 거래 더 보기`,`../villas/${area.slug}.html`));
+  return li;
+};
+export async function initHomeKinds(loadHomes = async () => {
+  const response = await fetch(new URL('../data/homes.json',import.meta.url));
+  if (!response.ok) throw new Error('Home price data unavailable');
+  return response.json();
+}) {
+  const box = $('.home-kinds'), list = $('.town-list'), note = $('#towns-note');
+  if (!box) return;
+  let homes;
+  try {homes = await loadHomes();} catch {return;} // The apartment list stays as it is.
+  const apartments = [...list.children], aptNote = note.textContent;
+  const notes = {
+    apt:aptNote,
+    villa:`${homes.asOf} 기준, 최근 ${homes.months}개월 전월세 중간값입니다. 보증금과 월세는 따로 계산했고, 면적은 전용면적입니다. 자료: ${homes.villa.source}`,
+    house:`${homes.asOf} 기준, 최근 ${homes.months}개월 전월세 중간값입니다. 보증금과 월세는 따로 계산했고, 면적은 계약면적이라 빌라의 전용면적과 다릅니다. 자료: ${homes.house.source}`
+  };
+  for (const button of box.children) button.addEventListener('click',() => {
+    const {kind} = button.dataset;
+    for (const other of box.children) other.setAttribute('aria-pressed',String(other === button));
+    note.textContent = notes[kind];
+    list.classList.toggle('home-list',kind !== 'apt');
+    list.replaceChildren(...(kind === 'apt' ? apartments : homes[kind].areas.map(area => homeCard(area,kind))));
+  });
+  box.hidden = false;
+}
 const monthLabel = ym => `${ym.slice(0,4)}년 ${+ym.slice(4)}월`;
 const tradePrice = (value,key) => key === 'wolse' ? `보증금 ${money(value[0])} · 월 ${money(value[1])}` : money(value);
 function table(caption,heads,rows,compact = false) {

@@ -34,6 +34,10 @@ PAGES = apt.PUBLIC / "villas"
 SITEMAP = apt.SITEMAP
 RENT_ENDPOINT = "https://apis.data.go.kr/1613000/RTMSDataSvcRHRent/getRTMSDataSvcRHRent"
 TRADE_ENDPOINT = "https://apis.data.go.kr/1613000/RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade"
+HOUSE_ENDPOINT = "https://apis.data.go.kr/1613000/RTMSDataSvcSHRent/getRTMSDataSvcSHRent"
+VILLA_SOURCE = "국토교통부 연립다세대 전월세 실거래가 공개자료"
+HOUSE_SOURCE = "국토교통부 단독/다가구 전월세 실거래가 공개자료"
+JAMSILSARI = apt.PUBLIC / "jamsilsari" / "data" / "homes.json"
 HUB_NAME = "songpa-villa-prices.html"
 HUB = apt.PUBLIC / HUB_NAME
 SITEMAP_PATTERN = re.escape(f"{SITE}/{HUB_NAME}") + "|" + re.escape(SITE) + r"/villas/[^<]+\.html"
@@ -47,11 +51,11 @@ AGE_BANDS = [(0, 10, "10년 이내"), (11, 20, "11~20년"), (21, 10 ** 6, "21년
 
 # ---------------------------------------------------------------- fetch
 
-def _base(item) -> dict:
+def _base(item, area_tag: str = "excluUseAr") -> dict:
     return {
         "umd": _text(item, "umdNm"),
         "date": f"{int(_text(item, 'dealYear')):04d}-{int(_text(item, 'dealMonth')):02d}-{int(_text(item, 'dealDay')):02d}",
-        "area": round(float(_text(item, "excluUseAr")), 2),
+        "area": round(float(_text(item, area_tag)), 2),
         "floor": int(_text(item, "floor") or 0),
         "build_year": int(_text(item, "buildYear") or 0),
     }
@@ -65,9 +69,14 @@ def _items(body: bytes):
     return root, list(root.iter("item"))
 
 
-def parse_rent_xml(body: bytes) -> tuple[list[dict], int]:
+def parse_house_rent_xml(body: bytes) -> tuple[list[dict], int]:
+    """단독·다가구: MOLIT publishes only the contracted area and no floor or lot number."""
+    return parse_rent_xml(body, "totalFloorAr")
+
+
+def parse_rent_xml(body: bytes, area_tag: str = "excluUseAr") -> tuple[list[dict], int]:
     root, items = _items(body)
-    rents = [{**_base(item), "deposit": apt._manwon(item, "deposit"), "monthly": apt._manwon(item, "monthlyRent"),
+    rents = [{**_base(item, area_tag), "deposit": apt._manwon(item, "deposit"), "monthly": apt._manwon(item, "monthlyRent"),
               "kind": _text(item, "contractType") if _text(item, "contractType") in ("신규", "갱신") else ""}
              for item in items]
     return rents, int(root.findtext(".//totalCount") or 0)
@@ -80,13 +89,28 @@ def parse_trade_xml(body: bytes) -> tuple[list[dict], int]:
     return trades, int(root.findtext(".//totalCount") or 0)
 
 
+def rent_row(r: dict) -> list:
+    return [r["date"], r["area"], r["floor"], r["deposit"], r["monthly"], r["kind"], r["build_year"]]
+
+
+def collect_houses(rents: list[dict], config: dict) -> dict:
+    houses: dict[str, list] = {a["slug"]: [] for a in config["areas"]}
+    by_umd = {a["umd"]: a["slug"] for a in config["areas"]}
+    for r in rents:
+        if r["umd"] in by_umd:
+            houses[by_umd[r["umd"]]].append(rent_row(r))
+    for rows in houses.values():
+        rows.sort(key=lambda row: (row[0], row[3], row[4]), reverse=True)
+    return houses
+
+
 def collect(rents: list[dict], trades: list[dict] | None, config: dict, previous: dict) -> dict:
     by_umd = {a["umd"]: a["slug"] for a in config["areas"]}
     areas: dict[str, dict] = {slug: {"rents": [], "trades": []} for slug in by_umd.values()}
     for r in rents:
         slug = by_umd.get(r["umd"])
         if slug:
-            areas[slug]["rents"].append([r["date"], r["area"], r["floor"], r["deposit"], r["monthly"], r["kind"], r["build_year"]])
+            areas[slug]["rents"].append(rent_row(r))
     for slug in areas:
         if trades is None:
             areas[slug]["trades"] = previous.get(slug, {}).get("trades", [])
@@ -102,13 +126,16 @@ def collect(rents: list[dict], trades: list[dict] | None, config: dict, previous
 
 def fetch(env_path: Path, today: date, now=None) -> dict:
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
-    previous = json.loads(DATA.read_text(encoding="utf-8")).get("areas", {}) if DATA.exists() else {}
+    stored = json.loads(DATA.read_text(encoding="utf-8")) if DATA.exists() else {}
+    previous = stored.get("areas", {})
     key = apt.load_key(env_path)
     months = apt.month_window(today)
     rents: list[dict] = []
     trades: list[dict] | None = []
+    houses: list[dict] = []
     for ym in months:
         rents.extend(apt.fetch_month(key, config["lawd_cd"], ym, RENT_ENDPOINT, parse_rent_xml))
+        houses.extend(apt.fetch_month(key, config["lawd_cd"], ym, HOUSE_ENDPOINT, parse_house_rent_xml))
         if trades is not None:
             try:
                 trades.extend(apt.fetch_month(key, config["lawd_cd"], ym, TRADE_ENDPOINT, parse_trade_xml))
@@ -123,7 +150,8 @@ def fetch(env_path: Path, today: date, now=None) -> dict:
     source_urls = [RENT_ENDPOINT, TRADE_ENDPOINT] if trades_available else [RENT_ENDPOINT]
     return {"source": source, "source_urls": source_urls, "collected_at": collected_at,
             "lawd_cd": config["lawd_cd"], "months": months, "trades_available": trades_available,
-            "areas": collect(rents, trades, config, previous)}
+            "areas": collect(rents, trades, config, previous),
+            "houses": collect_houses(houses, config), "house_source_url": HOUSE_ENDPOINT}
 
 
 # ---------------------------------------------------------------- summarize
@@ -439,6 +467,27 @@ def render_hub(rows: list[dict], months: list[str], as_of: str, trades_available
     return apt._head(title, description, url, "", ld) + body + apt._foot("")
 
 
+def jamsilsari_data(data: dict, config: dict) -> dict:
+    """동별 빌라·단독다가구 전월세 중간값 for the 잠실살이 price section; medians only, no contracts."""
+    months = data["months"]
+    as_of = data["collected_at"][:10]
+
+    def area(entry: dict, rows: list) -> dict:
+        bands = summarize({"rents": rows, "trades": []}, months, int(as_of[:4]))["bands"]
+        return {"slug": entry["slug"], "dong": entry["umd"], "count": len(rows),
+                "bands": [{"label": b["label"], "hint": b["hint"], "count": b["count"], "jeonse": b["jeonse"],
+                           "wolse": [b["wolse_deposit"], b["wolse_monthly"]] if b["wolse_monthly"] else None}
+                          for b in bands if b["jeonse"] or b["wolse_monthly"]]}
+
+    def areas(rows_by_slug: dict) -> list:
+        built = [area(a, rows_by_slug[a["slug"]]) for a in config["areas"] if rows_by_slug.get(a["slug"])]
+        return [a for a in built if a["bands"]]
+
+    return {"asOf": as_of, "months": len(months),
+            "villa": {"source": VILLA_SOURCE, "areas": areas({s: v["rents"] for s, v in data["areas"].items()})},
+            "house": {"source": HOUSE_SOURCE, "areas": areas(data.get("houses", {}))}}
+
+
 def build_site(data: dict, config: dict) -> dict[Path, str]:
     """Pure: data + config -> {path: content} for every generated file."""
     months = data["months"]
@@ -465,6 +514,8 @@ def build_site(data: dict, config: dict) -> dict[Path, str]:
         entries.append((f"{SITE}/villas/{row['slug']}.html", row["as_of"]))
     outputs[HUB] = render_hub(rows, months, hub_as_of, trades_available)
     outputs[SITEMAP] = apt.update_sitemap(SITEMAP.read_text(encoding="utf-8"), entries, SITEMAP_PATTERN)
+    if data.get("houses"):
+        outputs[JAMSILSARI] = json.dumps(jamsilsari_data(data, config), ensure_ascii=False, separators=(",", ":")) + "\n"
     return outputs
 
 

@@ -78,6 +78,26 @@ class ParseAndCollectTest(unittest.TestCase):
             self.assertRegex(slug, apt.SAFE_SLUG)
 
 
+class JamsilsariHomesTest(unittest.TestCase):
+    def test_house_feed_uses_contract_area_and_drops_other_neighbourhoods(self):
+        body = RENT_XML.replace(b"excluUseAr", b"totalFloorAr")
+        rows, _ = villa.parse_house_rent_xml(body)
+        houses = villa.collect_houses(rows + [{**rows[0], "umd": "다른동"}], json.loads(villa.CONFIG.read_text(encoding="utf-8")))
+        self.assertEqual(houses["samjeon"][1], ["2026-09-03", 24.5, 3, 1000, 75, "신규", 2019])
+        self.assertEqual(sum(map(len, houses.values())), 3)
+
+    def test_published_file_matches_the_stored_contracts_and_hides_thin_groups(self):
+        data = json.loads(villa.DATA.read_text(encoding="utf-8"))
+        config = json.loads(villa.CONFIG.read_text(encoding="utf-8"))
+        text = villa.build_site(data, config)[villa.JAMSILSARI]
+        self.assertEqual(text, villa.JAMSILSARI.read_text(encoding="utf-8"))
+        self.assertLess(len(text.encode()), 40_000)
+        for kind in ("villa", "house"):
+            self.assertTrue(json.loads(text)[kind]["areas"])
+        thin = {**data, "areas": {"samjeon": {"rents": [rent(1, 25, 1000, 70), rent(2, 25, 1000, 72)], "trades": []}}, "houses": {}}
+        self.assertEqual(villa.jamsilsari_data(thin, config)["villa"]["areas"], [])
+
+
 class SummaryTest(unittest.TestCase):
     def test_bands_cover_every_area(self):
         for area in (0, 12.3, 29.99, 30, 49.9, 50, 69.99, 70, 300):

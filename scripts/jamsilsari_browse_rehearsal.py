@@ -302,7 +302,7 @@ def run(args):
                     expect(page.locator('#filters')).to_be_hidden();expect(page.locator('#count')).to_be_hidden()
                     expect(page.locator('.stamp-note')).to_have_count(0)
                     if width == 1280:
-                        assert page.locator('#towns .town-list').bounding_box()['y'] <= 820
+                        assert page.locator('#towns .town-list').bounding_box()['y'] <= 880
                 snap('empty')
                 page.add_init_script('window.fixtureFailure = true;')
                 page.goto(root + 'index.html');expect(page.get_by_text('매물을 불러오지 못했습니다.')).to_be_visible()
