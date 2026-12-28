@@ -14,10 +14,18 @@
 .js-launch__list span { color: var(--lr-text-secondary); font-size: 16px; font-weight: 400; line-height: 1.6; }
 .js-launch__note { margin: 18px 0 0; }
 .js-launch__note a { display: inline-block; padding: 8px 0; color: var(--lr-navy); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.js-launch__recent { position: absolute; inset: 24px 20px auto 104px; padding: 8px 10px; border-radius: 8px; background: #152840; color: #fff; }
+.js-launch__recent[hidden] { display: none; }
+.js-launch__recent h3 { margin: 0; color: inherit; font-size: 14px; line-height: 1.4; }
+.js-launch__recent ul { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.js-launch__recent li { flex: 0 1 auto; min-width: 0; }
+.js-launch__recent a { display: block; min-height: 32px; padding: 5px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.js-launch__recent a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 @media (max-width: 900px) {
   .js-launch { padding-top: 32px; }
   .js-launch .js-launch__card { grid-template-columns: 1fr; width: calc(100% - 32px); padding: 0 !important; } /* mobile.css가 !important로 안쪽 여백을 준다 */
   .js-launch__intro { min-height: 340px; padding: 24px 20px; }
   .js-launch__seal { top: 20px; left: 20px; }
+  .js-launch__recent { inset: 20px 14px auto 84px; }
   .js-launch__body { padding: 24px 20px; }
 }
