@@ -10,6 +10,7 @@ import {KAKAO_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
+import {officialEvidenceBadge} from './officialListingEvidence.mjs';
 const formatter = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
 const shortDate = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
 const regions = row => [row.district,row.dong].filter(Boolean).join(' ') || row.city || '';
@@ -257,7 +258,10 @@ export async function showDetail(repo,account) {
   const info = el('section',null,{class:'legal-info'}), ledger = el('dl');
   for (const [label,value] of display) {
     const line = el('div');
-    line.append(el('dt',label),el('dd',value)); ledger.append(line);
+    const detail = el('dd',value);
+    const evidence = officialEvidenceBadge(label,row.officialFieldEvidence,row.legalDisplay,el);
+    if (evidence) detail.append(evidence);
+    line.append(el('dt',label),detail); ledger.append(line);
   }
   info.append(el('h2','매물 정보'),ledger); media.append(info);
   const contact = el('section',null,{class:'panel contact-slip'});

@@ -6,8 +6,8 @@ import {
   PUBLIC_LISTING_SELECT_QUERY
 } from '../public/js/publicListingFields.mjs';
 
-test('public listing projection excludes private contact and owner fields', () => {
-  const forbidden = ['contact_name', 'contact_phone', 'contact_email', 'user_id'];
+test('public listing projection excludes private contact, owner, and unit fields', () => {
+  const forbidden = ['contact_name', 'contact_phone', 'contact_email', 'user_id', 'unit', 'unit_note'];
   for (const field of forbidden) {
     assert.equal(PUBLIC_LISTING_SELECT_FIELDS.includes(field), false, field);
     assert.equal(PUBLIC_LISTING_SELECT_QUERY.split(',').includes(field), false, field);

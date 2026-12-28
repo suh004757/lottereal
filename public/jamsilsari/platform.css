@@ -264,6 +264,8 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .area-ledger time,.area-ledger .trade-number {display:block}
 .area-ledger time {font-size:.85em; color:var(--muted)}
 .area-unit {font-family:var(--text)}
+.official-evidence {display:inline-flex; align-items:center; gap:.42rem; margin-inline-start:.55rem; padding:.18rem .48rem; border:1px solid #31594b; border-radius:999px; color:#24483d; background:#eef5f1; font-size:.78rem; font-weight:600; vertical-align:middle}
+.official-evidence time {font-weight:500}
 @media (max-width:40rem) {
   .area-ledger .price-ledger {font-size:.875rem}
   .area-ledger :is(th,td) {padding-inline:.26rem}

@@ -52,6 +52,7 @@ const publishable = isJamsilsariPublicVerification;
 const withDisplay = (row,v,status) => {
   const d=v.legal_display;
   return {...row,transaction_type:v.transaction_type,status,legalDisplay:d,tenantMethod:v.tenant_method,dong:dongOf(d?.location),
+    officialFieldEvidence:v.official_field_evidence,
     ...(d ? {price:d.price ?? null,deposit:d.deposit ?? null,monthly_rent:d.rent ?? null,maintenance_fee:d.fee} : {})};
 };
 function compareVerification(a,b) {
