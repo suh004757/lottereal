@@ -451,3 +451,6 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .consent-row a {display:inline-flex; align-items:center; min-height:44px}
 .login-kind {display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin:1.25rem 0 0}
 .login-kind a {justify-content:center; min-height:52px; border:1px solid var(--line); font-size:1.05rem; font-weight:600}
+.login-join {border-block:1px solid var(--line)}
+.login-join summary {min-height:48px; padding:.75rem 0; font-weight:600; cursor:pointer}
+.login-join form {padding-bottom:1.25rem}

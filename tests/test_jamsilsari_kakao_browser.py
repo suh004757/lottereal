@@ -54,9 +54,26 @@ class KakaoLoginBrowserTest(unittest.TestCase):
             context.route('**/*', route_request)
             page = context.new_page()
             page.goto(login)
+            sign_in = page.get_by_role('form', name='로그인')
+            sign_in.wait_for()
+            self.assertEqual(sign_in.get_by_role('button').all_text_contents(),
+                             ['카카오로 로그인', '구글로 로그인'] if enabled else ['구글로 로그인'])
+            self.assertEqual(sign_in.get_by_role('checkbox').count(), 0)
+            directory = os.environ.get('JAMSILSARI_LOGIN_CAPTURE_DIR')
+            if directory:
+                page.screenshot(path=Path(directory) / f'member-{width}-{"on" if enabled else "off"}.png')
+            # A member signs in with one press and no consent is assumed for anyone else.
+            sign_in.get_by_role('button').first.click()
+            page.wait_for_url('**/login.html?return=*')
+            sign_in.wait_for()
+            self.assertEqual([call['provider'] for call in auth_calls], [['kakao' if enabled else 'google']])
+            self.assertEqual(page.evaluate("sessionStorage.getItem('jamsilsari.consent')"), None)
+            auth_calls.clear()
+
+            page.get_by_text('처음이세요? 가입하기').click()
             google = page.get_by_role('button', name='구글로 계속하기')
             google.wait_for()
-            form = page.locator('#login-controls form')
+            form = page.locator('#login-controls .login-join form')
             kakao = page.get_by_role('button', name='카카오로 계속하기')
             self.assertEqual(kakao.count(), int(enabled))
             labels = form.locator('button').all_text_contents()
@@ -95,6 +112,7 @@ class KakaoLoginBrowserTest(unittest.TestCase):
             self.assertEqual(auth_calls[0]['code_challenge_method'], ['s256'])
             self.assertEqual(unquote(auth_calls[0]['redirect_to'][0]), login + '?return=/jamsilsari/me.html')
             if enabled:
+                page.get_by_text('처음이세요? 가입하기').click()
                 for control in form.get_by_role('checkbox').all():
                     control.check()
                 with page.expect_request(lambda req: urlsplit(req.url).path == '/auth/v1/authorize'):
