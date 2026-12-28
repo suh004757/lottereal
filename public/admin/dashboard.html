@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="../css/admin-listing-wizard.css">
   <link rel="stylesheet" href="../css/building-register.css">
   <link rel="stylesheet" href="../css/admin-board.css">
+  <link rel="stylesheet" href="../css/admin-deals.css">
 </head>
 
 <body class="admin-dashboard-shell">
@@ -173,6 +174,36 @@
         </div>
       </div>
       <div data-admin-joint-ledger></div>
+    </section>
+
+    <section id="deals-section" class="admin-section deal-review" aria-labelledby="deals-title">
+      <div class="admin-section__header deal-review__intro">
+        <div>
+          <h1 id="deals-title" tabindex="-1">중개한 집 고르기</h1>
+          <p class="admin-sub">같은 거래로 보이는 광고를 한 묶음씩 확인해 주세요.</p>
+        </div>
+      </div>
+      <div class="deal-progress-card">
+        <p data-deal-progress>진행 상황을 불러오고 있어요.</p>
+        <progress max="1" value="0" aria-label="확인 진행률"></progress>
+      </div>
+      <form class="deal-toolbar" data-deal-filters>
+        <label><span>동</span><select name="dong"><option value="">모든 동</option></select></label>
+        <label><span>연도</span><select name="year"><option value="">모든 연도</option></select></label>
+        <label><span>거래 종류</span><select name="dealType"><option value="">모든 거래</option></select></label>
+        <button type="reset" class="admin-btn admin-btn--ghost">조건 지우기</button>
+      </form>
+      <button type="button" class="admin-btn admin-btn--ghost" data-deal-undo hidden>마지막 확인 되돌리기</button>
+      <p class="deal-status" data-deal-status role="status" aria-live="polite"></p>
+      <div data-deal-stage></div>
+      <details class="deal-import">
+        <summary>후보 목록 가져오기</summary>
+        <p>개인정보 없이 정해진 항목만 JSON 배열로 넣어 주세요. 한 번에 100건까지 가져옵니다.</p>
+        <form data-deal-import>
+          <label><span>후보 JSON</span><textarea name="rows" required spellcheck="false" placeholder='[{"source":"광고처","source_ref":"A-100","deal_type":"전세","price_text":"5억","dong":"잠실동","lot":"100-1","advertised_on":"2026-12-01"}]'></textarea></label>
+          <button type="submit" class="admin-btn admin-btn--ghost">후보 가져오기</button>
+        </form>
+      </details>
     </section>
 
     <section id="inquiries-section" class="admin-section">

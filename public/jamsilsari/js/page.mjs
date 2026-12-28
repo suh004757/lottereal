@@ -8,6 +8,7 @@ import {showComplex} from './complexPage.mjs';
 import {showRequest} from './requestPage.mjs';
 import {showSeek} from './seekPage.mjs';
 import {showPublicSeeks} from './publicSeeks.mjs';
+import {showBrokeredHomes} from './brokeredHomes.mjs';
 import {showLogin,showMe,accountState} from './accountPage.mjs';
 
 shell();
@@ -22,7 +23,10 @@ async function init() {
     await (page === 'request' ? showRequest : showSeek)(asyncAnonymous(),account);
     return;
   }
-  if (page === 'index') void showPublicSeeks(asyncAnonymous());
+  if (page === 'index') {
+    void showPublicSeeks(asyncAnonymous());
+    void showBrokeredHomes(asyncAnonymous());
+  }
   const browse = ['index','listing','complex'].includes(page);
   if (browse || page === 'me') setMessage(page === 'complex' ? '단지 시세를 불러오는 중입니다.' : '매물을 불러오는 중입니다.');
   // Defer the database client until a route actually needs it.

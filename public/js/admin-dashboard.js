@@ -66,6 +66,7 @@ import { matchComplex } from '../jamsilsari/js/complexData.mjs';
 import { advertisingTermsValue, confirmationValues, inferAdvertisingChoice, inferConfirmationSource, localDateValue, SUCCESS_ACTION_LABELS } from './adminListingConfirmation.mjs';
 import { LISTING_TABS, bindListingMenus, filterListingTab, listingCopyDraft, listingFacts, listingPhoto, listingPriceIssue, listingTabCounts, openPriceDialog, verificationAgeDays } from './adminListingList.mjs';
 import { fetchPublicMemberListings } from '../jamsilsari/js/publicMemberListings.mjs';
+import { mountAdminDeals } from './adminDeals.mjs';
 
 let platformAdmin;
 let memberOffices;
@@ -79,6 +80,7 @@ let inquiryBoard;
 let matchIntro;
 let portalPosting;
 let jointSource = null;
+let dealsReview;
 
 // ============================================
 // DOM 요소 참조
@@ -201,6 +203,9 @@ async function initAdminDashboard() {
     });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin });
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
+    dealsReview = mountAdminDeals(document.getElementById('deals-section'),platformApi,{
+      onCount: count => navigation.setPendingCount('deals',count),
+    });
     jointLedger = mountAdminJointLedger({
       root: document.getElementById('joint-listings-section'), client: getSupabaseClient(),
       onPrefill: row => openModal(null, 'lotte', row),
@@ -382,6 +387,8 @@ function activateSection(section) {
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') {refreshToday?.();refreshCheckpoints?.();}
   if (section === 'joint-listings') jointLedger?.load();
+  if (section === 'deals') dealsReview?.activate();
+  else dealsReview?.deactivate();
   if (section === 'inquiries') inquiryBoard?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'seek-requests') seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'site-feedback') siteFeedback?.activate(parseAdminDeepLink(location.hash)?.id);

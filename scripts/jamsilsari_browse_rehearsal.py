@@ -41,9 +41,10 @@ def fixtures():
     return {'property_listings': listings, 'pf_public_listing_verifications_h1': verifications}
 
 
-def synthetic_client(data):
+def synthetic_client(data, cases=()):
+    data = {**data, 'brokered_homes': cases}
     return 'const rows = ' + json.dumps(data, ensure_ascii=False) + ''';
-    export function getClient() {return {auth:{getSession:async()=>({data:{session:null},error:null})},async rpc(name) {return {data:name === 'pf_seek_enabled' ? true : [],error:null}},from(name) {
+    export function getClient() {return {auth:{getSession:async()=>({data:{session:null},error:null})},async rpc(name) {return {data:name === 'pf_seek_enabled' ? true : name === 'pf_public_brokered_homes' ? rows.brokered_homes : [],error:null}},from(name) {
       let records = [...(rows[name] || [])], single = false;
       return {select(){return this}, order(){return this},limit(n){records=records.slice(0,n);return this},
         gt(k,v){records=records.filter(x=>x[k]>v);return this},eq(k,v){records=records.filter(x=>x[k]===v);return this},
@@ -78,6 +79,8 @@ def run(args):
         thirty['property_listings'].append(dict(data['property_listings'][0], id=listing_id(i)))
         thirty['pf_public_listing_verifications_h1'].append(dict(data['pf_public_listing_verifications_h1'][0], listing_id=listing_id(i)))
     scenarios = dict(full=data, small=small, thirty=thirty, empty={}, member={'pf_public_member_listings':[member]})
+    case = dict(dong='삼전동', home_type='빌라', deal_type='전세', area_band=None, deal_month='2026-12-01')
+    cases = [case, case, dict(case, dong='석촌동', area_band='전용 40~60㎡')]
     catalog = json.loads((args.public / 'jamsilsari/data/complexes.json').read_text())
     catalog['complexes'][-1]['name'] = '아주 긴 아파트 단지 이름의 표시를 확인하는 잠실 복합주거단지'
     public = args.public.resolve()
@@ -97,7 +100,7 @@ def run(args):
                         route.fulfill(status=204)
                     elif request.url.startswith(origin + '/'):
                         if parsed.path == '/jamsilsari/js/client.mjs':
-                            route.fulfill(body=synthetic_client(scenarios[mode]), content_type='text/javascript')
+                            route.fulfill(body=synthetic_client(scenarios[mode], cases if mode == 'full' and not args.baseline else ()), content_type='text/javascript')
                         elif parsed.path == '/jamsilsari/data/complexes.json':
                             route.fulfill(json=catalog)
                         else:
@@ -167,6 +170,18 @@ def run(args):
 
                 page.goto(root + 'index.html')
                 expect(page.locator('#count')).to_have_text('28건')
+                if not args.baseline:
+                    section = page.get_by_role('region', name='롯데부동산이 중개한 집')
+                    expect(section.get_by_role('listitem')).to_have_count(3)
+                    expect(section.get_by_text('삼전동 빌라', exact=True)).to_have_count(2)
+                    expect(section.locator('li :is(a,button,img)')).to_have_count(0)
+                    expect(section.get_by_role('link')).to_have_count(2)
+                    expect(section.get_by_role('link', name='비슷한 집 구하기')).to_have_attribute('href', 'seek.html')
+                    expect(section.get_by_role('link', name='집 내놓기')).to_have_attribute('href', 'request.html')
+                    aligned('#brokered-homes a')
+                    assert section.evaluate("e => ['results','completed'].every(id => document.getElementById(id).compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)")
+                    assert '삼전동 빌라' not in page.locator('script[type="application/ld+json"]').first.text_content()
+                    snap('brokered-homes', '#brokered-homes')
                 assert page.locator('#complex-search').bounding_box()['y'] < 844
                 box = page.locator('.types').bounding_box()
                 assert box['y'] + box['height'] <= 844
@@ -299,6 +314,7 @@ def run(args):
                 expect(page.locator('#filters')).to_be_visible();snap('filtered-empty','#filters')
                 mode = 'empty';page.goto(root + 'index.html');expect(page.get_by_text('아직 올라온 매물이 없습니다')).to_be_visible()
                 if not args.baseline:
+                    expect(page.locator('#brokered-homes')).to_be_hidden()
                     expect(page.locator('#filters')).to_be_hidden();expect(page.locator('#count')).to_be_hidden()
                     expect(page.locator('.stamp-note')).to_have_count(0)
                     if width == 1280:
