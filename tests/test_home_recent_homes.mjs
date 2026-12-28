@@ -10,6 +10,8 @@ test('home shows at most three recent public records and no unit or street addre
     id:id(3),last_confirmed_at:'2026-12-03T00:00:00Z',transaction_type:'매매',legal_display:{location:'가상예시동 9999-9999 301호',area:49},
   }]);
   assert.deepEqual(links.map(link => link.href),[4,3,2].map(n => `jamsilsari/listing.html?id=${id(n)}${n === 3 ? '&source=member' : ''}`));
+  assert.deepEqual(links.map(link => link.summary),['전세 44㎡','매매 49㎡','전세 44㎡']);
+  assert.match(links[0].label,/가상예시동 전세 전용 44㎡/);
   assert.ok(links.every(link => !/9999|호/.test(link.summary)));
   assert.deepEqual(latestHomeLinks([],[]),[]);
 });

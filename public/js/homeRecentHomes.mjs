@@ -11,8 +11,10 @@ export function latestHomeLinks(officeRows, memberRows) {
     .slice(0,3).map(([id,,row,member],i) => {
       const area = row.legal_display?.area;
       const place = dongOf(row.legal_display?.location) || '집';
-      const summary = `${place} ${row.transaction_type}${typeof area === 'number' && area > 0 ? ` 전용 ${area}㎡` : ''}`;
-      return {summary,label:`${i + 1}번째 매물: ${summary}`,href:`jamsilsari/listing.html?id=${id}${member ? '&source=member' : ''}`};
+      const hasArea = typeof area === 'number' && Number.isFinite(area) && area > 0;
+      const summary = `${row.transaction_type}${hasArea ? ` ${area}㎡` : ''}`;
+      const label = `${i + 1}번째 매물: ${place} ${row.transaction_type}${hasArea ? ` 전용 ${area}㎡` : ''}`;
+      return {summary,label,href:`jamsilsari/listing.html?id=${id}${member ? '&source=member' : ''}`};
     });
 }
 
@@ -37,6 +39,7 @@ async function showRecentHomes(root) {
       link.href = href;
       link.textContent = summary;
       link.setAttribute('aria-label',label);
+      link.title = label;
       item.append(link);
       return item;
     }));

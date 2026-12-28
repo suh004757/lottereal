@@ -16,6 +16,7 @@
 .js-launch__note a { display: inline-block; padding: 8px 0; color: var(--lr-navy); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .js-launch__recent { position: absolute; inset: 24px 20px auto 104px; padding: 8px 10px; border-radius: 8px; background: #152840; color: #fff; }
 .js-launch__recent[hidden] { display: none; }
+.js-launch__intro:has([data-recent-homes]) { padding-block-start: 112px; }
 .js-launch__recent h3 { margin: 0; color: inherit; font-size: 14px; line-height: 1.4; }
 .js-launch__recent ul { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .js-launch__recent li { flex: 0 1 auto; min-width: 0; }
