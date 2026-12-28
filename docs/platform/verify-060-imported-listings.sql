@@ -44,7 +44,7 @@ begin
   assert (select x->'facts'->>'title' from jsonb_array_elements(result->'rows') x where x->>'id'=first_id::text)='수정된 가짜 매물';
 
   execute 'reset role';
-  insert into public.property_listings default values returning id into listing;
+  insert into public.property_listings(title) values ('확인용 매물') returning id into listing;
   execute 'set local role authenticated';
   perform public.admin_set_imported_listing(first_id,'posted',listing);
   perform public.admin_set_imported_listing(second_id,'skipped',null);

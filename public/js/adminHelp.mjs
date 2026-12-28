@@ -82,6 +82,12 @@ const HELP_BY_SCREEN = {
   }
 };
 
+const ECONTRACT_GUIDES = [
+  ['우리 사무소용: 계약서 쓰기부터 마지막 서명까지', 'econtract-staff-guide.pdf'],
+  ['손님에게 보낼 것: 휴대폰으로 서명하기', 'econtract-guide.pdf'],
+  ['공동중개 사무소에 보낼 것', 'econtract-office-guide.pdf'],
+];
+
 export function storageHasSeenGuide(storage = globalThis.localStorage) {
   try {
     return storage.getItem(GUIDE_STORAGE_KEY) === '1';
@@ -188,7 +194,17 @@ export function mountAdminHelp({root = document, firstVisit = false, storage = g
     help.steps.forEach(step => list.append(element('li', '', step)));
     const caution = element('p', 'admin-help-caution');
     caution.append(element('strong', '', '조심할 점 '), root.createTextNode(help.caution));
-    body.append(summary, sequenceTitle, list, caution);
+    const papers = element('ul', 'admin-help-papers');
+    ECONTRACT_GUIDES.forEach(([label, file]) => {
+      const link = element('a', '', label);
+      link.href = `../downloads/${file}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const item = element('li');
+      item.append(link);
+      papers.append(item);
+    });
+    body.append(summary, sequenceTitle, list, caution, element('h3', '', '전자계약 안내서'), papers);
     footer.replaceChildren();
     const replay = element('button', 'admin-help-secondary', '처음 안내 다시 보기');
     replay.type = 'button';

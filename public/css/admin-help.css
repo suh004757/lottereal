@@ -178,3 +178,12 @@
     padding: 24px 16px;
   }
 }
+.admin-help-papers {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.admin-help-papers a {
+  display: inline-block;
+  padding: 0.6rem 0;
+}

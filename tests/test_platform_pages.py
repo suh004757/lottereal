@@ -42,6 +42,10 @@ class PlatformPagesTest(unittest.TestCase):
         self.assertIn('data-login-kind="visitor"', login)
         self.assertNotIn('/admin', login + office)
         self.assertTrue((PUBLIC / 'downloads/jamsilsari-office-guide.pdf').is_file())
+        guide = (PUBLIC / 'jamsilsari/guide.html').read_text(encoding='utf-8')
+        for name in ('econtract-guide.pdf', 'econtract-office-guide.pdf'):
+            self.assertIn(f'href="../downloads/{name}"', guide)
+            self.assertTrue((PUBLIC / 'downloads' / name).is_file())
 
     def test_no_default_activation(self):
         js = PUBLIC / 'jamsilsari/js'
