@@ -81,13 +81,13 @@ language sql stable security definer set search_path=pg_catalog,public as $$
         cross join lateral (select public.pf_past_ad_address_key(p.address) key) parsed
         where p.closed_at is null and p.admin_deleted_at is null and p.property_type=g.deal_type
           and (parsed.key=public.pf_past_ad_address_key(g.dong||' '||g.lot)
-            or (parsed.key is null and strpos(normalize(coalesce(p.address,''),NFKC),g.dong)>0)
+            or (parsed.key is null and strpos(normalize(coalesce(p.address,''),NFKC),g.dong)>0))
       ) or exists (
         select from public.pf_imported_listings i
         cross join lateral (select public.pf_past_ad_address_key(i.facts->>'address') key) parsed
         where i.status in ('waiting','later','posted') and i.facts->>'transaction_type'=g.deal_type
           and (parsed.key=public.pf_past_ad_address_key(g.dong||' '||g.lot)
-            or (parsed.key is null and strpos(normalize(coalesce(i.facts->>'address',''),NFKC),g.dong)>0)
+            or (parsed.key is null and strpos(normalize(coalesce(i.facts->>'address',''),NFKC),g.dong)>0))
       )
     )
   )

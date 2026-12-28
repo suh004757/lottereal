@@ -74,7 +74,7 @@ class AdminDealsBrowserTest(unittest.TestCase):
                     expect(view.get_by_text('직방에서 광고가 끝난 매물입니다. 손님에게는 동, 거래 형태, 광고한 달만 보입니다.')).to_be_visible()
                     expect(page.locator('a[href="#deals"]').first).to_have_text('광고했던 매물')
                     expect(items).to_have_count(50)
-                    expect(view.locator('[data-deal-count]')).to_have_text('보이는 매물 103건 · 숨긴 매물 3건')
+                    expect(view.locator('[data-deal-count]')).to_have_text('보이는 매물 103건, 숨긴 매물 3건')
                     expect(view.get_by_text('지금 올릴 수 있는 매물이라 손님에게 보이지 않습니다',exact=True)).to_be_visible()
                     expect(items.first.locator('.deal-public-summary')).to_contain_text('손님에게 보이는 정보')
                     self.assertNotIn('9999-',items.first.locator('.deal-public-summary').inner_text())
@@ -99,7 +99,7 @@ class AdminDealsBrowserTest(unittest.TestCase):
                         'p_group_id':'group-4','p_hidden':True,'p_visibility_version':'version-4'
                     })
                     expect(items).to_have_count(0)
-                    expect(view.locator('[data-deal-count]')).to_have_text('보이는 매물 102건 · 숨긴 매물 4건')
+                    expect(view.locator('[data-deal-count]')).to_have_text('보이는 매물 102건, 숨긴 매물 4건')
 
                     view.get_by_role('button',name='숨긴 매물').click()
                     expect(items).to_have_count(1)

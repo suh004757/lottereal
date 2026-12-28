@@ -5,15 +5,17 @@
 .deal-toolbar {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(12rem,1.4fr) auto;gap:10px;align-items:end}
 .deal-review label {display:grid;gap:4px;min-width:0;font-weight:600}
 .deal-review :is(input,select,button) {min-height:44px}
+.deal-review button {padding-inline:14px}
+.deal-review :is(input,select) {padding-inline:10px}
 .deal-review :is(input,select) {width:100%;min-width:0}
 .deal-list {list-style:none;padding:0;margin:0;border-top:1px solid var(--admin-border)}
 .deal-item {padding:12px;border-bottom:1px solid var(--admin-border);background:var(--admin-card)}
 .deal-row {display:grid;grid-template-columns:minmax(8ch,1.1fr) minmax(12ch,1.5fr) max-content max-content;gap:10px;align-items:center;overflow-wrap:anywhere}
 .deal-row time {color:var(--admin-muted)}
 .deal-lot {white-space:nowrap;font-weight:500}
-.deal-public-summary,.deal-active-excluded,.deal-group-hint {margin:8px 0 0;color:var(--admin-muted)}
+.deal-public-summary,.deal-active-excluded,.deal-group-hint {margin:8px 0 0;color:var(--admin-muted);font-weight:400}
 .deal-public-label {display:inline-block;margin-right:8px;color:var(--admin-text);font-weight:700}
-.deal-active-excluded {padding:8px 10px;border-inline-start:3px solid var(--admin-accent);background:var(--admin-selected);color:var(--admin-text);font-weight:700}
+.deal-active-excluded {padding:8px 10px;border-radius:6px;background:var(--admin-selected);color:var(--admin-text);font-weight:700}
 .deal-status[data-error='true'] {color:var(--admin-danger);font-weight:700}
 .deal-status {min-height:1.5em;margin:8px 0;color:var(--admin-success)}
 .deal-empty {padding:20px 12px;color:var(--admin-muted)}

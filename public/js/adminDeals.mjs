@@ -83,13 +83,13 @@ export function mountAdminDeals(root,api) {
     const facts = el('div',null,{class:'deal-row'});
     const address = el('strong',text(ad.dong) || '동 미상');
     if (text(ad.lot)) address.append(el('span',` ${text(ad.lot)}`,{class:'deal-lot'}));
-    const deal = [text(ad.deal_type),text(ad.price_text)].filter(Boolean).join(' · ') || '거래 형태 미상';
+    const deal = [text(ad.deal_type),text(ad.price_text)].filter(Boolean).join(' ') || '거래 형태 미상';
     facts.append(address,el('span',deal),el('time',monthLabel(ad.advertised_on),{datetime:advertisedOn(ad)}));
     const action = el('button',view === 'hidden' ? '다시 보이기' : '숨기기',{type:'button',class:view === 'hidden' ? 'admin-primary' : 'admin-btn admin-btn--ghost'});
     action.addEventListener('click',() => void changeVisibility(group,view !== 'hidden'));
     facts.append(action);
     item.append(facts);
-    const customer = el('p',`${text(ad.dong) || '동 미상'} · ${text(ad.deal_type) || '거래 형태 미상'} · ${monthLabel(ad.advertised_on)}`,{class:'deal-public-summary'});
+    const customer = el('p',`${text(ad.dong) || '동 미상'}, ${text(ad.deal_type) || '거래 형태 미상'}, ${monthLabel(ad.advertised_on)}`,{class:'deal-public-summary'});
     customer.prepend(el('span','손님에게 보이는 정보',{class:'deal-public-label'}));
     item.append(customer);
     if (group.active_excluded) item.append(el('p',ACTIVE_EXCLUDED,{class:'deal-active-excluded'}));
@@ -106,7 +106,7 @@ export function mountAdminDeals(root,api) {
     if (!rows.length) stage.append(el('li','이 조건에 맞는 매물이 없습니다.',{class:'deal-empty'}));
     const visibleCount = groups.filter(group => !isPastAdHidden(group)).length;
     const hiddenCount = groups.length - visibleCount;
-    count.textContent = `보이는 매물 ${visibleCount}건 · 숨긴 매물 ${hiddenCount}건`;
+    count.textContent = `보이는 매물 ${visibleCount}건, 숨긴 매물 ${hiddenCount}건`;
     more.hidden = rows.length <= limit;
     if (from && items.length) { items[0].tabIndex = -1; items[0].focus(); }
   }

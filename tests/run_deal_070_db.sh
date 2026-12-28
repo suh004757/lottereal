@@ -11,7 +11,7 @@ done
 instance=$(mktemp -d)
 cleanup() {
   "${pgbin}pg_ctl" -D "$instance/data" -m immediate stop >/dev/null 2>&1 || true
-  perl -MFile::Path=remove_tree -e 'remove_tree($ARGV[0])' "$instance"
+  rm -rf -- "$instance"
 }
 trap cleanup EXIT
 initargs=()

@@ -13,18 +13,26 @@ export function groupPastAds(rows) {
     .sort((a,b) => b.ads.length-a.ads.length || a.dong.localeCompare(b.dong,'ko'));
 }
 
+const countsText = ads => TYPES.map(type => [type,ads.filter(ad => ad.deal_type === type).length])
+  .filter(([,count]) => count).map(([type,count]) => `${type} ${count}`).join(', ');
+
+// One line per month: a busy dong has hundreds of advertisements.
+export function pastAdMonths(ads) {
+  const months = new Map();
+  for (const ad of ads) months.set(ad.advertised_month,[...(months.get(ad.advertised_month) ?? []),ad]);
+  return [...months].map(([month,items]) => ({month,counts:countsText(items)}));
+}
+
 function district({dong,ads}) {
   const item = el('li');
   const details = el('details');
-  const counts = TYPES.filter(type => type !== '단기임대' || ads.some(ad => ad.deal_type === type))
-    .map(type => `${type} ${ads.filter(ad => ad.deal_type === type).length}`).join(', ');
   const summary = el('summary');
-  summary.append(el('strong',`${dong} ${ads.length}건`),el('span',counts));
+  summary.append(el('strong',`${dong} ${ads.length}건`),el('span',countsText(ads)));
   const list = el('ul',null,{'aria-label':`${dong} 광고한 달과 거래 형태`});
-  for (const {deal_type,advertised_month} of ads) {
-    const [year,month] = advertised_month.split('-');
+  for (const {month:advertisedMonth,counts} of pastAdMonths(ads)) {
+    const [year,month] = advertisedMonth.split('-');
     const entry = el('li');
-    entry.append(el('time',`${year}년 ${Number(month)}월 광고`,{datetime:`${year}-${month}`}),el('span',deal_type));
+    entry.append(el('time',`${year}년 ${Number(month)}월 광고`,{datetime:`${year}-${month}`}),el('span',counts));
     list.append(entry);
   }
   details.append(summary,list);
