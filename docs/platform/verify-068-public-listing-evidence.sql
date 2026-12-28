@@ -8,7 +8,7 @@ declare actor uuid := '00000000-0000-4000-8000-000000000068';
   first_verification uuid := '20000000-0000-4000-8000-000000000068';
   changed_verification uuid := '30000000-0000-4000-8000-000000000068';
   private_verification uuid := '40000000-0000-4000-8000-000000000068';
-  evidence jsonb;
+  evidence jsonb; suffix text; candidate uuid;
 begin
   assert (select relrowsecurity and relforcerowsecurity from pg_class where oid='public.pf_listing_official_field_evidence'::regclass);
   assert not has_table_privilege('anon','public.pf_listing_official_field_evidence','SELECT,INSERT,UPDATE,DELETE');
@@ -33,6 +33,22 @@ begin
   assert evidence->'use'->>'source'='국토교통부 건축물대장';
   assert evidence->'use'->>'checked_on'=(statement_timestamp() at time zone 'Asia/Seoul')::date::text;
   assert evidence::text !~* '(unit|호수|301호)';
+
+  -- Try every untrusted suffix on a single-building parcel, including labels
+  -- that would otherwise match an exact or whitespace-normalized dong.
+  update public.building_register_cache set buildings=jsonb_set(buildings,'{0,dong}','"B동"')
+    where (bjdong_cd,plat_gb_cd,bun,ji)=('10100','0','9999','9999');
+  foreach suffix in array array['B동3층','B 동','비동','별관','(예시빌라)','나동 201','B동 별관','B동,','b동'] loop
+    insert into public.pf_listing_verifications(id,listing_id,tier,listing_scope,transaction_type,legal_display,
+      verification_evidence,verified_by,intake_channel,verified_at)
+    select gen_random_uuid(),listing,tier,listing_scope,transaction_type,
+      jsonb_set(legal_display,'{location}',to_jsonb('서울특별시 송파구 잠실동 9999-9999 '||suffix)),
+      verification_evidence,verified_by,intake_channel,'2026-12-27 23:59:59+09'
+    from public.pf_listing_verifications where id=first_verification returning id into candidate;
+    assert not exists(select from public.pf_listing_official_field_evidence where verification_id=candidate), suffix;
+  end loop;
+  update public.building_register_cache set buildings=jsonb_set(buildings,'{0,dong}','"A동"')
+    where (bjdong_cd,plat_gb_cd,bun,ji)=('10100','0','9999','9999');
 
   update public.property_listings set address='잠실동 9999-9999 B동' where id=listing;
   assert (select official_field_evidence='{}' from public.pf_public_listing_verifications_h1 where listing_id=listing);
