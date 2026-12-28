@@ -8,6 +8,9 @@ export function mountListingSteps(form) {
   const prev = form.querySelector('[data-listing-prev]');
   const next = form.querySelector('[data-listing-next]');
   const submit = form.querySelector('[type=submit]');
+  const remaining = form.querySelector('[data-required-remaining]');
+  let missing = [];
+  if (remaining) remaining.onclick = () => { if (missing.length) focusError({[missing[0]]:true}); };
   const panels = [...form.querySelectorAll('[data-step]')];
   let active = 0;
   const buttons = labels.map((label,index) => {
@@ -62,6 +65,12 @@ export function mountListingSteps(form) {
     }
   }
   function renderMissing(names) {
+    missing = names;
+    if (remaining) {
+      const label = names.length ? `남은 필수 칸 ${names.length}개` : '필수 칸을 모두 채웠어요';
+      if (remaining.textContent !== label) remaining.textContent = label;
+      remaining.disabled = !names.length;
+    }
     const list = form.querySelector('[data-missing-fields]');
     if (list.dataset.names === names.join(',')) return;
     list.dataset.names = names.join(',');

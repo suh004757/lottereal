@@ -64,14 +64,37 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
   const choices = make('div','');
   choices.className = 'register-choices';
   root.append(label,search,status,choices);
-  const notes = new Map(), watched = new WeakSet();
+  const notes = new Map(), watched = new WeakSet(), folded = new Map();
   let generation = 0;
+  function unfold(input) {
+    const details = folded.get(input);
+    if (!details) return;
+    details.replaceWith(...Array.from(details.children).slice(1));
+    folded.delete(input);
+  }
+  function fold(input) {
+    unfold(input);
+    const target = anchor(input);
+    const wrapper = input.closest('.admin-field,label');
+    if (!target || !wrapper || !input.value || target.parentElement !== wrapper.parentElement) return;
+    const details = make('details','');
+    details.className = 'register-field-summary';
+    const name = fieldNames[input.name] || (input.name === 'parking' ? '주차대수' : '주차 기준');
+    const value = descriptions[input.name]?.(Number(input.value)) ?? input.value;
+    details.append(make('summary',`${name}: ${value} (건축물대장에서 채움)`));
+    target.before(details);
+    details.append(target);
+    if (target !== wrapper) details.append(wrapper);
+    folded.set(input,details);
+    return details;
+  }
   function clear() {
     ++generation;
     status.textContent = '';
     choices.replaceChildren();
     for (const note of notes.values()) note.remove();
     notes.clear();
+    for (const input of folded.keys()) unfold(input);
   }
   address.addEventListener('input',clear);
   unit.addEventListener('input',clear);
@@ -91,7 +114,11 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
     }
     if (!watched.has(input)) {
       watched.add(input);
-      input.addEventListener('input',() => {notes.get(input)?.remove(); notes.delete(input);});
+      input.addEventListener('input',() => {
+        notes.get(input)?.remove(); notes.delete(input);
+        const summary = folded.get(input)?.querySelector('summary');
+        if (summary) summary.textContent = `${fieldNames[input.name] || '주차 정보'}: 직접 고친 값`;
+      });
       input.addEventListener('change',() => {
         const current = notes.get(input);
         if (current && current.dataset.value !== undefined && current.dataset.value !== input.value) {
@@ -102,6 +129,7 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
     return notes.get(input);
   }
   function replace(entries) {
+    let first;
     for (const [input,value] of entries) input.value = String(value);
     for (const [input,value] of entries) {
       if (!same(input,value)) continue;
@@ -113,7 +141,10 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
       note.setAttribute('aria-hidden','true');
       note.dataset.value = input.value;
       note.textContent = filled;
+      const details = fold(input);
+      first ||= details;
     }
+    return first?.querySelector('summary');
   }
   function offer(entries,summary) {
     const conflicts = entries.some(([input,value]) => input.value !== '' && !same(input,value));
@@ -129,7 +160,7 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
     note.removeAttribute('aria-hidden');
     note.dataset.value = entries[0][0].value;
     note.replaceChildren(make('p',summary),swap);
-    swap.addEventListener('click',() => {replace(entries); (anchor(entries[0][0]).hidden ? note : entries[0][0]).focus();});
+    swap.addEventListener('click',() => {const summary = replace(entries); (summary || entries[0][0]).focus();});
     note.tabIndex = -1;
   }
   function suggest(name,value) {

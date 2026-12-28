@@ -262,6 +262,7 @@
         <p class="admin-sub" data-joint-editor-note hidden></p>
         <div data-listing-draft hidden><p>쓰던 매물이 있어요.</p><button type="button" class="admin-btn" data-draft-resume>이어서 쓰기</button> <button type="button" class="admin-btn" data-draft-new>새로 쓰기</button></div>
         <nav aria-label="매물 입력 단계"><ol data-listing-steps></ol></nav>
+        <button type="button" class="admin-btn admin-btn--ghost" data-required-remaining></button>
         <div class="admin-listing-form-sections">
           <fieldset data-step="4"><legend>어디에 보일까요?</legend>
             <div class="admin-channel-options" role="radiogroup" aria-label="게시할 곳">
@@ -339,10 +340,10 @@
               </div>
             </div>
           </fieldset>
-          <fieldset data-step="3"><legend>사진과 설명</legend><div class="admin-form-grid">
+          <fieldset data-step="3"><legend>사진과 설명</legend><details><summary>더 적기</summary><div class="admin-form-grid">
           <div class="admin-field" data-legacy-listing-field><label for="listing-description">손님에게 보일 설명 (없어도 돼요)</label><textarea name="description" rows="4" placeholder="매물 상세 설명" id="listing-description"></textarea></div>
           <div class="admin-field" data-legacy-listing-field><label for="propertyImages">매물 이미지 (최대 10개, 각 5MB 이하)</label><input class="admin-listing-image-input" type="file" id="propertyImages" name="images" accept="image/*" multiple><button type="button" class="admin-btn admin-btn--ghost" data-listing-image-picker>사진 선택</button><div id="imagePreview" class="admin-image-preview"></div></div>
-          </div></fieldset>
+          </div></details></fieldset>
           <div data-step="4" data-missing-section hidden><h3>아직 비어 있는 칸</h3><ul data-missing-fields></ul></div>
           <p data-step="4" data-lotte-final hidden>적은 내용을 확인하고 올려 주세요.</p>
           <fieldset data-step="4" data-publication-fields hidden><legend>의뢰 확인</legend><div class="admin-confirmation-intake">
@@ -379,7 +380,7 @@
           </div>
           <details data-publication-history hidden><summary>과거 확인 기록</summary><ol></ol></details>
           </fieldset>
-          <fieldset data-step="4"><legend>연락처</legend><p>전화번호는 사무소 대표 번호로 표시됩니다.</p><details><summary>담당자 이름과 이메일</summary><div class="admin-form-grid">
+          <fieldset data-step="4"><legend>연락처</legend><p>전화번호는 사무소 대표 번호로 표시됩니다.</p><details><summary>더 적기</summary><div class="admin-form-grid">
           <div class="admin-field" data-legacy-listing-field>
             <label for="listing-contactName">연락처 이름</label>
             <input type="text" name="contactName" placeholder="담당자 이름" id="listing-contactName">

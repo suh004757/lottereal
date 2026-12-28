@@ -67,11 +67,38 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
   }
   const heading = el('h2','매물 내용 적기',{id:'office-draft-heading',tabindex:'-1'});
   form.append(heading,el('p',save ? '손님에게 보여 줄 내용이에요. 대부분 건축물대장에 있으니 옆에 두고 적으면 금방 끝나요.' : '이 화면은 입력 검토용입니다. 서버에 저장하거나 게시하지 않습니다.'));
+  const count = el('button',null,{type:'button',class:'button'});
+  form.append(count);
+  function firstMissing() {
+    const extra = fields.get('kind').input.value === '기타' || fields.get('fee_unitemized').input.checked;
+    const metered = fields.get('fee_basis').input.value === '사용량에 따라 부과';
+    const feeInputs = FEE_ITEMS.map(key => fields.get(`fee_include_${key}`).input);
+    return [...fields].flatMap(([name,{input}]) => {
+      if (input.disabled) return [];
+      if (metered && input === feeInputs[0] && !feeInputs.some(box => box.checked)) return [input];
+      if (name === 'price_note' && !extra || name === 'floor_band' || name === 'co_brokerage' || name.startsWith('fee_item_') || input.type === 'checkbox') return [];
+      return input.value.trim() ? [] : [input];
+    });
+  }
+  function updateCount() {
+    const n = firstMissing().length;
+    const text = n ? `남은 필수 칸 ${n}개` : '필수 칸을 모두 채웠어요';
+    if (count.textContent !== text) count.textContent = text;
+    count.disabled = !n;
+  }
+  count.onclick = () => {
+    const input = firstMissing()[0];
+    for (let parent = input?.parentElement; parent && parent !== form; parent = parent.parentElement) {
+      if (parent.tagName === 'DETAILS') parent.open = true;
+    }
+    input?.focus();
+  };
   const basics = group('매물 기본 정보');
   field(basics,'title','제목');
   const tx = field(basics,'transaction_type','거래형태','text',Object.keys(amountKeys));
+  const more = el('details'); more.append(el('summary','더 적기'));
   for (const [name,label,type,options] of facts) {
-    const input = field(basics,name,label,type,options);
+    const input = field(name === 'floor_band' ? more : basics,name,label,type,options);
     if (name === 'location' && lookupRegister) basics.append(mountBuildingRegister({form,address:input,lookup:lookupRegister}));
   }
   const cost = group('가격');
@@ -85,7 +112,7 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
   field(price,'kind','무엇을 보고 확인했나요?','text',[['의뢰인 제시','맡긴 분에게 직접 들음'],['계약서 확인','계약서'],['등기·공부 확인','등기부등본 같은 서류'],'기타']);
   field(price,'checked_on','언제 확인했나요?','date');
   field(price,'price_note','덧붙일 말');
-  field(price,'co_brokerage','다른 중개사무소와 함께 중개할 수 있어요','checkbox');
+  field(more,'co_brokerage','다른 중개사무소와 함께 중개할 수 있어요','checkbox');
   function showField(name,visible) {
     const {input,wrap} = fields.get(name);
     wrap.hidden = !visible; input.disabled = !visible;
@@ -94,22 +121,28 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
     const relevant = Object.hasOwn(amountKeys,tx.value) ? amountKeys[tx.value] : [];
     for (const [name] of amounts) showField(name,relevant.includes(name));
     showField('co_broker_office',role.value === '공동중개사무소');
+    const requiredNote = fields.get('kind').input.value === '기타' ||
+      (fields.get('fee_basis').input.value === '정액 관리비' && fields.get('fee_unitemized').input.checked);
+    const note = fields.get('price_note').wrap;
+    const destination = requiredNote ? price : more;
+    if (note.parentElement !== destination) destination.append(note);
     const flat = fields.get('fee_basis').input.value === '정액 관리비';
     for (const key of FEE_ITEMS) showField(`fee_item_${key}`,flat);
     showField('fee_unitemized',flat);
     const metered = fields.get('fee_basis').input.value === '사용량에 따라 부과';
     for (const key of FEE_ITEMS) showField(`fee_include_${key}`,metered);
+    updateCount();
   }
-  tx.addEventListener('change',sync); role.addEventListener('change',sync); fields.get('fee_basis').input.addEventListener('change',sync); sync();
+  form.addEventListener('change',sync); form.addEventListener('input',updateCount); sync();
   const result = el('p',null,{role:'status'});
   const submit = el('button',save ? '게시 내용 확인' : '광고 표시 검토',{type:'submit',class:'button primary'});
   let photos;
   if (save && allowPhotos) {
     photos = el('input',null,{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:''});
     const label = el('label','추가 사진 (최대 8장, 각 20MB)');
-    label.append(photos); form.append(label);
+    label.append(photos); more.append(label);
   }
-  form.append(submit,result);
+  form.append(more,submit,result);
   let existing = null;
   function load(draft) {
     existing = draft;

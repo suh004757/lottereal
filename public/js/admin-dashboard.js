@@ -1135,7 +1135,7 @@ function requiredUnifiedFields() {
   if (['매매','전세','단기임대'].includes(tx)) names.push('price');
   if (tx === '월세') names.push('deposit','monthlyRent');
   if (selectedListingChannel() === 'jamsilsari') {
-    names.push('area','use','floor','total_floors','move_in','rooms','baths','approved_on','parking','parking_basis','fee','fee_basis','direction','direction_basis','confirmation_source','confirmation_visited','intake_channel','requested_on','advertising_terms','office_verified');
+    names.push('area','use','floor','total_floors',propertyForm.elements.namedItem('move_in_mode').value === 'date' ? 'move_in_date' : 'move_in_mode','rooms','baths','approved_on','parking','parking_basis','fee','fee_basis','direction','direction_basis','confirmation_source','confirmation_visited','intake_channel','requested_on','advertising_terms','office_verified');
     if (propertyForm.elements.namedItem('confirmation_source').value === 'delegate') names.push('delegation_confirmed');
     names.push(...[...propertyForm.querySelectorAll('[data-check-group]:not([hidden]) :is(input,select)')].map(control => control.name));
   }

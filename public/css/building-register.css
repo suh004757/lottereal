@@ -42,3 +42,6 @@
   font-weight: 600;
 }
 .register-field-note button { margin-top: .25rem; }
+.register-field-summary { min-width: 0; }
+.register-field-summary > summary { cursor: pointer; min-height: 44px; padding-block: 8px; overflow-wrap: anywhere; }
+.register-field-summary > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
