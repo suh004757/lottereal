@@ -137,6 +137,7 @@ begin
   perform public.pf_require_admin();
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',g.id,'status',g.status,'deal_month',g.deal_month,'home_type',g.home_type,'area_band',g.area_band,
+    'reviewed_at',g.reviewed_at,
     'candidates',ads.candidates
     ) order by ads.latest desc,g.id),'[]'::jsonb) into result
   from public.pf_deal_groups g
@@ -149,10 +150,12 @@ begin
 end $$;
 
 drop function if exists public.pf_admin_judge_deal(uuid,text,date,text,text);
+drop function if exists public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[]);
 create or replace function public.pf_admin_judge_deal(p_group_id uuid,p_status text,p_deal_month date,
-  p_home_type text,p_area_band text,p_candidate_ids uuid[]) returns void
+  p_home_type text,p_area_band text,p_candidate_ids uuid[],p_confirm_separate boolean default false) returns void
 language plpgsql security definer set search_path = pg_catalog,public as $$
 declare actor uuid := public.pf_require_admin(); old_status text; actual_ids uuid[]; first_ad date;
+  group_dong text; group_lot text; group_deal_type text;
 begin
   if p_group_id is null or p_status is null or p_status not in ('ours','not_ours')
      or (p_status='ours' and (p_deal_month is null or p_deal_month<>date_trunc('month',p_deal_month)::date
@@ -163,7 +166,8 @@ begin
   end if;
   -- All candidate and judgment writers take this lock before a group row lock.
   perform pg_advisory_xact_lock(60069,1);
-  select status into old_status from public.pf_deal_groups where id=p_group_id for update;
+  select status,dong,lot,deal_type into old_status,group_dong,group_lot,group_deal_type
+    from public.pf_deal_groups where id=p_group_id for update;
   select array_agg(id order by id),min(advertised_on) into actual_ids,first_ad
     from public.pf_deal_candidates where group_id=p_group_id;
   if old_status is distinct from 'waiting' or actual_ids is null or actual_ids is distinct from
@@ -176,6 +180,14 @@ begin
   if p_deal_month < date_trunc('month',first_ad)::date then
     raise exception 'DEAL_MONTH_BEFORE_AD' using errcode='LR693';
   end if;
+  if p_status='ours' and not coalesce(p_confirm_separate,false) and exists(
+    select from public.pf_deal_groups other
+    where other.id<>p_group_id and other.status='ours'
+      and (other.dong,other.lot,other.deal_type,other.deal_month)=
+          (group_dong,group_lot,group_deal_type,p_deal_month)
+  ) then
+    raise exception 'DEAL_SEPARATE_CONFIRM_REQUIRED' using errcode='LR695';
+  end if;
   update public.pf_deal_groups set status=p_status,
     deal_month=case when p_status='ours' then p_deal_month end,
     home_type=case when p_status='ours' then p_home_type end,
@@ -183,18 +195,58 @@ begin
     reviewed_by=actor,reviewed_at=clock_timestamp() where id=p_group_id;
 end $$;
 
-create or replace function public.pf_admin_undo_deal(p_group_id uuid) returns void
+drop function if exists public.pf_admin_undo_deal(uuid);
+drop function if exists public.pf_admin_undo_deal(uuid,timestamptz);
+create or replace function public.pf_admin_undo_deal(p_group_id uuid,p_reviewed_at timestamptz,p_candidate_ids uuid[]) returns void
 language plpgsql security definer set search_path = pg_catalog,public as $$
-declare changed int;
+declare old_status text; old_reviewed_at timestamptz;
 begin
   perform public.pf_require_admin();
   perform pg_advisory_xact_lock(60069,1);
+  select status,reviewed_at into old_status,old_reviewed_at
+    from public.pf_deal_groups where id=p_group_id for update;
+  -- Linking keeps the judgment time, so the advertisements seen on screen must match too.
+  if old_reviewed_at is distinct from p_reviewed_at
+     or (select array_agg(id order by id) from public.pf_deal_candidates where group_id=p_group_id) is distinct from
+        (select array_agg(id order by id) from unnest(p_candidate_ids) ids(id)) then
+    raise exception 'DEAL_TARGET_CHANGED' using errcode='LR694';
+  end if;
+  if old_status is null or old_status='waiting' then
+    raise exception 'DEAL_GROUP_NOT_JUDGED' using errcode='55000';
+  end if;
   update public.pf_deal_groups g set status='waiting',deal_month=null,home_type=null,area_band=null,
     is_primary=g.is_primary and not exists(select from public.pf_deal_groups w
       where (w.dong,w.lot,w.deal_type,w.is_primary,w.status)=(g.dong,g.lot,g.deal_type,true,'waiting')),
-    reviewed_by=null,reviewed_at=null where g.id=p_group_id and g.status<>'waiting';
-  get diagnostics changed=row_count;
-  if changed=0 then raise exception 'DEAL_GROUP_NOT_JUDGED' using errcode='55000'; end if;
+    reviewed_by=null,reviewed_at=null where g.id=p_group_id;
+end $$;
+
+create or replace function public.pf_admin_link_deal(p_group_id uuid,p_target_group_id uuid,
+  p_candidate_ids uuid[],p_target_reviewed_at timestamptz) returns void
+language plpgsql security definer set search_path = pg_catalog,public as $$
+declare source_group public.pf_deal_groups; target_group public.pf_deal_groups; actual_ids uuid[];
+begin
+  perform public.pf_require_admin();
+  perform pg_advisory_xact_lock(60069,1);
+  -- Every multi-group writer locks group rows in UUID order after the advisory lock.
+  perform 1 from public.pf_deal_groups
+    where id in (p_group_id,p_target_group_id) order by id for update;
+  select * into source_group from public.pf_deal_groups where id=p_group_id;
+  select array_agg(id order by id) into actual_ids
+    from public.pf_deal_candidates where group_id=p_group_id;
+  if source_group.id is null or source_group.status is distinct from 'waiting' or actual_ids is null
+     or actual_ids is distinct from
+       (select array_agg(id order by id) from unnest(p_candidate_ids) ids(id)) then
+    raise exception 'DEAL_GROUP_CHANGED' using errcode='LR691';
+  end if;
+  select * into target_group from public.pf_deal_groups where id=p_target_group_id;
+  if target_group.id is null or target_group.status is distinct from 'ours'
+     or (target_group.dong,target_group.lot,target_group.deal_type) is distinct from
+        (source_group.dong,source_group.lot,source_group.deal_type)
+     or target_group.reviewed_at is distinct from p_target_reviewed_at then
+    raise exception 'DEAL_TARGET_CHANGED' using errcode='LR694';
+  end if;
+  update public.pf_deal_candidates set group_id=p_target_group_id where group_id=p_group_id;
+  update public.pf_deal_groups set is_primary=false where id=p_group_id;
 end $$;
 
 create or replace function public.pf_admin_split_deal(p_group_id uuid,p_candidate_id uuid) returns uuid
@@ -232,11 +284,13 @@ language sql stable security definer set search_path = pg_catalog,public as $$
 $$;
 
 revoke all on function public.pf_admin_import_deal_candidates(jsonb),public.pf_admin_deal_groups(),
-  public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[]),public.pf_admin_undo_deal(uuid),
+  public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[],boolean),public.pf_admin_undo_deal(uuid,timestamptz,uuid[]),
+  public.pf_admin_link_deal(uuid,uuid,uuid[],timestamptz),
   public.pf_admin_split_deal(uuid,uuid),public.pf_public_brokered_homes()
   from public,anon,authenticated,service_role;
 grant execute on function public.pf_admin_import_deal_candidates(jsonb),public.pf_admin_deal_groups(),
-  public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[]),public.pf_admin_undo_deal(uuid),
+  public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[],boolean),public.pf_admin_undo_deal(uuid,timestamptz,uuid[]),
+  public.pf_admin_link_deal(uuid,uuid,uuid[],timestamptz),
   public.pf_admin_split_deal(uuid,uuid) to authenticated;
 grant execute on function public.pf_public_brokered_homes() to anon,authenticated;
 commit;

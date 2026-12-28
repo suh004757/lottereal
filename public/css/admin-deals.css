@@ -3,7 +3,7 @@
 .deal-views button[aria-pressed='true'] {background:var(--admin-selected);color:var(--admin-accent);border-color:var(--admin-accent)}
 [data-deal-count] {margin-block:14px;font-weight:700}
 .deal-toolbar,.deal-fields {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end}
-.deal-fields {grid-template-columns:repeat(3,minmax(0,1fr))}
+.deal-fields {grid-template-columns:repeat(4,minmax(0,1fr))}
 .deal-review label {display:grid;gap:4px;min-width:0;font-weight:600}
 .deal-review :is(input,select,button) {min-height:44px}
 .deal-review .admin-btn {padding-inline:10px}
@@ -12,6 +12,8 @@
 .deal-item {border-bottom:1px solid var(--admin-border);background:var(--admin-card)}
 .deal-row {display:grid;grid-template-columns:minmax(8ch,1.1fr) minmax(10ch,1.25fr) max-content auto;gap:10px;align-items:center;padding:8px 12px;overflow-wrap:anywhere}
 .deal-row time {color:var(--admin-muted)}
+.deal-lot {white-space:nowrap}
+.deal-match {grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--admin-text)}
 .deal-row .deal-actions {justify-content:flex-end}
 .deal-secondary {font-size:14px}
 .deal-inline {display:grid;gap:12px;background:var(--admin-selected);padding:14px;border-inline-start:3px solid var(--admin-accent)}
@@ -21,7 +23,8 @@
 .deal-status {min-height:1.5em;margin:8px 0;color:var(--admin-success)}
 .deal-form-error:empty {display:none}
 .deal-ads li {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;overflow-wrap:anywhere}
-.deal-preview {padding:12px;border:1px solid var(--admin-border);border-radius:6px;margin:0 12px 12px;max-width:320px}
+.deal-preview {padding:12px;border:1px solid var(--admin-border);border-radius:6px;margin:0 12px 12px;max-width:320px;background:var(--admin-card)}
+.deal-review .deal-preview :is(h3,p,time) {color:var(--admin-text)}
 .deal-preview h3 {margin:0 0 4px;font-size:18px}
 .deal-preview-label {margin:4px 12px;color:var(--admin-muted)}
 [data-deal-more] {margin-top:12px}
@@ -31,6 +34,6 @@
 }
 @media (max-width:600px) {
   .deal-toolbar {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .deal-fields {grid-template-columns:minmax(0,1fr)}
+  .deal-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
   .deal-row {padding-inline:6px;font-size:14px}
 }

@@ -16,8 +16,21 @@ begin
   assert not has_function_privilege('anon','public.pf_admin_deal_groups()','execute');
   assert has_function_privilege('authenticated','public.pf_admin_deal_groups()','execute');
   assert to_regprocedure('public.pf_admin_judge_deal(uuid,text,date,text,text)') is null;
-  assert has_function_privilege('authenticated','public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[])','execute');
-  assert not has_function_privilege('anon','public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[])','execute');
+  assert to_regprocedure('public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[])') is null;
+  assert has_function_privilege('authenticated','public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[],boolean)','execute');
+  assert not has_function_privilege('anon','public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[],boolean)','execute');
+  assert has_function_privilege('authenticated','public.pf_admin_link_deal(uuid,uuid,uuid[],timestamptz)','execute');
+  assert not has_function_privilege('anon','public.pf_admin_link_deal(uuid,uuid,uuid[],timestamptz)','execute');
+  assert has_function_privilege('authenticated','public.pf_admin_undo_deal(uuid,timestamptz,uuid[])','execute');
+  assert not has_function_privilege('anon','public.pf_admin_undo_deal(uuid,timestamptz,uuid[])','execute');
+  assert (select proargnames=array['p_group_id','p_status','p_deal_month','p_home_type','p_area_band',
+      'p_candidate_ids','p_confirm_separate']::text[] and pronargdefaults=1
+    from pg_proc where oid='public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[],boolean)'::regprocedure);
+  assert (select proargnames=array['p_group_id','p_target_group_id','p_candidate_ids','p_target_reviewed_at']::text[]
+      and pronargdefaults=0
+    from pg_proc where oid='public.pf_admin_link_deal(uuid,uuid,uuid[],timestamptz)'::regprocedure);
+  assert (select proargnames=array['p_group_id','p_reviewed_at','p_candidate_ids']::text[] and pronargdefaults=0
+    from pg_proc where oid='public.pf_admin_undo_deal(uuid,timestamptz,uuid[])'::regprocedure);
   select pg_get_function_result('public.pf_public_brokered_homes()'::regprocedure) into result_type;
   assert result_type='TABLE(dong text, home_type text, deal_type text, area_band text, deal_month date)',result_type;
   assert (select count(*)=9 from information_schema.columns

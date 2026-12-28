@@ -23,17 +23,20 @@ behavior=tests/deal_069_db_behavior.sql
 
 # Save a judgment and compare its full record across rollback and reapply.
 "${sql[@]}" -q -f tests/deal_069_db_keep.sql
-record="select row_to_json(g) from public.pf_deal_groups g join public.pf_deal_candidates c on c.group_id=g.id where c.source_ref='keep-fixture' and g.status='not_ours'"
+record="select jsonb_build_object(
+  'groups',(select jsonb_agg(to_jsonb(g) order by g.id) from public.pf_deal_groups g),
+  'candidates',(select jsonb_agg(to_jsonb(c) order by c.id) from public.pf_deal_candidates c))"
 "${sql[@]}" -Atq -c "$record" >"$instance/before"
 test -s "$instance/before"
 "${sql[@]}" -q -f "$rollback"
 "${sql[@]}" -Atq <<'SQL' >"$instance/rollback-check"
 select to_regprocedure('public.pf_admin_deal_groups()') is null;
-select to_regprocedure('public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[])') is null;
+select to_regprocedure('public.pf_admin_judge_deal(uuid,text,date,text,text,uuid[],boolean)') is null;
+select to_regprocedure('public.pf_admin_link_deal(uuid,uuid,uuid[],timestamptz)') is null;
 select to_regprocedure('public.pf_public_brokered_homes()') is null;
 select not has_table_privilege('anon','public.pf_deal_candidates','select');
 SQL
-diff -u <(printf 't\nt\nt\nt\n') "$instance/rollback-check"
+diff -u <(printf 't\nt\nt\nt\nt\n') "$instance/rollback-check"
 diff -u "$instance/before" <("${sql[@]}" -Atq -c "$record")
 "${sql[@]}" -q -f "$apply" -f "$verify" -f "$behavior"
 diff -u "$instance/before" <("${sql[@]}" -Atq -c "$record")
