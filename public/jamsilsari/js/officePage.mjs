@@ -2,6 +2,7 @@ import {ENABLE_SIGN_IN,MEMBER_PHOTOS_ENABLED} from './config.mjs';
 import {el,rememberOffice,changeAccount} from './shared.mjs';
 import {parseListingText} from '../../js/listingTextParser.mjs';
 import {officeDraft, todayInSeoul} from './officeDraft.mjs';
+import {lookupBuildingRegister} from '../../js/buildingRegister.mjs';
 import {editDraftFromRow, listingCommand, officeContext, reviewDue} from './memberOfficeActions.mjs';
 
 import {MEMBER_PHOTO_LIMIT, prepareMemberPhotos, uploadMemberPhotos} from './memberPhotos.mjs';
@@ -123,7 +124,13 @@ async function init() {
   let editTarget = null;
   let draftSaved = false;
   const canPost = context && ['대표','소속공인중개사'].includes(context.role);
-  const draft = officeDraft({allowPhotos:MEMBER_PHOTOS_ENABLED,save:canPost ? (input,today,result,files) => {
+  const draft = officeDraft({allowPhotos:MEMBER_PHOTOS_ENABLED,lookupRegister:canPost ? async payload => {
+    const {data,error} = await client.auth.getSession();
+    if (!active || error || data?.session?.user?.id !== actor || !data.session.access_token) {
+      return {error:'다시 로그인한 뒤 조회해 주세요.'};
+    }
+    return lookupBuildingRegister(officeInviteClient(data.session.access_token),payload);
+  } : undefined,save:canPost ? (input,today,result,files) => {
     if (draftSaved || running || unknown || !active) return;
     const command = listingCommand(context,editTarget,editTarget ? 'edit' : 'post',input,today);
     if (!command) { result.textContent = '빠졌거나 잘못 적은 칸이 있는지 다시 봐 주세요.'; return; }

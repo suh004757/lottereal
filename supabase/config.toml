@@ -1,2 +1,5 @@
 [functions.member-photo]
 verify_jwt = false
+
+[functions.building-register]
+verify_jwt = false

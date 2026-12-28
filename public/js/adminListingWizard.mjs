@@ -1,6 +1,16 @@
 import {loadComplexes, matchComplex} from '../jamsilsari/js/complexData.mjs';
 import {COMPLEX_ADDRESSES} from '../jamsilsari/js/listingRequestForm.mjs';
 import {SERVICE_DONGS,dongOf} from '../jamsilsari/js/legalListing.mjs';
+import {lookupBuildingRegister, mountBuildingRegister} from './buildingRegister.mjs';
+
+export function mountWizardBuildingRegister(form, getClient) {
+  return mountBuildingRegister({form,address:form.elements.namedItem('address'),root:form.querySelector('[data-building-register]'),
+    lookup:async payload => lookupBuildingRegister(await getClient(),payload),
+    anchor:input => {
+      const wrapper = input.closest('.admin-field');
+      return wrapper.previousElementSibling?.classList.contains('listing-choice-group') ? wrapper.previousElementSibling : wrapper;
+    }});
+}
 
 export function suggestedChannel({address, use, transactionType, complexDong}) {
   const addressOk = SERVICE_DONGS.includes(dongOf(address)) || SERVICE_DONGS.includes(complexDong);

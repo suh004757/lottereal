@@ -1,4 +1,5 @@
 import {el} from './shared.mjs';
+import {mountBuildingRegister} from '../../js/buildingRegister.mjs';
 import {hiddenFloorKnown, memberDisplayComplete, listingDraftFromForm, validListingEvidence} from './memberListingForm.mjs';
 
 const seoulDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -43,7 +44,7 @@ const SCOPES = ['잠실살이에만','인터넷 광고 모두','인터넷과 사
 const amounts = [['price','매매가(만원)'],['deposit','보증금(만원)'],['rent','월세(만원)']];
 const amountKeys = {매매:['price'],전세:['deposit'],월세:['deposit','rent']};
 
-export function officeDraft({save,allowPhotos = false} = {}) {
+export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
   const form = el('form',null,{class:'panel','aria-labelledby':'office-draft-heading'});
   const fields = new Map();
   function field(group,name,label,type='text',options) {
@@ -69,7 +70,10 @@ export function officeDraft({save,allowPhotos = false} = {}) {
   const basics = group('매물 기본 정보');
   field(basics,'title','제목');
   const tx = field(basics,'transaction_type','거래형태','text',Object.keys(amountKeys));
-  for (const [name,label,type,options] of facts) field(basics,name,label,type,options);
+  for (const [name,label,type,options] of facts) {
+    const input = field(basics,name,label,type,options);
+    if (name === 'location' && lookupRegister) basics.append(mountBuildingRegister({form,address:input,lookup:lookupRegister}));
+  }
   const cost = group('가격');
   for (const [name,label] of amounts) field(cost,name,label,'number');
   const mandate = group('집주인이 광고를 허락했나요?','허락받은 기록이에요. 손님에게는 보이지 않고, 나중에 확인이 필요할 때만 씁니다.');

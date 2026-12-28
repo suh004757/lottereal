@@ -56,7 +56,7 @@ import { canonicalListingValues, channelEligibility, latestPublication, publicat
 import { mountAdminHelp } from './adminHelp.mjs';
 import { parseAdminDeepLink, rememberAdminDeepLink } from './adminDeepLinks.mjs';
 import { mountListingSteps } from './adminListingSteps.mjs';
-import { mountWizardChoices, mountComplexPicker, suggestedChannel } from './adminListingWizard.mjs';
+import { mountWizardChoices, mountWizardBuildingRegister, mountComplexPicker, suggestedChannel } from './adminListingWizard.mjs';
 import { mountListingDraft } from './adminListingDraft.mjs';
 import { renderListingImages } from './adminListingImages.mjs';
 import { matchComplex } from '../jamsilsari/js/complexData.mjs';
@@ -918,6 +918,10 @@ function bindUnifiedListingEditor() {
   if (!propertyForm) return;
   listingSteps = mountListingSteps(propertyForm);
   wizardChoices = mountWizardChoices(propertyForm);
+  mountWizardBuildingRegister(propertyForm, async () => {
+    await requirePlatformAdmin();
+    return getSupabaseClient();
+  });
   complexPicker = mountComplexPicker(propertyForm, {
     setAreas: wizardChoices.areas,
     changed: () => { syncUnifiedListingEditor(); listingDraft?.save(); },

@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="../css/admin-simple.css">
   <link rel="stylesheet" href="../css/admin-listing-list.css">
   <link rel="stylesheet" href="../css/admin-listing-wizard.css">
+  <link rel="stylesheet" href="../css/building-register.css">
   <link rel="stylesheet" href="../css/admin-board.css">
 </head>
 
@@ -310,6 +311,7 @@
               <div class="admin-field"><label for="listing-title">매물 이름 <span class="admin-required">필수</span></label><input type="text" name="title" placeholder="예: 송파 잠실주택 전세" required id="listing-title"><small class="admin-field-error" data-field-error="title"></small></div>
               <div class="admin-field"><label for="listing-address">주소 <span class="admin-required">필수</span></label><input type="text" name="address" placeholder="예: 서울 송파구 잠실동 40, 101동" id="listing-address"><small class="admin-field-error" data-field-error="address"></small></div>
               <p data-listing-address-hint hidden>잠실살이에는 지번 주소가 필요해요. 아파트는 건물 동까지 적고 호수는 빼 주세요.</p>
+              <div data-building-register hidden></div>
               <div data-address-parts class="admin-short-number-grid" hidden><label class="admin-field"><span>시·도 <span class="admin-required">필수</span></span><input name="city"></label><label class="admin-field"><span>시·군·구 <span class="admin-required">필수</span></span><input name="district"></label></div>
               <div data-legal-house hidden>
                 <div class="admin-form-grid"><div class="admin-field"><label for="listing-area">전용면적(㎡) <span class="admin-required">필수</span></label><input type="number" name="area" step="any" id="listing-area"></div><div class="admin-field"><label for="listing-use">용도 <span class="admin-required">필수</span></label><input type="text" name="use" id="listing-use"></div></div>
