@@ -1686,6 +1686,7 @@ function bindPropertyForm() {
     Object.assign(propertyData, addressParts(propertyData.address) || {});
     const submitContext = propertyFormContext.capture(editingId);
     const submittedEditingId = editingId;
+    const submittedImport = importedSource;
     const submittedOwnerAnswer = editingOwnerAnswer;
     const submittedImages = [...uploadedImages];
     const submittedImageOrder = [...imageOrder];
@@ -1718,7 +1719,7 @@ function bindPropertyForm() {
       } else {
         payload.images = submittedImageOrder.map(image => imageUrls[submittedImages.indexOf(image)]);
         propertyForm.dataset.saved = 'true'; // An unconfirmed insert must not be resubmitted.
-        const id = crypto.randomUUID();
+        const id = submittedImport?.id ?? crypto.randomUUID();
         if (submittedJoint) {
           try {
             const result = await platformApi.rpc('pf_admin_joint_create_listing', {
@@ -1736,7 +1737,7 @@ function bindPropertyForm() {
             const rows = await platformApi.rpc('pf_admin_joint_list').catch(() => []);
             listingId = rows?.find(row => row.id === submittedJoint.id)?.listing_id === id ? id : null;
           }
-        } else listingId = await createListingWithReadback(payload, id);
+        } else listingId = await createListingWithReadback(payload, id, {allowReadback:!submittedImport});
         if (!isCurrentPropertySubmit()) return;
         if (!listingId) {
           await loadListingsAdmin(true);
@@ -1776,6 +1777,10 @@ function bindPropertyForm() {
       if (ownerReviewFailed) setPropertyFormMessage('매물은 저장했습니다. 집주인 답변은 오늘 할 일에서 확인해 주세요.','info');
     } catch (err) {
       if (!isCurrentPropertySubmit()) return;
+      if (submittedImport && err?.code === '23505' && propertyForm.dataset.saved) {
+        await showImportedPostingConflict(submittedImport);
+        return;
+      }
       console.error('매물 저장 실패:', err);
       setPropertyFormMessage(err?.message || '매물 저장 중 오류가 발생했습니다.', 'error');
     } finally {
@@ -1925,6 +1930,12 @@ function showPublicationFailure(visible) {
   propertyFormMessage.append(' ',retry);
 }
 
+async function showImportedPostingConflict(source) {
+  if (source === importedSource) closeModal(true);
+  await importedBoard.refresh(importedAlreadyPostedMessage);
+  refreshToday?.('imported');
+}
+
 async function finishImportedPublication(source,listingId) {
   if (source !== importedSource || source.linking) return false;
   source.linking = true;
@@ -1935,9 +1946,7 @@ async function finishImportedPublication(source,listingId) {
     return true;
   } catch (error) {
     if (importedAlreadyPosted(error)) {
-      if (source === importedSource) closeModal(true);
-      await importedBoard.refresh(importedAlreadyPostedMessage);
-      refreshToday?.('imported');
+      await showImportedPostingConflict(source);
       return false;
     }
     if (source !== importedSource) return false;

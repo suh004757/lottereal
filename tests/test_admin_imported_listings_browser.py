@@ -1,4 +1,5 @@
 """Run the real administrator UI against fabricated data, without network access."""
+from base64 import b64decode
 import json
 from pathlib import Path
 import tempfile
@@ -11,10 +12,38 @@ from scripts.zigbang_listing_import import convert_rows
 
 BASE = 'http://127.0.0.1'
 RPC_FIXTURE = '''
-const imports = [];
+const imports = globalThis.opener?.importFixture?.imports ?? [];
 const originalRpc = client.rpc.bind(client);
-globalThis.importFixture = {imports,failLink:true};
+const originalFrom = client.from.bind(client);
+globalThis.importFixture = {imports,failLink:true,failPublication:false,insertIds:[]};
+client.storage = {from:() => ({
+  upload:async () => {
+    if (!importFixture.failPhoto) return {data:true};
+    importFixture.failPhoto = false;
+    return {error:{message:'fixture upload failed'}};
+  },
+  getPublicUrl:() => ({data:{publicUrl:'/img/bg-img/slide1.jpg'}}),
+})};
+client.from = (table) => {
+  const query = originalFrom(table);
+  if (table !== 'property_listings') return query;
+  return new Proxy({}, {get(_,key) {
+    if (key === 'upsert') throw new Error('import must insert, not upsert');
+    if (key !== 'insert') return query[key];
+    return entries => {
+      importFixture.insertIds.push(...entries.map(row => row.id));
+      if (entries.some(row => rows.some(saved => saved.id === row.id))) {
+        return {select:async () => ({data:null,error:{code:'23505',message:'duplicate id'}})};
+      }
+      return query.insert(entries);
+    };
+  }});
+};
 client.rpc = (name,args) => {
+  if (name === 'admin_record_listing_verification' && importFixture.failPublication) {
+    importFixture.failPublication = false;
+    return {error:{message:'fixture publication failed'}};
+  }
   if (name === 'admin_import_listings') {
     const result = {inserted:0,updated:0,skipped:0};
     for (const row of args.p_rows) {
@@ -58,9 +87,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                     with self.subTest(width=width), browser.new_context(viewport={'width':width,'height':900}) as context:
                         self.exercise(context)
 
-    def exercise(self,context):
-        from playwright.sync_api import expect  # type: ignore[import-not-found]
-
+    def bind_fixture(self,context):
         def serve(route):
             url = route.request.url
             if not url.startswith(BASE + '/'):
@@ -80,6 +107,72 @@ class ImportedListingsBrowserTests(unittest.TestCase):
 
         context.route('**/*',serve)
         context.add_init_script("localStorage.setItem('lr-admin-guide-seen-v2','1')")
+        context.add_init_script('globalThis.sharedListingFixture = globalThis.opener?.listingFixture')
+
+    def test_two_editors_publish_one_import_and_confirmed_insert_can_resume(self):
+        from playwright.sync_api import expect
+
+        with tempfile.TemporaryDirectory(prefix='admin-import-browser-') as home, sync_playwright() as runtime:
+            with runtime.chromium.launch(executable_path=CHROME,
+                    args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-crash-reporter'],
+                    env={'HOME':home,'XDG_CONFIG_HOME':home,'XDG_CACHE_HOME':home}) as browser, browser.new_context() as context:
+                self.bind_fixture(context)
+                first = context.new_page()
+                address = '가상예시동 98765-1'
+                url = BASE + '/admin/dashboard.html#imported-listings'
+                first.goto(url)
+                root = first.locator('#imported-listings-section')
+                draft = '{"existing":"synthetic draft"}'
+                first.evaluate('(draft) => localStorage.setItem("admin-new-listing-v1",draft)',draft)
+                converted = convert_rows([listing(addr=address,tx='전세',approved='2015',park='1',units='8',move='즉시')],today=TODAY)
+                root.locator('input[type=file]').set_input_files({'name':'sample.json','mimeType':'application/json',
+                                                                 'buffer':json.dumps(converted).encode()})
+                root.get_by_role('button',name='목록에 담기').click()
+                expect(root.get_by_text('새로 담음 1건, 바뀜 0건, 건너뜀 0건')).to_be_visible()
+                with first.expect_popup() as opened:
+                    first.evaluate('url => { window.open(url); }',url)
+                second = opened.value
+                import_id = first.evaluate('importFixture.imports[0].id')
+                for page in (first,second):
+                    panel = page.locator('#imported-listings-section')
+                    panel.get_by_role('button',name=address).click()
+                    panel.get_by_role('button',name='지금도 있어요').click()
+                    form = panel.locator('#unifiedListingEditor')
+                    self.fill_post_form(form)
+                    form.get_by_role('button',name='4. 사진',exact=True).click()
+                    form.locator('#propertyImages').set_input_files({
+                        'name':'pixel.png','mimeType':'image/png',
+                        'buffer':b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII='),
+                    })
+                    expect(form.locator('#imagePreview img')).to_have_count(1)
+                    form.get_by_role('button',name='5. 확인',exact=True).click()
+                editor = root.locator('#unifiedListingEditor')
+                first.evaluate('importFixture.failLink=false; importFixture.failPublication=true; importFixture.failPhoto=true')
+                submit = editor.get_by_role('button',name='잠실살이에 올리기',exact=True)
+                submit.click()
+                expect(editor.locator('#propertyFormMessage')).to_contain_text('이미지 업로드 실패')
+                self.assertEqual(first.evaluate('importFixture.insertIds'),[])
+                submit.click()
+                retry = editor.get_by_role('button',name='다시 올리기',exact=True)
+                expect(retry).to_be_visible()
+                self.assertEqual(first.evaluate('listingFixture.rows.map(row => row.id)'),[import_id])
+                self.assertEqual(first.evaluate('listingFixture.publications.length'),0)
+                retry.click()
+                expect(editor.get_by_text('잠실살이에 올렸습니다.')).to_be_visible()
+                second.locator('#unifiedListingEditor').get_by_role('button',name='잠실살이에 올리기',exact=True).click()
+                other = second.locator('#imported-listings-section')
+                expect(other.get_by_text('다른 직원이 이미 올렸어요.',exact=True)).to_be_visible()
+                expect(other.locator('.board-detail-table').get_by_text('올림',exact=True)).to_be_visible()
+                self.assertEqual(first.evaluate('importFixture.insertIds'),[import_id])
+                self.assertEqual(second.evaluate('importFixture.insertIds'),[import_id])
+                self.assertEqual(first.evaluate('listingFixture.publications.map(row => row.listing_id)'),[import_id])
+                self.assertEqual(first.evaluate('listingFixture.rows.map(row => row.id)'),[import_id])
+                self.assertEqual(first.evaluate('localStorage.getItem("admin-new-listing-v1")'),draft)
+
+    def exercise(self,context):
+        from playwright.sync_api import expect
+
+        self.bind_fixture(context)
         page = context.new_page()
         page.set_default_timeout(15000)
         errors = []
@@ -133,27 +226,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         expect(editor.locator('[data-import-review-note]').filter(has_text='2015년')).to_be_visible()
         expect(editor.locator('[name=listingChannel][value=jamsilsari]')).to_be_checked()
         self.geometry(page,root)
-        field('title').fill('확인한 예시 집')
-        field('approved_on').fill('2015-03-10')
-        field('city').fill('서울')
-        field('district').fill('송파구')
-        editor.get_by_role('radio',name='세대당').check()
-        button('3. 가격').click()
-        expect(field('price')).to_have_value('19000')
-        field('fee').fill('0')
-        editor.get_by_role('radio',name='관리비 없음').check()
-        button('5. 확인').click()
-        expect(field('office_verified')).not_to_be_checked()
-        expect(editor.get_by_role('radio',name='적은 가격 그대로 광고')).not_to_be_checked()
-        editor.get_by_role('radio',name='지금 사는 세입자').check()
-        editor.get_by_role('radio',name='가 봤어요',exact=True).check()
-        field('tenant_method').select_option('assignment')
-        expect(field('landlord_consent')).not_to_be_checked()
-        field('landlord_consent').check()
-        editor.get_by_role('radio',name='전화',exact=True).check()
-        field('requested_on').fill('2026-12-28')
-        editor.get_by_role('radio',name='적은 가격 그대로 광고').check()
-        field('office_verified').check()
+        self.fill_post_form(editor)
         button('잠실살이에 올리기').click()
         button('상태만 다시 바꾸기').click()
         expect(editor.get_by_text('잠실살이에 올렸습니다.')).to_be_visible()
@@ -176,6 +249,33 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         expect(undo).to_have_count(0)
         self.assertEqual(page.evaluate('importFixture.imports[1].listing_id'),linked)
         self.assertEqual(errors,[])
+
+    def fill_post_form(self,editor):
+        from playwright.sync_api import expect
+
+        field = lambda name: editor.locator(f'[name="{name}"]')
+        button = lambda name: editor.get_by_role('button',name=name,exact=True)
+        field('title').fill('확인한 예시 집')
+        field('approved_on').fill('2015-03-10')
+        field('city').fill('서울')
+        field('district').fill('송파구')
+        editor.get_by_role('radio',name='세대당').check()
+        button('3. 가격').click()
+        expect(field('price')).to_have_value('19000')
+        field('fee').fill('0')
+        editor.get_by_role('radio',name='관리비 없음').check()
+        button('5. 확인').click()
+        expect(field('office_verified')).not_to_be_checked()
+        expect(editor.get_by_role('radio',name='적은 가격 그대로 광고')).not_to_be_checked()
+        editor.get_by_role('radio',name='지금 사는 세입자').check()
+        editor.get_by_role('radio',name='가 봤어요',exact=True).check()
+        field('tenant_method').select_option('assignment')
+        expect(field('landlord_consent')).not_to_be_checked()
+        field('landlord_consent').check()
+        editor.get_by_role('radio',name='전화',exact=True).check()
+        field('requested_on').fill('2026-12-28')
+        editor.get_by_role('radio',name='적은 가격 그대로 광고').check()
+        field('office_verified').check()
 
     def geometry(self,page,root):
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))

@@ -1,5 +1,5 @@
 const admin = {id:'00000000-0000-4000-8000-000000000001',app_metadata:{role:'admin'}};
-const rows = [], publications = [];
+const {rows = [],publications = []} = globalThis.sharedListingFixture ?? {};
 const auth = {getUser:async()=>({data:{user:admin}}),getSession:async()=>({data:{session:{user:admin}}}),refreshSession:async()=>({data:{session:{user:admin}}})};
 function query(data = [], table, filters = [], change) {
   const apply = () => {
