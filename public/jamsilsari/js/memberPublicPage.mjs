@@ -101,7 +101,7 @@ export function memberPublicDetail(target,row,reportListing,extra = {}) {
     if (sent) return;
     sent = true; submit.disabled = true;
     result.textContent = '접수 중입니다.';
-    try { await reportListing(row.id,select.value); result.textContent = '신고를 접수했습니다.'; }
+    try { await reportListing(row.id,select.value); result.textContent = '신고를 접수했습니다. 직원이 확인하겠습니다.'; }
     catch { result.textContent = '접수 여부를 확인하지 못했습니다. 다시 제출하기 전에 신고 전화로 확인해 주세요.'; }
   });
   const visits = el('section',null,{class:'legal-info visits'}), visitList = el('dl');

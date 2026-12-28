@@ -13,6 +13,7 @@ begin
   end loop;
   assert not has_function_privilege('anon','public.member_save_request(text)','EXECUTE');
   assert not has_function_privilege('anon','public.member_my_requests()','EXECUTE');
+  assert not has_function_privilege('anon','public.member_forget_request(uuid)','EXECUTE');
   update public.pf_request_status_config set enabled=true;
   update public.pf_seek_config set enabled=true;
   insert into auth.users(id,email) values (a,'verify-055-a@example.invalid'),(b,'verify-055-b@example.invalid'),(outsider,'verify-055-c@example.invalid');
@@ -48,10 +49,15 @@ begin
   perform set_config('request.jwt.claims',jsonb_build_object('sub',b)::text,true);
   execute 'set local role authenticated';
   assert public.member_my_requests()='[]'::jsonb, 'another member sees nothing';
+  assert not public.member_forget_request((result->0->>'link_id')::uuid), 'another member cannot disconnect it';
   execute 'reset role';
 
   perform set_config('request.jwt.claim.sub',a::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',a)::text,true);
+  assert jsonb_array_length(public.member_my_requests())=2, 'still connected';
+  assert public.member_forget_request((select id from public.pf_request_status_links where token_hash=sha256(convert_to(seek_token,'UTF8')))), 'own connection goes';
+  assert jsonb_array_length(public.member_my_requests())=1 and public.pf_request_status_read(seek_token) is not null, 'the link itself still works';
+  assert public.member_save_request(seek_token), 'and can be saved again';
   update public.pf_request_status_links set cancelled_at=clock_timestamp() where token_hash=sha256(convert_to(owner_token,'UTF8'));
   assert jsonb_array_length(public.member_my_requests())=1 and not public.member_save_request(owner_token), 'cancelled link disappears';
   delete from public.pf_seek_requests where phone='01000000955';

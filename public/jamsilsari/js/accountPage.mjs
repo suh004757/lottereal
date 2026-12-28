@@ -1,4 +1,4 @@
-import {$,el,link,readIds,saveIds,setMessage,requireResult,rememberOffice,paintViewSwitch,changeAccount} from './shared.mjs';
+import {$,el,link,readIds,saveIds,setMessage,requireResult,rememberOffice,paintViewSwitch,changeAccount,signOutHere} from './shared.mjs';
 import {CONSENT_VERSION,ENABLE_CONTRACTS,ENABLE_EMAIL_SIGN_IN,ENABLE_KAKAO_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
 import {inviteContinuation} from './tenancyContract.mjs';
 import {safeReturn,syncFavorites,startGoogle,startKakao,sendMagicLink,rememberConsent,takeConsent,oauthIssue} from './platformAuth.mjs';
@@ -213,7 +213,7 @@ export async function showMe(repo,account,memberClient) {
     if (account.pending) section.append(el('p','일부 찜은 계정으로 옮기지 못해 이 기기에 남아 있습니다.'));
     const logout = el('button','로그아웃',{type:'button'});
     logout.addEventListener('click',async () => {
-      try {await requireResult(memberClient.auth.signOut({scope:'local'}));rememberOffice(false);location.replace('me.html');}
+      try {await signOutHere(memberClient);location.replace('me.html');}
       catch {setMessage('로그아웃하지 못했습니다. 다시 시도해 주세요.');}
     });
     const change = el('button','다른 계정으로 로그인',{type:'button'});

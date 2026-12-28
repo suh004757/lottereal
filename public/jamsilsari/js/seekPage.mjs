@@ -2,6 +2,7 @@ import {$,el,requireResult} from './shared.mjs';
 import {loadComplexes} from './complexData.mjs';
 import {SEEK_NEIGHBORHOODS,formatManwon,seekPayload,seekSummary,validateSeek} from './seekModel.mjs';
 import {appendStatusReceipt,requestStatusEnabled,submitSeek} from './requestStatusIntegration.mjs';
+import {sessionUser} from './shared.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 
 const QUICK_PLACES = ['잠실엘스','리센츠','트리지움','파크리오','잠실동','삼전동'];
@@ -122,6 +123,7 @@ export async function showSeek(getAnonymousClient) {
   paintPlaces();limitNeeds();updateMoney();updatePreview();
 
   let pending = false;
+  const owner = sessionUser(); // The account named in the notice, even if another tab changes it later.
   form.querySelector('[type=submit]').before(accountNotice());
   form.addEventListener('submit',async event => {
     event.preventDefault();if (pending) return;
@@ -140,7 +142,7 @@ export async function showSeek(getAnonymousClient) {
       receipt.append(el('h2','조건을 받았습니다'),el('p','롯데부동산이 조건을 확인하고 전화드리겠습니다.'),el('p',value.publish_preview ? '공개를 요청한 조건은 확인을 마친 뒤 이름과 전화번호 없이 최대 30일 동안 보입니다.' : '남긴 조건은 상담에만 사용합니다.',{class:'fine'}),el('a','매물 둘러보기',{href:'index.html',class:'button'}));
       appendStatusReceipt(receipt,token);
       form.replaceWith(receipt);receipt.focus();
-      void appendAccountReceipt(receipt,token);
+      void appendAccountReceipt(receipt,token,owner);
     } catch (error) {
       if (error?.code === '55000') {form.hidden = true;notice.hidden = false;notice.focus();return;}
       const status = $('#seek-status');status.hidden = false;status.textContent = '조건을 보내지 못했습니다. 잠시 후 다시 시도하거나 전화해 주세요.';status.focus();

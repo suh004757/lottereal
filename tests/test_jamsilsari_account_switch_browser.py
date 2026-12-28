@@ -15,7 +15,7 @@ USER = '11111111-1111-4111-8111-111111111111'
 
 LISTING = {'id': '00000000-0000-4000-8000-000000000153', 'title': '합성 매물', 'site': 'jamsilsari'}
 REQUEST = {'kind': 'owner', 'transaction_type': '전세', 'places': ['잠실동'], 'amount': 50000, 'monthly': None, 'status': 'published',
-           'ended_by_self': False, 'listings': [LISTING], 'history': [{'status': 'new', 'date': '2026-12-20'}]}
+           'ended_by_self': False, 'link_id': '00000000-0000-4000-8000-000000000001', 'listings': [LISTING], 'history': [{'status': 'new', 'date': '2026-12-20'}]}
 SEEK = {'kind': 'seek', 'transaction_type': '월세', 'places': ['삼전동', '석촌동'], 'amount': 5000, 'monthly': 60, 'status': 'searching',
         'ended_by_self': False, 'listings': [], 'history': [{'status': 'new', 'date': '2026-12-22'}]}
 
@@ -65,6 +65,9 @@ class AccountSwitchBrowserTest(unittest.TestCase):
                 route.fulfill(json=REQUEST, headers=cors)
             elif url.path.endswith('/member_save_request'):
                 self.saved.append((route.request.post_data_json, route.request.headers['authorization']))
+                route.fulfill(json=True, headers=cors)
+            elif url.path.endswith('/member_forget_request'):
+                self.saved.append((route.request.post_data_json, ''))
                 route.fulfill(json=True, headers=cors)
             elif url.path.endswith('/member_my_requests'):
                 route.fulfill(json=[REQUEST, SEEK] if self.saved else [], headers=cors)
@@ -158,7 +161,28 @@ class AccountSwitchBrowserTest(unittest.TestCase):
                     self.assertIn(expected, text)
                 self.assertEqual(page.locator('.page-intro h1').inner_text(), '내 계정')
                 self.capture(page, f'requests-{width}')
+                page.once('dialog', lambda dialog: dialog.accept())
+                page.locator('.my-request').first.get_by_role('button', name='내 계정에서 빼기').click()
+                page.locator('.my-request').nth(1).wait_for(state='detached')
+                self.assertEqual(self.saved[-1][0], {'p_link': REQUEST['link_id']})
                 self.assertEqual(self.errors, [])
+
+    def test_change_in_another_tab_clears_the_account_and_blocks_a_late_save(self):
+        page = self.open(390, office=False)
+        page.goto(self.root + 'request.html')
+        page.get_by_text('이 접수가 내 계정에 연결돼요').wait_for()
+        me = page.context.new_page()
+        me.goto(self.root + 'me.html')
+        me.get_by_text('person@example.com').wait_for()
+        page.evaluate('''() => {const s = JSON.parse(localStorage.getItem("jamsilsari-member-session"));
+            s.user.id = "22222222-2222-4222-8222-222222222222";s.user.email = "other@example.com";
+            localStorage.setItem("jamsilsari-member-session", JSON.stringify(s));}''')
+        me.get_by_text('other@example.com').wait_for()
+        self.assertEqual(me.get_by_text('person@example.com').count(), 0)
+        saved = page.evaluate('''async () => (await import("/jamsilsari/js/memberRequests.mjs"))
+            .saveToAccount("a".repeat(64), "11111111-1111-4111-8111-111111111111")''')
+        self.assertFalse(saved)
+        self.assertEqual(self.saved, [])
 
     def test_saved_link_can_be_added_from_the_status_page(self):
         page = self.open(390, office=False)

@@ -3,6 +3,7 @@ import {ENABLE_REQUESTS} from './config.mjs';
 import {PUBLIC_UUID} from './seekModel.mjs';
 import {AMOUNTS,COMPLEX_ADDRESSES,PROPERTY_TYPES,OWNER_ROLES,REQUIRED_AMOUNTS,formatManwon,submissionErrorMessage,validateRequest} from './listingRequestForm.mjs';
 import {appendStatusReceipt,requestStatusEnabled,submitListingRequest} from './requestStatusIntegration.mjs';
+import {sessionUser} from './shared.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 export function showRequest(getAnonymousClient) {
   if (!ENABLE_REQUESTS) return;
@@ -49,6 +50,7 @@ export function showRequest(getAnonymousClient) {
       fields('optional_consent','선택 정보의 수집·이용에 동의합니다 (선택).','input',{type:'checkbox'}),
       fields('brokerage_consent','롯데공인중개사사무소에 이 매물의 중개를 의뢰하고, 거래 조건과 광고 권한을 확인해 달라고 요청합니다. 확인이 끝난 뒤 매물 정보를 광고하는 데 동의합니다. 이름과 전화번호는 광고에 공개하지 않습니다 (필수).','input',{...required,type:'checkbox'})));
   const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary'});
+  const owner = sessionUser(); // The account named in the notice, even if another tab changes it later.
   form.append(accountNotice(),submit);
   const submitCopy = submit.textContent;
   const type = controls.get('transaction_type').input;
@@ -119,7 +121,7 @@ export function showRequest(getAnonymousClient) {
       receipt.append(el('h2','등록 요청을 받았습니다'),el('p','롯데공인중개사사무소가 전화로 확인한 뒤 게시합니다.'));
       appendStatusReceipt(receipt,token);
       form.replaceWith(receipt); receipt.focus();
-      void appendAccountReceipt(receipt,token);
+      void appendAccountReceipt(receipt,token,owner);
     } catch (error) {
       const known = submissionErrorMessage(error);
       if (known) tell(known);

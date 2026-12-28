@@ -60,13 +60,23 @@ begin
     raise exception 'membership required' using errcode='42501';
   end if;
   return coalesce((select jsonb_agg(x.payload order by x.issued_at desc)
-    from (select l.issued_at,public.pf_member_request_payload(l.id) payload
+    from (select l.issued_at,public.pf_member_request_payload(l.id)||jsonb_build_object('link_id',l.id) payload
       from public.pf_member_requests m join public.pf_request_status_links l on l.id=m.link_id
       where m.user_id=auth.uid()) x where x.payload is not null),'[]'::jsonb);
 end;
 $$;
 
-revoke all on function public.pf_member_request_payload(uuid),public.member_save_request(text),public.member_my_requests()
+-- Only this account's connection goes; the request and its link stay as they are.
+create function public.member_forget_request(p_link uuid) returns boolean
+language plpgsql security definer set search_path = pg_catalog, public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'membership required' using errcode='42501'; end if;
+  delete from public.pf_member_requests where user_id=auth.uid() and link_id=p_link;
+  return found;
+end;
+$$;
+
+revoke all on function public.member_forget_request(uuid),public.pf_member_request_payload(uuid),public.member_save_request(text),public.member_my_requests()
   from public,anon,authenticated,service_role;
-grant execute on function public.member_save_request(text),public.member_my_requests() to authenticated;
+grant execute on function public.member_forget_request(uuid),public.member_save_request(text),public.member_my_requests() to authenticated;
 commit;

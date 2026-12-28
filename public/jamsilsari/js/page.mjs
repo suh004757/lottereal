@@ -1,7 +1,7 @@
 import {ENABLE_SIGN_IN,MEMBER_LISTINGS_ENABLED,MEMBER_PHOTOS_ENABLED} from './config.mjs';
 import {APP_CONFIG} from '../../js/config/appConfig.js';
 import {fetchPublicMemberListing,fetchPublicMemberListings} from './publicMemberListings.mjs';
-import {$,el,link,shell,setMessage,paintAuthLink} from './shared.mjs';
+import {$,el,link,shell,setMessage,paintAuthLink,hasSession,guardAccountScreen} from './shared.mjs';
 import {browseRepository} from './platformListings.mjs';
 import {showDetail,showIndex} from './browsePage.mjs';
 import {showComplex} from './complexPage.mjs';
@@ -15,6 +15,7 @@ const page = document.body.dataset.page;
 const getClient = () => import('./client.mjs').then(module => module.getClient);
 async function init() {
   if (page === 'terms') return;
+  if (page === 'me') guardAccountScreen();
   if (page === 'login') {if (ENABLE_SIGN_IN) await showLogin((await getClient())(true));return;}
   if (page === 'request') {await showRequest(asyncAnonymous());return;}
   if (page === 'seek') {await showSeek(asyncAnonymous());return;}
@@ -31,7 +32,7 @@ async function init() {
     repo.allMembers = async () => fetchPublicMemberListings((await getClient())(),memberOptions);
     repo.fetchMember = async id => fetchPublicMemberListing((await getClient())(),id,memberOptions);
     repo.reportMember = async (id,kind) => {
-      const {error} = await (await getClient())().rpc('report_member_listing',{listing_id:id,kind});
+      const {error} = await (await getClient())(ENABLE_SIGN_IN && hasSession()).rpc('report_member_listing',{listing_id:id,kind});
       if (error) throw new Error('Report status unknown');
     };
   }

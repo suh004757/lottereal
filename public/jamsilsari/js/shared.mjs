@@ -14,7 +14,23 @@ export function callLink(label = '전화 문의') { return link(getPhoneButtonLa
 export function listingLink(id) { return `listing.html?id=${encodeURIComponent(id)}`; }
 // Which screens to offer is a display hint only; the database decides what each account can do.
 const OFFICE_HINT = 'jamsilsari:office';
-export const hasSession = () => {try {return Boolean(localStorage.getItem('jamsilsari-member-session'));} catch {return false;}};
+const SESSION = 'jamsilsari-member-session';
+export const hasSession = () => {try {return Boolean(localStorage.getItem(SESSION));} catch {return false;}};
+export const sessionUser = () => {try {return JSON.parse(localStorage.getItem(SESSION))?.user?.id ?? null;} catch {return null;}};
+// Another tab may sign out or change accounts while this one still shows the previous person's data.
+export function guardAccountScreen() {
+  const shown = sessionUser();
+  const check = () => {if (sessionUser() !== shown) {$('#main').replaceChildren();location.reload();}};
+  addEventListener('storage',event => {if (event.key === null || event.key === SESSION) check();});
+  addEventListener('pageshow',event => {if (event.persisted) check();});
+  document.addEventListener('visibilitychange',() => {if (!document.hidden) check();});
+}
+// Signing out on a shared device must not leave a private request link in the tab.
+export async function signOutHere(client) {
+  await requireResult(client.auth.signOut({scope:'local'}));
+  rememberOffice(false);
+  try {sessionStorage.removeItem('jamsilsari.request-status');} catch { /* Nothing was kept. */ }
+}
 export function rememberOffice(belongs) {
   try {if (belongs) localStorage.setItem(OFFICE_HINT,'1');else localStorage.removeItem(OFFICE_HINT);} catch { /* The switch is only a shortcut. */ }
 }
@@ -35,8 +51,7 @@ export function paintAuthLink(signedIn) {
   authLink.hidden = false;
 }
 export async function changeAccount(client,target) {
-  await requireResult(client.auth.signOut({scope:'local'}));
-  rememberOffice(false);
+  await signOutHere(client);
   location.replace(`login.html?return=${encodeURIComponent(target)}&switch=1`);
 }
 export function shell() {
