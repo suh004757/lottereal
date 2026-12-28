@@ -16,6 +16,7 @@ const imports = globalThis.opener?.importFixture?.imports ?? [];
 const originalRpc = client.rpc.bind(client);
 const originalFrom = client.from.bind(client);
 globalThis.importFixture = {imports,failLink:true,failPublication:false,insertIds:[]};
+client.functions = {invoke: async () => ({data:{buildings:[{mainUse:'다세대주택',aboveFloors:6,approvalDate:'2015-03-10',parking:5}],selected:0,units:[{floor:3,area:41.25}]}})};
 client.storage = {from:() => ({
   upload:async () => {
     if (!importFixture.failPhoto) return {data:true};
@@ -75,6 +76,18 @@ client.rpc = (name,args) => {
     Object.assign(row,{status:p_status,listing_id:p_listing_id});
     return {data:null};
   }
+  if (name === 'pf_admin_publish_imported_ad') {
+    const row = imports.find(row => row.id === args.p_id);
+    if (row.updated_at !== args.p_expected_updated_at) return {error:{code:'LR711'}};
+    importFixture.openAd = args.p_facts;
+    Object.assign(row,{status:'posted',listing_id:row.id,open_ad_stage:'ad_unconfirmed',open_ad_due:true});
+    return {data:row.id};
+  }
+  if (name === 'admin_set_listing_closed') {
+    const row = imports.find(row => row.listing_id === args.listing_id);
+    Object.assign(row,{open_ad_stage:'withdrawn',open_ad_due:false});
+    return {data:true};
+  }
   return originalRpc(name,args);
 };
 '''
@@ -82,6 +95,57 @@ client.rpc = (name,args) => {
 
 @unittest.skipUnless(sync_playwright and CHROME, 'Playwright and Chromium are required')
 class ImportedListingsBrowserTests(unittest.TestCase):
+    def test_open_ad_preview_and_close_at_three_widths(self):
+        import os
+        from playwright.sync_api import expect
+        with tempfile.TemporaryDirectory(prefix='admin-open-ad-') as home, sync_playwright() as runtime:
+            with runtime.chromium.launch(executable_path=CHROME,
+                    args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-crash-reporter'],
+                    env={'HOME':home,'XDG_CONFIG_HOME':home,'XDG_CACHE_HOME':home}) as browser:
+                for width in (360,390,1280):
+                    with self.subTest(width=width), browser.new_context(viewport={'width':width,'height':900}) as context:
+                        self.bind_fixture(context)
+                        page = context.new_page()
+                        page.goto(BASE + '/admin/dashboard.html#imported-listings')
+                        root = page.locator('#imported-listings-section')
+                        page.wait_for_function('window.importFixture != null')
+                        page.evaluate('''() => importFixture.imports.push({id:crypto.randomUUID(),status:'waiting',
+                            updated_at:'2026-12-29T01:00:00Z', unit_note:'703호',checks:[{field:'move_in',reason:'합성 예시'}],
+                            facts:{address:'가상예시동 987-65',transaction_type:'전세',use:'다세대주택',deposit:23000,
+                            area:77.77,floor:'7층',total_floors:'7층',move_in:'즉시',rooms:'방 2개',baths:1,
+                            approved_on:'2010-01-01',parking:0,direction:'남향',direction_basis:'거실 기준',fee:120000,
+                            description:'광고 원문 공개 금지'}})''')
+                        root.get_by_role('button',name='다시 불러오기',exact=True).click()
+                        root.get_by_role('button',name='광고 중인 그대로 올리기').click()
+                        dialog = page.get_by_role('dialog')
+                        confirm = dialog.get_by_role('button',name='이 내용으로 공개하기')
+                        expect(confirm).to_be_visible()
+                        expect(dialog.get_by_text('집주인 재확인 전',exact=True)).to_be_visible()
+                        expect(dialog.get_by_text('41.25㎡',exact=True)).to_be_visible()
+                        expect(dialog.get_by_text('77.77㎡',exact=True)).to_have_count(0)
+                        expect(dialog.get_by_text('비목별 금액을 확인할 수 없음',exact=False)).to_be_visible()
+                        self.assertTrue(dialog.evaluate('e => e.scrollWidth <= e.clientWidth + 1'))
+                        if capture := os.environ.get('OPEN_AD_CAPTURE_DIR'):
+                            if font := os.environ.get('OPEN_AD_CAPTURE_KOREAN_FONT'):
+                                page.route(BASE + '/capture-korean.otf',lambda route: route.fulfill(path=font,content_type='font/otf'))
+                                page.evaluate('''async () => {
+                                  const korean = new FontFace('Capture Korean','url(/capture-korean.otf)');
+                                  document.fonts.add(await korean.load());
+                                  for (const node of document.querySelectorAll('body, body *'))
+                                    node.style.fontFamily = 'Capture Korean, sans-serif';
+                                }''')
+                            page.screenshot(path=Path(capture) / f'admin-open-ad-{width}.png')
+                        confirm.click()
+                        expect(root.get_by_text('올린 지 7일 지남 · 집주인 재확인 필요',exact=True)).to_be_visible()
+                        sent = page.evaluate('JSON.stringify(importFixture.openAd)')
+                        for private in ('703호','77.77','광고 원문 공개 금지'):
+                            self.assertNotIn(private,sent)
+                        root.get_by_label('상태',exact=True).select_option('open_ad_due')
+                        root.get_by_role('button',name='검색',exact=True).click()
+                        root.get_by_role('button',name='거래 끝났어요',exact=True).click()
+                        expect(root.get_by_text('거래가 끝난 매물을 내렸습니다.',exact=False)).to_be_visible()
+                        expect(root.get_by_role('button',name='거래 끝났어요',exact=True)).to_have_count(0)
+
     def test_import_review_and_post_at_three_widths(self):
         with tempfile.TemporaryDirectory(prefix='admin-import-browser-') as home, sync_playwright() as runtime:
             with runtime.chromium.launch(executable_path=CHROME,

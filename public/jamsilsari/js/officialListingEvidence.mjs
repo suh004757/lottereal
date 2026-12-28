@@ -6,6 +6,9 @@ const FIELD_BY_LABEL = Object.freeze({
   '주차대수':'parking',
 });
 const DAY = /^[1-9]\d{3}-\d{2}-\d{2}$/;
+const IMPORTED_FIELDS = {...FIELD_BY_LABEL,'소재지':['location'],'전용면적':['area'],'거래예정가격':['price','deposit','rent'],
+  '해당 층':['floor','floor_band'],'입주가능일':['move_in'],'방·욕실 수':['rooms','baths'],
+  '관리비':['fee','fee_basis','fee_items','fee_unitemized'],'방향':['direction','direction_basis']};
 
 export function officialEvidenceForFact(label,evidence,display) {
   const field = FIELD_BY_LABEL[label];
@@ -20,13 +23,28 @@ export function officialEvidenceForFact(label,evidence,display) {
 export function officialEvidenceBadge(label,evidence,display,make) {
   const item = officialEvidenceForFact(label,evidence,display);
   if (!item) return null;
-  const badge = make('span','건축물대장',{class:'official-evidence'});
+  const badge = make('span','건축물대장 기준',{class:'official-evidence'});
   badge.append(make('time',`${item.checkedOn.replaceAll('-','.')} 확인`,{datetime:item.checkedOn}));
   return badge;
 }
 
-export function separateVerifiedTotalFloors(facts,evidence,display) {
-  if (!officialEvidenceForFact('총층수',evidence,display) || !Number.isInteger(display?.total_floors)) return facts;
+function importedField(field,provenance) {
+  const item = field && provenance?.[field];
+  return item?.source === '외부 광고' && typeof item.observed_on === 'string' && DAY.test(item.observed_on);
+}
+
+export function fieldEvidenceBadge(label,evidence,display,status,make,provenance) {
+  const fields = [IMPORTED_FIELDS[label]].flat().filter(Boolean);
+  if (fields.some(field => provenance?.[field]?.source === SOURCE && DAY.test(provenance[field].observed_on))) {
+    return make('span','건축물대장 기준',{class:'official-evidence'});
+  }
+  const official = officialEvidenceBadge(label,evidence,display,make);
+  if (official || status?.tier !== 'ad_unconfirmed' || !fields.some(field => importedField(field,provenance))) return official;
+  return make('span','중개사 재확인',{class:'official-evidence needs-broker-review'});
+}
+
+export function separateVerifiedTotalFloors(facts,evidence,display,status,provenance) {
+  if ((!officialEvidenceForFact('총층수',evidence,display) && !['total_floors','floor','floor_band'].some(key => provenance?.[key])) || !Number.isInteger(display?.total_floors)) return facts;
   return facts.flatMap(([label,value]) => label === '층수' ? [
     ['해당 층',value.split(' / 총 ')[0]],['총층수',`${display.total_floors}층`],
   ] : [[label,value]]);

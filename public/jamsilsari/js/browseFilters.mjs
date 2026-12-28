@@ -21,7 +21,8 @@ export function readFilters(params, complexes) {
   return out;
 }
 const price = row => {const d = factsOf(row); const t = transactionType(row);return t === '월세' ? d.rent : t === '전세' ? d.deposit : d.price;};
-export const confirmed = row => Date.parse(row.last_confirmed_at ?? row.status?.verifiedAt);
+export const listingDate = row => Date.parse(row.last_confirmed_at ?? row.status?.verifiedAt);
+export const confirmed = listingDate;
 export function filterRows(rows, opts, complexes) {
   const inRange = (n,min,max) => (min == null && max == null) || (Number.isFinite(n) && (min == null || n >= +min) && (max == null || n <= +max));
   const result = rows.filter(row => {

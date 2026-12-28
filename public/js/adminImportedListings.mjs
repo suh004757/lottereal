@@ -1,4 +1,5 @@
 import {boardDetailTable,boardText,mountAdminBoard} from './adminBoard.mjs';
+import {AD_UNCONFIRMED_DESCRIPTION,AD_UNCONFIRMED_LABEL,importedAdFacts,importedRegisterQuery,importedRegisterResult} from './adminImportedAd.mjs';
 
 const statuses = {waiting:'확인 전',posted:'올림',ended:'거래 끝남',later:'나중에 보기'};
 export const importedAlreadyPosted = error => error?.code === 'LR067';
@@ -182,14 +183,108 @@ function renderReviewGroups(row,extra) {
   extra.append(foldedDetails(`꼭 확인 ${row.checks.length}개`,differences),foldedDetails('참고',reference));
 }
 
-export function mountAdminImportedListings(root,api,{onOpen,onChanged}) {
+export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPosted,lookup}) {
   const list = (p_status,p_limit,p_offset) => api.rpc('admin_list_imported_listings',{p_status,p_limit,p_offset});
   const setStatus = (p_id,p_status,p_listing_id = null) => api.rpc('admin_set_imported_listing',{p_id,p_status,p_listing_id});
   const trade = row => row.facts.transaction_type;
   const address = row => row.facts.address;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'imported-ad-preview';
+  dialog.setAttribute('aria-label','손님 화면 미리 보기');
+  root.append(dialog);
+  function preview(row, opener) {
+    const query = lookup && importedRegisterQuery(row);
+    let register, parkingBasis, busy = false, comparing = Boolean(query);
+    const render = () => {
+      const prepared = importedAdFacts(row,register,parkingBasis);
+      const heading = document.createElement('h2');
+      heading.textContent = '손님 화면 미리 보기';
+      const body = document.createElement('p');
+      body.textContent = AD_UNCONFIRMED_DESCRIPTION;
+      const notice = document.createElement('p');
+      notice.setAttribute('role','status');
+      const bar = document.createElement('div');
+      bar.className = 'board-bar';
+      const make = (label,fn) => {
+        const control = document.createElement('button');
+        control.type = 'button'; control.className = 'board-control';
+        control.textContent = label; control.onclick = fn;
+        return control;
+      };
+      dialog.replaceChildren(heading,textNode(AD_UNCONFIRMED_LABEL,'imported-ad-stage'),body);
+      if (prepared.facts) {
+        const title = document.createElement('h3');
+        title.textContent = prepared.title;
+        dialog.append(title,boardDetailTable(prepared.facts,'공개 표시 항목'));
+      } else notice.textContent = `공개하려면 더 필요한 항목: ${prepared.missing.join(', ')}`;
+      if (comparing) notice.textContent = '건축물대장과 비교하고 있습니다.';
+      else if (query && !register?.building) notice.textContent += ' 건축물대장으로 정하지 못한 항목은 광고 값을 보여드려요.';
+      if (!comparing && prepared.missing.includes('주차 기준') && prepared.payload.parking != null) {
+        const label = document.createElement('label');
+        label.textContent = '광고의 주차 기준 ';
+        const select = document.createElement('select');
+        for (const [v,t] of [['','선택'],['세대당','세대당'],['건축물대장상 총','건축물대장상 총']]) select.add(new Option(t,v));
+        select.onchange = () => { parkingBasis = select.value || undefined; render(); };
+        label.append(select);
+        dialog.append(label);
+      }
+      dialog.append(notice,bar);
+      if (!comparing && prepared.facts && row.updated_at) bar.append(make('이 내용으로 공개하기',async () => {
+        if (busy) return;
+        busy = true;
+        const controls = [...bar.querySelectorAll('button')];
+        controls.forEach(item => {item.disabled = true;});
+        notice.textContent = '올리는 중입니다.';
+        try {
+          await api.rpc('pf_admin_publish_imported_ad',{p_id:row.id,p_facts:prepared.payload,p_expected_updated_at:row.updated_at});
+          dialog.close();
+          onChanged();
+          await board.refresh('집주인 재확인 전으로 올렸습니다.');
+        } catch (err) {
+          if (['LR711','LR071','55000','P0002'].includes(err?.code)) {
+            dialog.close(); await board.refresh('목록이 바뀌었어요. 다시 열어 확인해 주세요.');
+          } else notice.textContent = '올리지 못했습니다. 표시 항목을 확인한 뒤 다시 시도해 주세요.';
+        } finally {busy = false; controls.forEach(item => {item.disabled = false;});}
+      }));
+      bar.append(make('닫기',() => dialog.close()));
+    };
+    dialog.oncancel = event => {if (busy) event.preventDefault();};
+    dialog.onclose = () => {if (opener.isConnected) opener.focus();};
+    render();
+    dialog.showModal();
+    const pending = dialog.firstChild;
+    if (query) Promise.resolve().then(() => lookup(query)).then(importedRegisterResult,() => ({})).then(result => {
+      register = result;
+      comparing = false;
+      if (dialog.open && pending === dialog.firstChild) {render(); dialog.querySelector('button')?.focus();}
+    });
+  }
   function actions(row,bar,{message,button,advanceAfterAction,show}) {
-    if (row.status === 'waiting') bar.append(button('지금도 있어요',() => {show?.(); onOpen(row);},true));
-    if (row.status === 'posted') return;
+    if (row.status === 'waiting') {
+      bar.append(button('지금도 있어요',() => {show?.(); onOpen(row);},true));
+      const {missing} = importedAdFacts(row);
+      if (missing.length) bar.append(textNode(`공개하려면 더 필요한 항목: ${missing.join(', ')}`));
+      if (row.updated_at && (!missing.length || (lookup && importedRegisterQuery(row)))) {
+        const open = button(missing.length ? '표시 항목 살펴보기' : '광고 중인 그대로 올리기',() => preview(row,open));
+        bar.append(open);
+      }
+    }
+    if (row.status === 'posted') {
+      if (row.open_ad_stage === 'ad_unconfirmed') bar.append(textNode(AD_UNCONFIRMED_LABEL));
+      if (row.open_ad_stage && row.open_ad_stage !== 'withdrawn' && onOpenPosted) {
+        bar.append(button('우리 매물에서 확인하기',() => onOpenPosted(row.listing_id)));
+        const end = button('거래 끝났어요',async () => {
+          end.disabled = true;
+          try {
+            await api.rpc('admin_set_listing_closed',{listing_id:row.listing_id,closed:true});
+            onChanged(); await board.refresh('거래가 끝난 매물을 내렸습니다.');
+          } catch { message('매물을 내리지 못했습니다. 다시 시도해 주세요.',true); }
+          finally { end.disabled = false; }
+        });
+        bar.append(end);
+      }
+      return;
+    }
     const change = async next => {
       const controls = [...bar.querySelectorAll('button')];
       controls.forEach(item => { item.disabled = true; });
@@ -213,8 +308,10 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged}) {
   }
   const board = mountAdminBoard(root.querySelector('[data-imported-board]'),{
     title:'가져온 매물',route:'imported-listings',statuses,newStatus:'waiting',
+    statusFilters:{...statuses,open_ad_due:'집주인 재확인 필요 (7일)'},
+    statusMatches:(row,value) => value === 'open_ad_due' ? row.open_ad_due === true : row.status === value,
     columns:[['trade','거래',trade],['title','동과 지번',address],['price','가격',price],
-      ['area','면적',row => area(row.facts.area)],['review','재확인',row => `재확인 ${row.checks.length}개`],['status','상태'],['reviewActions','확인 결과']],
+      ['area','면적',row => area(row.facts.area)],['review','재확인',row => row.open_ad_due ? '올린 지 7일 지남 · 집주인 재확인 필요' : `재확인 ${row.checks.length}개`],['status','상태'],['reviewActions','확인 결과']],
     loadPage:async offset => (await list(null,50,offset)).rows,
     async loadOne(id) {
       for (let offset = 0;; offset += 50) {
@@ -225,7 +322,7 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged}) {
     },
     trade,phone:() => '',searchLabel:'동과 지번, 매물 이름',searchFields:[address,row => row.facts.title],
     detailTitle:address,
-    detailFields:row => [['상태',statuses[row.status]],...keyDetails(row)],
+    detailFields:row => [['상태',statuses[row.status]],...(row.open_ad_due ? [['재확인','올린 지 7일 지남 · 집주인 재확인 필요']] : []),...keyDetails(row)],
     actionable:row => row.status === 'waiting',
     renderExtra:renderReviewGroups,
     renderActions:actions,listActions:actions,

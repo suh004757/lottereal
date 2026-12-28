@@ -117,6 +117,8 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .stamp.pen {border-radius:.4rem; color:var(--pen); border-color:var(--pen); border-style:solid; transform:rotate(-3deg)}
 .stamp.pen::after {border-radius:.2rem}
 .stamp.old {color:#7d8594; border-color:#7d8594; transform:rotate(-8deg)}
+.stamp.ad-unconfirmed {border-radius:.45rem; border-style:dashed; color:#7a4a00; border-color:#b87000; background:#fff8e8; transform:rotate(-2deg)}
+.stamp.ad-unconfirmed::after {border-radius:.25rem; border-style:dashed}
 
 /* 검색 조건 */
 .filters {display:grid; gap:1rem; padding:1.1rem 0 1.25rem; border-bottom:1px solid var(--line)}
@@ -190,6 +192,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 /* 매물장 행 */
 .cards {list-style:none; margin:0 0 2rem; padding:0}
 .card {position:relative; display:grid; grid-template-columns:1fr; gap:.9rem; padding:1.4rem 0; border-bottom:1px solid var(--line)}
+.card-ad-unconfirmed {margin-inline:-.65rem; padding-inline:.65rem; border-inline-start:4px solid #b87000; background:linear-gradient(90deg,#fff8e8 0,rgba(255,248,232,0) 72%)}
 .card-photo {position:relative; margin:0; aspect-ratio:4/3; border-radius:.6rem; overflow:hidden; background:var(--lake)}
 .card-photo img {width:100%; height:100%; object-fit:cover}
 .card-photo.none {display:grid; place-items:center; color:var(--muted); font-family:var(--display); font-size:1.2rem}
@@ -209,6 +212,9 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .tag {font-size:.82rem; padding:.15rem .55rem; border-radius:.3rem; background:var(--lake); color:var(--ink)}
 .tag.warn {background:var(--warn-bg); color:var(--warn-ink); font-weight:600}
 .tag.only {background:#e4edf8; color:var(--pen); font-weight:600}
+.tag.ad-unconfirmed {background:#fff0d4; color:#714300; border:1px solid #d8a34d; font-weight:700}
+.ad-unconfirmed-date time {color:#714300}
+.ad-unconfirmed-note {padding:.65rem .8rem; border-inline-start:3px solid #b87000; background:#fff8e8; color:#5f3b00}
 .fav {position:relative; z-index:2; justify-self:start; min-height:44px; border-color:var(--line); font-weight:500}
 .fav::before {content:''; width:1.05rem; height:1.05rem; background:currentColor;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.2 0 3.8 1.2 5.2 3 1.4-1.8 3-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -273,6 +279,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .area-ledger time {font-size:.85em; color:var(--muted)}
 .area-unit {font-family:var(--text)}
 .official-evidence {display:inline-flex; align-items:center; gap:.42rem; margin-inline-start:.55rem; padding:.18rem .48rem; border:1px solid #31594b; border-radius:999px; color:#24483d; background:#eef5f1; font-size:.78rem; font-weight:600; vertical-align:middle}
+.official-evidence.needs-broker-review {border-color:#9a5c00; color:#714300; background:#fff4dc}
 .official-evidence time {font-weight:500}
 @media (max-width:40rem) {
   .area-ledger .price-ledger {font-size:.875rem}
@@ -409,6 +416,7 @@ legend {font-family:var(--display); font-size:1.2rem; font-weight:700; margin-bo
 main > section > h2 {margin-top:1.8rem}
 .map {position:relative; min-height:21rem; margin:1rem 0}
 .map-label {display:block; padding:.35rem .7rem; border-radius:99px; background:#fff; border:1px solid #23558f; color:#152840; font-weight:700; font-size:.9rem}
+.map-label.has-unconfirmed {border-color:#b87000; box-shadow:inset 0 -3px 0 #f2c56f}
 .map-note {position:absolute; z-index:2; left:.6rem; top:.6rem; margin:0; padding:.4rem .6rem; border-radius:.4rem; background:rgba(255,255,255,.94); color:#152840; font-size:.85rem}
 footer {margin-top:3rem; background:var(--ink); color:#c9d1dd; padding:2rem 0 2.4rem; font-size:.875rem}
 footer strong {color:#fff; font-family:var(--display); font-size:1rem; display:block; margin-bottom:.4rem}

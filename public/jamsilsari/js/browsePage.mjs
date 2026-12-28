@@ -1,39 +1,40 @@
 import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing.mjs';
 import {$,el,link,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
-import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled} from './platformListings.mjs';
+import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled,isConfirmedListing} from './platformListings.mjs';
 import {loadComplexes,factLine,matchComplex,complexHref} from './complexData.mjs';
 import {gallery,tradePanel,detailActions,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
 import {listingShare,shareButton} from './publicShare.mjs';
-import {bindFilters,filterRows,initSearch,confirmed} from './browseFilters.mjs';
+import {bindFilters,filterRows,initSearch,listingDate} from './browseFilters.mjs';
 import {paintTowns,initHomeKinds,conditionLink} from './complexPage.mjs';
 import {KAKAO_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
-import {officialEvidenceBadge,separateVerifiedTotalFloors} from './officialListingEvidence.mjs';
+import {fieldEvidenceBadge,separateVerifiedTotalFloors} from './officialListingEvidence.mjs';
 const formatter = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
 const shortDate = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
 const regions = row => [row.district,row.dong].filter(Boolean).join(' ') || row.city || '';
-const STAMP_LABEL = {site_visit:'방문 확인',owner_listed:'소유자 의뢰',tenant_listed:'임차인 의뢰'};
+const STAMP_LABEL = {site_visit:'방문 확인',owner_listed:'소유자 의뢰',tenant_listed:'임차인 의뢰',ad_unconfirmed:'재확인 전'};
 export const stampDate = iso => shortDate.formatToParts(new Date(iso)).filter(part => part.type === 'month' || part.type === 'day').map(part => part.value).join('.');
 // The stamp is decorative; tags and the date line carry the same facts as text.
 function stamp(status) {
-  const kind = status.needsReview ? 'stamp old' : status.tier === 'site_visit' ? 'stamp' : 'stamp pen';
+  const kind = status.tier === 'ad_unconfirmed' ? 'stamp ad-unconfirmed' : status.needsReview ? 'stamp old' : status.tier === 'site_visit' ? 'stamp' : 'stamp pen';
   const node = el('p',STAMP_LABEL[status.tier] || '확인',{class:kind,'aria-hidden':'true'});
   node.append(el('b',stampDate(status.verifiedAt)));
   return node;
 }
 function tags(status, method) {
   const list = el('ul',null,{class:'tags'});
-  list.append(el('li',status.tierLabel,{class:'tag'}));
+  list.append(el('li',status.tierLabel,{class:status.tier === 'ad_unconfirmed' ? 'tag ad-unconfirmed' : 'tag'}));
   if (status.tier === 'tenant_listed') for (const label of tenantLabel(method) || []) list.append(el('li',label,{class:'tag'}));
   if (status.needsReview) list.append(el('li',status.label,{class:'tag warn'}));
   if (status.scopeLabel) list.append(el('li',status.scopeLabel,{class:status.scopeLabel === '중복 게재' ? 'tag warn' : 'tag only'}));
   return list;
 }
 function checkedAt(status) {
-  const wrap = el('p','마지막 확인 ',{class:'checked'});
-  wrap.append(el('time',formatter.format(new Date(status.verifiedAt)),{datetime:status.verifiedAt}),`, ${status.ageDays === 0 ? '오늘' : `${status.ageDays}일 전`}`);
+  const wrap = el('p',`${status.dateLabel} `,{class:status.tier === 'ad_unconfirmed' ? 'checked ad-unconfirmed-date' : 'checked'});
+  wrap.append(el('time',formatter.format(new Date(status.verifiedAt)),{datetime:status.verifiedAt}));
+  if (status.tier !== 'ad_unconfirmed') wrap.append(`, ${status.ageDays === 0 ? '오늘' : `${status.ageDays}일 전`}`);
   return wrap;
 }
 export function favorite(row, account) {
@@ -66,7 +67,7 @@ export function favorite(row, account) {
 }
 const imageUrls = row => (Array.isArray(row.images) ? row.images : []).map(safeImageUrl).filter(Boolean);
 export function card(row, account, level = 'h2') {
-  const wrap = el('article',null,{class:'card'});
+  const wrap = el('article',null,{class:row.status?.tier === 'ad_unconfirmed' ? 'card card-ad-unconfirmed' : 'card'});
   const photo = el('figure',null,{class:'card-photo'});
   const [url] = imageUrls(row);
   if (url) photo.append(el('img',null,{src:url,alt:'',loading:'lazy',decoding:'async',referrerpolicy:'no-referrer'}));
@@ -134,10 +135,12 @@ export async function showIndex(repo, account) {
       $('#map-button').textContent = '지도 보기';
     }
   }
-  if (active.length) form.after(el('p',STAMP_NOTE,{class:'fine list-note stamp-note'}));
+  if (active.some(isConfirmedListing)) form.after(el('p',STAMP_NOTE,{class:'fine list-note stamp-note'}));
+  if (active.some(row => row.status?.tier === 'ad_unconfirmed')) form.after(el('p','집주인 재확인 전 매물은 우리 사무소가 광고 중이지만 집주인에게 다시 확인하기 전인 매물입니다. 방문하기 전에 가격과 입주일을 확인해 드려요.',{class:'fine list-note ad-unconfirmed-note'}));
   const seal = $('#hero-seal');
-  if (seal && active.length) {
-    const latest = Math.max(...active.map(confirmed));
+  const confirmedRows = active.filter(isConfirmedListing);
+  if (seal && confirmedRows.length) {
+    const latest = Math.max(...confirmedRows.map(listingDate));
     seal.firstChild.textContent = '최근 확인';
     seal.querySelector('[data-latest]').textContent = stampDate(latest);
   }
@@ -249,17 +252,20 @@ export async function showDetail(repo,account) {
   const kind = el('p',null,{class:'card-kind'});
   kind.append(el('strong',transactionType(row) || '매물'),el('span',regions(row)));
   const share = listingShare({id,complex:matchComplex(row,complexes)?.slug,type:transactionType(row),price:listingPrice(row),
-    dong:row.dong,area:row.legalDisplay.area,images:row.images,confirmed:row.status.verifiedAt},location.href);
-  facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',factLine(row).join(' · ')),checkedAt(row.status),el('p',STAMP_NOTE,{class:'stamp-note'}),tags(row.status,row.tenantMethod),shareButton(share));
+    dong:row.dong,area:row.legalDisplay.area,images:row.images,confirmed:row.status.verifiedAt,
+    dateLabel:row.status.tier === 'ad_unconfirmed' ? '올린 날' : '확인일'},location.href);
+  facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',factLine(row).join(' · ')),checkedAt(row.status));
+  if (row.status.tier !== 'ad_unconfirmed') facts.append(el('p',STAMP_NOTE,{class:'stamp-note'}));
+  facts.append(tags(row.status,row.tenantMethod),shareButton(share));
   top.append(facts,stamp(row.status));
   target.append(top);
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});
   media.append(gallery(row.images));
   const info = el('section',null,{class:'legal-info'}), ledger = el('dl');
-  for (const [label,value] of separateVerifiedTotalFloors(display,row.officialFieldEvidence,row.legalDisplay)) {
+  for (const [label,value] of separateVerifiedTotalFloors(display,row.officialFieldEvidence,row.legalDisplay,row.status,row.importedFieldProvenance)) {
     const line = el('div');
     const detail = el('dd',value);
-    const evidence = officialEvidenceBadge(label,row.officialFieldEvidence,row.legalDisplay,el);
+    const evidence = fieldEvidenceBadge(label,row.officialFieldEvidence,row.legalDisplay,row.status,el,row.importedFieldProvenance);
     if (evidence) detail.append(evidence);
     line.append(el('dt',label),detail); ledger.append(line);
   }
