@@ -6,7 +6,7 @@
 .building-register { order: 0; grid-column: 1 / -1; display: grid; gap: .5rem; justify-items: start; }
 .building-register[hidden] { display: none; }
 .building-register label { display: grid; gap: .35rem; min-width: 0; max-width: 100%; }
-.building-register input { box-sizing: border-box; min-width: 0; width: 100%; }
+.building-register input { box-sizing: border-box; min-width: 0; width: 100%; padding: .6rem .8rem; }
 .building-register p, .register-field-note p { margin: 0; }
 .building-register p:empty, .building-register .register-choices:empty { display: none; }
 .building-register .register-choices { display: grid; gap: .4rem; }
