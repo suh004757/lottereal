@@ -162,7 +162,7 @@ function renderReviewGroups(row,extra) {
   differences.className = 'imported-differences';
   if (!row.checks.length) {
     const item = document.createElement('li');
-    item.textContent = '직방 내용과 장부에서 바로 확인할 차이가 없습니다.';
+    item.textContent = '따로 확인할 내용이 없습니다.';
     differences.append(item);
   } else for (const {field,reason} of row.checks) {
     const item = document.createElement('li');
@@ -170,15 +170,15 @@ function renderReviewGroups(row,extra) {
     const raw = row.facts[field];
     const sourceValue = ['price','deposit','rent'].includes(field) ? money(raw) : field === 'fee' ? money(raw,'원') :
       ['area','land_area'].includes(field) ? area(raw) : Array.isArray(raw) ? raw.join(', ') : raw;
-    source.textContent = `직방 ${fields[field] || field}: ${boardText(sourceValue)}`;
+    source.textContent = `${fields[field] || field}에 넣은 값: ${boardText(sourceValue)}`;
     const difference = document.createElement('strong');
-    difference.textContent = `장부와 다른 점: ${reason}`;
+    difference.textContent = `확인할 점: ${reason}`;
     item.append(source,difference);
     differences.append(item);
   }
   const core = new Set(['address','transaction_type','price','deposit','rent','area','floor']);
   const reference = boardDetailTable(Object.entries(fields).filter(([key]) => !core.has(key))
-    .map(([key,label]) => [label,detailValue(row,key)]),'직방 참고 내용');
+    .map(([key,label]) => [label,detailValue(row,key)]),'참고 내용');
   extra.append(foldedDetails(`꼭 확인 ${row.checks.length}개`,differences),foldedDetails('참고',reference));
 }
 

@@ -224,7 +224,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         expect(root.locator('.board-detail-table').get_by_text('301호',exact=True)).to_be_visible()
         expect(root.get_by_text('2건 중 0건 확인',exact=True)).to_be_visible()
         root.get_by_text('꼭 확인',exact=False).click()
-        expect(root.get_by_text('장부와 다른 점: 2015년',exact=False)).to_be_visible()
+        expect(root.get_by_text('확인할 점: 2015년',exact=False)).to_be_visible()
         root.get_by_role('button',name='나중에 볼게요',exact=True).click()
         expect(root.get_by_role('heading',name=next_address,exact=True)).to_be_visible()
         expect(root.get_by_text('2건 중 1건 확인',exact=True)).to_be_visible()

@@ -20,7 +20,7 @@ export function officialEvidenceForFact(label,evidence,display) {
 export function officialEvidenceBadge(label,evidence,display,make) {
   const item = officialEvidenceForFact(label,evidence,display);
   if (!item) return null;
-  const badge = make('span','공식자료',{class:'official-evidence'});
+  const badge = make('span','건축물대장',{class:'official-evidence'});
   badge.append(make('time',`${item.checkedOn.replaceAll('-','.')} 확인`,{datetime:item.checkedOn}));
   return badge;
 }
