@@ -42,9 +42,9 @@ def fixtures():
 
 
 def synthetic_client(data, cases=()):
-    data = {**data, 'brokered_homes': cases}
+    data = {**data, 'past_ads': cases}
     return 'const rows = ' + json.dumps(data, ensure_ascii=False) + ''';
-    export function getClient() {return {auth:{getSession:async()=>({data:{session:null},error:null})},async rpc(name) {return {data:name === 'pf_seek_enabled' ? true : name === 'pf_public_brokered_homes' ? rows.brokered_homes : [],error:null}},from(name) {
+    export function getClient() {return {auth:{getSession:async()=>({data:{session:null},error:null})},async rpc(name) {return {data:name === 'pf_seek_enabled' ? true : name === 'pf_public_past_ads' ? rows.past_ads : [],error:name === 'pf_public_past_ads' && window.pastAdsFailure ? {code:'FIXTURE_FAILURE'} : null}},from(name) {
       let records = [...(rows[name] || [])], single = false;
       return {select(){return this}, order(){return this},limit(n){records=records.slice(0,n);return this},
         gt(k,v){records=records.filter(x=>x[k]>v);return this},eq(k,v){records=records.filter(x=>x[k]===v);return this},
@@ -79,8 +79,9 @@ def run(args):
         thirty['property_listings'].append(dict(data['property_listings'][0], id=listing_id(i)))
         thirty['pf_public_listing_verifications_h1'].append(dict(data['pf_public_listing_verifications_h1'][0], listing_id=listing_id(i)))
     scenarios = dict(full=data, small=small, thirty=thirty, empty={}, member={'pf_public_member_listings':[member]})
-    case = dict(dong='삼전동', home_type='빌라', deal_type='전세', area_band=None, deal_month='2026-12-01')
-    cases = [case, case, *[dict(case, dong='석촌동', area_band='전용 40~60㎡') for _ in range(5)]]
+    case = dict(dong='삼전동', deal_type='전세', advertised_month='2026-12-01')
+    cases = [dict(case, deal_type='월세', advertised_month='2026-10-01'), case, case,
+             *[dict(case, dong=dong) for dong in ('석촌동','잠실동','신천동','방이동','가락동','오금동')]]
     catalog = json.loads((args.public / 'jamsilsari/data/complexes.json').read_text())
     catalog['complexes'][-1]['name'] = '아주 긴 아파트 단지 이름의 표시를 확인하는 잠실 복합주거단지'
     public = args.public.resolve()
@@ -171,22 +172,40 @@ def run(args):
                 page.goto(root + 'index.html')
                 expect(page.locator('#count')).to_have_text('28건')
                 if not args.baseline:
-                    section = page.get_by_role('region', name='롯데부동산이 중개한 집')
-                    expect(section.get_by_role('listitem')).to_have_count(6)
-                    expect(section.get_by_text('삼전동 빌라', exact=True)).to_have_count(2)
-                    expect(section.get_by_text('2026년 12월 계약', exact=True)).to_have_count(6)
+                    section = page.get_by_role('region', name='롯데부동산이 광고했던 매물')
+                    districts = section.locator('summary')
+                    expect(districts).to_have_count(6)
+                    expect(districts.first).to_contain_text('삼전동 3건')
+                    expect(districts.first).to_contain_text('월세 1, 전세 2')
+                    districts.first.press('Enter')
+                    dates = section.locator('details[open] time')
+                    expect(dates).to_have_text(['2026년 12월','2026년 10월'])
                     section.get_by_role('button', name='더 보기').click()
-                    expect(section.get_by_role('listitem')).to_have_count(7)
-                    expect(section.get_by_role('listitem').last).to_be_focused()
+                    expect(districts).to_have_count(7)
+                    expect(districts.last).to_be_focused()
                     expect(section.get_by_role('button', name='더 보기')).to_have_count(0)
                     expect(section.locator('li :is(a,button,img)')).to_have_count(0)
                     expect(section.get_by_role('link')).to_have_count(2)
                     expect(section.get_by_role('link', name='비슷한 집 구하기')).to_have_attribute('href', 'seek.html')
                     expect(section.get_by_role('link', name='집 내놓기')).to_have_attribute('href', 'request.html')
-                    aligned('#brokered-homes a')
+                    aligned('#past-ads a')
                     assert section.evaluate("e => ['results','completed'].every(id => document.getElementById(id).compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)")
-                    assert '삼전동 빌라' not in page.locator('script[type="application/ld+json"]').first.text_content()
-                    snap('brokered-homes', '#brokered-homes')
+                    assert '삼전동 3건' not in page.locator('script[type="application/ld+json"]').first.text_content()
+                    assert not any(word in section.inner_text() for word in ('거래완료','중개','계약','실적'))
+                    snap('past-ads', '#past-ads')
+                    if args.past_ads_only:
+                        mode = 'small'
+                        page.reload()
+                        expect(page.locator('#past-ads')).to_be_hidden()
+                        mode = 'full'
+                        page.add_init_script('window.pastAdsFailure = true;')
+                        page.reload()
+                        expect(page.locator('#count')).to_have_text('28건')
+                        expect(page.locator('#past-ads')).to_be_hidden()
+                        assert not issues and not writes, (width, issues, writes)
+                        print(f'{width}px: past ads flow, empty and unavailable states verified', flush=True)
+                        context.close()
+                        continue
                 assert page.locator('#complex-search').bounding_box()['y'] < 844
                 box = page.locator('.types').bounding_box()
                 assert box['y'] + box['height'] <= 844
@@ -319,7 +338,7 @@ def run(args):
                 expect(page.locator('#filters')).to_be_visible();snap('filtered-empty','#filters')
                 mode = 'empty';page.goto(root + 'index.html');expect(page.get_by_text('아직 올라온 매물이 없습니다')).to_be_visible()
                 if not args.baseline:
-                    expect(page.locator('#brokered-homes')).to_be_hidden()
+                    expect(page.locator('#past-ads')).to_be_hidden()
                     expect(page.locator('#filters')).to_be_hidden();expect(page.locator('#count')).to_be_hidden()
                     expect(page.locator('.stamp-note')).to_have_count(0)
                     if width == 1280:
@@ -349,4 +368,5 @@ if __name__ == '__main__':
     cli.add_argument('--baseline', action='store_true', help='Capture the old layout without asserting the new design')
     cli.add_argument('--widths', nargs='+', type=int, default=[390,768,1024,1104,1280,1440,1920])
     cli.add_argument('--site-fonts', action='store_true', help='Allow the existing Google Font requests for visual review')
+    cli.add_argument('--past-ads-only', action='store_true', help='Stop after the past ads checks and captures')
     run(cli.parse_args())

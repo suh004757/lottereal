@@ -179,25 +179,24 @@
     <section id="deals-section" class="admin-section deal-review" aria-labelledby="deals-title">
       <div class="admin-section__header deal-review__intro">
         <div>
-          <h1 id="deals-title" tabindex="-1">중개한 집 고르기</h1>
-          <p class="admin-sub">모두 볼 필요는 없습니다. 기억나는 것만 고르세요.</p>
+          <h1 id="deals-title" tabindex="-1">광고했던 매물</h1>
+          <p class="admin-sub">직방에서 광고가 끝난 매물입니다. 손님에게는 동, 거래 형태, 광고한 달만 보입니다.</p>
         </div>
       </div>
-      <div class="deal-views" role="group" aria-label="확인 결과 보기">
-        <button type="button" class="admin-btn" data-deal-view="waiting" aria-pressed="true">고를 집</button>
-        <button type="button" class="admin-btn" data-deal-view="ours" aria-pressed="false">우리가 중개한 집</button>
-        <button type="button" class="admin-btn" data-deal-view="not_ours" aria-pressed="false">아니에요로 고른 집</button>
+      <div class="deal-views" role="group" aria-label="매물 공개 상태 보기">
+        <button type="button" class="admin-btn" data-deal-view="visible" aria-pressed="true">보이는 매물</button>
+        <button type="button" class="admin-btn" data-deal-view="hidden" aria-pressed="false">숨긴 매물</button>
       </div>
       <p data-deal-count></p>
       <form class="deal-toolbar" data-deal-filters>
         <label><span id="deals-dong-label">동</span><select name="dong" aria-labelledby="deals-dong-label"><option value="">모든 동</option></select></label>
         <label><span id="deals-year-label">광고 연도</span><select name="year" aria-labelledby="deals-year-label"><option value="">모든 연도</option></select></label>
         <label><span id="deals-type-label">거래 종류</span><select name="dealType" aria-labelledby="deals-type-label"><option value="">모든 거래</option></select></label>
-        <label><span>지번 검색</span><input type="search" name="lot" autocomplete="off"></label>
+        <label><span>매물 검색</span><input type="search" name="search" autocomplete="off" placeholder="동, 지번, 가격, 매물번호"></label>
         <button type="reset" class="admin-btn admin-btn--ghost">조건 지우기</button>
       </form>
       <p class="deal-status" data-deal-status role="status" tabindex="-1"></p>
-      <ul class="deal-list" data-deal-stage aria-label="광고 묶음" role="list"></ul>
+      <ul class="deal-list" data-deal-stage aria-label="광고했던 매물" role="list"></ul>
       <button type="button" class="admin-btn" data-deal-more hidden>더 보기</button>
     </section>
 

@@ -139,6 +139,10 @@
   box-shadow: none;
 }
 
+/* Default inner space only: any screen rule still wins. */
+:where(.admin-dashboard-shell, .admin-workspace, .admin-shell) :where(.admin-btn) { padding-inline: 14px; }
+:where(.admin-dashboard-shell, .admin-workspace, .admin-shell) :where(a.admin-btn:not([hidden])) { display: inline-flex; align-items: center; justify-content: center; }
+
 :is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) :is(.admin-btn, .admin-ghost, .admin-text, .btn-preview, .btn-add, .btn-remove, .btn-cancel) {
   min-height: var(--admin-control-height);
   border: 1px solid var(--admin-input-border);
