@@ -2,6 +2,11 @@ const title = '건축물대장 정보 조회 결과';
 const resultNotice = '국토교통부 건축물대장에 등록된 정보를 조회한 결과입니다.';
 const issueNotice = '은행이나 관공서에 낼 서류가 필요하면 정부24에서 건축물대장을 발급받으세요.';
 const footerNotice = '이 문서는 롯데공인중개사사무소가 조회 결과를 정리한 것으로, 발급된 등본을 대신하지 않습니다.';
+// Keep in step with the list under the result on building.html.
+const limits = ['대장에 올리지 않은 증축이나 방 나누기, 용도 변경이 있는 집은 실제와 다를 수 있습니다.',
+  '최근에 바뀐 내용은 빠져 있을 수 있습니다. 건물 정보는 최대 30일 전에 받은 내용일 수 있습니다.',
+  '번지와 건물 이름이 찾는 집과 맞는지 확인하세요.',
+  '계약 전에는 집을 직접 보고, 정부24에서 새로 발급한 건축물대장으로 다시 확인하세요.'];
 const encoder = new TextEncoder();
 
 export function jpegAsA4(jpeg,width,height) {
@@ -53,7 +58,7 @@ export function paintBuildingPdf({address,buildingCheckedAt,unitCheckedAt,rows})
   y += resultLines.length*39+14;
   font(25);const issueLines = wrap(issueNotice,1096);text(issueLines,72,y,37);y += issueLines.length*37+32;
   // Reserve the footer even for records with long descriptions and many unit rows.
-  const bottom = 1540;
+  const bottom = 1330;
   let size = 26, layout;
   do {
     font(size);
@@ -71,6 +76,8 @@ export function paintBuildingPdf({address,buildingCheckedAt,unitCheckedAt,rows})
     font(size);text(shown,365,y+7,step);y+=height;
   }
   font(19);ctx.fillStyle = '#46564e';const footerLines = wrap(footerNotice,1096);text(footerLines,72,1562,29);
+  ctx.fillStyle = '#172922';font(25,true);ctx.fillText('실제와 다를 수 있는 경우',72,1362);
+  font(23);limits.forEach((line,i) => ctx.fillText(`${i+1}. ${line}`,72,1402+i*36));
   font(23,true);ctx.fillStyle = '#172922';ctx.fillText('롯데공인중개사사무소 0507-1402-5055',72,1640);
   font(22);ctx.fillText('lottes.co.kr/jamsilsari',72,1677);
   return canvas;

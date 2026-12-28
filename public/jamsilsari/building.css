@@ -20,6 +20,10 @@
 .building-main th{width:40%}
 .building-result-meta{color:var(--muted);font-size:.95rem}
 .building-notice{max-width:none}
+.building-limits{margin-top:1.1rem;padding:.9rem 1rem;border-radius:.5rem;background:#fff6d6;color:#172922}
+.building-limits h3{margin:0 0 .4rem;font-size:1.05rem}
+.building-limits ul{margin:0;padding-inline-start:1.2rem;display:grid;gap:.25rem}
+.building-limits p{margin:.6rem 0 0}
 .building-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(min-width:48rem){.building-fields{grid-template-columns:repeat(4,minmax(0,1fr))}.building-main th{width:32%}}
 @media(max-width:580px){.building-fields,.building-stages{grid-template-columns:minmax(0,1fr)}.building-actions>*{flex:1 1 100%}}

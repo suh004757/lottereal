@@ -16,6 +16,8 @@ body > main {flex:1}
 img {max-width:100%; display:block}
 a {color:var(--pen); text-underline-offset:.22em; text-decoration-thickness:1px}
 :focus-visible {outline:3px solid var(--pen); outline-offset:3px}
+/* The skip link moves focus here; a ring around the whole page only looks like stray lines. */
+#main:focus-visible {outline:0}
 .skip {position:absolute; top:0; left:1rem; padding:.6rem .9rem; background:var(--ink); color:#fff; transform:translateY(-130%); z-index:20}
 .skip:focus {transform:none}
 .wrap {width:min(100% - 2rem, 72rem); margin-inline:auto}
