@@ -1,6 +1,6 @@
 import {
   isJamsilsariPublicVerification,
-  JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION,
+  JAMSILSARI_LEGACY_VERIFICATION_PROJECTION,
   JAMSILSARI_PUBLIC_VERIFICATION_SOURCE
 } from '../../jamsilsari/js/publicVerification.mjs';
 
@@ -14,7 +14,7 @@ async function publicVerificationRows(client) {
   while (true) {
     let request = client
       .from(JAMSILSARI_PUBLIC_VERIFICATION_SOURCE)
-      .select(JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION)
+      .select(JAMSILSARI_LEGACY_VERIFICATION_PROJECTION)
       .order('listing_id')
       .limit(PAGE_SIZE);
     if (cursor) request = request.gt('listing_id', cursor);
@@ -34,7 +34,7 @@ async function publicVerificationForId(client, id) {
   if (!client) throw new Error('Supabase client unavailable');
   const {data, error} = await client
     .from(JAMSILSARI_PUBLIC_VERIFICATION_SOURCE)
-    .select(JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION)
+    .select(JAMSILSARI_LEGACY_VERIFICATION_PROJECTION)
     .eq('listing_id', id)
     .maybeSingle();
   if (error) throw error;

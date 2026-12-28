@@ -40,7 +40,10 @@ function syntheticClient(result) {
     from(table) {
       assert.equal(table, 'pf_public_listing_verifications_h1');
       const chain = {
-        select: () => chain,
+        select: fields => {
+          assert.equal(fields.includes('official_field_evidence'), false);
+          return chain;
+        },
         order: () => chain,
         limit: () => chain,
         gt: () => chain,
