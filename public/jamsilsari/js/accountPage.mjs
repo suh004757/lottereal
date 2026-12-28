@@ -5,6 +5,7 @@ import {safeReturn,syncFavorites,startGoogle,startKakao,sendMagicLink,rememberCo
 import {isListingId,listingPrice,transactionType} from './platformListings.mjs';
 import {browseCard,browseRows} from './browsePage.mjs';
 import {listingFacts} from './complexData.mjs';
+import {showMyRequests} from './memberRequests.mjs';
 
 async function currentMember(client) {
   const session = (await requireResult(client.auth.getSession()))?.session;
@@ -178,10 +179,11 @@ async function showOfficeEntry(target,token) {
   if (!token) return;
   try {
     const {officeInviteClient} = await import('./client.mjs');
-    const {error} = await officeInviteClient(token).rpc('member_list_my_listings');
+    const {data,error} = await officeInviteClient(token).rpc('member_list_my_listings');
     if (error && error.code !== '42501') return;
     rememberOffice(!error);paintViewSwitch();
-    if (!error) target.append(el('p','이 계정으로 손님 화면과 중개사무소 화면을 모두 쓸 수 있어요. 다시 로그인하지 않아도 됩니다.'),
+    const posted = Array.isArray(data) ? data.filter(row => row.status === 'active').length : 0;
+    if (!error) target.append(el('p',`우리 사무소에서 올린 매물이 ${posted}건 있어요. 다시 로그인하지 않고 중개사무소 화면으로 갈 수 있어요.`),
       link('중개사무소 화면으로 가기','office.html','button primary'));
   } catch { /* The account itself still works without the shortcut. */ }
 }
@@ -200,7 +202,9 @@ export async function showMe(repo,account,memberClient) {
   if (account) {
     const section = $('#account');
     section.hidden = false;
-    section.append(el('h2','내 계정'));
+    $('.page-intro h1').textContent = '내 계정';
+    $('.page-intro p').textContent = '맡긴 집, 찾는 집, 찜한 매물을 한곳에서 볼 수 있어요.';
+    section.append(el('h2','로그인 정보'));
     const {session} = await requireResult(memberClient.auth.getSession());
     const provider = {kakao:'카카오',google:'구글'}[session?.user?.app_metadata?.provider];
     if (provider) section.append(el('p',`${provider}로 로그인했어요.${session.user.email ? ` ${session.user.email}` : ''}`,{class:'account-id'}));
@@ -226,14 +230,17 @@ export async function showMe(repo,account,memberClient) {
       label.className = 'check'; label.prepend(confirm);
       const submit = el('button','회원 탈퇴 요청');
       actions.append(label,submit);
-      section.append(el('p','탈퇴하면 회원 정보와 찜 목록을 삭제하며, 삭제한 찜은 되돌릴 수 없습니다. 구글 계정 자체는 삭제되지 않습니다. 열람·정정·삭제와 동의 철회는 0507-1402-5055로도 요청할 수 있습니다.',{class:'fine'}));
-      if (ENABLE_KAKAO_SIGN_IN) section.append(el('p','카카오 계정 자체는 삭제되지 않습니다. 카카오에서 연결을 해제하는 것과 잠실살이에서 탈퇴를 요청하는 것은 별개입니다.',{class:'fine'}));
+      const leave = el('details');leave.append(el('summary','회원 탈퇴'));section.append(leave);
+      leave.append(el('p','탈퇴하면 회원 정보와 찜 목록을 삭제하며, 삭제한 찜은 되돌릴 수 없습니다. 구글 계정 자체는 삭제되지 않습니다. 열람·정정·삭제와 동의 철회는 0507-1402-5055로도 요청할 수 있습니다.',{class:'fine'}));
+      if (ENABLE_KAKAO_SIGN_IN) leave.append(el('p','카카오 계정 자체는 삭제되지 않습니다. 카카오에서 연결을 해제하는 것과 잠실살이에서 탈퇴를 요청하는 것은 별개입니다.',{class:'fine'}));
       actionForm(actions,submit,async () => {
         await requireResult(memberClient.rpc('request_account_deletion'));
         actions.replaceWith(el('p','회원 탈퇴 요청을 받았습니다. 담당자가 확인한 뒤 회원 정보와 찜 목록을 지체 없이 삭제합니다.'));
       });
-      section.append(actions);
+      leave.append(actions);
     }
+    const mine = $('#my-requests');
+    if (!account.member.deletion_requested_at) {mine.hidden = false;void showMyRequests(mine,memberClient);}
     if (ENABLE_CONTRACTS && !account.member.deletion_requested_at) section.append(link('내 계약','dashboard.html','button'));
   }
   if (!currentIds('favorites').length && !currentIds('recent').length) {showEmpty();return;}

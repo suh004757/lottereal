@@ -13,6 +13,12 @@ from tests.test_international_browser_e2e import CHROME, PUBLIC, QuietHandler, s
 
 USER = '11111111-1111-4111-8111-111111111111'
 
+LISTING = {'id': '00000000-0000-4000-8000-000000000153', 'title': '합성 매물', 'site': 'jamsilsari'}
+REQUEST = {'kind': 'owner', 'transaction_type': '전세', 'places': ['잠실동'], 'amount': 50000, 'monthly': None, 'status': 'published',
+           'ended_by_self': False, 'listings': [LISTING], 'history': [{'status': 'new', 'date': '2026-12-20'}]}
+SEEK = {'kind': 'seek', 'transaction_type': '월세', 'places': ['삼전동', '석촌동'], 'amount': 5000, 'monthly': 60, 'status': 'searching',
+        'ended_by_self': False, 'listings': [], 'history': [{'status': 'new', 'date': '2026-12-22'}]}
+
 
 @unittest.skipUnless(sync_playwright and CHROME, 'Playwright and Chromium required')
 class AccountSwitchBrowserTest(unittest.TestCase):
@@ -30,6 +36,7 @@ class AccountSwitchBrowserTest(unittest.TestCase):
 
     def open(self, width, office):
         self.auth_calls = []
+        self.saved = []
         context = self.browser.new_context(viewport={'width': width, 'height': 900})
         self.addCleanup(context.close)
         user = {'id': USER, 'aud': 'authenticated', 'email': 'person@example.com', 'app_metadata': {'provider': 'kakao'}}
@@ -50,6 +57,17 @@ class AccountSwitchBrowserTest(unittest.TestCase):
                 route.fulfill(json=[{'user_id': USER, 'deletion_requested_at': None}], headers=cors)
             elif url.path.endswith('/member_list_my_listings') and not office:
                 route.fulfill(status=403, json={'code': '42501', 'message': 'denied'}, headers=cors)
+            elif url.path.endswith('/pf_request_status_enabled') or url.path.endswith('/pf_seek_enabled'):
+                route.fulfill(json=True, headers=cors)
+            elif url.path.endswith('/pf_submit_listing_request_with_status'):
+                route.fulfill(json={'token': 'a' * 64}, headers=cors)
+            elif url.path.endswith('/pf_request_status_read'):
+                route.fulfill(json=REQUEST, headers=cors)
+            elif url.path.endswith('/member_save_request'):
+                self.saved.append((route.request.post_data_json, route.request.headers['authorization']))
+                route.fulfill(json=True, headers=cors)
+            elif url.path.endswith('/member_my_requests'):
+                route.fulfill(json=[REQUEST, SEEK] if self.saved else [], headers=cors)
             elif '/rest/v1/' in url.path:
                 route.fulfill(json=[], headers=cors)
             else:
@@ -114,6 +132,44 @@ class AccountSwitchBrowserTest(unittest.TestCase):
         page.wait_for_load_state('networkidle')
         self.assertEqual(page.get_by_role('link', name='중개사무소 화면으로 가기').count(), 0)
         self.assertEqual(page.locator('.view-switch').count(), 0)
+
+    def test_signed_in_request_shows_up_in_the_account(self):
+        for width in (360, 1280):
+            with self.subTest(width=width):
+                page = self.open(width, office=False)
+                page.goto(self.root + 'me.html')
+                page.get_by_text('로그인한 채로 집을 내놓거나').wait_for()
+                page.goto(self.root + 'request.html')
+                page.get_by_text('이 접수가 내 계정에 연결돼요').wait_for()
+                page.locator('[name=transaction_type]').select_option('전세')
+                page.locator('[name=property_type]').select_option('아파트')
+                for name, value in (('district', '잠실동'), ('address_text', '합성 주소'), ('deposit_manwon', '50000'),
+                                    ('owner_name', '합성'), ('owner_phone', '01000000000')):
+                    page.locator(f'[name={name}]').fill(value)
+                page.locator('[name=owner_role]').select_option('소유자')
+                for name in ('privacy_consent', 'brokerage_consent'):
+                    page.locator(f'[name={name}]').check()
+                page.get_by_role('button', name='등록 요청 보내기').click()
+                page.get_by_role('link', name='내 계정에서 보기').click()
+                page.locator('.my-request').nth(1).wait_for()
+                self.assertEqual(self.saved, [({'p_token': 'a' * 64}, 'Bearer a.b.c')])
+                text = page.locator('#my-requests').inner_text()
+                for expected in ('잠실동 전세', '희망 금액 5억', '매물을 올렸어요', '합성 매물', '삼전동, 석촌동 월세', '매물을 찾고 있어요'):
+                    self.assertIn(expected, text)
+                self.assertEqual(page.locator('.page-intro h1').inner_text(), '내 계정')
+                self.capture(page, f'requests-{width}')
+                self.assertEqual(self.errors, [])
+
+    def test_saved_link_can_be_added_from_the_status_page(self):
+        page = self.open(390, office=False)
+        page.goto(self.root + 'status.html#' + 'a' * 64)
+        page.get_by_role('button', name='내 계정에 저장').click()
+        page.get_by_text('내 계정에 저장했어요.').wait_for()
+        self.assertEqual(len(self.saved), 1)
+        page.evaluate('localStorage.clear()')
+        page.reload()
+        page.get_by_text('합성 매물').wait_for()
+        self.assertFalse(page.locator('#save-account').is_visible())
 
 
 if __name__ == '__main__':

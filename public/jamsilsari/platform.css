@@ -473,3 +473,11 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .view-switch a[aria-current] {background:white; color:var(--navy)}
 .view-switch a:focus-visible {outline:3px solid var(--yellow); outline-offset:-3px}
 .account-id {overflow-wrap:anywhere}
+.my-requests {list-style:none; margin:1rem 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr)); gap:.75rem}
+.my-request {padding:1rem; border:1px solid var(--line); border-radius:.75rem; background:var(--paper)}
+.my-request :is(h3,p) {margin:.2rem 0}
+.my-request-kind,.my-request small {color:var(--muted)}
+.my-request-status {font-weight:600; color:var(--navy)}
+.my-request ul {margin:.2rem 0; padding-left:1.1rem}
+#account > details {margin-top:1rem}
+#account > h2 {margin-top:0}
