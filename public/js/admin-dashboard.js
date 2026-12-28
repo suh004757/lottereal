@@ -36,6 +36,7 @@ import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
 import { mountAdminSeeks } from './adminSeeks.mjs';
+import { mountAdminFeedback } from './adminFeedback.mjs';
 import { loadAllSeekPages, prepareSeekListings } from './adminSeekMatch.mjs';
 import { buildIntroCandidates, loadIntroPages } from './adminMatchIntro.mjs';
 import { mountAdminMatchIntro } from './adminMatchIntroView.mjs';
@@ -68,6 +69,7 @@ let platformApi;
 let platformRequest = null;
 let jointLedger;
 let seekRequests;
+let siteFeedback;
 let inquiryBoard;
 let matchIntro;
 let portalPosting;
@@ -167,6 +169,9 @@ async function initAdminDashboard() {
       client: getSupabaseClient(), beforeWrite: refreshAdminSession, onChanged: () => refreshToday?.(),
     });
     platformApi = createAdminPlatformApi(getSupabaseClient(), requirePlatformAdmin);
+    siteFeedback = mountAdminFeedback(document.querySelector('[data-admin-feedback]'),platformApi,{
+      onChanged:() => refreshToday?.('feedback'),
+    });
     seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
       loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
     });
@@ -230,6 +235,7 @@ async function initAdminDashboard() {
       ownerChecks:async () => (await ownerCheck.load())?.tasks || [],
       onOwnerChecks:ownerCheck.openTasks,
       siteCounts:loadTodaySiteCounts,
+      feedbackCount:() => platformApi.rpc('pf_admin_feedback_unread_count'),
       jointReviews: () => platformApi.rpc('pf_admin_joint_list'),
       onJointReview: () => jointLedger.showReviews?.(),
       portalReminders: () => portalPosting.list(),
@@ -361,6 +367,7 @@ function activateSection(section) {
   if (section === 'joint-listings') jointLedger?.load();
   if (section === 'inquiries') inquiryBoard?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'seek-requests') seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
+  if (section === 'site-feedback') siteFeedback?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'match-intros') matchIntro?.activate();
   else matchIntro?.clear();
   if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);

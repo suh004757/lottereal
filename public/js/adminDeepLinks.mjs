@@ -6,6 +6,7 @@ const ROUTES = Object.freeze({
   'site-inquiries': { section: 'inquiries', kind: 'site-inquiry' },
   'seek-requests': { section: 'seek-requests', kind: 'seek-request' },
   'match-intros': { section: 'match-intros', kind: 'match-intro' },
+  'site-feedback': { section: 'site-feedback', kind: 'site-feedback' },
   'member-withdrawals': { section: 'member-withdrawals', kind: 'member-withdrawal' }
 });
 

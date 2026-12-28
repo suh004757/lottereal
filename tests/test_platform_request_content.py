@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import parse_qs
 
 import scripts.platform_request_watch as watch
@@ -75,6 +76,8 @@ class ContentTest(unittest.TestCase):
         self.disconnects, self.sent, self.requests = [], [], []
 
     def network(self, request, *, timeout):
+        if request.full_url.endswith('/pf_feedback_watch_count'):
+            raise HTTPError(request.full_url,404,'RPC unavailable',{},Response({'code':'PGRST202'}))
         if request.full_url.endswith('/alert_watch_connections'):
             return Response([dict(label=k, connected_at=v) for k, v in self.connections.items()])
         if request.full_url.endswith('/alert_watch_disconnect'):

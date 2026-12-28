@@ -21,6 +21,8 @@ class PhoneNetwork(FakeNetwork):
         self.phone_status = 201
         self.notifications = []
         self.results = []
+        self.feedback = 0
+        self.feedback_claimed = False
 
     def __call__(self, request, *, timeout):
         name = request.full_url.rsplit('/', 1)[-1]
@@ -36,6 +38,17 @@ class PhoneNetwork(FakeNetwork):
         if name == 'pf_phone_result':
             self.results.append(json.loads(request.data)['p_status'])
             return Response(None)
+        if self.feedback and name == 'pf_phone_claim_feedback':
+            claimed, self.feedback_claimed = self.feedback_claimed, True
+            return Response([] if claimed else [{
+                'id':'00000000-0000-0000-0000-000000000001','label':'owner',
+                'endpoint':'https://fcm.googleapis.com/test','p256dh':'fake','auth':'fake',
+                'counts':{'site_feedback':self.feedback},'test_due':False,
+            }])
+        if self.feedback and name == 'pf_feedback_watch_count':
+            since = json.loads(request.data)['p_since']
+            return Response({'count':self.feedback if since == watch.INITIAL_CURSOR else 0,
+                             'fence_at':stamp(self.now)})
         return super().__call__(request, timeout=timeout)
 
     def send(self, subscription, payload):
@@ -59,6 +72,23 @@ class PhoneWatchTests(unittest.TestCase):
                 return watch.process(values, state, roster, env, send=True, now=net.now,
                                      opener=net, phone_loader=lambda: net)
         return state, run
+
+    def test_feedback_alerts_are_count_only_and_do_not_replace_existing_alerts(self):
+        with TemporaryDirectory() as base:
+            net = PhoneNetwork()
+            net.feedback = 2
+            _, run = self.setup_case(Path(base),net)
+            self.assertEqual(run(),0)
+            self.assertEqual(len(net.messages),2)
+            self.assertEqual(net.messages[1][1]['text'],f'사이트 의견 2건\n{watch.FEEDBACK_URL}')
+            self.assertEqual(net.messages[1][1]['link']['web_url'],watch.FEEDBACK_URL)
+            self.assertEqual(net.notifications[0]['title'],'새 관리자 알림 3건')
+            payload = {'title':'사이트 의견 2건','route':'feedback','body':''}
+            self.assertEqual(net.notifications[1:], [payload])
+            self.assertEqual(json.loads(platform_web_push._payload_bytes(payload)),payload)
+            net.now += 60
+            self.assertEqual(run(),0)
+            self.assertEqual((len(net.messages),len(net.notifications)),(2,2))
 
     def test_delivery_channels_and_cursors_are_independent(self):
         for kakao_ok in (True, False):

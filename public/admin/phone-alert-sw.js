@@ -6,6 +6,7 @@ const ROUTES = Object.freeze({
   seeks: '/admin/dashboard.html#seek-requests',
   inquiries: '/admin/dashboard.html#site-inquiries',
   withdrawals: '/admin/dashboard.html#member-withdrawals',
+  feedback: '/admin/dashboard.html#site-feedback',
 });
 
 self.addEventListener('push', event => {
@@ -15,7 +16,7 @@ self.addEventListener('push', event => {
   // Keep every notification separate; one that replaces an unread one makes no sound.
   event.waitUntil(self.registration.showNotification(
     String(payload.title || '롯데부동산 알림'),
-    { body: String(payload.body || '새 업무를 확인해 주세요.'), data: { route }, icon: '/img/phone-alert-192.png' },
+    { body: route === 'feedback' ? '' : String(payload.body || '새 업무를 확인해 주세요.'), data: { route }, icon: '/img/phone-alert-192.png' },
   ));
 });
 

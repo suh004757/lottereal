@@ -48,7 +48,7 @@ class FakeNetwork:
         self.on_send = None
 
     def __call__(self, request, *, timeout):
-        if request.full_url.endswith('/rpc/alert_watch_connections'):
+        if request.full_url.endswith(('/rpc/alert_watch_connections','/rpc/pf_feedback_watch_count','/rpc/pf_phone_claim_feedback')):
             raise HTTPError(request.full_url, 404, 'RPC unavailable', {}, Response({'code': 'PGRST202'}))
         if request.full_url == 'https://example.test/rest/v1/rpc/pf_request_watch_counts':
             cursor = json.loads(request.data)['since']

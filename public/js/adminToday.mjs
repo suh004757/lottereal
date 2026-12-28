@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -70,6 +70,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
   const queue = () => api.rpc('admin_member_listing_queue').then(rows => queueTasks(rows));
   const urgent = [
     ['새 문의','inquiries','inquiries',stats,n => [checkedCount(n)],'답하기',{inquiryStatus:'unread'}],
+    ...(feedbackCount ? [['읽지 않은 사이트 의견','site-feedback','feedback',feedbackCount,n => [checkedCount(n)],'읽기']] : []),
     ['기한 있는 일','pf-member-queue','queue',queue,row => [row.notices,row.remainingDays === null ? '' : row.remainingDays < 0 ? '기한 지남' : row.remainingDays === 0 ? '오늘까지' : `${row.remainingDays}일 남음`],'확인하기'],
 
     ['집 내놓기 요청','pf-requests','requests',() => opened(() => count('admin_list_listing_requests',{status_filter:'new'})),n => [checkedCount(n)],'확인하기'],
@@ -91,6 +92,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
   const bySource = new Map();
   const reasons = {
     inquiries:'아직 읽지 않은 문의를 확인하고 답해 주세요.',
+    feedback:'잠실살이를 쓰면서 남긴 의견을 읽어 주세요.',
     requests:'손님이 집을 내놓고 싶다고 요청했어요.',
     seeks:'소개할지 아직 정하지 않은 손님입니다.',
     listings:'아직 거래할 수 있는 매물인지 확인해 주세요.',
@@ -129,7 +131,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
     li.append(what,status,action,retry);
     target.append(li);
     if (!bySource.has(key)) bySource.set(key,{load,items:[],pending:false});
-    const badge = ['inquiries','requests'].includes(key) ? section : null;
+    const badge = ['inquiries','requests','feedback'].includes(key) ? section : null;
     bySource.get(key).items.push({li,status,action,retry,result,badge});
   }
   urgent.forEach(task => addTask(root,task));
@@ -140,7 +142,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, jointRe
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) { if (['portal','seeks','owners'].includes(key)) source.again = true; return; }
+    if (source.pending) { if (['portal','seeks','owners','feedback'].includes(key)) source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge} of source.items) {
       if (badge) onTaskCount?.(badge,null);

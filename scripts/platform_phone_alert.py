@@ -10,6 +10,7 @@ KINDS = {
     'site_inquiry': ('새 사이트 문의', 'inquiries'),
     'member_withdrawal': ('새 회원 탈퇴 요청', 'withdrawals'),
     'match_intro': ('새 소개할 손님', 'intros'),
+    'site_feedback': ('사이트 의견', 'feedback'),
 }
 
 
@@ -27,6 +28,8 @@ def _payload(counts, test_due, kakao_ok):
         return {'title': '폰 알림 시험', 'body': '이 폰으로 알림을 받을 수 있습니다.', 'route': 'members'}
     if not counts or test_due is not False:
         raise ValueError('invalid phone claim')
+    if counts.keys() == {'site_feedback'}:
+        return {'title': f'사이트 의견 {counts["site_feedback"]}건', 'route': 'feedback', 'body': ''}
     title, route = KINDS[next(iter(counts))] if len(counts) == 1 else ('새 관리자 알림', 'requests')
     return {'title': f'{title} {sum(counts.values())}건', 'route': route,
             'body': '카카오톡 나와의 채팅에서 내용을 확인하세요' if kakao_ok else '관리자 화면에서 확인하세요'}
@@ -62,6 +65,18 @@ class PhoneRun:
                     self.warn('폰 알림 발송 대기를 확인하지 못했습니다.')
         except Exception:
             self.warn('폰 알림 발송 대기를 확인하지 못했습니다.')
+        else:
+            try:
+                feedback = self.rpc('pf_phone_claim_feedback', {})
+                if not isinstance(feedback, list):
+                    raise ValueError('invalid feedback claims')
+                self.rows.extend(feedback)
+            except HTTPError as exc:
+                with exc:
+                    if exc.code != 404:
+                        self.warn('사이트 의견 폰 알림을 확인하지 못했습니다.')
+            except Exception:
+                self.warn('사이트 의견 폰 알림을 확인하지 못했습니다.')
 
     def note_kakao(self, label, intro, succeeded):
         key = (label, intro)

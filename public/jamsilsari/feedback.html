@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>의견 보내기 | 잠실살이</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700;800&amp;family=IBM+Plex+Sans+KR:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="platform.css">
+<link rel="stylesheet" href="feedback.css">
+<script type="module" src="js/feedbackPage.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="site-head"><div class="wrap head-row">
+<a href="index.html" class="brand" data-brand>잠실살이</a>
+<nav aria-label="잠실살이 메뉴"><a href="index.html">매물 찾기</a><a href="seek.html">집 구해요</a><a href="request.html">집 내놓기</a><a href="me.html">찜한 매물</a><a href="login.html" data-auth-link>로그인</a></nav>
+</div></header>
+<main class="wrap feedback-main" id="main" tabindex="-1">
+<header class="intro"><h1>의견 보내기</h1><p>쓰면서 불편했던 점이나 있으면 좋겠는 기능을 알려 주세요. 이름과 전화번호는 받지 않아요.</p></header>
+<form class="panel" id="feedback-form" method="post" novalidate>
+  <fieldset>
+    <legend>어떤 의견인가요?</legend>
+    <div class="feedback-options">
+      <label><input type="radio" name="kind" value="inconvenience" required aria-describedby="feedback-error"> 불편해요</label>
+      <label><input type="radio" name="kind" value="incorrect" required aria-describedby="feedback-error"> 잘못된 내용이 있어요</label>
+      <label><input type="radio" name="kind" value="suggestion" required aria-describedby="feedback-error"> 이런 기능이 있으면 좋겠어요</label>
+      <label><input type="radio" name="kind" value="praise" required aria-describedby="feedback-error"> 좋아요</label>
+    </div>
+  </fieldset>
+  <label class="feedback-label" for="feedback-content">내용</label>
+  <textarea id="feedback-content" rows="5" required aria-describedby="feedback-help feedback-count feedback-error"></textarea>
+  <div>
+    <p id="feedback-help">이름, 전화번호, 주소는 적지 말아 주세요. 상담은 <a href="tel:050714025055">0507-1402-5055</a>로 전화해 주세요.</p>
+    <p>5자부터 500자까지 적어 주세요.</p>
+    <p id="feedback-count">500자 남았어요.</p>
+  </div>
+  <p id="feedback-error" role="alert"></p>
+  <button type="submit" class="primary">보내기</button>
+</form>
+<section class="panel" id="feedback-thanks" hidden>
+  <h2 tabindex="-1">의견 고마워요. 읽어 보고 고칠게요.</h2>
+  <a href="index.html" class="button primary">매물 둘러보기</a>
+</section>
+</main>
+<footer><div class="wrap disclosure"><strong>롯데공인중개사사무소</strong>
+<p>개업공인중개사 서봉현</p><p>중개사무소등록번호 11710-2018-00141</p>
+<p>서울특별시 송파구 백제고분로27길 27 101호</p><p>대표전화 <a href="tel:050714025055">0507-1402-5055</a></p>
+<p><a class="feedback-footer-link" href="feedback.html?from=feedback" rel="noreferrer">의견 보내기</a></p>
+</div></footer>
+</body>
+</html>

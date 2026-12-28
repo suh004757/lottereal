@@ -163,8 +163,8 @@ def _payload_bytes(payload: object) -> bytes:
         raise WebPushError('invalid Web Push payload')
     title, body, route = (payload[name] for name in ('title', 'body', 'route'))
     if (not isinstance(title, str) or not 0 < len(title) <= 120
-            or not isinstance(body, str) or not 0 < len(body) <= 1000
-            or route not in ('requests', 'members', 'intros', 'listings', 'seeks', 'inquiries', 'withdrawals')
+            or not isinstance(body, str) or len(body) > 1000 or (not body and route != 'feedback')
+            or route not in ('requests', 'members', 'intros', 'listings', 'seeks', 'inquiries', 'withdrawals', 'feedback')
             or len(route) > 512 or any(ord(char) < 32 for char in title + body + route)):
         raise WebPushError('invalid Web Push payload')
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')

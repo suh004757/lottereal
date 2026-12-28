@@ -133,6 +133,7 @@ class PlatformRequestWatchTest(unittest.TestCase):
                 [sys.executable, str(script), '--send'],
                 env={**os.environ, 'LOTTEREAL_PLATFORM_REQUEST_WATCH_STATE': str(state),
                      'LOTTEREAL_PLATFORM_REQUEST_WATCH_RECIPIENTS': str(Path(directory) / 'recipients.json'),
+                     'LOTTEREAL_VAPID_PRIVATE_KEY': str(Path(directory) / 'missing.pem'),
                      'LOTTEREAL_ENV': str(Path(directory) / 'missing.env')},
                 capture_output=True, text=True, check=False,
             )

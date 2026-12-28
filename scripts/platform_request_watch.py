@@ -40,6 +40,7 @@ RECIPIENTS_URL = 'https://lottes.co.kr/admin/alert-recipients.html'
 CONTENT_SINCE = 'LOTTEREAL_KAKAO_CONTENT_SINCE'
 INTRO_ENABLED = 'PLATFORM_REQUEST_MATCH_INTRO_ENABLED'
 INTRO_URL = 'https://lottes.co.kr/admin/dashboard.html#match-intros'
+FEEDBACK_URL = 'https://lottes.co.kr/admin/dashboard.html#site-feedback'
 INTRO_KINDS = ('seeks', 'listings', 'requests', 'states')
 INTRO_PAGE_SIZE = 50
 INTRO_ADAPTER = SCRIPT_DIR / 'platform_match_intro_adapter.mjs'
@@ -405,6 +406,45 @@ def _warning(labels: list[str]) -> str:
             "관리자 화면의 '카카오 알림 받는 사람'에서 다시 연결해 주세요.")
 
 
+def _deliver_feedback(values, path, recipients, entries, now, opener, deliver):
+    """Count-only delivery with its own checkpoint, independent of the existing alerts."""
+    try:
+        try:
+            cursors = json.loads(path.read_text(encoding='utf-8'))
+        except FileNotFoundError:
+            cursors = {}
+        if not isinstance(cursors, dict):
+            raise ValueError('invalid feedback cursors')
+        failed = False
+        for label, recipient in recipients.items():
+            if _health(entries[label], remaining_seconds(recipient, now)) in {'expired','disconnected'}:
+                continue
+            since = cursors.get(label, INITIAL_CURSOR)
+            baseline = _timestamp(datetime.fromtimestamp(recipient['obtained_at'] or 0, timezone.utc))
+            # An existing connection keeps its feedback checkpoint after token refresh.
+            if label not in cursors and label != 'owner':
+                since = baseline
+            try:
+                row = _watch_rpc(values,'pf_feedback_watch_count',{'p_since':since},opener)
+            except HTTPError as exc:
+                with exc:
+                    if exc.code == 404:
+                        return failed  # Migration not installed or rolled back.
+                raise
+            count, fence = row['count'], row['fence_at']
+            if type(count) is not int or count < 0 or _parse_timestamp(fence) < _parse_timestamp(since):
+                raise ValueError('invalid feedback count')
+            if count and not deliver(label,f'사이트 의견 {count}건\n{FEEDBACK_URL}',FEEDBACK_URL):
+                failed = True
+                continue
+            cursors[label] = _timestamp(_parse_timestamp(fence))
+            write_private_json(path,cursors)
+        return failed
+    except Exception:
+        print('사이트 의견 카카오 알림을 확인하지 못했습니다.',file=sys.stderr)
+        return True
+
+
 def process(values: dict[str, str], state_path: Path, recipients_path: Path, env_path: Path, *,
             send: bool, status: bool = False, now: int | None = None, opener=urlopen,
             sender=send_message, phone_loader=None) -> int:
@@ -617,6 +657,9 @@ def _deliver(values, state_path, recipients_path, env_path, now, previous, recip
                         state_path.with_name('platform-match-intro-watch.json'))
     if _deliver_match_intros(values, intro_state_path, recipients, entries, now, opener, deliver,
                              candidate_loader=candidates):
+        failed = True
+    if _deliver_feedback(values,state_path.with_name('platform-feedback-watch.json'),recipients,
+                         entries,now,opener,deliver_kakao):
         failed = True
 
     def affected_labels():

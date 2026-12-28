@@ -75,7 +75,7 @@ export function boardDetailTable(fields, label) {
 export function mountAdminBoard(root, config) {
   if (!root) return {activate() {},refresh() {}};
 
-  const {title,route,statuses,newStatus,columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra} = config;
+  const {title,route,statuses,newStatus,columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra,searchLabel='이름, 전화번호, 내용'} = config;
   const listHash = adminDeepLink(route);
   const scroller = root.closest('.admin-main') || document.scrollingElement;
   const list = el('div');
@@ -92,11 +92,13 @@ export function mountAdminBoard(root, config) {
   const deal = select({'':'거래 전체',...Object.fromEntries(Object.keys(trades).map(key => [key,key]))},'','거래');
   const search = el('input',null,'board-control board-search');
   search.type = 'search';
-  search.placeholder = '이름, 전화번호, 내용';
+  search.placeholder = searchLabel;
   search.setAttribute('aria-label',search.placeholder);
   const submit = el('button','검색','board-control board-primary');
   submit.type = 'submit';
-  form.append(status,deal,search,submit);
+  form.append(status);
+  if (trade) form.append(deal);
+  form.append(search,submit);
   const notice = el('p',null,'board-notice');
   notice.setAttribute('role','status');
   const results = el('div');
