@@ -8,31 +8,24 @@ PUBLIC = ROOT / 'public'
 class AdminInquiryTableReadabilityTests(unittest.TestCase):
     def test_inquiry_table_has_dedicated_layout_contract(self):
         html = (PUBLIC / 'admin' / 'dashboard.html').read_text(encoding='utf-8')
-        self.assertIn('admin-inquiry-table-wrap', html)
-        self.assertIn('admin-inquiry-table', html)
-        self.assertIn('admin-inquiry-table__col--message', html)
-        self.assertIn('admin-inquiry-table__col--status', html)
+        self.assertIn('admin-board.css', html)
+        self.assertIn('data-inquiry-board', html)
+        self.assertNotIn('admin-inquiry-table', html)
 
-    def test_inquiry_table_preserves_columns_and_clamps_preview(self):
-        css = (PUBLIC / 'css' / 'admin-dashboard.css').read_text(encoding='utf-8')
-        self.assertIn('.admin-inquiry-table-wrap', css)
-        self.assertIn('overflow-x: auto', css)
-        self.assertIn('.admin-inquiry-table {', css)
-        self.assertIn('table-layout: fixed', css)
-        self.assertIn('min-width: 1040px', css)
-        self.assertIn('.admin-inquiry-table__message-preview', css)
-        self.assertIn('-webkit-line-clamp: 3', css)
-        self.assertIn('font-weight: 500', css)
-        self.assertIn('color: var(--admin-text)', css)
-        self.assertIn('white-space: nowrap', css)
+    def test_inquiry_table_preserves_columns_on_desktop_and_reflows_on_mobile(self):
+        css = (PUBLIC / 'css' / 'admin-board.css').read_text(encoding='utf-8')
+        self.assertIn('.board-list-table th', css)
+        self.assertIn('@media (max-width: 720px)', css)
+        self.assertIn('grid-template-columns: repeat(12,minmax(0,1fr))', css)
+        self.assertIn('min-height: 48px', css)
+        self.assertNotIn('overflow-x: auto', css)
 
     def test_dashboard_uses_plain_text_summary_in_the_list(self):
-        source = (PUBLIC / 'js' / 'admin-dashboard.js').read_text(encoding='utf-8')
-        self.assertIn("from './utils/inquiryDisplay.mjs'", source)
-        self.assertIn('summarizeInquiryMessage(inq.message)', source)
-        self.assertIn("preview.textContent =", source)
-        self.assertNotIn('preview.innerHTML', source)
-        self.assertIn("preview.className = 'admin-inquiry-table__message-preview'", source)
+        inquiry = (PUBLIC / 'js' / 'adminInquiryBoard.mjs').read_text(encoding='utf-8')
+        board = (PUBLIC / 'js' / 'adminBoard.mjs').read_text(encoding='utf-8')
+        self.assertIn('row.listing_title?.trim() || row.related_listing?.title || row.message?.trim().split', inquiry)
+        self.assertIn('node.textContent = text', board)
+        self.assertNotIn('innerHTML', board)
 
 
 if __name__ == '__main__':

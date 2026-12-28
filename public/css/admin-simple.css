@@ -63,7 +63,7 @@
 [data-listing-steps] li + li { margin-top: 4px; }
 [data-listing-steps] button[aria-current=step] { color: var(--admin-accent); background: var(--admin-selected); border-color: var(--admin-accent); font-weight: 700; }
 .admin-dashboard-shell .admin-listing-editor__footer { display: flex; justify-content: flex-end; flex-wrap: wrap; }
-.admin-dashboard-shell .admin-listing-editor__footer [data-remaining-fields] { display: initial; margin-left: auto; }
+
 .admin-dashboard-shell :is(button,a,summary,input,textarea,select):focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
 @media (max-width: 1024px) {
   .admin-wizard { grid-template-columns: minmax(0,1fr) minmax(144px,1fr); }
@@ -176,3 +176,4 @@
   .joint-ledger__reason { flex-basis: 100%; }
 }
 [data-paste-filled] ul { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 0; list-style: none; }
+.admin-sites .admin-btn { min-width: 96px; padding-inline: 14px; }

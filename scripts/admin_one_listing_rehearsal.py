@@ -210,22 +210,19 @@ def visible_label(form, pattern: str, *, exact: bool = False):
     locator = form.get_by_label(re.compile(pattern) if not exact else pattern, exact=exact)
     for index in range(locator.count()):
         item = locator.nth(index)
-        if item.is_visible():
+        if item.is_visible() and item.evaluate("node => node.matches('input:not([type=radio]),select,textarea')"):
             return item
     raise AssertionError(f"visible Korean-labelled control not found: /{pattern}/")
 
 
 def visible_label_count(form, pattern: str) -> int:
     locator = form.get_by_label(re.compile(pattern))
-    return sum(locator.nth(index).is_visible() for index in range(locator.count()))
+    return sum(locator.nth(index).is_visible() and locator.nth(index).evaluate("node => node.matches('input:not([type=radio]),select,textarea')") for index in range(locator.count()))
 
 
 def choose_destination(form, destination: str) -> None:
-    choose_step(form, 1)
-    option = form.get_by_role("radio", name=re.compile(destination)).first
-    if not option.count():
-        option = visible_label(form, destination)
-    option.check()
+    choose_step(form, 5)
+    form.locator('label:has([name="listingChannel"])').filter(has_text=re.compile(rf"^\s*{destination}")).locator("input").check()
 
 
 def assert_conditional_fields(form, destination: str, transaction: str) -> None:
@@ -243,12 +240,30 @@ def assert_conditional_fields(form, destination: str, transaction: str) -> None:
 
 
 def select_transaction(form, transaction: str) -> None:
-    choose_step(form, 2)
-    control = visible_label(form, r"거래 (종류|유형)")
-    if control.evaluate("node => node.tagName === 'SELECT'"):
-        control.select_option(label=transaction)
-    else:
-        form.get_by_role("radio", name=transaction, exact=True).check()
+    choose_step(form, 3)
+    form.get_by_role("radiogroup", name="어떤 거래인가요?").get_by_role("radio", name=transaction, exact=True).check()
+
+
+def pick(form, group: str, choice: str, value: str | None = None) -> None:
+    """Press one of the large choices; '직접 적기' opens the field underneath."""
+    if form.get_by_role("radiogroup", name=group, exact=True).is_visible():
+        form.get_by_role("radiogroup", name=group, exact=True).get_by_role("radio", name=choice, exact=True).check()
+        if value is not None:
+            set_if_visible(form, rf"^{group}", value)
+
+
+def pick_all(form, step: int) -> None:
+    if step == 2:
+        pick(form, "전용면적", "직접 적기", "84.5")
+        for group, choice in (("방 수", "3"), ("욕실 수", "2"), ("방향", "남향"), ("언제 들어올 수 있나요?", "즉시"), ("주차대수는 어떤 기준인가요?", "세대당")):
+            pick(form, group, choice)
+    if step == 3:
+        pick(form, "관리비는 어떻게 내나요?", "정액 관리비")
+    if step == 5:
+        for name, value in (("confirmation_source", "owner"), ("confirmation_visited", "yes"), ("intake_channel", "전화"), ("advertising_choice", "as_listed")):
+            radio = form.locator(f'[name="{name}"][value="{value}"]')
+            if radio.is_visible():
+                radio.check()
 
 
 def choose_step(form, step: int) -> None:
@@ -288,16 +303,19 @@ def fill_editor(page, destination: str, transaction: str, *, title: str | None =
         (r"매매가|^가격|전세금", str(MONEY[transaction]["price"])), (r"전세금", "68000"),
         (r"보증금", "3000" if transaction == "월세" else "68000"), (r"월.*(차임|임대료|세)", "95"),
         (r"전용면적", "84.5"), (r"용도", "공동주택"), (r"총층", "35"), (r"^해당 층", "12"),
-        (r"방 수", "3"), (r"욕실", "2"), (r"방향 기준", "거실 창 기준"), (r"방향", "남향"),
+        (r"방 수", "3"), (r"욕실", "2"), (r"방향 기준", "거실 창 기준"), (r"방향(?! 기준)", "남향"),
         (r"사용승인일", "2008-07-15"), (r"주차대수", "1"), (r"입주", "즉시"),
         (r"관리비 부과", "정액 관리비"), (r"^관리비\(만원\)", "8"),
-        (r"의뢰자 권한", "소유자 본인 확인"), (r"의뢰일", "2026-12-24"),
+        (r"의뢰자 권한", "소유자 본인 확인"), (r"연락받은 날", "2026-12-24"),
         (r"광고 조건", "합성 광고 조건"), (r"방문일", "2026-12-23"),
         (r"방문자", "합성 확인자"), (r"확인 범위", "내부 전체"), (r"사진.*참조|점검 메모", "fixture-photo"),
         (r"설명", "운영 자료가 아닌 합성 브라우저 리허설 매물입니다."),
     ]
     for step in (2, 3, 4, 5):
         choose_step(form, step)
+        if step == 5:
+            choose_destination(form, destination)
+        pick_all(form, step)
         for pattern, value in values:
             set_if_visible(form, pattern, value)
         # Required selects/checkboxes are explicit user decisions, never defaults.
@@ -322,13 +340,14 @@ def submit_button(form):
 
 def capture(page, path: Path) -> dict:
     page.evaluate("document.fonts.ready")
-    assert page.locator(".admin-listing-scroll").evaluate("n => n.getBoundingClientRect().bottom <= n.nextElementSibling.getBoundingClientRect().top + 1")
+    assert page.locator(".admin-listing-scroll").evaluate("n => !n.nextElementSibling.offsetParent || n.getBoundingClientRect().bottom <= n.nextElementSibling.getBoundingClientRect().top + 1")
     # The dashboard uses nested scroll panes. Unclip them only for full-length captures.
     page.evaluate("""() => {
       const e=document.querySelector('#unifiedListingEditor');
       e.style.position='static'; e.firstElementChild.style.height='auto';
       Object.assign(e.querySelector('form').style,{display:'block',height:'auto',maxHeight:'none'});
       Object.assign(e.querySelector('.admin-listing-scroll').style,{overflow:'visible',height:'auto',maxHeight:'none',flex:'none'});
+      e.querySelector('.admin-listing-editor__footer').style.position='static';
       for(let a=e.parentElement;a;a=a.parentElement){a.style.overflow='visible';a.style.maxHeight='none';a.scrollTop=0;}
       window.scrollTo(0,0);
     }""")
@@ -414,7 +433,7 @@ def run_functional(browser, public: Path) -> dict:
     open_new_editor(page)
     form = page.locator(FORM_SELECTOR)
     choose_destination(form, "잠실살이")
-    assert not page.locator("[data-channel-reason]").inner_text().strip()
+    assert page.locator("[data-channel-reason]").inner_text().strip() == "선택한 곳에 올립니다."
     assert not form.locator('[data-field-error="listingChannel"]').inner_text().strip()
     fill_editor(page, "잠실살이", "월세")
     invalid_cases = [
@@ -432,7 +451,7 @@ def run_functional(browser, public: Path) -> dict:
         "over-160": lambda: visible_label(form, r"방향 기준").fill("거실 창 기준"),
     }
     for slug, mutate, error_name, reason in invalid_cases:
-        choose_step(form, 2 if error_name.startswith('fee') else 3)
+        choose_step(form, 3 if error_name.startswith('fee') else 2)
         mutate(); submit_button(form).click()
         message = form.locator(f'[data-field-error="{error_name}"]')
         message.wait_for(state="visible")
@@ -447,10 +466,10 @@ def run_functional(browser, public: Path) -> dict:
     page, blocked, errors = new_page(browser, public, 390)
     open_new_editor(page); fill_editor(page, "잠실살이", "월세", title="합성 선택값 계약")
     form = page.locator(FORM_SELECTOR)
-    choose_step(form, 2)
-    visible_label(form, r"관리비 부과").select_option(label="관리비 없음")
     choose_step(form, 3)
-    visible_label(form, r"입주가능일").select_option("date")
+    pick(form, "관리비는 어떻게 내나요?", "관리비 없음")
+    choose_step(form, 2)
+    pick(form, "언제 들어올 수 있나요?", "날짜 선택")
     visible_label(form, r"입주 날짜").fill("2027-01-15")
     submit_button(form).click(); wait_text(page, "잠실살이에 올렸습니다")
     rpc = rpc_calls(page, "admin_record_listing_verification")[-1]
@@ -556,9 +575,9 @@ def run_functional(browser, public: Path) -> dict:
     assert page.locator(FORM_SELECTOR).locator("input:disabled, select:disabled, textarea:disabled").count() > 0
     page.evaluate("__oneListingFixture.set({delay:0})")
     form = page.locator(FORM_SELECTOR)
-    choose_step(form, 3)
-    assert visible_label(form, r"주소|소재지").input_value() == "서울 송파구 잠실동 40"
     choose_step(form, 2)
+    assert visible_label(form, r"주소|소재지").input_value() == "서울 송파구 잠실동 40"
+    choose_step(form, 3)
     assert visible_label(form, r"전세금|보증금").input_value() == "68000"
     assert "site_visit" in page.evaluate("__oneListingFixture.verifications.at(-1).tier")
     choose_destination(form, "롯데부동산")
@@ -571,10 +590,10 @@ def run_functional(browser, public: Path) -> dict:
     submit_button(page.locator(FORM_SELECTOR)).click()
     page.wait_for_function("() => __oneListingFixture.calls.filter(c => c.name==='admin_record_listing_verification').length >= 1")
     page.get_by_role("button", name="목록으로", exact=True).last.click(); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
-    row.locator('summary').click()
     row.locator('[data-close]').click()
     page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_set_listing_closed')")
     page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
+    page.locator('[data-listing-tabs]').get_by_role('tab', name=re.compile('^거래 완료')).click()
     edit_from_card(row)
     wait_text(page, "거래가 끝난 매물입니다")
     assert page.get_by_role("button", name="다시 공개", exact=True).is_visible()
@@ -612,7 +631,7 @@ def run_visual_matrix(browser, public: Path, out: Path, widths=VIEWPORTS) -> lis
             states.append({"state": slug, "file": path.name, "metrics": metrics}); assert_no_traffic(blocked); page.close()
 
         page, blocked, errors = open_state(browser, public, width, "잠실살이", True)
-        choose_step(page.locator(FORM_SELECTOR), 3)
+        choose_step(page.locator(FORM_SELECTOR), 2)
         visible_label(page.locator(FORM_SELECTOR), r"^해당 층").fill("36")
         submit_button(page.locator(FORM_SELECTOR)).click()
         page.locator(f'{FORM_SELECTOR} [data-field-error="floor"]').wait_for(state="visible")
@@ -624,7 +643,7 @@ def run_visual_matrix(browser, public: Path, out: Path, widths=VIEWPORTS) -> lis
 
         page, blocked, errors = open_state(browser, public, width, "잠실살이", True)
         submit_button(page.locator(FORM_SELECTOR)).click(); wait_text(page, "잠실살이에 올렸습니다")
-        for label in ("손님 화면 보기", "매물 하나 더 추가", "목록으로"):
+        for label in ("손님 화면 보기", "하나 더 올리기", "목록으로"):
             assert page.get_by_role("button", name=label, exact=True).count() or page.get_by_role("link", name=label, exact=True).count(), f"missing completion action: {label}"
         path = out / f"{width}-complete.png"; states.append({"state":"complete","file":path.name,"metrics":capture(page,path)}); assert_no_traffic(blocked); page.close()
 

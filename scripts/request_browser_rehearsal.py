@@ -201,12 +201,14 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     help_close = page.locator("[data-admin-help-dialog] .admin-help-close")
     if page.locator('[data-admin-help-dialog]:not([hidden])').count():
         help_close.click()
-    card = page.locator("#pf-requests-body fieldset.pf-ledger-row").filter(has_text="잠실동 · 매매")
-    card.wait_for(timeout=15_000)
+    board = page.locator("#pf-requests-section .admin-board")
+    row = board.locator("tbody tr").filter(has_text="올림픽로 135").filter(has_text="매매")
+    row.wait_for(timeout=15_000)
+    row.get_by_role("button").first.click()
+    card = board
     card.get_by_role("button", name="확인 시작").click()
     page.get_by_text("확인을 시작했습니다.", exact=True).wait_for(timeout=10_000)
     assert page.evaluate("JSON.parse(localStorage.getItem('request-fixture-row')).status") == "reviewing"
-    card = page.locator("#pf-requests-body fieldset.pf-ledger-row").filter(has_text="잠실동 · 매매")
     card.get_by_role("button", name="매물로 만들기").click()
     title = page.locator("#modalTitle")
     title.wait_for(state="visible")
@@ -220,8 +222,9 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     assert "자동으로 연결" in page.locator("#properties-section").inner_text()
     capture = out / f"admin-request-link-error-{width}.png"
     title_input = form.locator('[name="title"]')
+    steps.nth(4).click()
     form.locator('[name="listingChannel"][value="lotte"]').check()
-    steps.nth(2).click()
+    steps.nth(1).click()
     title_input.fill("")
     submit = form.locator('button[type="submit"]')
     before = page.evaluate("__adminFixture.listings.length")

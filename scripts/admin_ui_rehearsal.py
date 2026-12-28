@@ -56,7 +56,7 @@ function query(table, preset){
     if(state.executed) return state.result;
     state.executed=true;
     record('query',table,{op:state.op,filters:state.filters,range:state.range,projection:state.projection});
-    if(preset!==undefined){ state.result=ok(clone(preset),Array.isArray(preset)?preset.length:null); return state.result; }
+    if(preset!==undefined){ const one=state.single||state.maybe; state.result=ok(clone(one?preset?.[0]??null:preset),Array.isArray(preset)?preset.length:null); return state.result; }
     let source=tables[table]||[];
     if(table==='pf_public_listing_verifications_h1'){
       const latest=new Map(source.map(row=>[row.listing_id,row]));

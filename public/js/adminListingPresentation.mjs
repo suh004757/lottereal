@@ -31,7 +31,8 @@ export function filterAdminListings(rows, {query='',visibility='',ageDays=0,elig
     if (Boolean(row.admin_deleted_at) !== (visibility === DELETED_LISTINGS)) return false;
     const verifiedAt = Date.parse(row.last_verified_at || '');
     const isOld = cutoff === null || (!row.closed_at && (!Number.isFinite(verifiedAt) || verifiedAt <= cutoff));
-    return (!needle || String(row.title || '').toLocaleLowerCase('ko-KR').includes(needle)) &&
+    const searchable = [row.title,row.address,row.complex_name,row.complex,row.district].filter(Boolean).join(' ').toLocaleLowerCase('ko-KR');
+    return (!needle || searchable.includes(needle)) &&
       (!visibility || row.visibility === visibility) && isOld && (!eligibleOnly || publicationEligibility(row).eligible);
   });
 }

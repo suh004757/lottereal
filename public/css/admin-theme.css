@@ -20,14 +20,35 @@
   --admin-font: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
   --admin-font-size-title: 24px;
   --admin-font-size-section: 18px;
-  --admin-font-size-body: 16px;
-  --admin-font-size-secondary: 14px;
-  --admin-control-height: 44px;
+  --admin-font-size-body: 17px;
+  --admin-font-size-secondary: 17px;
+  --admin-control-height: 48px;
   --admin-sidebar-width: 220px;
   --admin-control-radius: 6px;
   --admin-modal-radius: 10px;
   --admin-floating-shadow: 0 12px 32px rgba(27, 36, 48, 0.18);
   --admin-overlay: rgba(0, 0, 0, 0.75);
+}
+
+:root.admin-large-text {
+  --admin-font-size-title: 28px;
+  --admin-font-size-section: 22px;
+  --admin-font-size-body: 20px;
+  --admin-font-size-secondary: 20px;
+}
+
+:root.admin-large-text :is(.admin-dashboard-shell,.admin-workspace,.admin-login-shell,.admin-shell) :is(p,li,td,th,label,small,summary,button,input,select,textarea,a):not(.admin-kicker) {
+  font-size: var(--admin-font-size-body);
+  overflow-wrap: anywhere;
+}
+
+:root :is(.admin-dashboard-shell,.admin-workspace,.admin-shell) .shared-admin-nav__tabs :is(a,button) {
+  font-size: var(--admin-font-size-body);
+  white-space: nowrap;
+}
+
+:root :is(.admin-dashboard-shell,.admin-workspace,.admin-shell) .shared-admin-nav__tabs .shared-admin-nav__count {
+  white-space: nowrap;
 }
 
 :is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) {

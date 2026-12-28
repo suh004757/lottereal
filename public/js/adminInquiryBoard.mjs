@@ -1,0 +1,119 @@
+import {boardDetailTable,boardTrade,mountAdminBoard} from './adminBoard.mjs';
+import {listInquiriesAdmin,updateInquiryStatus,listInquiryCommentsAdmin,createInquiryCommentAdmin} from './services/backendAdapter.js';
+
+const statuses = {unread:'새 문의',read:'확인함'};
+const date = (value, full = false) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('ko-KR',{
+  timeZone:'Asia/Seoul',dateStyle:full ? 'long' : 'short',...(full ? {timeStyle:'short'} : {}),
+}) : '';
+const title = row => row.listing_title?.trim() || row.related_listing?.title || row.message?.trim().split(/\r?\n/,1)[0];
+const trade = row => row.metadata?.transaction_type || row.metadata?.transactionType || row.transaction_type || row.related_listing?.property_type;
+const listingId = row => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(row.listing_id || '') ? row.listing_id : null;
+
+export function mountAdminInquiryBoard(root,{client,onChanged,beforeWrite} = {}) {
+  async function attachListings(rows) {
+    const ids = [...new Set(rows.map(listingId).filter(Boolean))];
+    if (!ids.length || !client) return rows;
+    try {
+      const {data,error} = await client.from('property_listings').select('id,title,property_type').in('id',ids);
+      if (error || !Array.isArray(data)) return rows;
+      const listings = new Map(data.map(row => [row.id,row]));
+      return rows.map(row => ({...row,related_listing:listings.get(listingId(row))}));
+    } catch { return rows; }
+  }
+  return mountAdminBoard(root,{
+    title:'손님 문의',route:'site-inquiry',statuses,newStatus:'unread',
+    columns:[['index','번호'],['trade','거래'],['title','제목',title],['name','이름',row => row.name],
+      ['phone','전화번호',row => row.phone],['date','날짜',row => date(row.created_at)],['status','상태']],
+    async loadPage(offset) {
+      const result = await listInquiriesAdmin({page:offset/50+1,pageSize:50});
+      if (!result.ok) throw new Error('Inquiry list unavailable');
+      return attachListings(result.data);
+    },
+    async loadOne(id) {
+      const {data,error} = await client.from('inquiries').select('*').eq('id',id).maybeSingle();
+      if (error) throw error;
+      return data ? (await attachListings([data]))[0] : null;
+    },
+    trade,searchFields:[row => row.name,row => row.phone,row => row.message,title,row => row.email],
+    detailTitle:title,phone:row => row.phone,
+    detailFields:row => [['이름',row.name],['전화번호',row.phone],['이메일',row.email],['거래',boardTrade(trade(row))],
+      ['관련 매물',row.listing_title || row.related_listing?.title],['받은 날',date(row.created_at,true)],['상태',statuses[row.status]],['내용',row.message]],
+    renderActions(row,bar,{button,message,refresh,isCurrent}) {
+      const next = row.status === 'unread' ? 'read' : 'unread';
+      bar.append(button(next === 'read' ? '확인함으로 바꾸기' : '새 문의로 바꾸기',async () => {
+        try {
+          await beforeWrite?.();
+          if (!await updateInquiryStatus(row.id,next)) throw new Error('No updated inquiry');
+        } catch { message('상태를 저장하지 못했습니다. 다시 눌러 주세요.',true); return; }
+        onChanged?.();
+        if (!isCurrent()) return;
+        message('상태를 바꿨습니다.');
+        await refresh();
+      }));
+      bar.append(button('문의 내용 복사',async () => {
+        const text = [['관련 매물',row.listing_title],['이름',row.name],['전화번호',row.phone],['이메일',row.email],['내용',row.message],['받은 날',date(row.created_at,true)]]
+          .map(([label,value]) => `${label}: ${value || '안 적음'}`).join('\n');
+        try { await navigator.clipboard.writeText(text); message('문의 내용을 복사했습니다.'); }
+        catch { message('문의 내용을 복사하지 못했습니다. 상세 표에서 필요한 내용을 선택해 주세요.',true); }
+      }));
+    },
+    renderExtra(row,container,ctx) { mountNotes(row,container,ctx); },
+  });
+}
+
+function mountNotes(row,root,{button,isCurrent}) {
+  const heading = document.createElement('h3');
+  heading.textContent = '우리끼리 메모';
+  const privacy = document.createElement('p');
+  privacy.textContent = '손님에게는 보이지 않습니다.';
+  const records = document.createElement('div');
+  const feedback = document.createElement('p');
+  feedback.setAttribute('role','status');
+  const form = document.createElement('form');
+  const label = document.createElement('label');
+  label.textContent = '새 메모';
+  const input = document.createElement('textarea');
+  input.rows = 3;
+  input.maxLength = 1000;
+  input.required = true;
+  label.append(input);
+  const save = document.createElement('button');
+  save.className = 'board-control board-primary';
+  save.textContent = '메모 남기기';
+  save.type = 'submit';
+  form.append(label,save,feedback);
+  root.append(heading,privacy,records,form);
+  let revision = 0;
+  async function load() {
+    const current = ++revision;
+    records.textContent = '메모를 불러오는 중입니다.';
+    try {
+      const response = await listInquiryCommentsAdmin(row.id);
+      if (!response.ok) throw new Error('Notes unavailable');
+      if (!isCurrent() || current !== revision) return;
+      if (!response.data.length) { records.textContent = '아직 메모가 없습니다.'; return; }
+      records.replaceChildren(boardDetailTable(response.data.map(note => [date(note.created_at,true),note.body]),'저장한 메모'));
+    } catch {
+      if (!isCurrent() || current !== revision) return;
+      records.replaceChildren('메모를 불러오지 못했습니다. ',button('메모 다시 불러오기',load));
+    }
+  }
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const draft = input.value;
+    if (!draft.trim()) { feedback.textContent = '메모 내용을 적어 주세요.'; input.focus(); return; }
+    save.disabled = true;
+    feedback.textContent = '메모를 저장하는 중입니다.';
+    try {
+      await createInquiryCommentAdmin(row.id,draft);
+      if (!isCurrent()) return;
+      if (input.value === draft) input.value = '';
+      feedback.textContent = '메모를 저장했습니다.';
+      await load();
+    } catch {
+      if (isCurrent()) feedback.textContent = '메모를 저장하지 못했습니다. 다시 눌러 주세요.';
+    } finally { save.disabled = false; }
+  });
+  void load();
+}

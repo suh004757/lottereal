@@ -1,7 +1,7 @@
 import {formatAdminListingPrice} from './adminListingPresentation.mjs';
 
-const labels = ['게시할 곳','거래와 가격','집 정보','사진과 설명','의뢰 확인'];
-const aliases = {move_in:'move_in_mode', location:'address'};
+const labels = ['시작','집','가격','사진','확인'];
+const aliases = {move_in:'move_in_mode', location:'address',tier:'confirmation_source',authority:'delegation_confirmed',advertising_terms:'advertising_choice'};
 
 export function mountListingSteps(form) {
   const list = form.querySelector('[data-listing-steps]');
@@ -28,16 +28,18 @@ export function mountListingSteps(form) {
       else button.removeAttribute('aria-current');
     });
     prev.hidden = active === 0;
-    next.hidden = active === labels.length - 1;
+    next.hidden = active === 0 || active === labels.length - 1;
     submit.toggleAttribute('data-other-step', active !== labels.length - 1);
     if (!next.hidden) next.textContent = `다음: ${labels[active + 1]}`;
     if (focus) buttons[active].focus();
+    form.dispatchEvent(new Event('listingstep'));
   }
   prev.addEventListener('click',() => show(active - 1,true));
   next.addEventListener('click',() => show(active + 1,true));
   function focusError(errors) {
     const names = new Set(Object.keys(errors).map(key => aliases[key] || key));
-    const first = [...form.elements].find(control => names.has(control.name) && control.type !== 'hidden' && control.closest('[data-step]'));
+    const candidates = [...form.elements].filter(control => (names.has(control.name) || names.has(control.name.replace(/^choice_/,''))) && control.type !== 'hidden' && control.closest('[data-step]') && !control.closest('[hidden]:not(.admin-listing-editor)'));
+    const first = candidates.find(control => control.checked) || candidates[0];
     if (!first) { buttons[active].focus(); return; }
     show(Number(first.closest('[data-step]').dataset.step));
     for (let node = first.parentElement; node && node !== form; node = node.parentElement) {
@@ -46,7 +48,7 @@ export function mountListingSteps(form) {
     first.focus();
   }
   function update(values) {
-    form.querySelector('[data-preview-place]').textContent = [values.transactionType, values.district].filter(Boolean).join(' · ');
+    form.querySelector('[data-preview-place]').textContent = [values.transactionType, values.district].filter(Boolean).join(', ');
     form.querySelector('[data-preview-title]').textContent = values.title || '매물 이름을 적어 주세요';
     form.querySelector('[data-preview-price]').textContent = values.transactionType ? formatAdminListingPrice({...values,property_type:values.transactionType,monthly_rent:values.monthlyRent}) : '거래 종류와 가격을 적어 주세요';
     const photo = form.querySelector('[data-preview-photo]');
@@ -59,6 +61,25 @@ export function mountListingSteps(form) {
       photo.replaceChildren(img);
     }
   }
+  function renderMissing(names) {
+    const list = form.querySelector('[data-missing-fields]');
+    if (list.dataset.names === names.join(',')) return;
+    list.dataset.names = names.join(',');
+    list.parentElement.hidden = !names.length;
+    list.replaceChildren(...names.map(name => {
+      const key = aliases[name] || name;
+      const control = form.querySelector(`[name="${CSS.escape(key)}"]`);
+      const group = form.querySelector(`[name="choice_${CSS.escape(key)}"]`)?.closest('[role=radiogroup]');
+      const label = group?.getAttribute('aria-label') || (control?.type === 'radio' && control.closest('.admin-confirmation-question')?.querySelector('h3')?.textContent) || control?.labels?.[0]?.textContent || '';
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = (name === 'listingChannel' ? '게시할 곳' : name === 'office_verified' ? '사무소 등록증과 전화번호 확인' : label.replace(/\s*필수.*$/s,'').trim()) || '입력 내용 확인';
+      button.onclick = () => focusError({[name]:true});
+      item.append(button);
+      return item;
+    }));
+  }
   show(0);
-  return {show, focusError, update, isFinal: () => active === labels.length - 1};
+  return {show, focusError, update, renderMissing, current: () => active, isFinal: () => active === labels.length - 1};
 }

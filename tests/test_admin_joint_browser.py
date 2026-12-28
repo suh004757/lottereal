@@ -130,7 +130,7 @@ class JointBrowserTests(unittest.TestCase):
         expect(editor.locator('[name=address]')).to_have_value('서울 송파구 시험동')
         expect(editor.locator('#propertyImages')).to_be_disabled()
         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
-        editor.get_by_role('button', name='5. 의뢰 확인').click()
+        editor.get_by_role('button', name='5. 확인').click()
         editor.get_by_role('button', name='롯데부동산에 올리기').click()
         expect(page.get_by_text('롯데부동산에 올렸습니다.')).to_be_visible()
         payload = page.evaluate('jointWrites')

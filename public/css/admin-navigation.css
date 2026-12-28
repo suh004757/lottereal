@@ -69,7 +69,7 @@
 
 @media (max-width: 1024px) {
   body.admin-dashboard-shell {
-    grid-template-rows: 1fr;
+    grid-template-rows: auto 1fr; /* A short page must not stretch the empty header row. */
   }
 
   body:has(.shared-admin-nav__tabs) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }

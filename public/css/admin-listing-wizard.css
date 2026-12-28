@@ -1,0 +1,29 @@
+.admin-listing-editor .admin-wizard {grid-template-columns:minmax(0,1fr) minmax(180px,280px);gap:16px 24px}
+.admin-wizard > :is(nav,[data-listing-draft]) {grid-column:1 / -1}
+.admin-listing-editor [data-listing-steps] {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.admin-listing-editor [data-listing-steps] li {margin:0}
+.admin-listing-editor [data-listing-steps] button {min-height:44px;text-align:center;border:0;border-top:3px solid var(--admin-border);border-radius:0;font-size:14px}
+.admin-listing-editor [data-listing-steps] [aria-current] {border-color:var(--admin-accent)}
+.admin-listing-editor :is(.listing-start-actions,.listing-choice-group > div,.listing-photo-item > div) {display:flex;flex-wrap:wrap;gap:8px}
+.admin-listing-editor .listing-choice-group {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-block:8px 16px;grid-column:1/-1}
+.listing-choice-group > strong {flex-basis:100%}
+.admin-listing-editor .listing-choice-group label {display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:6px 10px;gap:6px;border:1px solid var(--admin-border-strong,var(--admin-muted));border-radius:6px;background:var(--admin-card);color:var(--admin-text);cursor:pointer;font-size:14px}
+.admin-listing-editor .listing-choice-group label:has(:checked) {background:var(--admin-selected);border-color:var(--admin-accent);color:var(--admin-accent);font-weight:700}
+.admin-listing-editor .listing-choice-group input {width:16px;min-height:0;height:16px;margin:0;accent-color:var(--admin-accent)}
+.admin-listing-editor [data-missing-fields] {padding:0;list-style:none;margin:0 0 16px}
+.admin-listing-editor [data-missing-fields] button {width:100%;min-height:44px;background:none;color:var(--admin-accent);border:0;border-bottom:1px solid var(--admin-border);text-align:left;font:inherit;text-decoration:underline}
+.admin-listing-editor [data-paste-summary] {background:var(--admin-selected);padding:12px;border-radius:6px;font-weight:700}
+.admin-listing-editor [data-listing-draft] {padding:12px;border:1px solid var(--admin-border);border-radius:6px;}
+.admin-listing-editor [data-listing-draft] p {margin:0 0 8px}
+.admin-listing-editor #imagePreview {grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px}
+.listing-photo-item {padding:8px;border:1px solid var(--admin-border);border-radius:6px;}
+.listing-photo-item img {width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.listing-photo-item p {margin-block:4px;font-weight:700}
+.admin-listing-editor .admin-required {display:none}
+.admin-listing-editor :is(input:not([type=radio],[type=checkbox],[type=hidden],[type=file]), select,button,textarea,summary) {min-height:44px;font-size:max(14px,1em)}
+.admin-listing-editor :is(.admin-check,.admin-modal__content) {box-shadow:none}
+@media (max-width:720px) {
+  .admin-listing-editor .admin-wizard {grid-template-columns:minmax(0,1fr)}
+  .admin-listing-editor .admin-wizard-preview {display:none}
+  .admin-listing-editor .admin-listing-editor__footer {position:sticky;bottom:0;background:var(--admin-card);z-index:1}
+}

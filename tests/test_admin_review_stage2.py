@@ -17,9 +17,9 @@ class AdminReviewStage2Tests(unittest.TestCase):
             for name in ("admin-dashboard.css", "admin-navigation.css", "admin-workspace.css")
         )
 
-    def test_listing_form_has_numbered_groups_and_inline_errors(self):
-        for heading in ("1. 게시할 곳", "2. 거래와 가격", "3. 집 정보", "4. 사진과 설명", "5. 의뢰 확인"):
-            self.assertIn(heading, self.html)
+    def test_listing_form_has_step_groups_and_inline_errors(self):
+        for step, heading in enumerate(("가지고 있는 글이 있으면 붙여 넣으세요", "집 정보", "가격", "사진과 설명", "어디에 보일까요?")):
+            self.assertRegex(self.html, rf'data-step="{step}"[^>]*><legend>{heading.rstrip("?")}')
         for field in ("title", "transactionType", "price", "deposit", "monthlyRent", "address", "contactEmail"):
             self.assertIn(f'data-field-error="{field}"', self.html)
         self.assertIn("admin-listing-form-sections", self.html)

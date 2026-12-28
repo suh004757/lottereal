@@ -1,15 +1,13 @@
 import {buildPublicationForm} from './adminPublicationForm.mjs';
 import {parseListingText} from './listingTextParser.mjs';
-import {canManageRequestStatus,requestStatusMenu} from './adminRequestStatus.mjs';
+import {mountAdminListingRequestsBoard} from './adminRequestBoard.mjs';
 const tiers = { owner_listed: '소유자 의뢰', site_visit: '방문 확인', tenant_listed: '임차인 의뢰' };
 const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '아직 확인 안 함', exclusive: '우리만', shared: '다른 곳에도' };
 const types = { '매매': '매매', '전세': '전세', '월세': '월세', '단기임대': '단기임대' };
-const opening = { 'pf-requests':'집 내놓기 요청을 확인합니다', 'pf-listings':'잠실살이에 매물을 올립니다', 'pf-contracts':'계약과 초대를 관리합니다', 'pf-metrics':'광고비와 계약을 기록합니다', 'pf-intake':'전화·방문 접수를 확인합니다' };
-const statuses = { new: '새 요청', reviewing: '검토 중', published: '게시됨', rejected: '닫힘' };
+const opening = { 'pf-listings':'잠실살이에 매물을 올립니다', 'pf-contracts':'계약과 초대를 관리합니다', 'pf-metrics':'광고비와 계약을 기록합니다', 'pf-intake':'전화·방문 접수를 확인합니다' };
 const intakeStatuses = { new: '새 접수', reviewed: '확인 완료', converted: '등록 요청으로 전환됨', discarded: '보관 종료' };
 const intakeKinds = { listing_offer: '매물 내놓기', seeker: '매물 찾기', other: '원문 확인 필요' };
-const intakeUnavailable = '전화·방문 접수 건수를 불러오지 못함';
 const channels = { zigbang: '직방', platform: '잠실살이', other: '기타' };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const pageSize = 12;
@@ -208,7 +206,8 @@ function editingFields({ inherit = false, tenantOnly = false } = {}) {
 
 // Explicit mount-time opt-in only. The existing dashboard never supplies it.
 export function mountAdminPlatform({ api, openRequest, root = document, enableIntake = false, onAvailabilityChange, onListingPublicationChange } = {}) {
-  const views = Object.fromEntries(['pf-requests', 'pf-listings', 'pf-contracts', 'pf-metrics']
+  const requestRoot = root.getElementById('pf-requests-body');
+  const views = Object.fromEntries(['pf-listings', 'pf-contracts', 'pf-metrics']
     .map(id => [id, root.getElementById(`${id}-body`)]).filter(([,view]) => view));
   const intakeSection = enableIntake === true ? root.getElementById('pf-intake-section') : null;
   if (intakeSection) {
@@ -218,6 +217,10 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     views['pf-intake'] = intakeBody;
   }
   const count = root.getElementById('pf-request-count');
+  if (count) count.hidden = true;
+  const requestBoard = requestRoot ? mountAdminListingRequestsBoard(requestRoot, {
+    api, openRequest, requestDraft, count, includeIntake:Boolean(intakeSection),
+  }) : null;
   let active = '';
   let secretEpoch = 0;
   let busy = false;
@@ -225,7 +228,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
   let pendingReload = false;
   let targetListingId = '';
   let targetRequestId = '';
-  const pages = { 'pf-requests': 0, 'pf-listings': 0, 'pf-contracts': 0, 'pf-metrics': 0, 'pf-intake': 0 };
+  const pages = { 'pf-listings': 0, 'pf-contracts': 0, 'pf-metrics': 0, 'pf-intake': 0 };
   const statusesByView = {};
   const content = {};
   const secrets = el('div', '', { 'aria-live': 'polite' });
@@ -252,13 +255,6 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     view.append(refresh, statusesByView[id], content[id]);
   }
   views['pf-contracts']?.insertBefore(secrets, content['pf-contracts']);
-  const requestFilter = select('status_filter', statuses);
-  requestFilter.addEventListener('change', () => { pages['pf-requests'] = 0; load('pf-requests'); });
-  const filterLabel = label('요청 상태', requestFilter);
-  filterLabel.hidden = true;
-  count.hidden = true;
-  views['pf-requests']?.insertBefore(filterLabel, statusesByView['pf-requests']);
-
   function message(id, text) { statusesByView[id].textContent = text; }
 
   function paginate(id, length) {
@@ -279,7 +275,6 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     target.replaceChildren();
     const refresh = views[id].querySelector(':scope > button');
     refresh.hidden = true;
-    if (id === 'pf-requests') { filterLabel.hidden = true; count.hidden = true; }
     target.setAttribute('aria-busy', 'true');
     if (!preserveMessage) message(id, '불러오는 중…');
     try {
@@ -289,7 +284,6 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
       if (!ready) { message(id, `아직 열지 않은 기능입니다. 열리면 여기서 ${opening[id]}.`); return; }
       refresh.hidden = false;
       refresh.textContent = '다시 불러오기';
-      if (id === 'pf-requests') { filterLabel.hidden = false; count.hidden = false; }
       const render = await loaders[id]();
       if (!current()) return;
       if (!preserveMessage) message(id, '');
@@ -334,62 +328,6 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     return query.range(from, from + pageSize);
   }
 
-  async function requests() {
-    const id = 'pf-requests';
-    const filter = requestFilter.value;
-    // Query new rows separately for an exact count, independent of pagination.
-    const [newCount, pageRows, targeted, intakeSummary, statusLinks] = await Promise.all([
-      api.list(async db => {
-        const { count: total, error } = await db.rpc('admin_list_listing_requests', { status_filter: 'new' }, { count: 'exact', head: true });
-        return { data: total, error };
-      }),
-      api.list(db => range(db.rpc('admin_list_listing_requests', { status_filter: filter }).order('created_at', { ascending: false }).order('id'), id)),
-      targetRequestId ? api.list(db => db.rpc('admin_list_listing_requests', { status_filter: null }).eq('id', targetRequestId).maybeSingle()).catch(() => null) : null,
-      intakeSection ? api.rpc('admin_count_new_intake_items').then(total =>
-        Number.isSafeInteger(total) && total >= 0 ? `전화·방문 접수 ${total}건` : '전화·방문 접수 건수를 불러오지 못함'
-      ).catch(() => '전화·방문 접수 건수를 불러오지 못함') : intakeUnavailable,
-      canManageRequestStatus(api),
-    ]);
-    const rows = listingPageWithTarget(pageRows, targeted, targetRequestId);
-    return target => {
-      count.textContent = `새 요청 ${Number.isInteger(newCount) ? `${newCount}건` : '미확인'} · ${intakeSummary}`;
-      if (!rows.length) target.append(el('p', '이 페이지에 등록 요청이 없습니다.'));
-      for (const row of rows.slice(0, pageSize)) {
-        const card = panel(target, `${row.district} · ${row.transaction_type} · ${statuses[row.status] || '상태 미확인'}`);
-        card.dataset.requestId = row.id;
-        card.append(el('p', row.property_type || ''));
-        const contact = el('div');
-        for (const value of [row.address_text,row.owner_role,row.owner_name,row.owner_phone,row.description].filter(Boolean)) contact.append(el('p',value));
-        if (contact.childElementCount) card.append(disclosure('요청 상세와 연락처 보기',contact));
-        const price = [['가격', row.price_manwon], ['보증금', row.deposit_manwon], ['월 임대료', row.monthly_rent_manwon]].filter(([, value]) => value != null);
-        if (price.length) card.append(el('p', price.map(([name, value]) => `${name} ${value}만원`).join(' · ')));
-        if (row.reject_reason) card.append(el('p', `닫은 이유: ${row.reject_reason}`));
-        if (statusLinks && row.source === 'platform-request') card.append(requestStatusMenu(api,'owner',row.id));
-        if (!['new', 'reviewing'].includes(row.status)) continue;
-        if (row.status === 'new') card.append(button('확인 시작', () => mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'reviewing', reason: null }), '확인을 시작했습니다.')));
-        card.append(button('매물로 만들기', () => openRequest({ id: row.id, ownerRole: row.owner_role, draft: requestDraft(row) })));
-        const reject = sectionForm();
-        const reason = input('reason', 'text', { required: '', maxlength: '300' });
-        reject.append(label('닫는 이유 (예: 매물 등록 완료, 의뢰 철회)', reason), el('button', '요청 닫기', { type: 'submit', class: 'admin-btn admin-btn--ghost' }));
-        reject.addEventListener('submit', event => {
-          event.preventDefault();
-          const value = reason.value.trim();
-          if (!value) { message(id, '닫는 이유를 입력해 주세요.'); reason.focus(); return; }
-          mutate(id, () => api.rpc('admin_set_listing_request_status', { request_id: row.id, new_status: 'rejected', reason: value }), '요청을 닫았습니다.');
-        });
-        card.append(disclosure('요청 닫기',reject));
-      }
-      paginate(id, rows.length);
-      const selected = target.querySelector(`[data-request-id="${targetRequestId}"]`);
-      if (selected) {
-        const details = selected.querySelector('details');
-        if (details) details.open = true;
-        selected.scrollIntoView({block:'start'});
-        (details?.querySelector('summary') || selected).focus?.();
-      }
-      targetRequestId = '';
-    };
-  }
 
   async function listings() {
     const id = 'pf-listings';
@@ -659,21 +597,25 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     };
   }
 
-  const loaders = { 'pf-requests': requests, 'pf-listings': listings, 'pf-contracts': contracts, 'pf-metrics': metrics, 'pf-intake': intake };
+  const loaders = { 'pf-listings': listings, 'pf-contracts': contracts, 'pf-metrics': metrics, 'pf-intake': intake };
 
   return {
     activate(id) {
       if (id !== active) {
         if (active === 'pf-contracts') clearInvites();
-        if (active === 'pf-requests') { content[active].replaceChildren(); count.textContent = intakeSection ? '전화·방문 접수 건수를 불러오지 못함' : intakeUnavailable; }
         if (active === 'pf-intake' && intakeSection) content[active].replaceChildren();
         if (views[active]) content[active].removeAttribute('aria-busy');
         ++loadGeneration;
       }
       active = id;
+      if (id === 'pf-requests') {
+        const selected = targetRequestId;
+        targetRequestId = '';
+        return requestBoard?.activate(selected);
+      }
       return load(id);
     },
-    refreshRequests: () => load('pf-requests'),
+    refreshRequests: () => requestBoard?.refresh(),
     selectRequest(id) { targetRequestId = uuid.test(id) ? id : ''; },
     selectListing(id) { targetListingId = uuid.test(id) ? id : ''; },
     prepareRequestFields(container, ownerRole) {

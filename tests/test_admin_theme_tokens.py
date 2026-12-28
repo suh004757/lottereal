@@ -101,9 +101,10 @@ class AdminThemeTokenTests(unittest.TestCase):
         for declaration in (
             "--admin-font-size-title: 24px;",
             "--admin-font-size-section: 18px;",
-            "--admin-font-size-body: 16px;",
-            "--admin-font-size-secondary: 14px;",
-            "--admin-control-height: 44px;",
+            "--admin-font-size-body: 17px;",
+            "--admin-font-size-body: 20px;",
+            "--admin-font-size-secondary: 17px;",
+            "--admin-control-height: 48px;",
             "--admin-sidebar-width: 220px;",
             "outline: 2px solid var(--admin-accent);",
             "word-break: keep-all;",

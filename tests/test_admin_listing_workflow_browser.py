@@ -1,0 +1,152 @@
+"""Exercise the real dashboard with a synthetic backend and blocked external traffic."""
+from pathlib import Path
+from urllib.parse import urlsplit
+import os
+import unittest
+
+from tests.test_admin_listing_paste_browser import BASE, PUBLIC
+
+try:
+    from playwright.sync_api import expect, sync_playwright  # type: ignore[reportMissingImports]
+except ImportError:
+    expect = sync_playwright = None
+
+
+@unittest.skipUnless(sync_playwright, 'Playwright is required')
+class ListingWorkflowBrowserTests(unittest.TestCase):
+    def test_workflow_at_both_widths(self):
+        assert sync_playwright is not None
+        with sync_playwright() as runtime:
+            executable = os.environ.get('LOTTEREAL_E2E_CHROME')
+            if not Path(executable or runtime.chromium.executable_path).is_file():
+                self.skipTest('Chromium is required')
+            with runtime.chromium.launch(executable_path=executable, args=['--no-sandbox']) as browser:
+                for width in (390, 1280):
+                    with self.subTest(width=width), browser.new_context(viewport={'width':width,'height':900}) as context:
+                        self.exercise(context)
+
+    def exercise(self, context):
+        assert expect is not None
+        def serve(route):
+            url = route.request.url
+            path = urlsplit(url).path
+            if not url.startswith(f'{BASE}/'):
+                return route.abort()
+            if path == '/js/services/authService.js':
+                return route.fulfill(content_type='text/javascript',body="export * from '../config/supabaseConfig.js';")
+            if path == '/js/config/supabaseConfig.js':
+                return route.fulfill(path=Path(__file__).with_name('listing_dashboard_fixture.mjs'),content_type='text/javascript')
+            asset = PUBLIC / path.lstrip('/')
+            if asset.is_file() and asset.resolve().is_relative_to(PUBLIC):
+                return route.fulfill(path=asset,content_type={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css'}.get(asset.suffix))
+            return route.abort()
+        context.route('**/*',serve)
+        page = context.new_page()
+        page.set_default_timeout(6000)
+        page.on('dialog',lambda dialog: dialog.accept())
+        errors = []
+        page.on('pageerror',lambda error: errors.append(str(error)))
+        page.goto(f'{BASE}/admin/dashboard.html#properties')
+        page.keyboard.press('Escape')
+        expect(page.locator('[data-listing-tabs]')).not_to_be_empty()
+        page.locator('#addPropertyBtn').click()
+        editor = page.locator('#unifiedListingEditor')
+        form = editor.locator('form')
+        field = lambda name: form.locator(f'[name="{name}"]')
+        step = lambda name: form.get_by_role('button',name=name,exact=True).click()
+        step('5. 확인')
+        lotte = form.locator('[name="listingChannel"][value="lotte"]')
+        expect(lotte).to_be_checked()
+        missing = form.locator('[data-missing-fields] button')
+        expect(missing.filter(has_text='주소')).to_have_count(1)
+        expect(missing.filter(has_text='비어 있는 칸')).to_have_count(0)
+        lotte.click()
+        step('2. 집')
+        field('address').fill('서울 송파구 잠실동 1')
+        expect(lotte).to_be_checked()
+        step('1. 시작')
+        step('글 없이 직접 적기')
+        field('address').fill('서울 송파구 삼전동 1')
+        step('3. 가격')
+        form.get_by_role('radio',name='매매',exact=True).check()
+        field('price').fill('50000')
+        editor.get_by_role('button',name='목록으로',exact=True).click()
+        page.locator('#addPropertyBtn').click()
+        step('이어서 쓰기')
+        expect(field('price')).to_have_value('50000')
+        step('5. 확인')
+
+        expect(form.locator('[name="listingChannel"][value="lotte"]')).to_be_checked()
+        step('롯데부동산에 올리기')
+        expect(editor.get_by_text('롯데부동산에 올렸습니다.')).to_be_visible()
+        editor.locator('#propertyFormMessage').get_by_role('button',name='목록으로').click()
+        card = page.locator('[data-admin-listings] li').first
+        more = card.get_by_text('더보기',exact=True)
+        more.focus()
+        page.keyboard.press('Enter')
+        expect(card.get_by_role('button',name='수정',exact=True)).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(more).to_be_focused()
+        expect(card.get_by_role('button',name='수정',exact=True)).to_be_hidden()
+        card.get_by_role('button',name='가격 바꾸기').click()
+        dialog = page.get_by_role('dialog',name='가격 바꾸기')
+        dialog.locator('input').fill('50500')
+        dialog.get_by_role('button',name='가격 저장').click()
+        expect(page.locator('[data-listing-list-status]')).to_have_text('가격을 바꿨어요.')
+        page.evaluate('globalThis.failListingUpdate = true')
+        card.get_by_role('button',name='가격 바꾸기').click()
+        dialog.locator('input').fill('51000')
+        dialog.get_by_role('button',name='가격 저장').click()
+        expect(dialog.get_by_role('alert')).to_contain_text('가격 변경을 확인하지 못했어요')
+        dialog.get_by_role('button',name='취소').click()
+        page.evaluate('globalThis.failListingUpdate = false')
+        page.locator('#addPropertyBtn').click()
+        field('pasteText').fill('엘스 전세 11억 전용 84㎡ 15층 남향 즉시입주 방 3개 욕실 2개 주차1대')
+        step('읽어서 채우기')
+        expect(form.locator('[data-paste-summary]')).to_be_visible()
+        field('address').fill('서울 송파구 잠실동 1, 101동')
+        field('total_floors').fill('30')
+        field('approved_on').fill('2008-01-01')
+        form.get_by_role('radio',name='세대당').check()
+        step('3. 가격')
+        form.get_by_role('radio',name='관리비 없음').check()
+        step('5. 확인')
+        expect(form.locator('[name="listingChannel"][value="jamsilsari"]')).to_be_checked()
+        form.get_by_role('radio',name='지금 사는 세입자').check()
+        form.get_by_role('radio',name='가 봤어요',exact=True).check()
+        expect(form.locator('[data-tenant-visit-note]')).to_be_visible()
+        field('tenant_method').select_option('assignment')
+        field('landlord_consent').check()
+        form.get_by_role('radio',name='전화',exact=True).check()
+        form.get_by_role('radio',name='적은 가격 그대로 광고').check()
+        expect(field('office_verified')).not_to_be_checked()
+        field('office_verified').check()
+        step('잠실살이에 올리기')
+        expect(editor.get_by_text('잠실살이에 올렸습니다.')).to_be_visible()
+        publication = page.evaluate('listingFixture.publications.at(-1)')
+        self.assertEqual(publication['tier'],'tenant_listed')
+        self.assertEqual(publication['legal_display']['deposit'],110000)
+        self.assertNotIn('visited_on',publication['verification_evidence'])
+        editor.locator('#propertyFormMessage').get_by_role('button',name='목록으로').click()
+        jamsil = page.locator('[data-admin-listings] > li').filter(has_text='잠실살이에 공개 중')
+        jamsil.get_by_role('button',name='가격 바꾸기').click()
+        dialog.locator('input').fill('111000')
+        dialog.get_by_role('button',name='수정 화면에서 계속').click()
+        expect(field('price')).to_be_focused()
+        expect(field('price')).to_have_value('111000')
+        self.assertEqual(len(page.evaluate('listingFixture.publications')),1)
+        step('5. 확인')
+        expect(field('office_verified')).not_to_be_checked()
+        field('office_verified').check()
+        field('landlord_consent').check()
+        step('수정한 내용 저장')
+        expect(editor.get_by_text('수정한 내용을 저장했습니다.')).to_be_visible()
+        self.assertEqual(page.evaluate('listingFixture.publications.at(-1).legal_display.deposit'),111000)
+        editor.locator('#propertyFormMessage').get_by_role('button',name='목록으로').click()
+        page.evaluate("location.hash = 'pf-requests'")
+        page.locator('#pf-requests-section tbody').get_by_role('button',name='잠실동').click()
+        page.get_by_role('button',name='매물로 만들기').click()
+        expect(field('title')).to_have_value('잠실동 전세')
+        step('3. 가격')
+        expect(field('price')).to_have_value('100000')
+        self.assertEqual(errors,[])

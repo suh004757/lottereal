@@ -1,3 +1,5 @@
+import './adminTextSize.mjs';
+
 const groups = [
   ['', [['dashboard','오늘 할 일']]],
   ['매물', [['properties','우리 매물'],['joint-listings','공동중개 매물'],['pf-requests','집 내놓기 요청']]],

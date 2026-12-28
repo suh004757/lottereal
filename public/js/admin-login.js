@@ -6,6 +6,7 @@ import {
   getCurrentSessionUser
 } from './services/authService.js';
 import { consumeAdminDeepLink } from './adminDeepLinks.mjs';
+import './adminTextSize.mjs';
 
 const googleLoginButton = document.getElementById('googleLoginButton');
 const googleLoginButtonText = document.getElementById('googleLoginButtonText');

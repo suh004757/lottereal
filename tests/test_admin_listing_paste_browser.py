@@ -46,7 +46,7 @@ class AdminListingPasteBrowserTests(unittest.TestCase):
         page.on('request', lambda request: requests.append((request.method, request.url)))
 
         # Serve only the real form markup, without the admin bootstrap or auth.
-        match = re.search(r'<section id="unifiedListingEditor"[\s\S]+?</section>', self.html)
+        match = re.search(r'<section id="unifiedListingEditor"[\s\S]+?</section>(?=\s*<script)', self.html)
         assert match is not None
         styles = re.findall(r'<link rel="stylesheet" href="\.\./([^"]+)">', self.html)
         font = os.environ.get('LISTING_PASTE_SCREENSHOT_FONT')
@@ -96,20 +96,21 @@ class AdminListingPasteBrowserTests(unittest.TestCase):
               form.querySelector('[data-move-in-date]').hidden = field('move_in_mode').value !== 'date';
               steps.update(Object.fromEntries(new FormData(form)));
             },
+            complete: () => steps.show(1,true),
           });
           field('title').value = '직원이 적은 제목';
-          steps.show(1);
+          steps.show(0);
         }''')
-        summary = page.get_by_text('직방·다방 글이나 메모로 빈칸 채우기', exact=True)
+        summary = page.get_by_text('가지고 있는 글이 있으면 붙여 넣으세요', exact=True)
         expect(summary).to_be_visible()
-        summary.click()
         source = page.get_by_role('textbox', name='매물 글')
         source.fill('엘스 33평 전세 11억 5천 15층 남향 3월초 입주 주차1대')
-        fill = page.get_by_role('button', name='빈칸 채우기')
+        fill = page.get_by_role('button', name='읽어서 채우기')
         requests.clear()
         fill.click()
         status = page.locator('[data-paste-status]')
         expect(status).to_have_text('채운 칸 8개')
+        expect(page.locator('[data-paste-summary]')).to_contain_text('글에서 8칸을 채웠어요')
         expect(page.locator('[name="price"]')).to_have_value('115000')
         self.assertEqual(page.locator('[name="price"]').evaluate('el => getComputedStyle(el).borderTopStyle'), 'dashed')
         self.assertTrue(page.locator('[data-paste-review]').is_visible())
@@ -125,7 +126,7 @@ class AdminListingPasteBrowserTests(unittest.TestCase):
         expect(page.locator('[name="move_in_mode"]')).to_have_value('')
         form = page.locator('#unifiedListingForm')
         form.evaluate('el => el.reset()')
-        page.get_by_role('button', name='2. 거래와 가격').click()
+        page.get_by_role('button', name='1. 시작').click()
         source.fill('트리지움 매매 24억 전용 59 2027년 3월 15일 입주 101동 0000호 연락처 010-0000-0000 출입 번호 #0000* 급매')
         fill.click()
         expect(page.get_by_text('전화번호, 상세 동·호수, 출입 번호가 공개되지 않게 뺐어요.')).to_be_visible()

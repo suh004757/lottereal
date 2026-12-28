@@ -60,13 +60,15 @@ test('login return preserves only a validated deep-link fragment in session stor
 test('dashboard gates detail reads and provides all three detail surfaces', () => {
   const dashboard = readFileSync(new URL('../public/js/admin-dashboard.js', import.meta.url), 'utf8');
   const platform = readFileSync(new URL('../public/js/adminPlatform.js', import.meta.url), 'utf8');
+  const inquiries = readFileSync(new URL('../public/js/adminInquiryBoard.mjs', import.meta.url), 'utf8');
   const login = readFileSync(new URL('../public/js/admin-login.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../public/admin/dashboard.html', import.meta.url), 'utf8');
   assert.ok(dashboard.indexOf("currentAdmin.app_metadata?.role !== 'admin'") < dashboard.indexOf('loadMemberWithdrawals()'));
   assert.match(dashboard,/rememberAdminDeepLink\(\)/);
   assert.match(login,/consumeAdminDeepLink\(\)/);
   assert.match(platform,/selectRequest\(id\)/);
-  assert.match(dashboard,/\.from\('inquiries'\).*\.eq\('id', targetInquiryId\)/s);
+  assert.ok(dashboard.indexOf("currentAdmin.app_metadata?.role !== 'admin'") < dashboard.indexOf('inquiryBoard = mountAdminInquiryBoard('));
+  assert.match(inquiries,/\.from\('inquiries'\).*\.eq\('id',id\)/s);
   assert.match(dashboard,/\.from\('pf_members'\).*\.not\('deletion_requested_at', 'is', null\)/s);
   assert.match(html,/id="member-withdrawals-section"/);
   assert.doesNotMatch(dashboard,/pf_process_member_deletion/);

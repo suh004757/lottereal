@@ -121,7 +121,7 @@ test('listing editor uses the A/B control and layout contracts', () => {
   assert.match(html,/name="fee_basis"[^>]*>[\s\S]*정액 관리비[\s\S]*사용량에 따라 부과[\s\S]*관리비 없음/);
   assert.match(html,/name="move_in_mode"[\s\S]*즉시[\s\S]*날짜 선택/);
   assert.match(html,/data-fee-details[\s\S]*비목별 금액 적기/);
-  for (const title of ['1. 게시할 곳','2. 거래와 가격','3. 집 정보','4. 사진과 설명','5. 의뢰 확인']) assert.match(html,new RegExp(title.replace('.','\\.')));
+  for (const [step,title] of [[0,'가지고 있는 글이 있으면 붙여 넣으세요'],[1,'집 정보'],[2,'가격'],[3,'사진과 설명'],[4,'어디에 보일까요'],[4,'의뢰 확인']]) assert.match(html,new RegExp(`data-step="${step}"[^>]*><legend>${title}`));
   assert.match(html,/보증금[\s\S]{0,100}0도 가능/);
   assert.doesNotMatch(css,/#property(?:Form|Modal)(?:\s|[.:{>])/);
 });

@@ -566,7 +566,7 @@ async function listInquiriesAdminSupabase({ page, pageSize, status, query }) {
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
   try {
-    let req = supabase.from('inquiries').select('*', { count: 'exact' }).order('created_at', { ascending: false }).range(from, to);
+    let req = supabase.from('inquiries').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id').range(from, to);
     if (status) req = req.eq('status', status);
     if (query) {
       const q = `%${query}%`;
