@@ -35,6 +35,8 @@ begin
     values('전세','가락동 9007-1',clock_timestamp());
   g_ambiguous:=pg_temp.add_group('070-ambiguous','문정동','9008-1','매매',month0);
   insert into public.property_listings(property_type,address) values('매매','문정동 합성 주소 확인 필요');
+  -- Must not hide sale advertisements in every other dong.
+  insert into public.property_listings(property_type,address) values('매매','동을 적지 않은 시험 건물 12');
   g_waiting_import:=pg_temp.add_group('070-import-waiting','장지동','9009-1','매매',month0);
   insert into public.pf_imported_listings(facts,status)
     values(jsonb_build_object('address','장지동 9009-1','transaction_type','매매'),'waiting');

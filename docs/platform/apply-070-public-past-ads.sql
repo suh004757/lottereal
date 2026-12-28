@@ -42,7 +42,8 @@ do $$ begin
 end $$;
 
 -- Accept only an unambiguous Seoul Songpa parcel address. Reject a candidate if
--- active inventory has the same type and its location cannot be safely ruled out.
+-- active inventory in the same dong has the same type and an unreadable lot.
+-- Inventory naming no Songpa dong cannot match, so it must not hide every advertisement.
 create or replace function public.pf_past_ad_address_key(value text) returns text[]
 language sql immutable set search_path=pg_catalog as $$
   select case when parts is null then null else array[
@@ -80,17 +81,13 @@ language sql stable security definer set search_path=pg_catalog,public as $$
         cross join lateral (select public.pf_past_ad_address_key(p.address) key) parsed
         where p.closed_at is null and p.admin_deleted_at is null and p.property_type=g.deal_type
           and (parsed.key=public.pf_past_ad_address_key(g.dong||' '||g.lot)
-            or (parsed.key is null and (strpos(normalize(coalesce(p.address,''),NFKC),g.dong)>0
-              or normalize(coalesce(p.address,''),NFKC) !~
-                '(잠실동|신천동|삼전동|석촌동|송파동|방이동|가락동|문정동|장지동|위례동|오금동|오륜동|마천동|거여동|풍납동)')))
+            or (parsed.key is null and strpos(normalize(coalesce(p.address,''),NFKC),g.dong)>0)
       ) or exists (
         select from public.pf_imported_listings i
         cross join lateral (select public.pf_past_ad_address_key(i.facts->>'address') key) parsed
         where i.status in ('waiting','later','posted') and i.facts->>'transaction_type'=g.deal_type
           and (parsed.key=public.pf_past_ad_address_key(g.dong||' '||g.lot)
-            or (parsed.key is null and (strpos(normalize(coalesce(i.facts->>'address',''),NFKC),g.dong)>0
-              or normalize(coalesce(i.facts->>'address',''),NFKC) !~
-                '(잠실동|신천동|삼전동|석촌동|송파동|방이동|가락동|문정동|장지동|위례동|오금동|오륜동|마천동|거여동|풍납동)')))
+            or (parsed.key is null and strpos(normalize(coalesce(i.facts->>'address',''),NFKC),g.dong)>0)
       )
     )
   )

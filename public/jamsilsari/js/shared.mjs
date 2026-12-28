@@ -83,7 +83,8 @@ export async function changeAccount(client,target) {
 }
 export function shell() {
   $('[data-brand]').textContent = BRAND_NAME;
-  document.title = `${document.title || $('h1').textContent} | ${BRAND_NAME}`;
+  const title = document.title || $('h1').textContent;
+  document.title = title.endsWith(BRAND_NAME) ? title : `${title} | ${BRAND_NAME}`;
   const first = $('.site-head nav a[href="index.html"]');
   if (first) {
     const towns = link('단지 시세','index.html#towns','wide-only');
