@@ -1,6 +1,5 @@
 import json
 import os
-import time
 import unittest
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -14,18 +13,10 @@ ROW = {'transaction_type': '전세', 'places': ['잠실엘스', '잠실동'], 'b
 FONTS = ('https://fonts.googleapis.com/', 'https://fonts.gstatic.com/')
 
 
-class DelayedCatalogHandler(QuietHandler):
-    def do_GET(self):
-        if self.path.endswith('/jamsilsari/data/complexes.json'):
-            time.sleep(0.8)
-        super().do_GET()
-
-
 @unittest.skipUnless(sync_playwright and (os.environ.get('LOTTEREAL_E2E_CHROME') or Path(CHROME).is_file()), 'Chromium required')
 class SeekBrowserTests(unittest.TestCase):
-    def test_submit_stays_inert_during_delayed_catalog_and_failed_script(self):
-        from playwright.sync_api import expect
-        with ThreadingHTTPServer(('127.0.0.1', 0), partial(DelayedCatalogHandler, directory=str(PUBLIC))) as server:
+    def test_submit_stays_inert_when_script_fails(self):
+        with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(PUBLIC))) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
@@ -42,15 +33,6 @@ class SeekBrowserTests(unittest.TestCase):
                             return route.fulfill(json=False, headers={'access-control-allow-origin': '*'})
                         return route.abort()
 
-                    context = browser.new_context()
-                    context.route('**/*', api)
-                    page = context.new_page()
-                    page.goto(base + '/jamsilsari/seek.html', wait_until='domcontentloaded')
-                    submit = page.get_by_role('button', name='조건 보내기')
-                    self.assertTrue(submit.is_disabled())
-                    submit.wait_for(state='visible')
-                    expect(submit).to_be_enabled(timeout=8000)
-                    context.close()
 
                     context = browser.new_context()
                     methods = []

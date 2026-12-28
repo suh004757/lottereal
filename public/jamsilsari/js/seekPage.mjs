@@ -3,12 +3,11 @@ import {loadComplexes} from './complexData.mjs';
 import {formComplex} from './formComplex.mjs';
 import {SEEK_NEIGHBORHOODS,formatManwon,seekPayload,seekSummary,validateSeek} from './seekModel.mjs';
 import {appendStatusReceipt,requestStatusEnabled,submitSeek} from './requestStatusIntegration.mjs';
-import {sessionUser} from './shared.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 
 const QUICK_PLACES = ['잠실엘스','리센츠','트리지움','파크리오','잠실동','삼전동'];
 const fold = value => String(value ?? '').replace(/\s/g,'').toLocaleLowerCase('ko-KR');
-export async function showSeek(getAnonymousClient) {
+export async function showSeek(getAnonymousClient,{owner,check}) {
   const form = $('#seek-form');
   if (!form) return;
   const submit = form.querySelector('[type=submit]');
@@ -21,16 +20,12 @@ export async function showSeek(getAnonymousClient) {
     if (await requireResult(client.rpc('pf_seek_enabled')) !== true) return;
     statusEnabled = await requestStatusEnabled(client);
   } catch { return; }
-  notice.hidden = true;
-  form.hidden = false;
+  if (!check()) return;
   const placeInput = $('#seek-place'), placeList = $('#seek-place-suggestions'), placeChips = $('#seek-places');
   const selectedPlaces = [];
-  let catalog = [];
-  try {catalog = (await loadComplexes()).complexes;} catch { /* Neighborhood choices remain available. */ }
   const params = new URLSearchParams(location.search);
-  const requested = await formComplex(params);
-  if (requested) selectedPlaces.push(...new Set([requested.name,requested.dong]));
-  const choices = [...new Set([...catalog.map(item => item.name),...SEEK_NEIGHBORHOODS,...selectedPlaces])].map(name => ({name}));
+  const choices = new Set(SEEK_NEIGHBORHOODS);
+  let placesTouched = false;
   const type = params.get('type');
   const typeControl = form.elements.transaction_type;
   if ([...typeControl].some(input => input.value === type)) typeControl.value = type;
@@ -46,6 +41,7 @@ export async function showSeek(getAnonymousClient) {
       input.checked = selectedPlaces.includes(name);
       input.disabled = !input.checked && selectedPlaces.length >= 3;
       input.addEventListener('change',() => {
+        placesTouched = true;
         if (input.checked) selectedPlaces.push(name); else selectedPlaces.splice(selectedPlaces.indexOf(name),1);
         paintPlaces();paintError('places','');updatePreview();
         [...placeChips.querySelectorAll('input')].find(node => node.value === name)?.focus();
@@ -57,19 +53,20 @@ export async function showSeek(getAnonymousClient) {
   }
   function addPlace(name) {
     if (!name || selectedPlaces.includes(name) || selectedPlaces.length >= 3) return;
+    placesTouched = true;
     selectedPlaces.push(name);placeInput.value = '';paintPlaces();closeSuggestions();paintError('places','');updatePreview();placeInput.focus();
   }
   function suggestions() {
     const query = fold(placeInput.value);
     if (!query || placeInput.disabled) {closeSuggestions();return;}
-    const found = choices.filter(item => !selectedPlaces.includes(item.name) && fold(item.name).includes(query)).slice(0,6);
-    placeList.replaceChildren(...found.map((item,index) => {
-      const option = el('li',item.name,{role:'option',id:`seek-place-option-${index}`,'aria-selected':'false'});
-      option.addEventListener('pointerdown',event => {event.preventDefault();addPlace(item.name);});return option;
+    const found = [...choices].filter(name => !selectedPlaces.includes(name) && fold(name).includes(query)).slice(0,6);
+    placeList.replaceChildren(...found.map((name,index) => {
+      const option = el('li',name,{role:'option',id:`seek-place-option-${index}`,'aria-selected':'false'});
+      option.addEventListener('pointerdown',event => {event.preventDefault();addPlace(name);});return option;
     }));
     placeList.hidden = !found.length;placeInput.setAttribute('aria-expanded',String(Boolean(found.length)));
   }
-  placeInput.addEventListener('input',suggestions);
+  placeInput.addEventListener('input',() => {placesTouched = true;suggestions();});
   placeInput.addEventListener('blur',() => setTimeout(closeSuggestions));
   placeInput.addEventListener('keydown',event => {
     const options = [...placeList.querySelectorAll('[role=option]')];
@@ -127,10 +124,10 @@ export async function showSeek(getAnonymousClient) {
   paintPlaces();limitNeeds();updateMoney();updatePreview();
 
   let pending = false;
-  const owner = sessionUser(); // The account named in the notice, even if another tab changes it later.
   form.querySelector('[type=submit]').before(accountNotice());
   form.addEventListener('submit',async event => {
-    event.preventDefault();if (pending) return;
+    event.preventDefault();if (!check() || pending) return;
+    placesTouched = true;
     const {value,errors} = validateSeek(rawValues());
     for (const key of ['places','budget','monthly','needs','phone','privacy_consent']) paintError(key,errors[key] || '');
     const first = Object.keys(errors)[0];
@@ -142,15 +139,31 @@ export async function showSeek(getAnonymousClient) {
     $('#seek-status').hidden = true;pending = true;submit.setAttribute('aria-disabled','true');submit.textContent = '보내는 중…';
     try {
       const token = await submitSeek(client,seekPayload(value),statusEnabled);
+      if (!check()) return;
       const receipt = el('section',null,{class:'panel seek-receipt',tabindex:'-1'});
       receipt.append(el('h2','조건을 받았습니다'),el('p','롯데부동산이 조건을 확인하고 전화드리겠습니다.'),el('p',value.publish_preview ? '공개를 요청한 조건은 확인을 마친 뒤 이름과 전화번호 없이 최대 30일 동안 보입니다.' : '남긴 조건은 상담에만 사용합니다.',{class:'fine'}),el('a','매물 둘러보기',{href:'index.html',class:'button'}));
       appendStatusReceipt(receipt,token);
       form.replaceWith(receipt);receipt.focus();
       void appendAccountReceipt(receipt,token,owner);
     } catch (error) {
+      if (!check()) return;
       if (error?.code === '55000') {form.hidden = true;notice.hidden = false;notice.focus();return;}
       const status = $('#seek-status');status.hidden = false;status.textContent = '조건을 보내지 못했습니다. 잠시 후 다시 시도하거나 전화해 주세요.';status.focus();
     } finally {pending = false;submit.removeAttribute('aria-disabled');submit.textContent = original;}
   });
   submit.disabled = false;
+  notice.hidden = true;
+  form.hidden = false;
+  void loadComplexes().then(({complexes}) => {
+    for (const item of complexes) choices.add(item.name);
+    if (form.isConnected && document.activeElement === placeInput && placeInput.value) suggestions();
+  }).catch(() => {});
+  void formComplex(params).then(requested => {
+    if (!requested || !form.isConnected || !check()) return;
+    const preset = [...new Set([requested.name,requested.dong])];
+    for (const name of preset) choices.add(name);
+    if (placesTouched) return;
+    selectedPlaces.push(...preset);
+    paintPlaces();updatePreview();
+  });
 }

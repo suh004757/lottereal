@@ -38,6 +38,7 @@ export function mountAdminRequestCheckpoint(root,api) {
       root.hidden = !Array.isArray(data);
       if (root.hidden) return;
       rows = data;
+      root.querySelector('[data-checkpoint-limit]').hidden = rows.length < 25;
       request.replaceChildren(new Option('골라 주세요',''),...rows.map(row => {
         const when = new Date(row.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
         return new Option(`${row.kind === 'seek' ? '집 구해요' : '집 내놓기'} · ${row.place || '동 미입력'} · ${row.transaction_type} · ${when}`,`${row.kind}:${row.id}`);

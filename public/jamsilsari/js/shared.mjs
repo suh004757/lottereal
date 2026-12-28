@@ -26,6 +26,31 @@ export function guardAccountScreen() {
   addEventListener('pageshow',event => {if (event.persisted) check();});
   document.addEventListener('visibilitychange',() => {if (!document.hidden) check();});
 }
+export function guardIntakeAccount(getMemberClient) {
+  const owner = sessionUser();
+  let current = true;
+  function check(id = sessionUser()) {
+    if (current && id !== owner) {
+      current = false;
+      clearBuildingTransfers();
+      const main = $('#main');
+      main.querySelector('form')?.reset();
+      main.replaceChildren();
+      location.reload();
+    }
+    return current;
+  }
+  addEventListener('storage',event => {if (event.key === null || event.key === SESSION) check();});
+  addEventListener('pageshow',event => {if (event.persisted) check();});
+  document.addEventListener('visibilitychange',() => {if (!document.hidden) check();});
+  if (ENABLE_SIGN_IN) void getMemberClient().then(client => {
+    client.auth?.onAuthStateChange?.((event, session) => {
+      if (event !== 'INITIAL_SESSION') check(session?.user?.id ?? null);
+    });
+    check();
+  }).catch(() => {});
+  return {owner,check};
+}
 // Signing out on a shared device must not leave a private request link in the tab.
 export async function signOutHere(client) {
   await requireResult(client.auth.signOut({scope:'local'}));

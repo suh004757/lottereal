@@ -7,6 +7,12 @@ PLATFORM = ROOT / 'docs' / 'platform'
 
 
 class RequestHardeningStaticTest(unittest.TestCase):
+    def test_complex_name_disclosure_matches_location_collection(self):
+        request = (PUBLIC / 'jamsilsari/js/requestPage.mjs').read_text()
+        policy = (PUBLIC / 'privacy.html').read_text()
+        self.assertRegex(request, r'필수: [^\n]+단지 이름')
+        self.assertIn('단지 이름', policy.split('잠실살이 집 내놓기</td><td data-label="필수">', 1)[1].split('</td>', 1)[0])
+
     def test_personal_forms_default_to_post_and_static_submits_start_disabled(self):
         pages = {
             'seek.html': '조건 보내기',
@@ -25,7 +31,7 @@ class RequestHardeningStaticTest(unittest.TestCase):
 
     def test_bootstrap_enables_buttons_only_after_submit_guards_exist(self):
         seek = (PUBLIC / 'jamsilsari/js/seekPage.mjs').read_text(encoding='utf-8')
-        self.assertLess(seek.index("form.addEventListener('submit'"), seek.index('await loadComplexes()'))
+        self.assertLess(seek.index("form.addEventListener('submit',async"), seek.index('void loadComplexes()'))
         for name in ('seekPage.mjs', 'requestPage.mjs', 'feedbackPage.mjs', 'ownerCheck.mjs', 'buildingPage.mjs'):
             text = (PUBLIC / 'jamsilsari/js' / name).read_text(encoding='utf-8')
             with self.subTest(name=name):

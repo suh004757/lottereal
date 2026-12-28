@@ -1,7 +1,7 @@
 import {ENABLE_SIGN_IN,MEMBER_LISTINGS_ENABLED,MEMBER_PHOTOS_ENABLED} from './config.mjs';
 import {APP_CONFIG} from '../../js/config/appConfig.js';
 import {fetchPublicMemberListing,fetchPublicMemberListings} from './publicMemberListings.mjs';
-import {$,el,link,shell,setMessage,paintAuthLink,hasSession,guardAccountScreen} from './shared.mjs';
+import {$,el,link,shell,setMessage,paintAuthLink,hasSession,guardAccountScreen,guardIntakeAccount} from './shared.mjs';
 import {browseRepository} from './platformListings.mjs';
 import {showDetail,showIndex} from './browsePage.mjs';
 import {showComplex} from './complexPage.mjs';
@@ -17,8 +17,11 @@ async function init() {
   if (page === 'terms') return;
   if (page === 'me') guardAccountScreen();
   if (page === 'login') {if (ENABLE_SIGN_IN) await showLogin((await getClient())(true));return;}
-  if (page === 'request') {await showRequest(asyncAnonymous());return;}
-  if (page === 'seek') {await showSeek(asyncAnonymous());return;}
+  if (page === 'request' || page === 'seek') {
+    const account = guardIntakeAccount(async () => (await getClient())(true));
+    await (page === 'request' ? showRequest : showSeek)(asyncAnonymous(),account);
+    return;
+  }
   if (page === 'index') void showPublicSeeks(asyncAnonymous());
   const browse = ['index','listing','complex'].includes(page);
   if (browse || page === 'me') setMessage(page === 'complex' ? '단지 시세를 불러오는 중입니다.' : '매물을 불러오는 중입니다.');

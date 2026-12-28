@@ -20,11 +20,12 @@ create function pf_request_status_payload(p_kind text,p_id uuid) returns jsonb l
 revoke all on function pf_request_status_payload(text,uuid) from public;
 create function pf_request_status_read(text) returns jsonb language sql as $$select null::jsonb$$;
 create function pf_request_status_issue_internal(text,uuid,uuid) returns jsonb language sql as $$select '{"token":null}'::jsonb$$;
-insert into pf_seek_requests values('00000000-0000-4000-8000-000000000064',now(),array['거여1단지','거여동'],'전세','new','000');`);
+insert into pf_seek_requests values('00000000-0000-4000-8000-000000000064',now(),array['거여1단지','잠실동'],'전세','new','000');`);
 const old=sql('apply-053-request-status');
 await db.exec(old.slice(old.indexOf('create function public.pf_submit_listing_request_with_status('),old.indexOf('create function public.pf_admin_request_status_issue(')));
 const s49=sql('apply-049-seek-requests');
 await db.exec(s49.slice(s49.indexOf('create table public.pf_seek_places'),s49.indexOf('create table public.pf_seek_requests')));
+await db.exec("insert into pf_seek_places values('거여동')");
 const stages=['063-building-member-access','064-request-checkpoint','065-seek-price-page-places','066-request-complex-area'];
 for(const n of stages){await run('apply-'+n); await run('verify-'+n);}
 assert.equal(await v("select count(*)::int v from building_register_cache where bun='1' and fetched_at < now()-interval '30 days'"),1);
@@ -36,6 +37,7 @@ assert.equal(await v("select pf_admin_request_checkpoint_save('seek','00000000-0
 await assert.rejects(v("select pf_admin_request_checkpoint_save('seek','00000000-0000-4000-8000-000000000064','no_match',(now() at time zone 'Asia/Seoul')::date+31) v"),{code:'22023'});
 await v("select pf_submit_listing_request_with_status('전세','아파트','시험 주소','잠실동',null,50000,null,null,84.123456,null,'시험','000000000','소유자',true,true,null,'잠실엘스') v");
 for(const n of [...stages].reverse()) await run('rollback-'+n);
+assert.deepEqual((await db.query("select name from pf_seek_places where name in ('거여동','거여1단지','거여4단지') order by name")).rows.map(r=>r.name),['거여1단지','거여동']);
 assert.equal(await v('select count(*)::int v from building_register_cache'),2);
 assert.equal(await v('select count(*)::int v from pf_request_checkpoints'),1);
 assert.equal(await v('select pf_request_checkpoint_enabled() v'),false);
@@ -43,4 +45,7 @@ assert.equal(await v("select area_m2::text v from pf_listing_requests where comp
 for(const n of stages){await run('apply-'+n); await run('apply-'+n); await run('verify-'+n);}
 assert.equal(await v('select count(*)::int v from pf_request_checkpoints'),1);
 assert.equal(await v("select pf_seek_choices(array['거여1단지','거여동']) v"),true);
+assert.equal(await v("select pf_seek_choices(array['거여4단지','거여동']) v"),true);
+await run('rollback-065-seek-price-page-places');
+assert.deepEqual((await db.query("select name from pf_seek_places where name in ('거여동','거여1단지','거여4단지') order by name")).rows.map(r=>r.name),['거여1단지','거여동']);
 await db.close(); console.log('PASS 063–066 apply, verify, record, rollback, reapply twice');

@@ -3,13 +3,13 @@ import {ENABLE_REQUESTS} from './config.mjs';
 import {PUBLIC_UUID} from './seekModel.mjs';
 import {AMOUNTS,COMPLEX_ADDRESSES,PROPERTY_TYPES,OWNER_ROLES,REQUIRED_AMOUNTS,complexAutofill,formatManwon,submissionErrorMessage,validateRequest} from './listingRequestForm.mjs';
 import {appendStatusReceipt,requestStatusEnabled,submitListingRequest} from './requestStatusIntegration.mjs';
-import {sessionUser} from './shared.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 import {saveBuildingTransfer,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
 import {formComplex} from './formComplex.mjs';
-export async function showRequest(getAnonymousClient) {
+export async function showRequest(getAnonymousClient,{owner,check}) {
   if (!ENABLE_REQUESTS) return;
   const preset = await formComplex(new URLSearchParams(location.search));
+  if (!check()) return;
   const complexNames = [...new Set([...Object.keys(COMPLEX_ADDRESSES),...(preset ? [preset.name] : [])])];
   const form = $('#request-form'), controls = new Map();
   const summary = el('p',null,{id:'request-status',role:'status',tabindex:'-1',hidden:''});
@@ -28,7 +28,7 @@ export async function showRequest(getAnonymousClient) {
   const required = {required:''};
   const agentNote = el('p','소유자 본인이 아니면 소유자의 중개 의뢰와 광고 동의를 따로 확인합니다. 확인이 끝나기 전에는 광고를 올리지 않습니다.',{class:'step-help',hidden:''});
   const privacy = el('ul',null,{class:'consent-facts'});
-  privacy.append(...['필수: 거래 유형, 매물 종류, 동, 매물 주소, 거래 유형별 필수 금액, 의뢰인 구분, 이름, 전화번호',
+  privacy.append(...['필수: 거래 유형, 매물 종류, 동, 매물 주소와 단지 이름(단지를 고른 경우), 거래 유형별 필수 금액, 의뢰인 구분, 이름, 전화번호',
     '선택: 면적, 입주 희망일, 전할 내용, 단기임대 금액',
     '보유기간: 접수일부터 최대 30일. 게시·거절·철회로 처리가 끝나면 지체 없이 삭제합니다.',
     '접수 확인을 위해 사장님이 지정한 관리자에게 카카오톡으로 거래 유형·매물 종류·동 단위 지역·금액, 면적·대략적인 입주 시기(입력한 경우), 정해진 요청 유형 또는 확인 안내, 관리자 화면 링크를 보낼 수 있습니다. 이름·연락처·상세주소·전할 내용 원문은 보내지 않습니다. 알림 보관은 카카오 정책과 관리자 채팅 설정에 따릅니다.',
@@ -54,10 +54,12 @@ export async function showRequest(getAnonymousClient) {
       fields('optional_consent','선택 정보의 수집·이용에 동의합니다 (선택).','input',{type:'checkbox'}),
       fields('brokerage_consent','롯데공인중개사사무소에 이 매물의 중개를 의뢰하고, 거래 조건과 광고 권한을 확인해 달라고 요청합니다. 확인이 끝난 뒤 매물 정보를 광고하는 데 동의합니다. 이름과 전화번호는 광고에 공개하지 않습니다 (필수).','input',{...required,type:'checkbox'})));
   const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary',disabled:''});
-  const owner = sessionUser(); // The account named in the notice, even if another tab changes it later.
   const address = controls.get('address_text');
   const buildingLink = el('a','건물 정보 불러오기',{class:'button',href:'building.html'});
-  buildingLink.addEventListener('click',() => { saveBuildingTransfer('lookup',{address:address.input.value},owner); });
+  buildingLink.addEventListener('click',event => {
+    if (!check()) {event.preventDefault();return;}
+    saveBuildingTransfer('lookup',{address:address.input.value},owner);
+  });
   address.box.append(buildingLink,el('p','조회하려면 로그인해야 해요. 조회 없이도 접수할 수 있어요.',{class:'step-help'}));
   const transfer = takeBuildingTransfer('customer',owner);
   if (transfer) {
@@ -119,7 +121,7 @@ export async function showRequest(getAnonymousClient) {
   let pending = false, receiptUncertain = false;
   form.addEventListener('submit',async event => {
     event.preventDefault();
-    if (pending || receiptUncertain) return;
+    if (!check() || pending || receiptUncertain) return;
     const {payload,errors} = validateRequest(values());
     for (const [key,entry] of controls) paintField(entry,errors[key] || '');
     const invalid = [...controls].filter(([key]) => errors[key]);
@@ -132,8 +134,10 @@ export async function showRequest(getAnonymousClient) {
       const seekId = new URLSearchParams(location.search).get('seek');
       if (seekId && PUBLIC_UUID.test(seekId)) payload.seek_public_id = seekId;
       const statusEnabled = await requestStatusEnabled(client);
+      if (!check()) return;
       submissionStarted = true;
       const token = await submitListingRequest(client,payload,statusEnabled);
+      if (!check()) return;
       form.reset();
       const receipt = el('section',null,{class:'panel',tabindex:'-1'});
       receipt.append(el('h2','등록 요청을 받았습니다'),el('p','롯데공인중개사사무소가 전화로 확인한 뒤 게시합니다.'));
@@ -141,6 +145,7 @@ export async function showRequest(getAnonymousClient) {
       form.replaceWith(receipt); receipt.focus();
       void appendAccountReceipt(receipt,token,owner);
     } catch (error) {
+      if (!check()) return;
       const known = submissionErrorMessage(error);
       if (known) tell(known);
       else if (submissionStarted) {
