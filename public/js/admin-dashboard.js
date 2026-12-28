@@ -1737,7 +1737,22 @@ function bindPropertyForm() {
             const rows = await platformApi.rpc('pf_admin_joint_list').catch(() => []);
             listingId = rows?.find(row => row.id === submittedJoint.id)?.listing_id === id ? id : null;
           }
-        } else listingId = await createListingWithReadback(payload, id, {allowReadback:!submittedImport});
+        } else {
+          try {
+            listingId = await createListingWithReadback(payload, id, {allowReadback:!submittedImport});
+          } catch (error) {
+            if (!submittedImport || error?.code !== '23505') throw error;
+            const rows = await platformApi.rpc('admin_list_listing_verifications', {listing_id:id});
+            if (latestPublication(rows, id)) {
+              // Published before, so only the link to the imported row can be missing.
+              await importedBoard.markPosted(submittedImport.id, id).catch(() => {});
+              throw error;
+            }
+            // An earlier attempt was saved but its answer was lost. Continue with that same listing.
+            await updateListing(id, payload);
+            listingId = id;
+          }
+        }
         if (!isCurrentPropertySubmit()) return;
         if (!listingId) {
           await loadListingsAdmin(true);

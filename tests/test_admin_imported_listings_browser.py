@@ -35,6 +35,10 @@ client.from = (table) => {
       if (entries.some(row => rows.some(saved => saved.id === row.id))) {
         return {select:async () => ({data:null,error:{code:'23505',message:'duplicate id'}})};
       }
+      if (importFixture.loseInsert) {
+        importFixture.loseInsert = false;
+        return {select:async () => { await query.insert(entries).select('id'); return {data:null,error:{message:'answer lost'}}; }};
+      }
       return query.insert(entries);
     };
   }});
@@ -110,6 +114,12 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         context.add_init_script('globalThis.sharedListingFixture = globalThis.opener?.listingFixture')
 
     def test_two_editors_publish_one_import_and_confirmed_insert_can_resume(self):
+        self.two_editors(lost_answer=False)
+
+    def test_saved_import_with_a_lost_answer_is_published_from_the_next_attempt(self):
+        self.two_editors(lost_answer=True)
+
+    def two_editors(self,lost_answer):
         from playwright.sync_api import expect
 
         with tempfile.TemporaryDirectory(prefix='admin-import-browser-') as home, sync_playwright() as runtime:
@@ -147,6 +157,20 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                     expect(form.locator('#imagePreview img')).to_have_count(1)
                     form.get_by_role('button',name='5. 확인',exact=True).click()
                 editor = root.locator('#unifiedListingEditor')
+                if lost_answer:
+                    first.evaluate('importFixture.loseInsert=true')
+                    editor.get_by_role('button',name='잠실살이에 올리기',exact=True).click()
+                    expect(editor.locator('#propertyFormMessage')).to_contain_text('저장 응답을 받지 못해')
+                    self.assertEqual(first.evaluate('listingFixture.rows.map(row => row.id)'),[import_id])
+                    self.assertEqual(first.evaluate('listingFixture.publications.length'),0)
+                    second.evaluate('importFixture.failLink=false')
+                    again = second.locator('#unifiedListingEditor')
+                    again.get_by_role('button',name='잠실살이에 올리기',exact=True).click()
+                    expect(again.get_by_text('잠실살이에 올렸습니다.')).to_be_visible()
+                    self.assertEqual(first.evaluate('listingFixture.rows.map(row => row.id)'),[import_id])
+                    self.assertEqual(first.evaluate('listingFixture.publications.map(row => row.listing_id)'),[import_id])
+                    self.assertEqual(first.evaluate('importFixture.imports[0].status'),'posted')
+                    return
                 first.evaluate('importFixture.failLink=false; importFixture.failPublication=true; importFixture.failPhoto=true')
                 submit = editor.get_by_role('button',name='잠실살이에 올리기',exact=True)
                 submit.click()
