@@ -36,6 +36,7 @@ JAMSILSARI = PUBLIC / "jamsilsari" / "data" / "complexes.json"
 SITEMAP = PUBLIC / "Sitemap.xml"
 SITE = "https://lottes.co.kr"
 HUB_NAME = "songpa-apartment-prices.html"
+JAMSILSARI_DONGS = {"잠실동", "신천동", "송파동"}
 ENDPOINT = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade"
 RENT_ENDPOINT = "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent"
 MONTHS = 13
@@ -293,7 +294,7 @@ def _head(title: str, description: str, canonical: str, prefix: str, ld: list[di
       <button class="lr-hamburger" aria-label="메뉴" aria-expanded="false">☰</button>
       <nav class="lr-nav" aria-label="주요 메뉴">
         <a href="{prefix}corporate-buildings.html">기업 사옥</a>
-        <a href="{prefix}listings.html">매물 찾기</a>
+        <a href="{prefix}listings.html">매물 찾기</a><a href="{prefix}jamsilsari/">잠실살이</a>
         <a href="{prefix}report.html">시장·정책</a>
         <a href="{prefix}disputes.html">계약 사례</a>
         <a href="{prefix}knowledge.html">자료 찾기</a>
@@ -422,6 +423,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
     </section>
 
 """ if rents else ""
+    seek_link = '<a class="lr-btn lr-btn--ghost" href="../jamsilsari/seek.html">원하는 조건 남기기</a>'
     sibling_links = "".join(f'<li><a href="{e(s["slug"])}.html">{e(s["name"])}</a><span>{e(s["umd"])} · {s["count"]}건</span></li>' for s in siblings)
     body = f"""  <main>
     <div class="lr-breadcrumb"><div class="lr-container"><nav aria-label="현재 위치"><a href="../">홈</a> › <a href="../{HUB_NAME}">송파 아파트 실거래가</a> › <span>{e(name)}</span></nav></div></div>
@@ -488,7 +490,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
 
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">다음 단계</p><h2>{e(name)} 매물과 시세, 현장에서 확인하세요</h2><p class="lr-lead">실거래가는 이미 끝난 계약입니다. 지금 나와 있는 호가와 동·향별 차이는 현장 중개사가 함께 확인해 드립니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="../contact.html#inquiry-options">{e(name)} 상담 문의</a><a class="lr-btn lr-btn--ghost" href="../listings.html">현재 매물 보기</a></div></div>
+        <div><p class="lr-kicker">다음 단계</p><h2>{e(name)} 매물과 시세, 현장에서 확인하세요</h2><p class="lr-lead">실거래가는 이미 끝난 계약입니다. 지금 나와 있는 호가와 동·향별 차이는 현장 중개사가 함께 확인해 드립니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="../contact.html#inquiry-options">{e(name)} 상담 문의</a>{seek_link if umd in JAMSILSARI_DONGS else ''}<a class="lr-btn lr-btn--ghost" href="../listings.html">현재 매물 보기</a></div></div>
       </div>
     </section>
   </main>

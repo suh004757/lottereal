@@ -6,7 +6,14 @@
     <atom:link href="https://lottes.co.kr/rss.xml" rel="self" type="application/rss+xml"/>
     <description>송파·잠실 부동산 계약 사례와 공공 자료 기반 시장 리포트</description>
     <language>ko</language>
-    <lastBuildDate>Fri, 18 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 28 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <item>
+      <title>잠실살이를 열었습니다: 집 구하기부터 내놓기까지 한곳에서</title>
+      <link>https://lottes.co.kr/reports/2026-12-28-jamsilsari-open.html</link>
+      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-12-28-jamsilsari-open.html</guid>
+      <description>원하는 조건을 남기면 맞는 집을 찾아 연락드리고, 우리 집은 아는 내용만 적어 내놓을 수 있습니다. 롯데부동산이 만든 잠실살이에서 할 수 있는 일을 소개합니다.</description>
+      <pubDate>Mon, 28 Dec 2026 00:00:00 +0000</pubDate>
+    </item>
     <item>
       <title>12월 18일 토허제 6개월 연장: 잠실·송파에서 집을 살 때 확인할 날짜</title>
       <link>https://lottes.co.kr/reports/2026-12-18-songpa-land-permit-extension.html</link>
@@ -279,13 +286,6 @@
       <guid isPermaLink="true">https://lottes.co.kr/reports/2026-10-12-songpa-home-sale-transaction-reporting.html</guid>
       <description>송파·잠실·삼전·석촌에서 주택 매매계약을 맺은 뒤 실거래 신고 기한, 신고 주체와 자금조달계획서 제출 일정을 나눠 정리했습니다.</description>
       <pubDate>Fri, 16 Oct 2026 00:00:00 +0000</pubDate>
-    </item>
-    <item>
-      <title>잠실 상가 권리금, 임대차계약과 무엇을 따로 써야 할까요?</title>
-      <link>https://lottes.co.kr/reports/2026-10-15-jamsil-commercial-key-money-contract.html</link>
-      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-10-15-jamsil-commercial-key-money-contract.html</guid>
-      <description>잠실·석촌·삼전에서 상가를 넘겨받을 때 권리금계약과 임대차계약의 당사자, 지급 대상과 확인 순서를 나눠 정리했습니다.</description>
-      <pubDate>Thu, 15 Oct 2026 00:00:00 +0000</pubDate>
     </item>
   </channel>
 </rss>

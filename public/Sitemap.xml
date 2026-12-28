@@ -8,12 +8,27 @@
   <!-- 홈 -->
   <url>
     <loc>https://lottes.co.kr/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.00</priority>
   </url>
 
   <!-- 국제 고객용 영문 안내 -->
+  <url>
+    <loc>https://lottes.co.kr/jamsilsari/</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/jamsilsari/seek.html</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/jamsilsari/request.html</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
   <url>
     <loc>https://lottes.co.kr/EN.html</loc>
     <lastmod>2026-08-31</lastmod>
@@ -389,6 +404,26 @@
     <loc>https://lottes.co.kr/villas/bangi-dong.html</loc>
     <lastmod>2026-12-23</lastmod>
     <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/reports/2026-12-28-jamsilsari-open.html</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/reports/2026-12-18-songpa-land-permit-extension.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/reports/2026-12-16-songpa-jamsil-comparable-sales.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://lottes.co.kr/reports/2026-12-15-songpa-restaurant-lease-before-deposit.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
   </url>
   <url>
     <loc>https://lottes.co.kr/reports/2026-12-14-songpa-tenant-occupied-home-purchase-move-in.html</loc>
@@ -778,21 +813,6 @@
   <url>
     <loc>https://lottes.co.kr/reports/2025-01-market-report.html</loc>
     <lastmod>2026-09-21</lastmod>
-    <changefreq>monthly</changefreq>
-  </url>
-  <url>
-    <loc>https://lottes.co.kr/reports/2026-12-16-songpa-jamsil-comparable-sales.html</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>monthly</changefreq>
-  </url>
-  <url>
-    <loc>https://lottes.co.kr/reports/2026-12-15-songpa-restaurant-lease-before-deposit.html</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>monthly</changefreq>
-  </url>
-  <url>
-    <loc>https://lottes.co.kr/reports/2026-12-18-songpa-land-permit-extension.html</loc>
-    <lastmod>2026-12-18</lastmod>
     <changefreq>monthly</changefreq>
   </url>
 </urlset>

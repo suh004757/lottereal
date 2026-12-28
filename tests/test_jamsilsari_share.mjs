@@ -31,7 +31,7 @@ test('complex shares clean URLs and public screens have static Open Graph metada
   for (const name of ['index','listing','complex','request']) {
     const html = readFileSync(new URL(`../public/jamsilsari/${name}.html`,import.meta.url),'utf8');
     for (const field of ['title','description','url','image']) assert.match(html,new RegExp(`<meta property="og:${field}" content="[^\"]+">`));
-    assert.match(html,/<meta name="robots" content="noindex,nofollow">/);
+    assert.match(html,['index','request'].includes(name) ? /content="index,follow"/ : /content="noindex,follow"/);
   }
   const image = readFileSync(new URL('../public/jamsilsari/og-jamsilsari.png',import.meta.url));
   assert.equal(image.readUInt32BE(16),1200);

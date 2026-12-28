@@ -14,14 +14,11 @@ class ListingSeparationIntegrationTests(unittest.TestCase):
         self.assertIn("getLotteRealListingChannel", detail)
         self.assertIn("이 집은 잠실살이에서 볼 수 있습니다", detail)
         self.assertIn("jamsilsariDetailUrl(id)", detail)
-        self.assertIn("shouldShowJamsilsariLink", listing_page)
-        self.assertIn("잠실·신천·송파동 집은 잠실살이에서 보기", listing_page)
+        self.assertNotIn("JAMSILSARI_LINK_ENABLED", listing_page)
+        self.assertIn("잠실동, 신천동, 송파동 집은 잠실살이에서 보기", listing_page)
 
-    def test_cross_link_switch_defaults_off_and_reuses_existing_design(self):
-        config = (PUBLIC / "js/config/appConfig.js").read_text(encoding="utf-8")
+    def test_cross_link_reuses_existing_design(self):
         listing_page = (PUBLIC / "js/listingsPage.js").read_text(encoding="utf-8")
-        self.assertIn("JAMSILSARI_LINK_ENABLED: parseBoolean", config)
-        self.assertNotIn("JAMSILSARI_LINK_ENABLED: true", config)
         self.assertIn("crossLink.className = 'lr-link'", listing_page)
 
     def test_three_existing_live_listings_are_required_by_synthetic_rehearsal(self):

@@ -6,7 +6,6 @@ import {
 
 const PAGE_SIZE = 100;
 const LISTING_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-let lastPublicCount = null;
 
 async function publicVerificationRows(client) {
   if (!client) throw new Error('Supabase client unavailable');
@@ -48,24 +47,14 @@ export async function separateLotteRealListings(client, listings = []) {
     const publicIds = new Set((await publicVerificationRows(client))
       .filter(isJamsilsariPublicVerification)
       .map((row) => row.listing_id));
-    lastPublicCount = publicIds.size;
     return {
       listings: original.filter((listing) => !publicIds.has(listing?.id)),
       jamsilsariPublicCount: publicIds.size,
       lookupSucceeded: true
     };
   } catch {
-    lastPublicCount = null;
     return {listings: original, jamsilsariPublicCount: null, lookupSucceeded: false};
   }
-}
-
-export function getLastJamsilsariPublicListingCount() {
-  return lastPublicCount;
-}
-
-export function shouldShowJamsilsariLink(enabled, publicCount) {
-  return enabled === true && Number.isInteger(publicCount) && publicCount >= 3;
 }
 
 export async function resolveLotteRealListingChannelState(client, id) {

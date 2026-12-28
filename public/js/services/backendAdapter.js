@@ -14,7 +14,6 @@ import {
   listPublicListingsFromSupabase
 } from './publicListingRepository.mjs';
 import {
-  getLastJamsilsariPublicListingCount,
   resolveLotteRealListingChannel,
   separateLotteRealListings
 } from './listingSeparation.mjs';
@@ -142,10 +141,6 @@ export async function getLotteRealListingChannel(id) {
   const provider = (APP_CONFIG.BACKEND_PROVIDER || 'mock').toLowerCase();
   if (provider !== 'supabase') return 'lotte';
   return resolveLotteRealListingChannel(getSupabaseClient(), id);
-}
-
-export function getJamsilsariPublicListingCount() {
-  return getLastJamsilsariPublicListingCount();
 }
 
 /**

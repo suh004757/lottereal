@@ -72,11 +72,11 @@ class ListingUiTest(unittest.TestCase):
         self.assertIn('<a href="EN.html">ENGLISH</a>', home[home.index('<footer'):])
 
     def test_korean_primary_navigation_is_consistent_and_bounded(self):
-        expected = ('기업 사옥', '매물 찾기', '시장·정책', '계약 사례', '자료 찾기', '문의·방문')
+        expected = ('기업 사옥', '매물 찾기', '잠실살이', '시장·정책', '계약 사례', '자료 찾기', '문의·방문')
         for path in korean_pages():
             html = path.read_text(encoding='utf-8')
             nav = primary_navigation(html)
-            self.assertEqual(nav.count('<a '), 6, path.name)
+            self.assertEqual(nav.count('<a '), 7, path.name)
             for label in expected:
                 self.assertIn(f'>{label}</a>', nav, path.name)
             self.assertIn('href="corporate-buildings.html"', nav, path.name)

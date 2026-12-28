@@ -80,5 +80,6 @@ export const EXPORTED_REPORT_SLUGS = new Set([
   "2026-12-14-songpa-tenant-occupied-home-purchase-move-in",
   "2026-12-15-songpa-restaurant-lease-before-deposit",
   "2026-12-16-songpa-jamsil-comparable-sales",
-  "2026-12-18-songpa-land-permit-extension"
+  "2026-12-18-songpa-land-permit-extension",
+  "2026-12-28-jamsilsari-open"
 ]);

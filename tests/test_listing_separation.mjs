@@ -4,8 +4,7 @@ import test from 'node:test';
 import {
   jamsilsariDetailUrl,
   resolveLotteRealListingChannel,
-  separateLotteRealListings,
-  shouldShowJamsilsariLink
+  separateLotteRealListings
 } from '../public/js/services/listingSeparation.mjs';
 
 const ids = Object.freeze({
@@ -91,11 +90,4 @@ test('direct links use the stable listing id and route published homes to Jamsil
   const client = syntheticClient({ data: verification(ids.home), error: null });
   assert.equal(await resolveLotteRealListingChannel(client, ids.home), 'jamsilsari');
   assert.equal(jamsilsariDetailUrl(ids.home), `jamsilsari/listing.html?id=${ids.home}`);
-});
-
-test('the Jamsilsari cross-link requires an explicit switch and at least three public homes', () => {
-  assert.equal(shouldShowJamsilsariLink(false, 3), false);
-  assert.equal(shouldShowJamsilsariLink(true, 2), false);
-  assert.equal(shouldShowJamsilsariLink(true, 3), true);
-  assert.equal(shouldShowJamsilsariLink(true, null), false);
 });

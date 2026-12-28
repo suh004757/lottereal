@@ -9,14 +9,18 @@ PAGES = {'index.html', 'listing.html', 'request.html', 'login.html', 'me.html'}
 CSP = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">')
 
 class PlatformPagesTest(unittest.TestCase):
-    def test_candidate_pages_have_noindex_csp_and_disclosures(self):
+    def test_pages_have_search_rules_csp_and_disclosures(self):
         files = {p.name:p for p in (PUBLIC / 'jamsilsari').glob('*.html')}
         self.assertTrue(PAGES.issubset(files), PAGES - files.keys())
         existing = CSP.search((PUBLIC / 'index.html').read_text()).group(1)
         for name, path in files.items():
             with self.subTest(name=name):
                 text = path.read_text()
-                self.assertIn('<meta name="robots" content="noindex,nofollow">', text)
+                robots = {'index.html':'index,follow','seek.html':'index,follow','request.html':'index,follow','complex.html':'noindex,follow','listing.html':'noindex,follow'}.get(name,'noindex,nofollow')
+                self.assertIn(f'<meta name="robots" content="{robots}">', text)
+                sitemap = (PUBLIC / 'Sitemap.xml').read_text(encoding='utf-8')
+                url = 'https://lottes.co.kr/jamsilsari/' + ('' if name == 'index.html' else name)
+                self.assertEqual(f'<loc>{url}</loc>' in sitemap, robots == 'index,follow')
                 expected = OWNER_CHECK_CSP if name in ('owner-check.html', 'status.html') else existing
                 if name in ('index.html', 'listing.html'):  # Kakao Map script hosts, map pages only.
                     expected = expected.replace('https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net;', 1).replace('.supabase.co ', '.supabase.co https://dapi.kakao.com ', 1)
