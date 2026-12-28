@@ -1,6 +1,13 @@
 const manual = '잠시 뒤 다시 눌러 보거나 직접 적어 주세요.';
 const unavailable = `지금은 건축물대장을 읽지 못했어요. ${manual}`;
-const filled = '건축물대장에서 가져왔어요. 맞는지 확인해 주세요.';
+const filled = '건축물대장에서 가져왔어요';
+const fieldNames = {use:'용도',total_floors:'총층수',approved_on:'사용승인일',area:'전용면적',floor:'해당 층'};
+// 공동주택 alone hides whether it is a villa or an apartment; the register keeps that in otherUse.
+export function specificUse({mainUse,otherUse}) {
+  if (!mainUse) return otherUse;
+  const kind = /아파트|연립주택|다세대주택|다가구주택|다중주택/.exec((otherUse || '').replace(/\s/g,''))?.[0];
+  return kind && ['공동주택','단독주택'].includes(mainUse) ? `${mainUse}(${kind})` : mainUse;
+}
 const totalBasis = '건축물대장상 총';
 const floorText = floor => floor < 0 ? `지하 ${-floor}층` : `${floor}층`;
 const descriptions = {total_floors:floorText,floor:floorText,area:value => `${value}㎡`};
@@ -100,6 +107,10 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
       if (!same(input,value)) continue;
       input.dispatchEvent(new Event('change',{bubbles:true}));
       const note = noteFor(input);
+      // Keep the mark inside its own field so it cannot be read as a note on the next one.
+      anchor(input).append(note);
+      note.classList.add('is-filled');
+      note.setAttribute('aria-hidden','true');
       note.dataset.value = input.value;
       note.textContent = filled;
     }
@@ -113,6 +124,9 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
     }
     const swap = button('대장 값으로 바꾸기');
     const note = noteFor(entries[0][0]);
+    anchor(entries[0][0]).after(note);
+    note.classList.remove('is-filled');
+    note.removeAttribute('aria-hidden');
     note.dataset.value = entries[0][0].value;
     note.replaceChildren(make('p',summary),swap);
     swap.addEventListener('click',() => {replace(entries); (anchor(entries[0][0]).hidden ? note : entries[0][0]).focus();});
@@ -123,10 +137,10 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
     if (!input || value == null || value === '') return;
     const text = descriptions[name]?.(value) ?? value;
     const particle = name === 'area' ? '로' : ['total_floors','floor'].includes(name) ? '으로' : '';
-    offer([[input,value]],`대장에는 ${text}${particle} 나와요.`);
+    offer([[input,value]],`${fieldNames[name]}: 대장에는 ${text}${particle} 나와요.`);
   }
   function showTitle(building) {
-    suggest('use',building.mainUse || building.otherUse);
+    suggest('use',specificUse(building));
     suggest('total_floors',building.aboveFloors || null);
     suggest('approved_on',building.approvalDate);
     const parking = field('parking'), basis = field('parking_basis');

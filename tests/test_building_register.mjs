@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBuildingRegisterHandler} from '../supabase/functions/building-register/handler.mjs';
 import {normalizeTitles, parseLookup} from '../supabase/functions/building-register/policy.mjs';
-import {parcelFromAddress} from '../public/js/buildingRegister.mjs';
+import {parcelFromAddress, specificUse} from '../public/js/buildingRegister.mjs';
 
 const key = 'fixture+only=/not-valid';
 const actor = '00000000-0000-4000-8000-000000000001';
@@ -131,4 +131,11 @@ test('retried timeout, short pages and unit failure preserve title', async () =>
   assert.equal(result.buildings.length,2);
   assert.equal(result.unitStatus,'timeout');
   assert.deepEqual(f.pages,[[true,1],[true,1],[true,2],[false,1],[false,1],[false,1],[false,1]]);
+});
+
+test('the use field keeps the housing type from the register', () => {
+  assert.equal(specificUse({mainUse:'공동주택',otherUse:'공동 주택(다세대 주택)'}),'공동주택(다세대주택)');
+  assert.equal(specificUse({mainUse:'공동주택',otherUse:'아파트 및 부대시설'}),'공동주택(아파트)');
+  assert.equal(specificUse({mainUse:'제2종근린생활시설',otherUse:'다가구주택'}),'제2종근린생활시설');
+  assert.equal(specificUse({mainUse:'공동주택',otherUse:null}),'공동주택');
 });

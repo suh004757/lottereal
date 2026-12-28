@@ -103,7 +103,7 @@ class BuildingRegisterBrowserTest(unittest.TestCase):
                     form.get_by_role('button', name='3층, 22.1㎡', exact=True).click()
                     self.assertEqual(field('area').input_value(), '22.1')
                     self.assertEqual(field('floor').input_value(), '3')
-                    note = form.get_by_text('건축물대장에서 가져왔어요. 맞는지 확인해 주세요.').first
+                    note = form.get_by_text('건축물대장에서 가져왔어요', exact=True).first
                     note.wait_for()
                     for node in (note, lookup):
                         ratio = node.evaluate(r'''el => {

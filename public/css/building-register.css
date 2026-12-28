@@ -34,4 +34,11 @@
   color: #172f4c;
   font-size: .9rem;
 }
+.register-field-note.is-filled {
+  padding: 0;
+  background-color: #fff;
+  color: #1f5c3a;
+  font-size: .875rem;
+  font-weight: 600;
+}
 .register-field-note button { margin-top: .25rem; }
