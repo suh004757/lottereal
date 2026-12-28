@@ -121,10 +121,13 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                         confirm = dialog.get_by_role('button',name='이 내용으로 공개하기')
                         expect(confirm).to_be_visible()
                         expect(dialog.get_by_text('집주인 재확인 전',exact=True)).to_be_visible()
-                        expect(dialog.get_by_text('41.25㎡',exact=True)).to_be_visible()
+                        expect(dialog.get_by_role('row').filter(has_text='전용면적')).to_contain_text('41.25㎡')
+                        expect(dialog.get_by_role('row').filter(has_text='전용면적')).to_contain_text('건축물대장 기준')
+                        expect(dialog.get_by_role('row').filter(has_text='입주가능일')).to_contain_text('중개사 재확인')
                         expect(dialog.get_by_text('77.77㎡',exact=True)).to_have_count(0)
                         expect(dialog.get_by_text('비목별 금액을 확인할 수 없음',exact=False)).to_be_visible()
                         self.assertTrue(dialog.evaluate('e => e.scrollWidth <= e.clientWidth + 1'))
+                        expect(dialog.get_by_role('heading',name='손님 화면 미리 보기')).to_be_in_viewport()
                         if capture := os.environ.get('OPEN_AD_CAPTURE_DIR'):
                             if font := os.environ.get('OPEN_AD_CAPTURE_KOREAN_FONT'):
                                 page.route(BASE + '/capture-korean.otf',lambda route: route.fulfill(path=font,content_type='font/otf'))

@@ -1,5 +1,7 @@
 import {boardDetailTable,boardText,mountAdminBoard} from './adminBoard.mjs';
 import {AD_UNCONFIRMED_DESCRIPTION,AD_UNCONFIRMED_LABEL,importedAdFacts,importedRegisterQuery,importedRegisterResult} from './adminImportedAd.mjs';
+import {fieldEvidenceBadge,separateVerifiedTotalFloors} from '../jamsilsari/js/officialListingEvidence.mjs';
+import {el} from '../jamsilsari/js/shared.mjs';
 
 const statuses = {waiting:'확인 전',posted:'올림',ended:'거래 끝남',later:'나중에 보기'};
 export const importedAlreadyPosted = error => error?.code === 'LR067';
@@ -199,6 +201,7 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
       const prepared = importedAdFacts(row,register,parkingBasis);
       const heading = document.createElement('h2');
       heading.textContent = '손님 화면 미리 보기';
+      heading.tabIndex = -1;
       const body = document.createElement('p');
       body.textContent = AD_UNCONFIRMED_DESCRIPTION;
       const notice = document.createElement('p');
@@ -215,7 +218,19 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
       if (prepared.facts) {
         const title = document.createElement('h3');
         title.textContent = prepared.title;
-        dialog.append(title,boardDetailTable(prepared.facts,'공개 표시 항목'));
+        const display = prepared.payload;
+        const status = {tier:'ad_unconfirmed'};
+        const day = new Date().toISOString().slice(0,10);
+        const provenance = Object.fromEntries(Object.entries(display.field_provenance).map(([field,source]) =>
+          [field,{source:source === 'register' ? '국토교통부 건축물대장' : '외부 광고',observed_on:day}]));
+        const rows = separateVerifiedTotalFloors(prepared.facts,null,display,status,provenance).map(([label,value]) => {
+          const badge = fieldEvidenceBadge(label,null,display,status,el,provenance);
+          if (!badge) return [label,value];
+          const content = textNode(value);
+          content.append(badge);
+          return [label,content];
+        });
+        dialog.append(title,boardDetailTable(rows,'공개 표시 항목'));
       } else notice.textContent = `공개하려면 더 필요한 항목: ${prepared.missing.join(', ')}`;
       if (comparing) notice.textContent = '건축물대장과 비교하고 있습니다.';
       else if (query && !register?.building) notice.textContent += ' 건축물대장으로 정하지 못한 항목은 광고 값을 보여드려요.';
@@ -256,7 +271,11 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
     if (query) Promise.resolve().then(() => lookup(query)).then(importedRegisterResult,() => ({})).then(result => {
       register = result;
       comparing = false;
-      if (dialog.open && pending === dialog.firstChild) {render(); dialog.querySelector('button')?.focus();}
+      if (dialog.open && pending === dialog.firstChild) {
+        render();
+        dialog.firstChild.focus({preventScroll:true});
+        dialog.scrollTop = 0;
+      }
     });
   }
   function actions(row,bar,{message,button,advanceAfterAction,show}) {
