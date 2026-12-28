@@ -158,8 +158,8 @@ try:
         offices.append(office)
         checked("Record synthetic registry", rpc("admin_record_office_registry", {"office_id": office, "registry_status": "영업", "source": "land_seoul", "sanction_type": None, "sanction_from": None, "sanction_to": None, "note": None}, admin), (200, 204))
         checked("Activate synthetic office", rpc("admin_set_office_status", {"office_id": office, "new_status": "active", "reason": "사진 합성 검증"}, admin), (200, 204))
-        invite, _ = checked("Issue isolated invite", rpc("admin_issue_office_invite", {"office_id": office, "role": "대표", "display_name": "합성 검증인"}, admin))
-        checked("Claim isolated invite", rpc("claim_office_invite", {"token": invite}, tokens[-1]))
+        invite, _ = checked("Issue isolated invite", rpc("admin_issue_office_invite", {"office_id": office, "role": "대표", "display_name": "합성 검증인", "checked_source": "land_seoul"}, admin))
+        checked("Claim isolated invite", rpc("claim_office_invite", {"token": invite, "declaration": "2026-12-28"}, tokens[-1]))
 
     photo_id = f"{run[:8].ljust(8, '0')}-0000-4000-8000-{run[-12:].rjust(12, '0')}"
     object_path = f"member/{offices[0]}/{photo_id}.jpg"

@@ -132,7 +132,7 @@ try:
         if req.url==origin+'/rest/v1/rpc/claim_office_invite' and req.method=='POST':
             assert req.all_headers()['authorization']=='Bearer '+actors[0]
             body=json.loads(req.post_data or '{}')
-            assert body=={'token':primary_invite}
+            assert body=={'token':primary_invite,'declaration':'2026-12-28'}
             status,result=rpc('claim_office_invite',body,actors[0]); assert status==200 and result==offices[0]
             route.fulfill(status=status,content_type='application/json',body=json.dumps(result)); return
         if req.url==origin+'/qa-admin.html' and req.method=='GET':
@@ -298,6 +298,7 @@ try:
         invite_page.add_init_script('localStorage.setItem("jamsilsari-member-session",'+json.dumps(json.dumps(signed))+');')
         invite_page.route('**/*',intercept)
         invite_page.goto(origin+'/jamsilsari/office-invite.html#'+primary_invite)
+        invite_page.get_by_role('checkbox').check(timeout=8000)
         invite_page.get_by_role('button',name='이 계정으로 수락').click(timeout=8000)
         invite_page.get_by_text('사무소에 연결되었습니다.',exact=True).wait_for(timeout=8000)
         assert not urlsplit(invite_page.url).fragment

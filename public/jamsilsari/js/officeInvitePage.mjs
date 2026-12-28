@@ -1,5 +1,5 @@
 import {ENABLE_SIGN_IN} from './config.mjs';
-import {readAndClearInvite, claimOfficeInvite} from './officeInvite.mjs';
+import {readAndClearInvite, claimOfficeInvite, DECLARATION} from './officeInvite.mjs';
 
 const message = document.querySelector('#invite-message');
 const actions = document.querySelector('#invite-actions');
@@ -60,8 +60,16 @@ async function init() {
         return;
       }
       if (!actor.email) { show('로그인 이메일을 확인할 수 없습니다.'); return; }
+      const declared = document.createElement('input');
+      declared.type = 'checkbox';
+      const declaration = document.createElement('label');
+      declaration.className = 'check';
+      declaration.append(declared, document.createTextNode(` ${DECLARATION}`));
+      const note = document.createElement('p');
+      note.className = 'fine';
+      note.textContent = '매물은 대표와 소속공인중개사만 올릴 수 있어요. 사실과 다르면 사무소 이용이 멈출 수 있어요.';
       const accept = button('이 계정으로 수락', async () => {
-        if (!active || current !== generation || !token) return;
+        if (!active || current !== generation || !token || !declared.checked) return;
         const invite = token;
         token = null;
         show('초대를 처리하는 중입니다.');
@@ -70,7 +78,7 @@ async function init() {
           if (!active) return;
           if (verified?.id !== actor.id) { show('계정이 바뀌었습니다. 원래 초대 링크를 다시 열어 주세요.'); return; }
           const scoped = officeInviteClient(verified.access);
-          const result = await claimOfficeInvite(scoped.rpc.bind(scoped), invite, true);
+          const result = await claimOfficeInvite(scoped.rpc.bind(scoped), invite, true, true);
           const office = document.createElement('a');
           office.href = 'office.html';
           office.className = 'button primary';
@@ -78,7 +86,9 @@ async function init() {
           show({accepted:'사무소에 연결되었습니다.', invalid:'사용할 수 없는 초대입니다. 이미 사용했거나 만료되었거나 현재 계정으로 수락할 수 없습니다.', unavailable:'사무소 초대 서비스는 아직 이용할 수 없습니다.', unknown:'수락 결과를 확인하지 못했습니다. 다시 요청하기 전에 계정 상태를 확인해 주세요.'}[result],...(result === 'accepted' ? [office] : []));
         } catch { show('계정을 확인하지 못했습니다. 원래 초대 링크를 다시 열어 주세요.'); }
       });
-      show(`${actor.email}로 사무소 초대를 수락합니다.`, accept);
+      accept.disabled = true;
+      declared.addEventListener('change', () => { accept.disabled = !declared.checked; });
+      show(`${actor.email}로 사무소 초대를 수락합니다.`, declaration, note, accept);
     } catch {
       if (current === generation) show('로그인 상태를 확인하지 못했습니다.', button('다시 확인', refresh));
     }

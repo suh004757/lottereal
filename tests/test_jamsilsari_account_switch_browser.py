@@ -63,6 +63,11 @@ class AccountSwitchBrowserTest(unittest.TestCase):
                 route.fulfill(json={'token': 'a' * 64}, headers=cors)
             elif url.path.endswith('/pf_request_status_read'):
                 route.fulfill(json=REQUEST, headers=cors)
+            elif url.path.endswith('/auth/v1/user'):
+                route.fulfill(json=user, headers=cors)
+            elif url.path.endswith('/claim_office_invite'):
+                self.saved.append((route.request.post_data_json, ''))
+                route.fulfill(json='00000000-0000-4000-8000-000000000009', headers=cors)
             elif url.path.endswith('/member_save_request'):
                 self.saved.append((route.request.post_data_json, route.request.headers['authorization']))
                 route.fulfill(json=True, headers=cors)
@@ -127,6 +132,20 @@ class AccountSwitchBrowserTest(unittest.TestCase):
         form.wait_for()
         self.assertEqual(self.auth_calls[0]['prompt'], ['select_account'])
         self.assertEqual(page.locator('.view-switch').count(), 0)
+
+    def test_office_invite_needs_one_confirmation(self):
+        for width in (360, 1280):
+            with self.subTest(width=width):
+                page = self.open(width, office=False)
+                page.goto(self.root + 'office-invite.html#' + 'a' * 48)
+                accept = page.get_by_role('button', name='이 계정으로 수락')
+                accept.wait_for()
+                self.assertTrue(accept.is_disabled())
+                self.capture(page, f'invite-{width}')
+                page.get_by_role('checkbox').check()
+                accept.click()
+                page.get_by_text('사무소에 연결되었습니다.').wait_for()
+                self.assertEqual(self.saved, [({'token': 'a' * 48, 'declaration': '2026-12-28'}, '')])
 
     def test_me_page_hides_office_shortcut_from_visitors(self):
         page = self.open(390, office=False)

@@ -33,6 +33,7 @@ export function registryReviewReasons(office, now = Date.now()) {
 export const OFFICE_STATUS = { invited: '초대 중', active: '매물 올릴 수 있음', suspended: '잠시 멈춤', left: '탈퇴' };
 export const REGISTRY_STATUS = ['영업', '휴업', '폐업', '등록취소', '미확인'];
 export const REGISTRY_SOURCE = { land_seoul: '서울부동산정보광장 화면', registrar: '등록관청 확인', seoul_api: '서울 열린데이터' };
+export const ROLE_CHECK = { land_seoul: '서울부동산정보광장 직원 명단', registrar: '등록관청에 물어봄', certificate: '자격증 원본을 봄(사본은 받지 않음)' };
 export const ROLES = ['대표', '소속공인중개사', '중개보조원'];
 export const PAUSE_SOURCE = {
   report: '신고', mandate_withdrawn: '의뢰 철회', deal_completed: '거래완료 확인',
@@ -246,16 +247,20 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
 
   function inviteForm(office) {
     const form = el('form', '', { class: 'admin-form', 'aria-label': `${office.office_name} 초대` });
-    form.append(field('역할(서울부동산정보광장에서 확인)', choice('role', ROLES)),
+    form.append(field('역할', choice('role', ROLES)),
       field('이름', input('display_name', { required: '', maxlength: '30' })),
+      field('이름과 역할을 어디서 확인했나요?', choice('checked_source', ROLE_CHECK, '골라 주세요')),
+      check('representative_confirmed', '사무소 대표에게도 이 사람과 역할이 맞는지 확인했습니다'),
       el('button', '초대 링크 만들기', { type: 'submit' }));
     form.addEventListener('submit', event => {
       event.preventDefault();
-      const { role, display_name: name } = values(form);
+      const { role, display_name: name, checked_source, representative_confirmed } = values(form);
       if (String(name).trim().length < 2) { status['pf-offices'].textContent = '초대할 사람의 이름을 적어 주세요.'; return; }
+      if (!Object.hasOwn(ROLE_CHECK, checked_source)) { status['pf-offices'].textContent = '이름과 역할을 어디서 확인했는지 골라 주세요.'; return; }
+      if (representative_confirmed !== true) { status['pf-offices'].textContent = '사무소 대표에게 확인한 뒤 표시해 주세요. 확인되지 않으면 초대하지 마세요.'; return; }
       secrets.replaceChildren();
       act('pf-offices', async isCurrent => {
-        const token = await call('admin_issue_office_invite', { office_id: office.id, role, display_name: String(name).trim() });
+        const token = await call('admin_issue_office_invite', { office_id: office.id, role, display_name: String(name).trim(), checked_source });
         if (!isCurrent()) return;
         const box = el('p');
         box.append(`${office.office_name} ${role} 초대 링크(7일, 1회용, 이 화면을 떠나면 다시 볼 수 없음): `,
