@@ -16,6 +16,10 @@ let authUnavailable = true;
 
 async function init() {
   bindEvents();
+  const buildingReturn = 'admin-building-return';
+  if (new URLSearchParams(location.search).get('return') === 'building') {
+    try {sessionStorage.setItem(buildingReturn,String(Date.now()+15*60*1000));} catch { /* Use the usual landing page. */ }
+  }
 
   if (!APP_CONFIG.SUPABASE_URL || !APP_CONFIG.SUPABASE_KEY) {
     setButtonUnavailable();
@@ -27,7 +31,9 @@ async function init() {
     const existingUser = await getCurrentSessionUser();
     if (existingUser?.app_metadata?.role === 'admin') {
       setMessage('관리자 확인 완료. 관리 화면으로 이동합니다.', 'success');
-      window.location.href = `./dashboard.html${consumeAdminDeepLink()}`;
+      let building = false;
+      try {building = Number(sessionStorage.getItem(buildingReturn)) > Date.now();sessionStorage.removeItem(buildingReturn);} catch { /* Use the usual landing page. */ }
+      window.location.href = building ? '../jamsilsari/building.html?view=admin' : `./dashboard.html${consumeAdminDeepLink()}`;
       return;
     }
     if (existingUser) {

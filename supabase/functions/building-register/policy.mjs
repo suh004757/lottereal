@@ -37,6 +37,7 @@ export function normalizeTitles(rows, text) {
     const lifts = [number(row.rideUseElvtCnt),number(row.emgenUseElvtCnt)];
     return {name:text(row.bldNm),dong:text(row.dongNm),mainUse:text(row.mainPurpsCdNm),otherUse:text(row.etcPurps),
       aboveFloors:number(row.grndFlrCnt),belowFloors:number(row.ugrndFlrCnt),approvalDate:approval(row.useAprDay),
+      ...(row.strctCdNm !== undefined ? {structure:text(row.strctCdNm)} : {}),
       households:number(row.hhldCnt),families:number(row.fmlyCnt),parking:total === 0 ? '대장에 없음' : total,
       elevators:lifts.every(n => n !== null) ? lifts[0] + lifts[1] : null};
   });

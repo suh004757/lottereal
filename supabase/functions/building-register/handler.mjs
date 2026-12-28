@@ -15,6 +15,8 @@ const reply = (status, body) => new Response(body === undefined ? null : JSON.st
 const errors = {
   login:[401,'다시 로그인한 뒤 조회해 주세요.'],
   forbidden:[403,'관리자와 운영 중인 중개사무소만 조회할 수 있어요.'],
+  disabled:[503,'손님 조회는 아직 열리지 않았어요.'],
+  expired:[409,'이어 조회할 시간이 지났어요. 처음부터 다시 조회해 주세요.'],
   district:[400,'아직 송파구만 조회할 수 있어요'],
   input:[400,'동 이름과 지번을 확인해 주세요. 호수를 적었다면 호수도 확인해 주세요.'],
   user_limit:[429,'오늘 조회할 수 있는 횟수를 다 썼어요. 내일 다시 조회하거나 직접 적어 주세요.'],
@@ -23,11 +25,11 @@ const errors = {
   unavailable:[503,'지금은 건축물대장을 읽지 못했어요. 잠시 뒤 다시 눌러 보거나 직접 적어 주세요.'],
   method:[405,'이 방법으로는 조회할 수 없어요.'],
 };
-const fail = code => reply(errors[code][0],{error:code,message:errors[code][1]});
+const fail = (code, extra) => reply(errors[code][0],{error:code,message:errors[code][1],...extra});
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
 
-export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmentKey,fetchImpl = fetch,sleep = wait,now = Date.now}) {
+export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmentKey,memberAccess = false,fetchImpl = fetch,sleep = wait,now = Date.now}) {
   if (!base || !anonKey || !serviceKey) throw new Error('Building register server configuration missing');
   const api = new URL(base);
   if (!['http:','https:'].includes(api.protocol) || api.username || api.password || api.search || api.hash) throw new Error('Invalid Supabase URL');
@@ -43,6 +45,8 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
   };
   const privateHeaders = {apikey:serviceKey,Authorization:`Bearer ${serviceKey}`,'Content-Type':'application/json'};
   const internal = (path,options = {}) => fetchImpl(new URL(path,api),{redirect:'error',signal:AbortSignal.timeout(6000),...options});
+  const bytes = new TextEncoder();
+  const signingKey = memberAccess ? crypto.subtle.importKey('raw',bytes.encode(serviceKey),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']) : null;
   return async request => {
     if (request.method === 'OPTIONS') return reply(204);
     if (request.method !== 'POST') return fail('method');
@@ -60,7 +64,12 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
       if (body.length > 2048) return fail('input');
       let payload;
       try { payload = JSON.parse(body); } catch { return fail('input'); }
-      const query = parseLookup(payload);
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return fail('input');
+      const {stage,ticket,...input} = payload;
+      if ((stage !== undefined && (!memberAccess || !['building','unit'].includes(stage))) ||
+          (ticket !== undefined && (stage === undefined || typeof ticket !== 'string')) ||
+          (stage === 'unit' && (!ticket || !input.unit))) return fail('input');
+      const query = parseLookup(input);
       if (query.error) return fail(query.error);
       if (!key) return fail('preparing');
 
@@ -72,10 +81,33 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
         const code = await res.json();
         return ['allowed','user_limit','global_limit','forbidden'].includes(code) ? code : 'unavailable';
       }
-      const allowed = await take('lookup');
-      if (allowed !== 'allowed') return fail(allowed);
-
       const {parcel,unit} = query;
+      const rpc = (name,args) => internal(`/rest/v1/rpc/${name}`,{method:'POST',headers:privateHeaders,
+        signal:AbortSignal.timeout(Math.min(6000,remaining())),body:JSON.stringify(args)});
+      let role, issued;
+      const ticketData = nonce => bytes.encode(JSON.stringify(['building-register/v1',id,nonce,parcel,unit]));
+      async function access(kind,nonce) {
+        const res = await rpc('building_register_access',{p_user_id:id,p_kind:kind,...(nonce ? {p_ticket:nonce} : {})});
+        if (!res.ok) return 'unavailable';
+        const data = await res.json();
+        role = ['admin','office','customer'].includes(data?.role) ? data.role : undefined;
+        if (uuid.test(data?.ticket ?? '') && kind === 'lookup') {
+          const sig = await crypto.subtle.sign('HMAC',await signingKey,ticketData(data.ticket));
+          issued = `${data.ticket}.${Array.from(new Uint8Array(sig),b => b.toString(16).padStart(2,'0')).join('')}`;
+        }
+        return ['allowed','user_limit','global_limit','forbidden','disabled','expired'].includes(data?.code) ? data.code : 'unavailable';
+      }
+      let nonce;
+      if (ticket !== undefined) {
+        const match = /^([0-9a-f-]{36})\.([0-9a-f]{64})$/.exec(ticket);
+        if (!match || !uuid.test(match[1]) || !await crypto.subtle.verify('HMAC',await signingKey,
+          Uint8Array.from(match[2].match(/../g),hex => parseInt(hex,16)),ticketData(match[1]))) return fail('expired');
+        nonce = match[1];
+      }
+      const allowed = memberAccess ? await access(nonce ? 'continue' : stage ? 'lookup' : 'legacy',nonce) : await take('lookup');
+      if (allowed !== 'allowed') return fail(allowed);
+      const continuation = stage ? {ticket:issued ?? ticket,role} : {};
+
       async function getRows(method) {
         const rows = [];
         for (let pageNo = 1; ; pageNo++) {
@@ -85,7 +117,7 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
           for (let attempt = 0; attempt <= 3; attempt++) {
             if (!remaining()) return {error:'timeout'};
             try {
-              const quota = await take('upstream');
+              const quota = memberAccess ? await access('upstream') : await take('upstream');
               if (quota !== 'allowed') return {error:quota};
               if (!remaining()) return {error:'timeout'};
               const signal = AbortSignal.timeout(Math.min(method === 'getBrTitleInfo' ? 6500 : 15000, remaining()));
@@ -121,25 +153,31 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
       for (const [field,value] of Object.entries(cacheKey)) cache.searchParams.set(field,`eq.${value}`);
       cache.searchParams.set('select','buildings');
       cache.searchParams.set('fetched_at',`gt.${new Date(started-CACHE_DAYS*86400000).toISOString()}`);
-      const read = await internal(cache,{headers:privateHeaders,signal:AbortSignal.timeout(Math.min(6000,remaining()))});
-      if (!read.ok) return fail('unavailable');
-      const cached = await read.json();
-      if (!Array.isArray(cached) || (cached.length && !Array.isArray(cached[0].buildings))) return fail('unavailable');
+      const titleArgs = {p_dong:parcel.bjdongCd,p_land:parcel.platGbCd,p_bun:parcel.bun,p_ji:parcel.ji};
+      const read = memberAccess ? await rpc('building_register_title_cache',titleArgs).catch(() => null) :
+        await internal(cache,{headers:privateHeaders,signal:AbortSignal.timeout(Math.min(6000,remaining()))});
+      if (!read?.ok) return fail('unavailable',continuation);
+      const storedRows = await read.json();
+      const cached = memberAccess ? storedRows == null ? [] : [{buildings:storedRows}] : storedRows;
+      if (!Array.isArray(cached) || (cached.length && !Array.isArray(cached[0].buildings))) return fail('unavailable',continuation);
       let buildings;
       if (cached.length) {
         buildings = cached[0].buildings;
       } else {
+        if (stage === 'unit') return fail('expired');
         const result = await getRows('getBrTitleInfo');
-        if (result.error) return fail(errors[result.error] ? result.error : 'unavailable');
+        if (result.error) return fail(Object.hasOwn(errors,result.error) ? result.error : 'unavailable',
+          stage ? {...continuation,reason:result.error} : undefined);
         buildings = normalizeTitles(result.rows,safeText);
-        await internal('/rest/v1/building_register_cache',{method:'POST',signal:AbortSignal.timeout(Math.min(6000,remaining())),
+        if (memberAccess) await rpc('building_register_title_cache',{...titleArgs,p_buildings:buildings}).catch(() => {});
+        else await internal('/rest/v1/building_register_cache',{method:'POST',signal:AbortSignal.timeout(Math.min(6000,remaining())),
           headers:{...privateHeaders,Prefer:'resolution=merge-duplicates,return=minimal'},
           body:JSON.stringify({...cacheKey,buildings,fetched_at:new Date(now()).toISOString()})}).catch(() => {});
       }
       const selected = selectBuilding(buildings,query);
       let units = [];
       let unitStatus;
-      if (unit && selected !== null) {
+      if (unit && selected !== null && stage !== 'building') {
         const result = await getRows('getBrExposPubuseAreaInfo');
         if (result.error) unitStatus = result.error === 'global_limit' ? 'limit' :
           ['timeout','busy','format','limit'].includes(result.error) ? result.error : 'busy';
@@ -148,7 +186,8 @@ export function createBuildingRegisterHandler({base,anonKey,serviceKey,governmen
           if (!units.length) unitStatus = 'not_found';
         }
       }
-      return reply(200,{buildings,selected,units,...(unitStatus ? {unitStatus} : {})});
+      return reply(200,{buildings,selected,units,...(unitStatus ? {unitStatus} : {}),
+        ...(stage ? {...continuation,checkedAt:new Date(now()).toISOString()} : {})});
     } catch {
       // Do not log or forward upstream errors: they may contain the URL and service key.
       return fail('unavailable');

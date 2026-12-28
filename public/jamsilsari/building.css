@@ -1,0 +1,19 @@
+/* Pretendard 1.3.9, SIL OFL 1.1. Share the local Korean font with the PDF. */
+@font-face{font-family:BuildingPrint;src:url('../fonts/pretendard-register.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+[data-page="building"]{--display:BuildingPrint,sans-serif;--text:BuildingPrint,sans-serif;font-family:var(--text)}
+.building-main{max-width:58rem;padding-block:2rem 3rem;font-size:1.0625rem;overflow-wrap:anywhere}
+.building-main .panel{margin-block:1rem}
+.building-fields,.building-stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.building-fields label{min-width:0}
+.building-main button,.building-main .button,.building-fields :is(input,select){min-height:44px;font-size:1rem}
+.building-fields :is(input,select){width:100%}
+.building-main [hidden]{display:none!important}
+.building-stages{grid-template-columns:repeat(3,minmax(0,1fr));padding-inline-start:1.35rem}
+.building-stages li{padding-inline-end:.4rem}
+.building-stages p{margin-block:.35rem}
+.building-actions,#building-choices{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:1rem}
+.building-main table{width:100%;border-collapse:collapse}
+.building-main :is(th,td){padding:.55rem;text-align:left;border-bottom:1px solid var(--line,#ddd)}
+.building-main th{width:40%}
+.building-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:580px){.building-fields,.building-stages{grid-template-columns:minmax(0,1fr)}.building-actions>*{flex:1 1 100%}}

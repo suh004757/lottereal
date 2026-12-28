@@ -3,6 +3,7 @@ import {el,rememberOffice,changeAccount} from './shared.mjs';
 import {parseListingText} from '../../js/listingTextParser.mjs';
 import {officeDraft, todayInSeoul} from './officeDraft.mjs';
 import {lookupBuildingRegister} from '../../js/buildingRegister.mjs';
+import {buildingListingValues,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
 import {editDraftFromRow, listingCommand, officeContext, reviewDue} from './memberOfficeActions.mjs';
 
 import {MEMBER_PHOTO_LIMIT, prepareMemberPhotos, uploadMemberPhotos} from './memberPhotos.mjs';
@@ -215,5 +216,12 @@ async function init() {
   }
   if (rows.length) list.append(ledger);
   list.append(pastePreview(draft.fillBlanks),draft.form);
+  if (canPost) {
+    const transfer = takeBuildingTransfer('office',actor);
+    if (transfer) {
+      draft.fillBlanks({fields:buildingListingValues(transfer,'location')});
+      draft.form.querySelector('h2').focus();
+    }
+  }
 }
 init().catch(() => {if (active) message.textContent = '매물 목록을 불러오지 못했습니다. 다시 불러와 주세요.';});

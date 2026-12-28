@@ -5,6 +5,7 @@ import {AMOUNTS,COMPLEX_ADDRESSES,PROPERTY_TYPES,OWNER_ROLES,REQUIRED_AMOUNTS,fo
 import {appendStatusReceipt,requestStatusEnabled,submitListingRequest} from './requestStatusIntegration.mjs';
 import {sessionUser} from './shared.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
+import {saveBuildingTransfer,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
 export function showRequest(getAnonymousClient) {
   if (!ENABLE_REQUESTS) return;
   const form = $('#request-form'), controls = new Map();
@@ -51,6 +52,16 @@ export function showRequest(getAnonymousClient) {
       fields('brokerage_consent','롯데공인중개사사무소에 이 매물의 중개를 의뢰하고, 거래 조건과 광고 권한을 확인해 달라고 요청합니다. 확인이 끝난 뒤 매물 정보를 광고하는 데 동의합니다. 이름과 전화번호는 광고에 공개하지 않습니다 (필수).','input',{...required,type:'checkbox'})));
   const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary'});
   const owner = sessionUser(); // The account named in the notice, even if another tab changes it later.
+  const address = controls.get('address_text');
+  const buildingLink = el('a','건물 정보 불러오기',{class:'button',href:'building.html'});
+  buildingLink.addEventListener('click',() => saveBuildingTransfer('lookup',{address:address.input.value}));
+  address.box.append(buildingLink,el('p','조회하려면 로그인해야 해요. 조회 없이도 접수할 수 있어요.',{class:'step-help'}));
+  const transfer = takeBuildingTransfer('customer',owner);
+  if (transfer) {
+    address.input.value = transfer.address;
+    controls.get('district').input.value = /^서울 송파구 ([가-힣]+동) /.exec(transfer.address)?.[1] ?? '';
+    if (Number.isFinite(transfer.unit?.area)) controls.get('area_m2').input.value = String(transfer.unit.area);
+  }
   form.append(accountNotice(),submit);
   const submitCopy = submit.textContent;
   const type = controls.get('transaction_type').input;

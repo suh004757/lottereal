@@ -58,6 +58,7 @@ import { parseAdminDeepLink, rememberAdminDeepLink } from './adminDeepLinks.mjs'
 import { mountListingSteps } from './adminListingSteps.mjs';
 import { mountWizardChoices, mountWizardBuildingRegister, mountComplexPicker, suggestedChannel } from './adminListingWizard.mjs';
 import { mountListingDraft } from './adminListingDraft.mjs';
+import {buildingListingValues,takeBuildingTransfer} from './buildingTransfer.mjs';
 import { renderListingImages } from './adminListingImages.mjs';
 import { matchComplex } from '../jamsilsari/js/complexData.mjs';
 import { advertisingTermsValue, confirmationValues, inferAdvertisingChoice, inferConfirmationSource, localDateValue, SUCCESS_ACTION_LABELS } from './adminListingConfirmation.mjs';
@@ -270,6 +271,10 @@ async function initAdminDashboard() {
     bindModal();
     bindPropertyForm();
     bindUnifiedListingEditor();
+    void requirePlatformAdmin().then(user => {
+      const transfer = takeBuildingTransfer('admin',user.id);
+      if (transfer) return openModal(null,'',null,null,buildingListingValues(transfer,'address'));
+    }).catch(() => {});
     syncListingVisibilityFilter();
     bindListingTabs();
     listingSearch?.addEventListener('input', () => loadListingsAdmin());

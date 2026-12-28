@@ -2,7 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBuildingRegisterHandler} from '../supabase/functions/building-register/handler.mjs';
 import {normalizeTitles, parseLookup} from '../supabase/functions/building-register/policy.mjs';
-import {parcelFromAddress, specificUse} from '../public/js/buildingRegister.mjs';
+import {parcelFromAddress,specificUse} from '../public/js/buildingRegister.mjs';
+import {buildingListingValues} from '../public/js/buildingTransfer.mjs';
+
+test('both entry points keep the specific housing use', () => {
+  const building = {mainUse:'공동주택',otherUse:'공동 주택(다세대 주택)'};
+  assert.equal(specificUse(building),'공동주택(다세대주택)');
+  assert.equal(buildingListingValues({building},'address').use,'공동주택(다세대주택)');
+  assert.equal(specificUse({mainUse:'공동주택',otherUse:'아파트 및 부대시설'}),'공동주택(아파트)');
+  assert.equal(specificUse({mainUse:'제2종근린생활시설',otherUse:'다가구주택'}),'제2종근린생활시설');
+  assert.equal(specificUse({mainUse:'공동주택',otherUse:null}),'공동주택');
+});
 
 const key = 'fixture+only=/not-valid';
 const actor = '00000000-0000-4000-8000-000000000001';
@@ -133,9 +143,54 @@ test('retried timeout, short pages and unit failure preserve title', async () =>
   assert.deepEqual(f.pages,[[true,1],[true,1],[true,2],[false,1],[false,1],[false,1],[false,1]]);
 });
 
-test('the use field keeps the housing type from the register', () => {
-  assert.equal(specificUse({mainUse:'공동주택',otherUse:'공동 주택(다세대 주택)'}),'공동주택(다세대주택)');
-  assert.equal(specificUse({mainUse:'공동주택',otherUse:'아파트 및 부대시설'}),'공동주택(아파트)');
-  assert.equal(specificUse({mainUse:'제2종근린생활시설',otherUse:'다가구주택'}),'제2종근린생활시설');
-  assert.equal(specificUse({mainUse:'공동주택',otherUse:null}),'공동주택');
+test('staged Edge requests charge one lookup, use POST cache RPC, and bind continuation to actor, parcel and unit', async () => {
+  const nonce = '00000000-0000-4000-8000-000000000063';
+  const kinds = [], calls = [];
+  let cache = null, gate = 'allowed';
+  const handler = createBuildingRegisterHandler({base:'https://db.example.invalid',anonKey:'fixture-anon',serviceKey:'fixture-role',governmentKey:key,
+    memberAccess:true, async fetchImpl(url,options) {
+      if (url.pathname === '/auth/v1/user') {
+        if (options.headers.Authorization === 'Bearer invalid') return new Response(null,{status:401});
+        return Response.json({id:options.headers.Authorization === 'Bearer changed' ? nonce : actor});
+      }
+      if (url.pathname.endsWith('/building_register_access')) {
+        assert.equal(url.search,'');
+        const {p_kind,p_ticket} = JSON.parse(options.body);
+        kinds.push(p_kind);
+        if (p_kind === 'continue') assert.equal(p_ticket,nonce);
+        return Response.json({code:gate,role:'customer',...(p_kind === 'lookup' && gate === 'allowed' ? {ticket:nonce} : {})});
+      }
+      if (url.pathname.endsWith('/building_register_title_cache')) {
+        assert.equal(options.method,'POST');
+        assert.equal(url.search,'');
+        const args = JSON.parse(options.body);
+        assert.equal('unit' in args || 'ticket' in args || 'user_id' in args,false);
+        if (args.p_buildings) {cache = args.p_buildings;return Response.json(null);}
+        return Response.json(cache);
+      }
+      assert.equal(url.host,'apis.data.go.kr');
+      const isTitle = url.pathname.endsWith('getBrTitleInfo');
+      calls.push(isTitle ? 'title' : 'unit');
+      return page(isTitle ? [{...title,strctCdNm:'철근콘크리트구조'}] : [unit]);
+    }});
+  const send = (data, auth = 'fixture') => handler(new Request('https://edge.example.invalid/building-register',{
+    method:'POST',headers:{Authorization:`Bearer ${auth}`},body:JSON.stringify(data)
+  })).then(async r => [r.status,await r.json()]);
+  const start = {...body,unit:'9909',stage:'building'};
+  assert.equal((await send(start,'invalid'))[0],401);
+  gate = 'disabled';
+  assert.equal((await send(start))[1].error,'disabled');
+  gate = 'allowed';kinds.length = 0;
+  const [status,building] = await send(start);
+  assert.equal(status,200);
+  assert.equal(building.buildings[0].structure,'철근콘크리트구조');
+  const follow = {...start,stage:'unit',ticket:building.ticket};
+  assert.equal((await send({...follow,lot:'1'}))[1].error,'expired');
+  assert.equal((await send({...follow,unit:'9908'}))[1].error,'expired');
+  assert.equal((await send(follow,'changed'))[1].error,'expired');
+  assert.deepEqual((await send(follow))[1].units,[{area:31.25,floor:-1}]);
+  assert.deepEqual(kinds,['lookup','upstream','continue','upstream']);
+  assert.deepEqual(calls,['title','unit']);
+  assert.equal((await send(start))[0],200);
+  assert.deepEqual(calls,['title','unit']);
 });
