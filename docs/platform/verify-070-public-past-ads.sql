@@ -19,7 +19,7 @@ begin
   assert not has_function_privilege('anon','public.pf_admin_set_past_ad_hidden(uuid,boolean,text)','execute');
   assert has_function_privilege('authenticated','public.pf_admin_set_past_ad_hidden(uuid,boolean,text)','execute');
   assert not has_function_privilege('authenticated','public.pf_past_ad_visibility_version(uuid)','execute');
-  assert not has_function_privilege('authenticated','public.pf_past_ad_active_excluded(uuid)','execute');
+  assert not has_function_privilege('authenticated','public.pf_past_ad_active_groups()','execute');
   assert not has_function_privilege('authenticated','public.pf_past_ad_address_key(text)','execute');
   assert (select proargnames=array['p_group_id','p_hidden','p_visibility_version']::text[]
     from pg_proc where oid='public.pf_admin_set_past_ad_hidden(uuid,boolean,text)'::regprocedure);

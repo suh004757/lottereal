@@ -5,6 +5,7 @@ set local statement_timeout='30s';
 drop function if exists public.pf_admin_set_past_ad_hidden(uuid,boolean,text);
 drop function if exists public.pf_admin_past_ads();
 drop function if exists public.pf_public_past_ads();
+drop function if exists public.pf_past_ad_active_groups();
 drop function if exists public.pf_past_ad_active_excluded(uuid);
 drop function if exists public.pf_past_ad_visibility_version(uuid);
 drop function if exists public.pf_past_ad_address_key(text);
