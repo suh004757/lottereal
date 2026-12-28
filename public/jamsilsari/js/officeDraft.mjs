@@ -145,7 +145,7 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
   if (save && allowPhotos) {
     photos = el('input',null,{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:''});
     const label = el('label','추가 사진 (최대 8장, 각 20MB)');
-    label.append(photos); more.append(label);
+    label.append(photos); form.append(label);
   }
   form.append(more,submit,result);
   let existing = null;
