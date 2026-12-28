@@ -179,7 +179,7 @@ def run(args):
                     expect(districts.first).to_contain_text('월세 1, 전세 2')
                     districts.first.press('Enter')
                     dates = section.locator('details[open] time')
-                    expect(dates).to_have_text(['2026년 12월 광고','2026년 10월 광고'])
+                    expect(dates).to_have_text(['2026년 12월','2026년 10월'])
                     section.get_by_role('button', name='더 보기').click()
                     expect(districts).to_have_count(7)
                     expect(districts.last).to_be_focused()

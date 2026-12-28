@@ -41,7 +41,8 @@ do $$ begin
   end if;
 end $$;
 
--- Accept only an unambiguous Seoul Songpa parcel address. Reject a candidate if
+-- Accept only an unambiguous Seoul Songpa parcel address. A current listing on the same
+-- parcel hides its history whatever the deal type is called. Also reject a candidate if
 -- active inventory in the same dong has the same type and an unreadable lot.
 -- Inventory naming no Songpa dong cannot match, so it must not hide every advertisement.
 create or replace function public.pf_past_ad_address_key(value text) returns text[]
@@ -79,15 +80,17 @@ language sql stable security definer set search_path=pg_catalog,public as $$
       exists (
         select from public.property_listings p
         cross join lateral (select public.pf_past_ad_address_key(p.address) key) parsed
-        where p.closed_at is null and p.admin_deleted_at is null and p.property_type=g.deal_type
+        where p.closed_at is null and p.admin_deleted_at is null
           and (parsed.key=public.pf_past_ad_address_key(g.dong||' '||g.lot)
-            or (parsed.key is null and strpos(normalize(coalesce(p.address,''),NFKC),g.dong)>0))
+            or (parsed.key is null and strpos(p.property_type,g.deal_type)>0 and strpos(normalize(coalesce(p.address,''),NFKC),g.dong)>0))
       ) or exists (
         select from public.pf_imported_listings i
         cross join lateral (select public.pf_past_ad_address_key(i.facts->>'address') key) parsed
-        where i.status in ('waiting','later','posted') and i.facts->>'transaction_type'=g.deal_type
+        where i.status in ('waiting','later','posted')
           and (parsed.key=public.pf_past_ad_address_key(g.dong||' '||g.lot)
-            or (parsed.key is null and strpos(normalize(coalesce(i.facts->>'address',''),NFKC),g.dong)>0))
+            or exists(select from public.pf_deal_candidates c where c.group_id=g.id
+              and c.source=i.source and c.source_ref=i.source_ref)
+            or (parsed.key is null and coalesce(i.facts->>'transaction_type',g.deal_type)=g.deal_type and strpos(normalize(coalesce(i.facts->>'address',''),NFKC),g.dong)>0))
       )
     )
   )
@@ -106,12 +109,20 @@ language sql stable security definer set search_path=pg_catalog,public as $$
     group by g.id,g.dong,g.lot,g.deal_type
     having bool_and(c.source='직방' and c.dong=g.dong and c.lot=g.lot and c.deal_type=g.deal_type)
   )
+  -- The same home counts once even when its advertisements sit in separate groups.
+  ,homes as (
+    select g.dong,g.lot,g.deal_type,max(g.latest) latest,bool_or(public.pf_past_ad_active_excluded(g.id)) active
+    from valid_groups g group by g.dong,g.lot,g.deal_type
+  )
   select g.dong,g.deal_type,date_trunc('month',g.latest)::date as advertised_month
-  from valid_groups g
+  from homes g
   where g.latest >= (date_trunc('month',statement_timestamp() at time zone 'Asia/Seoul')-interval '23 months')::date
     and g.latest < (date_trunc('month',statement_timestamp() at time zone 'Asia/Seoul')+interval '1 month')::date
-    and not public.pf_past_ad_active_excluded(g.id)
-  order by advertised_month desc,g.dong,g.deal_type,g.id
+    and not g.active
+    and not exists(select from public.pf_deal_groups h
+      left join public.pf_past_ad_visibility hv on hv.group_id=h.id
+      where (h.dong,h.lot,h.deal_type)=(g.dong,g.lot,g.deal_type) and coalesce(hv.hidden,h.status='not_ours'))
+  order by advertised_month desc,g.dong,g.deal_type,g.lot
 $$;
 
 create or replace function public.pf_admin_past_ads() returns jsonb

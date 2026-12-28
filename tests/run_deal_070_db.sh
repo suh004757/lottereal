@@ -38,8 +38,8 @@ test -s "$instance/before"
 select to_regprocedure('public.pf_public_past_ads()') is null;
 select to_regprocedure('public.pf_admin_past_ads()') is null;
 select to_regprocedure('public.pf_admin_set_past_ad_hidden(uuid,boolean,text)') is null;
-select has_function_privilege('anon','public.pf_public_brokered_homes()','execute');
-select has_function_privilege('authenticated','public.pf_public_brokered_homes()','execute');
+select not has_function_privilege('anon','public.pf_public_brokered_homes()','execute');
+select not has_function_privilege('authenticated','public.pf_public_brokered_homes()','execute');
 select not has_table_privilege('anon','public.pf_past_ad_visibility','select');
 SQL
 diff -u <(printf 't\nt\nt\nt\nt\nt\n') "$instance/rollback-check"

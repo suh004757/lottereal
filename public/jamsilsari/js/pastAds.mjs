@@ -32,7 +32,7 @@ function district({dong,ads}) {
   for (const {month:advertisedMonth,counts} of pastAdMonths(ads)) {
     const [year,month] = advertisedMonth.split('-');
     const entry = el('li');
-    entry.append(el('time',`${year}년 ${Number(month)}월 광고`,{datetime:`${year}-${month}`}),el('span',counts));
+    entry.append(el('time',`${year}년 ${Number(month)}월`,{datetime:`${year}-${month}`}),el('span',counts));
     list.append(entry);
   }
   details.append(summary,list);

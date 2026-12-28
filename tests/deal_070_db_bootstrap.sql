@@ -48,6 +48,7 @@ create table public.property_listings(
   closed_at timestamptz, admin_deleted_at timestamptz
 );
 create table public.pf_imported_listings(
-  id uuid primary key default gen_random_uuid(), facts jsonb not null,
+  id uuid primary key default gen_random_uuid(), source text not null default '직방',
+  source_ref text not null default gen_random_uuid()::text, facts jsonb not null,
   status text not null check(status in ('waiting','posted','ended','later'))
 );

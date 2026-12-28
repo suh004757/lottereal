@@ -16,7 +16,7 @@ declare actor constant uuid:='00000000-0000-4000-8000-000000000070';
   month0 date:=date_trunc('month',statement_timestamp() at time zone 'Asia/Seoul')::date;
   g_visible uuid; g_boundary uuid; g_old uuid; g_future uuid; g_notours uuid;
   g_active uuid; g_closed uuid; g_ambiguous uuid; g_waiting_import uuid;
-  g_later_import uuid; g_posted_import uuid; g_ended_import uuid; g_mixed uuid; g_stale uuid;
+  g_later_import uuid; g_posted_import uuid; g_ended_import uuid; g_mixed uuid; g_stale uuid; g_twin uuid;
   payload jsonb; version1 text; version2 text; candidate_keys text[]; row_keys text[];
 begin
   g_visible:=pg_temp.add_group('070-visible-a','잠실동','9001-1','전세',(month0-interval '2 months')::date);
@@ -52,6 +52,15 @@ begin
   g_mixed:=pg_temp.add_group('070-mixed-a','풍납동','9013-1','전세',month0);
   insert into public.pf_deal_candidates(group_id,source,source_ref,deal_type,price_text,dong,lot,advertised_on)
     values(g_mixed,'직방','070-mixed-b','전세','합성 가격','풍납동','9013-2',month0);
+  -- Same parcel under another deal name, or the same ad number without a readable type, is current stock.
+  perform pg_temp.add_group('070-renamed-type','위례동','9015-1','매매',month0);
+  insert into public.property_listings(property_type,address) values('사옥 매매','위례동 9015-1');
+  perform pg_temp.add_group('070-same-ref','오륜동','9016-1','전세',month0);
+  insert into public.pf_imported_listings(source,source_ref,facts,status) values('직방','070-same-ref','{}','waiting');
+  -- A re-ad kept in a second group is still one home; hiding either group hides the home.
+  insert into public.pf_deal_groups(dong,lot,deal_type,is_primary) values('잠실동','9001-1','전세',false) returning id into g_twin;
+  insert into public.pf_deal_candidates(group_id,source,source_ref,deal_type,price_text,dong,lot,advertised_on)
+    values(g_twin,'직방','070-twin','전세','합성 가격','잠실동','9001-1',month0);
   g_stale:=pg_temp.add_group('070-stale','송파동','9014-1','전세',(month0-interval '24 months')::date);
 
   perform set_config('request.jwt.claim.sub',actor::text,true);
@@ -110,7 +119,8 @@ begin
   assert not exists(select from public.pf_public_past_ads() where advertised_month>month0);
   assert exists(select from public.pf_public_past_ads() where dong='석촌동' and deal_type='월세'),
     'explicit unhide of not_ours';
-  assert not exists(select from public.pf_public_past_ads() where dong in ('방이동','문정동','장지동','오금동','거여동')),
+  assert not exists(select from public.pf_public_past_ads() where dong in ('방이동','문정동','장지동','오금동','거여동','위례동')
+    or (dong='오륜동' and deal_type='전세')),
     'active/imported exclusion';
   assert exists(select from public.pf_public_past_ads() where dong='가락동'),'closed listing excluded history';
   assert exists(select from public.pf_public_past_ads() where dong='마천동'),'ended import excluded history';
@@ -119,5 +129,7 @@ begin
     from jsonb_object_keys((select to_jsonb(r) from public.pf_public_past_ads() r limit 1)) key;
   assert row_keys=array['advertised_month','deal_type','dong'];
   reset role;
+  insert into public.pf_past_ad_visibility(group_id,hidden,changed_by) values(g_twin,true,actor);
+  assert not exists(select from public.pf_public_past_ads() where dong='잠실동' and deal_type='전세'),'hidden home came back';
 end $$;
 rollback;
