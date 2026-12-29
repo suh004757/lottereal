@@ -15,6 +15,10 @@ end $$;
 set request.headers='{"cf-connecting-ip":"192.0.2.1","user-agent":"Googlebot"}';
 do $$ begin perform public.pf_count_event('visit',null,'google'); end $$;
 reset role;
+set role anon;
+set request.headers='{"cf-connecting-ip":"192.0.2.7","user-agent":"Mozilla/5.0 HeadlessChrome/143.0"}';
+do $$ begin perform public.pf_count_event('visit',null,'google'); end $$;
+reset role;
 do $$ begin assert not exists (select from public.pf_site_daily); end $$;
 \echo ok - missing CF header, robots and anonymous permissions
 

@@ -72,7 +72,7 @@ begin
     ip := headers->>'cf-connecting-ip';
     agent := coalesce(headers->>'user-agent','');
     if ip is null or length(ip)>45 or ip !~ '^[0-9A-Fa-f:.]+$' or octet_length(agent)>2048
-      or agent ~* '(bot|crawl|spider|slurp|yandex|baiduspider|facebookexternalhit|google-inspectiontool|naverbot|daumoa)' then return; end if;
+      or agent ~* '(bot|crawl|spider|headless|lighthouse|curl|python-|slurp|yandex|baiduspider|facebookexternalhit|google-inspectiontool|naverbot|daumoa)' then return; end if;
     ip := host(ip::inet);
   exception when invalid_text_representation then
     return;
