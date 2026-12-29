@@ -38,7 +38,7 @@ function drawing(type) {
 function card({dong,deal_type,latest}) {
   const [year,month] = latest.split('-');
   const item = el('li'), picture = el('div',null,{class:'past-ad-picture'}), body = el('div'), when = el('p');
-  picture.append(drawing(deal_type));
+  picture.append(drawing(deal_type),el('span','사진 비공개'));
   when.append(el('time',`${year}년 ${Number(month)}월`,{datetime:`${year}-${month}`}),'까지 광고');
   body.append(el('h3',`${dong} ${deal_type}`),when,
     link(`${dong} ${deal_type} 구하기`,`seek.html?${new URLSearchParams({from:'jamsilsari',type:deal_type,place:dong})}`));
