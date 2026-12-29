@@ -101,6 +101,9 @@ def run(args):
                         route.fulfill(json=False, headers={'Access-Control-Allow-Origin': '*'})  # Read-only feature switch.
                     elif request.method == 'POST' and parsed.path == '/rest/v1/rpc/pf_listing_sun_read':
                         route.fulfill(json=None, headers={'Access-Control-Allow-Origin': '*'})  # Read-only.
+                    elif (request.method == 'POST' and parsed.path == '/rest/v1/rpc/pf_count_event'
+                          and set(request.post_data_json) == {'p_event', 'p_listing', 'p_source'}):
+                        route.fulfill(status=204, headers={'Access-Control-Allow-Origin': '*'})  # Fixed-value visit count.
                     elif request.method not in {'GET', 'HEAD', 'OPTIONS'}:
                         writes.append(request.method)
                         route.fulfill(status=204)
