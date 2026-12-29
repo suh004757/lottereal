@@ -49,7 +49,9 @@ class VisitBrowserTest(unittest.TestCase):
                 if name == 'pf_visit_enabled':
                     return r.fulfill(status=404, body='') if enabled[0] is None else r.fulfill(json=enabled[0])
                 if name == 'pf_listing_sun_read':
-                    return r.fulfill(json={'direction': '동향', 'direction_basis': '거실 기준', 'winter': [1.4, 1.6], 'spring': [0, 6.3], 'summer': [0, 0.1], 'computed_on': '2026-12-29'})
+                    return r.fulfill(json={'direction': '동향', 'direction_basis': '거실 기준', 'winter': [1.4, 1.6], 'spring': [0, 6.3], 'summer': [0, 0.1], 'computed_on': '2026-12-29', 'has_scene': True})
+                if name == 'pf_listing_sun_scene':
+                    return r.fulfill(json={'b': [[12, [-5, -5, 5, -5, 5, 5, -5, 5]], [15, [9, -6, 18, -6, 18, 6, 9, 6]], [9, [-20, -5, -10, -5, -10, 5, -20, 5]]], 'wall': [5, -5, 5, 5], 'z': [6, 9], 'dir': '동향'})
                 if name == 'pf_request_status_read':
                     return r.fulfill(content_type='application/json', body='null')
                 args = r.request.post_data_json
@@ -119,6 +121,19 @@ class VisitBrowserTest(unittest.TestCase):
         sun.get_by_text('어떻게 계산했나요?').click()
         expect(sun).to_contain_text('자세한 값은 적지 않아요')
         self.snap(page, f'listing-{width}')
+        sun.get_by_text('어떻게 계산했나요?').click()
+        sun.get_by_role('button', name='3D로 보기').click()
+        expect(sun.locator('.sun-scene-canvas')).to_be_visible()
+        expect(sun.get_by_role('button', name='3D로 보기')).to_have_count(0)
+        status = sun.locator('.sun-scene-status')
+        expect(status).to_contain_text(re.compile('해가 들어요|일부만 들어요|그늘이에요'))
+        before = status.inner_text()
+        sun.get_by_role('slider').focus()
+        page.keyboard.press('ArrowRight')
+        self.assertNotEqual(status.inner_text(), before)
+        sun.get_by_role('button', name='여름').click()
+        expect(sun.get_by_role('button', name='여름')).to_have_attribute('aria-pressed', 'true')
+        self.snap(page, f'scene-{width}')
         start.click()
         form = page.locator('#visit-form')
         expect(form).to_be_visible()

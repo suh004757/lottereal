@@ -224,7 +224,7 @@ function costsPanel(row) {
   }
   return panel;
 }
-export async function showDetail(repo,account,visitEnabled = async () => false,readSun = async () => null) {
+export async function showDetail(repo,account,visitEnabled = async () => false,readSun = async () => null,readScene = null) {
   const target = $('#detail');
   backToResults();
   const catalog = await loadComplexes().catch(() => null);
@@ -299,7 +299,7 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
   if (['매매','전세'].includes(type)) contact.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
   for (const panel of [tradePanel(row,catalog,type),costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
   layout.append(media,aside); target.append(layout);
-  void readSun(id).then(value => {const panel = sunPanel(value); if (panel) info.after(panel);}).catch(() => {});
+  void readSun(id).then(value => {const panel = sunPanel(value,readScene && (() => readScene(id))); if (panel) info.after(panel);}).catch(() => {});
   void visitEnabled().then(enabled => {
     if (enabled !== true) return;
     const call = actions.querySelector('a');

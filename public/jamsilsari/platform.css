@@ -531,6 +531,7 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .sun-scene-strip :is(:first-child,:last-child) {flex:.5}
 .sun-scene-strip .is-lit {background:var(--yellow)}
 .sun-scene-status {margin:0; font-weight:700}
+.sun-scene-open {margin:.9rem 0 .4rem}
 .sun-scene-note {margin:0; color:var(--muted); font-size:.875rem}
 .contact-slip .fine,.contact-disclosure {color:#e2e8f0}
 .contact-roles div {display:grid; gap:.1rem; justify-content:start; border-color:rgba(255,255,255,.22)}
