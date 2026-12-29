@@ -1,5 +1,5 @@
 import {boardDetailTable,boardText,mountAdminBoard} from './adminBoard.mjs';
-import {AD_UNCONFIRMED_DESCRIPTION,AD_UNCONFIRMED_LABEL,importedAdFacts,importedRegisterQuery,importedRegisterResult} from './adminImportedAd.mjs';
+import {AD_UNCONFIRMED_DESCRIPTION,AD_UNCONFIRMED_LABEL,importedAdDateRange,importedAdFacts,importedRegisterQuery,importedRegisterResult} from './adminImportedAd.mjs';
 import {fieldEvidenceBadge,separateVerifiedTotalFloors} from '../jamsilsari/js/officialListingEvidence.mjs';
 import {el} from '../jamsilsari/js/shared.mjs';
 
@@ -197,6 +197,8 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
   function preview(row, opener) {
     let query = lookup && importedRegisterQuery(row);
     let register, parkingBasis, buildingDong, busy = false, comparing = Boolean(query);
+    const sourceEndsOn = row.facts.source_expires_on;
+    let endsOn = sourceEndsOn ?? '';
     const render = () => {
       const prepared = importedAdFacts(row,register,parkingBasis,buildingDong);
       const heading = document.createElement('h2');
@@ -259,15 +261,32 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
         label.append(select);
         dialog.append(label);
       }
-      dialog.append(notice,bar);
+      const label = document.createElement('label');
+      label.textContent = '광고 끝나는 날 ';
+      const endDate = document.createElement('input');
+      endDate.type = 'date';
+      endDate.required = true;
+      const range = importedAdDateRange(row);
+      endDate.min = range.min;
+      if (sourceEndsOn == null) endDate.max = range.max;
+      endDate.value = endsOn;
+      endDate.readOnly = sourceEndsOn != null;
+      endDate.oninput = () => { endsOn = endDate.value; };
+      label.append(endDate);
+      dialog.append(label,notice,bar);
       if (!comparing && prepared.facts && row.updated_at) bar.append(make('이 내용으로 공개하기',async () => {
         if (busy) return;
+        if (!endDate.value || endDate.value<endDate.min || (!sourceEndsOn && endDate.value>endDate.max)) {
+          notice.textContent = '유효한 광고 끝나는 날을 확인해 주세요. 직접 입력하는 날짜는 등록일에서 30일 이내여야 합니다.';
+          endDate.focus();
+          return;
+        }
         busy = true;
         const controls = [...bar.querySelectorAll('button')];
         controls.forEach(item => {item.disabled = true;});
         notice.textContent = '올리는 중입니다.';
         try {
-          await api.rpc('pf_admin_publish_imported_ad',{p_id:row.id,p_facts:prepared.payload,p_expected_updated_at:row.updated_at});
+          await api.rpc('pf_admin_publish_imported_ad',{p_id:row.id,p_facts:{...prepared.payload,ad_ends_on:endDate.value},p_expected_updated_at:row.updated_at});
           dialog.close();
           onChanged();
           await board.refresh(`‘${AD_UNCONFIRMED_LABEL}’로 올렸습니다.`);
@@ -348,10 +367,10 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
   }
   const board = mountAdminBoard(root.querySelector('[data-imported-board]'),{
     title:'가져온 매물',route:'imported-listings',statuses,newStatus:'waiting',
-    statusFilters:{...statuses,open_ad_due:`${AD_UNCONFIRMED_LABEL} (7일)`},
+    statusFilters:{...statuses,open_ad_due:AD_UNCONFIRMED_LABEL},
     statusMatches:(row,value) => value === 'open_ad_due' ? row.open_ad_due === true : row.status === value,
     columns:[['trade','거래',trade],['title','동과 지번',address],['price','가격',price],
-      ['area','면적',row => area(row.facts.area)],['review','재확인',row => row.open_ad_due ? `올린 지 7일 지남, ${AD_UNCONFIRMED_LABEL}` : `재확인 ${row.checks.length}개`],['status','상태'],['reviewActions','확인 결과']],
+      ['area','면적',row => area(row.facts.area)],['review','재확인',row => row.open_ad_due ? AD_UNCONFIRMED_LABEL : `재확인 ${row.checks.length}개`],['status','상태'],['reviewActions','확인 결과']],
     loadPage:async offset => (await list(null,50,offset)).rows,
     async loadOne(id) {
       for (let offset = 0;; offset += 50) {
@@ -362,7 +381,7 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
     },
     trade,phone:() => '',searchLabel:'동과 지번, 매물 이름',searchFields:[address,row => row.facts.title],
     detailTitle:address,
-    detailFields:row => [['상태',statuses[row.status]],...(row.open_ad_due ? [['재확인',`올린 지 7일 지남, ${AD_UNCONFIRMED_LABEL}`]] : []),...keyDetails(row)],
+    detailFields:row => [['상태',statuses[row.status]],...(row.open_ad_due ? [['재확인',AD_UNCONFIRMED_LABEL]] : []),...keyDetails(row)],
     actionable:row => row.status === 'waiting',
     renderExtra:renderReviewGroups,
     renderActions:actions,listActions:actions,
@@ -392,6 +411,7 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
   });
   return {...board,
     countWaiting:async () => (await list('waiting',0,0)).total,
+    countDue:async () => (await list('open_ad_due',0,0)).total,
     async markPosted(id,listingId) {
       await setStatus(id,'posted',listingId);
       onChanged();

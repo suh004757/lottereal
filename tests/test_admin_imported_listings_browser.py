@@ -61,7 +61,7 @@ client.rpc = (name,args) => {
   }
   if (name === 'admin_list_imported_listings') {
     const {p_status,p_limit,p_offset} = args;
-    const found = imports.filter(row => !p_status || row.status === p_status);
+    const found = imports.filter(row => !p_status || (p_status === 'open_ad_due' ? row.open_ad_due : row.status === p_status));
     return {data:{rows:structuredClone(found.slice(p_offset,p_offset+p_limit)),total:found.length}};
   }
   if (name === 'admin_set_imported_listing') {
@@ -139,12 +139,22 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                                 }''')
                             page.screenshot(path=Path(capture) / f'admin-open-ad-{width}.png')
                         confirm.click()
-                        expect(root.get_by_text('올린 지 7일 지남, 집주인이나 중개사 재확인 필요',exact=True)).to_be_visible()
+                        expect(dialog.get_by_text('유효한 광고 끝나는 날을 확인해 주세요.',exact=False)).to_be_visible()
+                        end = dialog.get_by_label('광고 끝나는 날')
+                        date = end.get_attribute('min')
+                        end.fill(date)
+                        confirm.click()
+                        expect(dialog).not_to_be_visible()
+                        expect(root.get_by_role('button',name='거래 끝났어요',exact=True)).to_be_visible()
+                        self.assertEqual(page.evaluate('importFixture.openAd.ad_ends_on'),date)
                         sent = page.evaluate('JSON.stringify(importFixture.openAd)')
                         for private in ('703호','77.77','광고 원문 공개 금지'):
                             self.assertNotIn(private,sent)
-                        root.get_by_label('상태',exact=True).select_option('open_ad_due')
-                        root.get_by_role('button',name='검색',exact=True).click()
+                        page.evaluate("location.hash = 'dashboard'")
+                        task = page.get_by_role('listitem').filter(has_text='광고를 다시 확인할 매물')
+                        expect(task.get_by_role('status')).to_have_text('1건')
+                        task.get_by_role('link',name='확인하기').click()
+                        expect(root.get_by_label('상태',exact=True)).to_have_value('open_ad_due')
                         root.get_by_role('button',name='거래 끝났어요',exact=True).click()
                         expect(root.get_by_text('거래가 끝난 매물을 내렸습니다.',exact=False)).to_be_visible()
                         expect(root.get_by_role('button',name='거래 끝났어요',exact=True)).to_have_count(0)

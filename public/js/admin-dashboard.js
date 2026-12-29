@@ -192,7 +192,7 @@ async function initAdminDashboard() {
         } catch { window.alert('우리 매물에서 다시 열어 주세요.'); }
       },
       lookup:payload => lookupBuildingRegister(getSupabaseClient(),payload),
-      onChanged:() => refreshToday?.('imported'),
+      onChanged:() => { refreshToday?.('imported'); refreshToday?.('importedDue'); },
     });
     seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
       loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
@@ -261,6 +261,8 @@ async function initAdminDashboard() {
       feedbackCount:() => platformApi.rpc('pf_admin_feedback_unread_count'),
       importedCount:importedBoard.countWaiting,
       onImportedWaiting:() => importedBoard.activate('','waiting'),
+      importedDue:importedBoard.countDue,
+      onImportedDue:() => { importedBoard.activate('','open_ad_due'); void importedBoard.refresh('',false); },
       jointReviews: () => platformApi.rpc('pf_admin_joint_list'),
       onJointReview: () => jointLedger.showReviews?.(),
       portalReminders: () => portalPosting.list(),

@@ -41,12 +41,12 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                                 if table == 'pf_public_listing_verifications_h1':
                                     if state == 'failure':
                                         return route.fulfill(status=503,json={'code':'fixture_outage'})
-                                    data = [dict(listing_id=ID,tier='owner_listed' if state=='confirmed' else 'ad_unconfirmed',
+                                    data = [] if state=='expired' else [dict(listing_id=ID,tier='owner_listed' if state=='confirmed' else 'ad_unconfirmed',
                                         publication_stage='owner_confirmed' if state=='confirmed' else 'ad_unconfirmed',
                                         verified_at=stamp,transaction_type='월세',legal_display=display,
                                         imported_field_provenance={'total_floors':{'source':'국토교통부 건축물대장','observed_on':stamp[:10]}})]
                                 else:
-                                    data = [item] if table=='property_listings' else []
+                                    data = [item] if table=='property_listings' and state!='expired' else []
                                 if 'vnd.pgrst.object' in route.request.headers.get('accept',''):
                                     data = data[0] if data else None
                                 return route.fulfill(json=data,headers={'access-control-allow-origin':'*'})
@@ -77,8 +77,7 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                         expect(page.get_by_text('건축물대장 기준',exact=True)).to_be_visible()
                         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                         capture('jamsilsari-open-ad','main')
-                        if width == 390:
-                            continue
+
                         for state in ('pending','confirmed','failure'):
                             for name,path in [('list','listings.html'),('detail',f'listing-detail.html?id={ID}')]:
                                 page.goto(f'{BASE}/{path}')
@@ -88,7 +87,11 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                                 if state == 'pending':
                                     expect(badge).to_be_visible()
                                     expect(page.get_by_text('우리 사무소가 지금 광고하고 있는 매물입니다.',exact=False)).to_be_visible()
-                                    capture(f'lotte-{name}-open-ad','.lr-listing-freshness')
+                                    if name == 'detail':
+                                        facts = page.locator('.lr-listing-facts')
+                                        for text in ('41.25㎡','3층 / 총 6층','관리비 없음','입주가능일','즉시'):
+                                            expect(facts.get_by_text(text,exact=True)).to_be_visible()
+                                    capture(f'lotte-{name}-open-ad','main' if name=='detail' else '.lr-listing-freshness')
                                 else:
                                     expect(badge).to_have_count(0)
                                 if state == 'failure':
@@ -97,3 +100,8 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                                 else:
                                     expect(fallback).to_have_count(0)
                                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                        state = 'expired'
+                        for path in ('listings.html',f'listing-detail.html?id={ID}',f'jamsilsari/listing.html?id={ID}'):
+                            page.goto(f'{BASE}/{path}')
+                            expect(page.get_by_role('heading',name=TITLE,exact=True)).to_have_count(0)
+                            expect(page.get_by_text(LABEL,exact=True)).to_have_count(0)

@@ -14,8 +14,14 @@ do $$ begin
     where oid='public.pf_imported_ad_publications'::regclass);
   assert (select relrowsecurity and relforcerowsecurity from pg_class
     where oid='public.pf_imported_ad_field_provenance'::regclass);
+  assert (select relrowsecurity and relforcerowsecurity from pg_class
+    where oid='public.pf_imported_ad_renewals'::regclass);
+  assert has_function_privilege('authenticated','public.pf_admin_renew_imported_ad(uuid,text,date,jsonb,timestamptz)','execute');
+  assert not has_function_privilege('anon','public.pf_admin_renew_imported_ad(uuid,text,date,jsonb,timestamptz)','execute');
+  assert exists(select from pg_policy where polrelid='public.property_listings'::regclass
+    and polname='property_listings_imported_ad_071' and not polpermissive);
   assert not exists(select from unnest(array['anon','authenticated','service_role']) r
-    cross join unnest(array['public.pf_imported_ad_publications','public.pf_imported_ad_field_provenance']) t
+    cross join unnest(array['public.pf_imported_ad_publications','public.pf_imported_ad_field_provenance','public.pf_imported_ad_renewals']) t
     where has_table_privilege(r,t,'select,insert,update,delete'));
   assert not exists(select from pg_trigger where tgrelid='public.pf_owner_confirmations'::regclass
     and tgname='pf_imported_ad_owner_promote' and not tgisinternal);

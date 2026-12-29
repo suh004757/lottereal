@@ -8,6 +8,15 @@ const text = x => typeof x === 'string' ? x.normalize('NFKC').trim() : undefined
 const num = (x,min,max = 1e11,integer = false) => typeof x === 'number' && x >= min && x <= max && (!integer || Number.isInteger(x));
 const nonempty = x => x && x.length <= 160 && !/^(미확인|확인 중|해당 없음|미정|[-–—])$/.test(x);
 const iso = x => /^[1-9]\d{3}-\d{2}-\d{2}$/.test(x) && Number.isFinite(Date.parse(x)) && new Date(x).toISOString().slice(0,10) === x;
+export function importedAdDateRange(row, now = new Date()) {
+  const seoulDay = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(value);
+  const today = seoulDay(now);
+  const imported = new Date(row.imported_at);
+  const registered = iso(row.facts.source_registered_on) ? row.facts.source_registered_on :
+    Number.isFinite(+imported) ? seoulDay(imported) : today;
+  const last = new Date(Date.parse(registered) + 30 * 86400000).toISOString().slice(0,10);
+  return {min:registered > today ? registered : today,max:last};
+}
 const level = x => {
   if (typeof x === 'number') return x;
   const m = /^(지하\s*)?(-?\d+)\s*층?$/.exec(text(x) || '');

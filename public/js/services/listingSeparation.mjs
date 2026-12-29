@@ -82,6 +82,8 @@ export async function resolveLotteRealPublicPresentation(client,id) {
     const row = await readStage(fields => publicVerificationForId(client,id,fields));
     return {channel:!sharedAd(row) && isJamsilsariPublicVerification(row) ? 'jamsilsari' : 'lotte',
       advertisingReview:row?.tier === 'ad_unconfirmed' ? 'required' : undefined,
+      advertisingFacts:row?.tier === 'ad_unconfirmed' ? row.legal_display : undefined,
+      advertisingTransaction:row?.tier === 'ad_unconfirmed' ? row.transaction_type : undefined,
       staffVerifiedAt:row?.publication_stage === 'owner_confirmed' ? row.verified_at : undefined};
   } catch { return {channel:'lotte',advertisingReview:'unknown'}; }
 }

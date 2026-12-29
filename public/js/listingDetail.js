@@ -5,6 +5,7 @@
 
 import { getListingById, getLotteRealPublicPresentation } from './services/backendAdapter.js';
 import { jamsilsariDetailUrl } from './services/listingSeparation.mjs';
+import { memberLegalFacts } from '../jamsilsari/js/legalListing.mjs';
 import { escapeHtml, safeImageUrl } from './publicRenderSecurity.mjs';
 import { buildAbsoluteUrl, renderJsonLd, updateSeoMeta } from './utils/seo.js';
 import { SAFE_CONTACT_TEL, getPhoneButtonLabel, getPublicContactPhone } from './utils/contactPhone.mjs';
@@ -40,14 +41,14 @@ const phoneBtn = document.getElementById('phoneBtn');
  */
 async function init() {
   try {
-    const {channel,advertisingReview,staffVerifiedAt} = await getLotteRealPublicPresentation(id);
+    const {channel,advertisingReview,advertisingFacts,advertisingTransaction,staffVerifiedAt} = await getLotteRealPublicPresentation(id);
     if (channel === 'jamsilsari') {
       renderJamsilsariRedirect();
       return;
     }
     const listing = id ? await getListingById(id) : null;
     if (listing) {
-      renderDetail({...listing,advertisingReview,last_verified_at:staffVerifiedAt ?? listing.last_verified_at});
+      renderDetail({...listing,advertisingReview,advertisingFacts,advertisingTransaction,last_verified_at:staffVerifiedAt ?? listing.last_verified_at});
       bindPhoneBtn(listing);
       bindInquiryButtons(listing);
       return;
@@ -178,6 +179,21 @@ function renderDetail(listing) {
     }
     // 확인 필요 안내가 이미 같은 내용을 말하므로 보관용 설명 문단은 생략합니다
     renderListingDescription(descEl, freshnessCopy ? '' : getSafeListingDescription(listing, freshness, 'ko'));
+    const facts = listing.advertisingReview === 'required' && memberLegalFacts(listing.advertisingFacts,listing.advertisingTransaction);
+    if (facts) {
+      const ledger = document.createElement('dl');
+      ledger.className = 'lr-listing-facts';
+      for (const [label,value] of facts) {
+        const entry = document.createElement('div');
+        const term = document.createElement('dt');
+        const definition = document.createElement('dd');
+        term.textContent = label;
+        definition.textContent = value.replaceAll(' · ', ', ');
+        entry.append(term,definition);
+        ledger.append(entry);
+      }
+      descEl.append(ledger);
+    }
   }
   if (noteEl) noteEl.textContent = listing.contactNote || '';
 
