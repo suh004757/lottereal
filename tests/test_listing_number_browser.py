@@ -13,6 +13,7 @@ const rows = IDS.map((id,i) => ({id,title:'시험 매물 '+i,price:12300,propert
 const v = [{listing_id:IDS[0],tier:'ad_unconfirmed',publication_stage:'ad_unconfirmed',verified_at:new Date().toISOString(),
  transaction_type:'전세',legal_display:{location:'삼전동 9999-1',use:'다세대',area:59,floor:2,total_floors:4,move_in:'즉시',rooms:2,baths:1,
   approved_on:'2008-01-01',parking:1,parking_basis:'건축물대장상 총',fee:0,fee_basis:'관리비 없음',direction:'남향',direction_basis:'거실',deposit:12300}}];
+if (location.pathname.startsWith('/jamsilsari/')) v.push({...v[0],listing_id:IDS[1],tier:'site_visit',publication_stage:null});
 const numbers = IDS.map((listing_id,i) => ({listing_id,listing_number:i ? '삼전 3번':'90000001',search_key:i ? '삼전:3':'90000001',is_imported:!i}));
 const tables = {property_listings:rows,pf_public_listing_verifications_h1:v,pf_public_listing_numbers:numbers};
 const client = {auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
@@ -66,9 +67,30 @@ class ListingNumberBrowserTest(unittest.TestCase):
                             expect(page.locator('.listing-number')).to_have_text('매물번호 '+label)
                         page.goto(origin+'/listing-detail.html?id='+AD)
                         expect(page.locator('.listing-number')).to_have_text('매물번호 90000001 (직방과 같은 번호)')
+                        page.evaluate("window.addEventListener('lottereal:open-inquiry', e => window.observedInquiry = e.detail)")
+                        page.locator('[data-listing-chat-open]:visible').first.click()
+                        self.assertIn('매물번호 90000001',page.evaluate('window.observedInquiry.listingTitle'))
                         fits()
                         page.goto(origin+'/jamsilsari/index.html')
-                        expect(page.locator('.listing-number')).to_have_text('매물번호 90000001')
+                        expect(page.locator('.listing-number')).to_have_count(2)
+                        expect(page.get_by_text('매물번호 90000001',exact=True)).to_be_visible()
+                        for card in page.locator('#results .card').all():
+                            number = card.locator('.listing-number')
+                            expect(number).to_be_visible()
+                            self.assertLess(float(number.evaluate('n => parseFloat(getComputedStyle(n).fontSize)')),
+                                            float(card.locator('.price').evaluate('n => parseFloat(getComputedStyle(n).fontSize)')))
+                            card.get_by_role('button',name='찜하기').click()
+                        for query in ('삼전3','삼전 3번'):
+                            page.locator('#complex-search').fill(query)
+                            expect(page.get_by_role('option',name='매물번호 삼전 3번')).to_be_visible()
+                        page.goto(origin+'/jamsilsari/me.html')
+                        expect(page.locator('#favorites .listing-number')).to_have_count(2)
+                        for button in page.locator('#favorites [data-compare]').all():
+                            button.click()
+                        comparison = page.get_by_role('region',name='고른 매물 비교 표')
+                        expect(comparison.get_by_role('row',name='매물번호 90000001 삼전 3번')).to_be_visible()
+                        fits()
+                        page.goto(origin+'/jamsilsari/index.html')
                         fits()
                         page.locator('#complex-search').fill('90000001')
                         page.locator('#complex-search').press('Enter')
