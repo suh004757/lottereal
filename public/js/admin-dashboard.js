@@ -283,6 +283,7 @@ async function initAdminDashboard() {
         const {data,error} = await client.rpc('pf_admin_list_office_joins',{p_count_only:true,...(finished ? {p_finished_only:true} : {})});
         return {data:{count:data},error};
       })).count,
+      siteMarks:() => platformApi.rpc('pf_admin_site_marks',{}),
       importedCount:importedBoard.countWaiting,
       onImportedWaiting:() => importedBoard.activate('','waiting'),
       importedDue:importedBoard.countDue,

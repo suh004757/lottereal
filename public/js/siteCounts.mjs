@@ -1,7 +1,6 @@
 import {APP_CONFIG} from './config/appConfig.js';
 import {callPublicRpc} from '../jamsilsari/js/privateLink.mjs';
 
-const COUNT_UNDECIDED = false;
 const CHOICE_KEY = 'lr_analytics_choice';
 const CHANNELS = new Set(['google','naver','zigbang','kakao','price','site','other','direct']);
 const FROM = new Map([['villa','price'],['apt','price'],['price','price'],['zigbang','zigbang'],
@@ -48,7 +47,7 @@ export function mountSiteCounts(win, doc, rpc) {
         // Supabase's existing admin storage key. Inspect keys, never session values.
         if (Object.keys(storage).includes(adminKey)) return;
         const choice = storage.getItem(CHOICE_KEY);
-        if (choice !== 'allowed' && !(COUNT_UNDECIDED && !choice)) return;
+        if (choice && choice !== 'allowed') return;
         if (source === undefined) {
           source = sourceOf(url,doc.referrer,win.sessionStorage.getItem(SOURCE_KEY));
           if (!price) win.sessionStorage.setItem(SOURCE_KEY,source);

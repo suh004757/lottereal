@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, visitCounts, officeJoinCount, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, siteMarks, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, visitCounts, officeJoinCount, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -83,6 +83,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     ] : []),
     ...(officeJoinCount ? [['함께하고 싶다는 사무소','office-joins','officeJoins',officeJoinCount,n => [checkedCount(n)],'확인하기',null,'곳']] : []),
     ...(officeJoinCount ? [['신청 끝난 사무소 연락처 지우기','office-joins-forget','officeJoinsForget',() => officeJoinCount(true),n => [checkedCount(n)],'확인하기',null,'건']] : []),
+    ...(siteMarks ? [['어제 방문자 구분값 지우기','pf-metrics','siteMarks',siteMarks,n => [checkedCount(n)],'확인하기',null,'건']] : []),
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),

@@ -58,11 +58,26 @@ export function siteCountsPanel(api,el,button) {
       if (current === version) status.textContent = '숫자를 불러오지 못했습니다. 기간 버튼을 눌러 다시 시도하세요.';
     }
   }
+  // Usually empty: the first visit of a new day replaces yesterday's values.
+  const marks = el('div');
+  async function checkMarks(clear = false) {
+    try {
+      const left = await api.rpc('pf_admin_site_marks',clear ? {p_clear:true} : {});
+      marks.replaceChildren(...(left === 1 ? [
+        el('p','중복 방문을 확인하려고 어제 쓴 값이 남아 있습니다. 더는 필요 없으니 지워 주세요. 방문 숫자는 그대로 남습니다.'),
+        button('어제 구분값 지우기',() => void checkMarks(true)),
+      ] : clear ? [el('p','어제 구분값을 지웠습니다.',{role:'status'})] : []));
+    } catch (error) {
+      if (clear || !['PGRST202','42883'].includes(error?.code)) marks.replaceChildren(
+        el('p',clear ? '지우지 못했습니다.' : '어제 구분값이 남았는지 확인하지 못했습니다.',{role:'status'}),button('다시 시도',() => void checkMarks(clear)));
+    }
+  }
   controls.append(...buttons);
   panel.append(el('h2','손님이 어디까지 왔나'),controls,
     el('p','하루에 같은 사람은 같은 행동을 한 번만 세며, 며칠에 걸쳐 온 사람은 날마다 한 번씩 더해집니다.'),
-    el('p','방문 분석을 허용한 손님만 세므로 실제 방문은 이보다 많습니다. 신청 수는 모든 신청을 셉니다.'),
-    el('p','오늘을 포함한 서울 날짜 기준입니다.'),status,content);
+    el('p','“필수 기능만”을 누른 손님은 세지 않으므로 실제 방문은 이보다 많을 수 있습니다. 신청 수는 모든 신청을 셉니다.'),
+    el('p','오늘을 포함한 서울 날짜 기준입니다.'),status,marks,content);
   void load(7);
+  void checkMarks();
   return panel;
 }

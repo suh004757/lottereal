@@ -18,7 +18,11 @@ class SiteCountsBrowser(unittest.TestCase):
         sdk = fixture.fixture_sdk()
         point = "if(name==='admin_set_channel_monthly'){"
         self.assertIn(point, sdk)
-        sdk = sdk.replace(point, """if(name==='pf_admin_site_counts'){
+        sdk = sdk.replace(point, """if(name==='pf_admin_site_marks') {
+          if(args.p_clear) window.marksCleared=true;
+          return params.has('marks')&&!window.marksCleared?1:0;
+        }
+        if(name==='pf_admin_site_counts'){
           if(params.has('fail')) throw Error('synthetic unavailable');
           const empty=params.has('empty'), current=args.p_days===7?12:28, previous=3;
           return {events:empty?{}:{visit:{current,previous}},requests:empty?{}:{seek:{current:2,previous:1}},
@@ -70,6 +74,12 @@ class SiteCountsBrowser(unittest.TestCase):
                         page.goto(f'{fixture.ORIGIN}/admin/dashboard.html?{mode}=1#pf-metrics')
                         panel.get_by_text(text, exact=False).wait_for()
                         page.get_by_text('이번 달 광고비',exact=True).wait_for()
+                    page.goto(f'{fixture.ORIGIN}/admin/dashboard.html?marks=1#dashboard')
+                    page.get_by_text('어제 방문자 구분값 지우기 1건').wait_for()
+                    page.goto(f'{fixture.ORIGIN}/admin/dashboard.html?marks=1#pf-metrics')
+                    page.reload()
+                    panel.get_by_role('button',name='어제 구분값 지우기').click()
+                    panel.get_by_text('어제 구분값을 지웠습니다.').wait_for()
                     self.assertEqual(errors, [])
                     self.assertFalse(any('pf_count_event' in url for url in blocked))
                     page.close()
@@ -102,11 +112,11 @@ class SiteCountsBrowser(unittest.TestCase):
                     page.route('**/*',route_asset)
                     page.goto(f'{fixture.ORIGIN}/villas/jamsil-dong.html?from=naver&sample=NotSent#NotSent')
                     if gate == 'allow-click':
-                        self.assertEqual(calls,[])
-                        with page.expect_request('**/rest/v1/rpc/pf_count_event'):
-                            page.get_by_role('button',name='방문 분석 허용').click()
+                        notice = page.locator('[data-analytics-notice]')
+                        self.assertIn('선택 전에도 방문자 수는 세며',notice.inner_text())
+                        page.get_by_role('button',name='방문 분석 허용').click()
                     page.wait_for_load_state('networkidle')
-                    self.assertEqual(calls,[({'p_event':'price','p_listing':None,'p_source':'naver'},None)] if gate in ('allowed','allow-click') else [])
+                    self.assertEqual(calls,[({'p_event':'price','p_listing':None,'p_source':'naver'},None)] if gate in ('undecided','allowed','allow-click') else [])
                     page.close()
 
 

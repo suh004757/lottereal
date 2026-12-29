@@ -31,8 +31,8 @@ test('classifies allowed sources without retaining URL text',() => {
   assert.equal(sourceOf(url,`${platform}listing.html`,'untrusted'),'site');
 });
 
-test('only counts opted-in public pages; checks current consent on each click',() => {
-  for (const options of [{choice:null},{choice:'required-only'},{admin:true},{dnt:'1'},{dnt:'yes'}]) {
+test('counts public pages until refused; checks current consent on each click',() => {
+  for (const options of [{choice:'required-only'},{admin:true},{dnt:'1'},{dnt:'yes'}]) {
     const r = run('/jamsilsari/index.html',options);
     r.click('a[href^="tel:"]');
     assert.deepEqual(r.requests,[]);
@@ -41,6 +41,7 @@ test('only counts opted-in public pages; checks current consent on each click',(
     assert.deepEqual(run(page).requests,[]);
   }
   const r = run('/jamsilsari/request.html',{choice:null});
+  assert.deepEqual(r.requests,[payload('visit','direct'),payload('owner_open','direct')]);
   r.win.localStorage.setItem('lr_analytics_choice','allowed');
   r.click('[data-notice-allow]');
   r.win.localStorage.setItem('lr_analytics_choice','required-only');
