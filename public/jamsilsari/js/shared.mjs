@@ -104,7 +104,7 @@ export function saveIds(kind, ids) {
   try { localStorage.setItem(`jamsilsari:${kind}`,JSON.stringify(ids)); return true; }
   catch { return false; }
 }
-export function setMessage(text) { $('#message').textContent = text; }
+export function setMessage(text) { const box = $('#message'); if (box) box.textContent = text; }
 export function unavailable() { return el('p','지금은 볼 수 없는 매물입니다.'); }
 export async function requireResult(request) {
   const {data,error} = await request;

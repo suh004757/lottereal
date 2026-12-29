@@ -20,6 +20,15 @@ class AnalyticsCoverageTest(unittest.TestCase):
         self.assertEqual(missing, [], f'analytics coverage missing: {missing}')
         self.assertEqual(direct_tracking, [], f'direct tracking bypasses privacy control: {direct_tracking}')
 
+    def test_jamsilsari_counts_public_pages_but_not_personal_ones(self):
+        counted = {'index.html', 'guide.html', 'building.html', 'complex.html', 'listing.html', 'request.html', 'seek.html'}
+        for path in sorted((PUBLIC / 'jamsilsari').glob('*.html')):
+            text = path.read_text(encoding='utf-8')
+            with self.subTest(page=path.name):
+                # Sign-in, invitation, status and office pages carry personal links, so they stay uncounted.
+                self.assertEqual('src="../js/privacyAnalytics.js"' in text, path.name in counted)
+                self.assertNotIn('googletagmanager.com/gtag/js', text)
+
     def test_analytics_providers_are_privacy_minimized(self):
         loader = (PUBLIC / 'js/privacyAnalytics.js').read_text(encoding='utf-8')
         self.assertIn('googletagmanager.com/gtag/js', loader)

@@ -326,6 +326,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .lightbox img {margin-top:.65rem; max-height:74dvh; object-fit:contain}
 @media (max-width:43.999rem) {
   body.has-detail-actions {padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  body.has-detail-actions .lr-analytics-notice {bottom:calc(78px + env(safe-area-inset-bottom))}
   html:has(body.has-detail-actions) {scroll-padding-block:7rem calc(80px + env(safe-area-inset-bottom))}
   .contact-slip .detail-actions {position:fixed; z-index:11; inset:auto 0 0; display:grid; grid-template-columns:1fr 1fr; margin:0; padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom)); background:var(--navy); border-top:1px solid var(--line)}
   .detail-layout aside .panel .detail-actions :is(button,.button) {margin:0; width:100%; justify-content:center}
