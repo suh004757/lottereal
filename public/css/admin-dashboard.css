@@ -1144,6 +1144,26 @@ textarea {
 
 /* Platform forms and status — common admin palette */
 .pf-admin-panel { overflow-wrap: anywhere; }
+
+[data-admin-visits] { margin-block: 1rem; }
+[data-admin-visits] > h3, .admin-visit h4 { font-size: var(--admin-font-size-section); color: var(--admin-text); }
+.admin-visit {
+  margin-block: .75rem; padding: .75rem;
+  border: 1px solid var(--admin-border); border-radius: var(--admin-control-radius);
+  background: var(--admin-card); color: var(--admin-text);
+  font-size: var(--admin-font-size-body); overflow-wrap: anywhere;
+}
+.admin-visit :is(h4,p) { margin: 0 0 .35rem; }
+.admin-visit p { color: var(--admin-text); font-size: var(--admin-font-size-body); }
+.admin-visit .admin-visit-result { font-weight: 700; }
+.admin-visit :is(.admin-visit-contact,.admin-visit-reasons) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.admin-visit [hidden] { display: none; }
+.admin-visit-controls { display: grid; justify-items: start; gap: .5rem; margin-top: .5rem; }
+.admin-visit-day { display: grid; grid-template-columns: 7em minmax(0,1fr); align-items: center; gap: .25rem; width: 100%; }
+.admin-visit-day time { font-weight: 600; }
+.admin-visit-slots { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); max-width: 21rem; gap: .25rem; }
+.admin-visit .admin-btn { min-height: var(--admin-control-height); font-size: var(--admin-font-size-body); }
+.admin-visit-slots .admin-btn { min-width: 0; padding-inline: .1rem; white-space: normal; text-align: center; }
 .pf-admin-panel fieldset, #pf-request-verification { min-inline-size: 0; margin-block: 1rem; padding: 0.75rem; border: 1px solid var(--admin-border); border-radius: 6px; background: var(--admin-card); }
 .pf-admin-panel legend, #pf-request-verification legend { font-weight: 700; }
 .pf-admin-panel label, #pf-request-fields label { display: block; min-width: 0; margin-block: 0.25rem; }

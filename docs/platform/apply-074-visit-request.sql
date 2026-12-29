@@ -199,7 +199,7 @@ language plpgsql stable security definer set search_path=pg_catalog,public as $$
 begin
   perform public.pf_require_admin();
   return coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc,r.id) from (
-    select id,listing_id,listing_number,dong,transaction_type,amount,monthly,preferred_days,preferred_times,move_in,phone,
+    select id,listing_id,listing_number,dong,transaction_type,amount,monthly,preferred_days,preferred_times,move_in,phone,name,
       status,agreed_day,agreed_time,reason,revision,created_at
     from public.pf_visit_requests where created_at>statement_timestamp()-interval '1 year'
     order by created_at desc,id limit 50 offset greatest(p_offset,0)) r),'[]'::jsonb);
@@ -217,15 +217,17 @@ end $$;
 
 create or replace function public.pf_admin_update_visit(p_id uuid,p_revision integer,p_day date,p_time text,p_reason text) returns boolean
 language plpgsql security definer set search_path=pg_catalog,public as $$
-declare actor uuid := public.pf_require_admin(); r public.pf_visit_requests; stamp timestamptz; next_status text;
+declare actor uuid := public.pf_require_admin(); r public.pf_visit_requests; stamp timestamptz; today date; next_status text;
 begin
   select * into r from public.pf_visit_requests where id=p_id for update;
   stamp := clock_timestamp();
-  if not found or r.created_at<=stamp-interval '1 year' or r.status<>'new' or r.revision is distinct from p_revision then
+  today := (stamp at time zone 'Asia/Seoul')::date;
+  if not found or r.created_at<=stamp-interval '1 year' or r.revision is distinct from p_revision
+    or r.status not in ('new','confirmed') or (r.status='confirmed' and r.agreed_day<today) then
     raise exception 'visit changed' using errcode='40001'; end if;
   if p_reason in ('traded','dates','owner') and p_day is null and p_time is null then
     next_status := 'declined';
-  elsif p_reason is null and p_day >= (stamp at time zone 'Asia/Seoul')::date and p_day=any(r.preferred_days)
+  elsif r.status='new' and p_reason is null and p_day >= today and p_day=any(r.preferred_days)
     and p_time=any(r.preferred_times) then
     perform 1 from public.property_listings where id=r.listing_id and closed_at is null and admin_deleted_at is null for share;
     if not found or public.pf_visit_offer(r.listing_id) is null then
@@ -235,7 +237,8 @@ begin
   update public.pf_visit_requests set status=next_status,agreed_day=p_day,agreed_time=p_time,reason=p_reason,
     changed_at=stamp,revision=revision+1 where id=r.id;
   insert into public.pf_visit_audit(request_id,event,actor,details)
-    values(r.id,next_status,actor,jsonb_strip_nulls(jsonb_build_object('day',p_day,'time',p_time,'reason',p_reason)));
+    values(r.id,next_status,actor,jsonb_strip_nulls(jsonb_build_object('day',p_day,'time',p_time,'reason',p_reason,
+      'previous_day',r.agreed_day,'previous_time',r.agreed_time)));
   return true;
 end $$;
 

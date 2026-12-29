@@ -1,6 +1,8 @@
 """Public and broker UI checks, entirely on synthetic fixtures."""
+import json
 import os
-from datetime import datetime, timedelta
+import re
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 import unittest
@@ -12,6 +14,7 @@ from tests.test_listing_number_browser import AD, OWN, CLIENT
 
 ORIGIN = 'http://127.0.0.1'
 TOKEN = '7' * 64
+TEST_ADDRESS = '시험시 가상구 예시로 000'
 CLIENT = CLIENT.replace("async rpc(name){", "async rpc(name,args){if(name==='pf_submit_visit_with_status'){window.submitted=args;return {data:{token:'" + TOKEN + "'}};}")
 
 
@@ -30,9 +33,7 @@ class VisitBrowserTest(unittest.TestCase):
     def snap(self, page, name, capture=True):
         self.assertEqual(page.evaluate('document.documentElement.scrollWidth - innerWidth'), 0, name)
         if capture and (target := os.environ.get('VISIT_074_CAPTURES')):
-            page.screenshot(path=str(Path(target) / (name + '.png')), full_page=True,
-                            mask=[page.locator('body:not([data-page="visit"]) footer .status-wrap > p').nth(3),
-                                  page.locator('footer .disclosure > p').nth(2), page.locator('.contact-disclosure')], mask_color='#1e3a5f')
+            page.screenshot(path=str(Path(target) / (name + '.png')), full_page=True)
 
     def fixture(self, context, state, enabled):
         def route(r):
@@ -61,10 +62,12 @@ class VisitBrowserTest(unittest.TestCase):
                         state.update(status='cancelled')
                     state['revision'] += 1
                 return r.fulfill(json=state)
-            if url.path == '/visit-admin-fixture.html':
-                return r.fulfill(body='<section data-admin-visits></section>', content_type='text/html')
             path = (PUBLIC / url.path.lstrip('/')).resolve()
             if path.is_relative_to(PUBLIC) and path.is_file():
+                if url.path in ('/jamsilsari/listing.html', '/jamsilsari/status.html'):
+                    body, replaced = re.subn(r'<p>서울특별시 [^<]+</p>', f'<p>{TEST_ADDRESS}</p>', path.read_text())
+                    self.assertEqual(replaced, 1)
+                    return r.fulfill(body=body, content_type='text/html; charset=utf-8')
                 return r.fulfill(path=path, content_type='text/javascript' if path.suffix in ('.js', '.mjs') else None)
             return r.fulfill(status=404)
         context.route('**/*', route)
@@ -75,6 +78,7 @@ class VisitBrowserTest(unittest.TestCase):
                      dong='삼전동', amount=12300, monthly=None, revision=0, available=True, reason=None,
                      days=[], times=[], passed=False)
         self.fixture(context, state, [True])
+        page.clock.set_fixed_time(datetime(2026, 10, 8, tzinfo=UTC))
         page.goto(ORIGIN + '/jamsilsari/listing.html?id=' + AD)
         bar = page.locator('.detail-actions')
         start = bar.get_by_role('link', name='이 집 보고 싶어요')
@@ -82,7 +86,31 @@ class VisitBrowserTest(unittest.TestCase):
         expect(bar.get_by_role('link')).to_have_count(2)
         expect(page.locator('.detail-top' if width < 700 else '.contact-slip').get_by_role('button', name='찜하기')).to_be_visible()
         call = bar.get_by_role('link', name='전화 문의')
-        self.assertAlmostEqual(start.bounding_box()['y'], call.bounding_box()['y'], delta=2)
+        if width < 700:
+            self.assertAlmostEqual(start.bounding_box()['y'], call.bounding_box()['y'], delta=2)
+            self.assertEqual(bar.evaluate('n => getComputedStyle(n).position'), 'fixed')
+        else:
+            whole, primary, phone = (node.bounding_box() for node in (bar, start, call))
+            favorite = bar.get_by_role('button', name='찜하기').bounding_box()
+            title = page.get_by_role('heading', name='이 매물 문의').bounding_box()
+            description = page.locator('.contact-slip > p').first.bounding_box()
+            self.assertLess(title['y'] + title['height'], primary['y'])
+            self.assertAlmostEqual(primary['width'], whole['width'], delta=1)
+            self.assertLess(primary['y'] + primary['height'], phone['y'])
+            self.assertAlmostEqual(phone['y'], favorite['y'], delta=1)
+            self.assertAlmostEqual(phone['width'], favorite['width'], delta=1)
+            self.assertGreaterEqual(description['y'] - whole['y'] - whole['height'], 16)
+        share = page.locator('.share-control').bounding_box()
+        tags = page.locator('.detail-top .tags').bounding_box()
+        self.assertGreaterEqual(share['y'] - tags['y'] - tags['height'], 12)
+        for selector in ('.contact-disclosure', 'footer .disclosure'):
+            expect(page.locator(selector).get_by_text(TEST_ADDRESS)).to_be_visible()
+        notice = page.locator('.lr-analytics-notice')
+        if width < 700:
+            expect(notice).to_be_visible()
+            banner, bottom = notice.bounding_box(), bar.bounding_box()
+            self.assertLessEqual(banner['y'] + banner['height'], bottom['y'])
+        page.get_by_role('button', name='필수 기능만').click()
         self.snap(page, f'listing-{width}')
         start.click()
         form = page.locator('#visit-form')
@@ -90,6 +118,21 @@ class VisitBrowserTest(unittest.TestCase):
         expect(page.get_by_text('중개사 재확인 필요', exact=True)).to_be_visible()
         date = form.locator('.visit-chips').first.locator('label')
         expect(date).to_have_count(14)
+        grid = form.locator('.visit-chips').first
+        self.assertEqual(len(grid.evaluate('n => getComputedStyle(n).gridTemplateColumns.split(" ")')), 3 if width < 700 else 4)
+        self.assertTrue(date.locator('span').evaluate_all('''nodes => nodes.every(node => {
+          const range = document.createRange(); range.selectNodeContents(node);
+          const r = range.getBoundingClientRect(), chip = node.getBoundingClientRect();
+          return range.getClientRects().length === 1 && r.left >= chip.left && r.right <= chip.right;
+        })'''))
+        details = form.get_by_text('개인정보 수집·이용 자세히', exact=True)
+        details.click()
+        policy = form.get_by_role('link', name='개인정보 처리방침 보기')
+        expect(policy).to_have_attribute('href', '../privacy.html#visit-privacy')
+        with context.new_page() as privacy:
+            privacy.goto(ORIGIN + '/privacy.html#visit-privacy')
+            expect(privacy.locator('#visit-privacy + p + p')).to_contain_text('180일')
+        details.click()
         for i in range(3):
             date.nth(i).click()
         expect(date.nth(3).locator('input')).to_be_disabled()
@@ -155,30 +198,99 @@ class VisitBrowserTest(unittest.TestCase):
             expect(page.get_by_role('link', name='이 집 보고 싶어요')).to_have_count(0)
         self.run_at(390, exercise)
 
-    def test_broker_confirm_and_decline_without_removal(self):
+    def broker(self, context, page, width):
         from playwright.sync_api import expect
-        def exercise(context, page):
-            self.fixture(context, {}, [True])
-            page.goto(ORIGIN + '/visit-admin-fixture.html')
-            day = (datetime.now(ZoneInfo('Asia/Seoul')).date() + timedelta(days=1)).isoformat()
-            page.evaluate('''async row => {
-              const {mountAdminVisits}=await import('/js/adminVisits.mjs');
-              window.calls=[];
-              let visits=[row,{...row,id:'second',listing_number:'시험 2번'}];
-              const load=mountAdminVisits(document.querySelector('[data-admin-visits]'),{async rpc(name,args){
-                if(name==='pf_admin_list_visits') return visits;
-                window.calls.push([name,args]);
-                visits=visits.map(v => v.id===args.p_id?{...v,status:args.p_reason?'declined':'confirmed',reason:args.p_reason,agreed_day:args.p_day,agreed_time:args.p_time}:v);
-              }});
-              await load();
-            }''', dict(id='first', listing_number='시험 1번', listing_id=AD, status='new', transaction_type='전세', amount=12300,
-                       preferred_days=[day], preferred_times=['afternoon'], phone='01000000742', dong='삼전동', move_in='빨리', revision=0))
-            page.get_by_role('article').first.get_by_role('button', name='오후').click()
-            expect(page.get_by_text('날짜를 정했어요')).to_be_visible()
-            page.get_by_role('button', name='어려워요').click()
-            page.get_by_role('button', name='이미 거래됐어요').click()
-            expect(page.get_by_role('link', name='매물 내리기')).to_have_attribute('href','#properties')
-            self.assertEqual(page.evaluate('window.calls.map(([name,args])=>[name,args.p_reason])'),
-                             [['pf_admin_update_visit', None], ['pf_admin_update_visit', 'traded']])
-            self.snap(page, 'visit-admin-390')
-        self.run_at(390, exercise)
+        self.fixture(context, {}, [True])
+        page.set_viewport_size({'width': width, 'height': 1400 if width == 390 else 1050})
+        day = datetime.now(ZoneInfo('Asia/Seoul')).date()
+        days = [(day + timedelta(days=i)).isoformat() for i in (1, 2, 3)]
+        row = dict(id=AD, listing_number='시험 1번', listing_id=AD, status='new', transaction_type='전세', amount=12300,
+                   preferred_days=days, preferred_times=['morning', 'afternoon', 'evening'], phone='01000000742',
+                   name='집보기시험', dong='삼전동', move_in='빨리', revision=0)
+        admin = "{id:'00000000-0000-4000-8000-000000000048',app_metadata:{role:'admin'}}"
+        context.route('**/js/services/authService.js', lambda r: r.fulfill(content_type='text/javascript', body=f'''
+          const admin={admin};
+          export const getCurrentSessionUser=async()=>admin;
+          export const refreshAdminSession=async()=>({{user:admin}});
+          export const signOutAdmin=async()=>{{}};
+        '''))
+        context.route('**/js/config/supabaseConfig.js', lambda r: r.fulfill(content_type='text/javascript', body=f'''
+          const admin={admin}, initial={json.dumps(row)};
+          let visits=[initial,{{...initial,id:'{OWN}',listing_number:'시험 2번',name:null}}];
+          window.calls=[];
+          const query = (data=[]) => new Proxy({{}}, {{get(_, key) {{
+            if(key==='then') return resolve=>resolve({{data:structuredClone(data),count:data.length}});
+            return ()=>query(data);
+          }}}});
+          const client = {{auth:{{getUser:async()=>({{data:{{user:admin}}}}),getSession:async()=>({{data:{{session:{{user:admin}}}}}})}},
+            from:()=>query(),rpc(name,args){{
+              if(name==='pf_admin_list_visits') return query(visits);
+              if(name==='pf_admin_visit_today') return query([visits.filter(v=>v.status==='new').length,0]);
+              if(name!=='pf_admin_update_visit') return query();
+              window.calls.push([name,args]);
+              const row=visits.find(v=>v.id===args.p_id);
+              if(row.revision!==args.p_revision) return {{error:{{code:'40001'}}}};
+              Object.assign(row,{{status:args.p_reason?'declined':'confirmed',reason:args.p_reason,
+                agreed_day:args.p_day,agreed_time:args.p_time,revision:row.revision+1}});
+              return {{data:true}};
+            }}
+          }};
+          export const getSupabaseClient=()=>client;
+          export const resetSupabaseClient=()=>{{}};
+        '''))
+        page.goto(ORIGIN + '/admin/dashboard.html#seek-requests')
+        page.keyboard.press('Escape')
+        section = page.locator('#seek-requests-section [data-admin-visits]')
+        first, second = section.get_by_role('article').first, section.get_by_role('article').last
+
+        def broker_snap(state):
+            page.evaluate('window.scrollTo(0,0)')
+            self.assertTrue(section.evaluate('''root => {
+              const body = getComputedStyle(root).getPropertyValue('--admin-font-size-body').trim();
+              const card = root.querySelector('article');
+              if (!body || getComputedStyle(card).fontSize !== body) return false;
+              return [...root.querySelectorAll('article')].every(card => {
+                const box=card.getBoundingClientRect();
+                const children=[...card.querySelectorAll('h4,p,time,button,a,span')].filter(n=>n.getClientRects().length);
+                return children.every((node,i) => {
+                  const r=node.getBoundingClientRect();
+                  return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom &&
+                    children.slice(i+1).every(other => {
+                      const s=other.getBoundingClientRect();
+                      return r.right <= s.left || s.right <= r.left || r.bottom <= s.top || s.bottom <= r.top;
+                    });
+                });
+              });
+            }'''))
+            self.snap(page, f'visit-admin-{width}-{state}')
+
+        expect(first.get_by_text('이름: 집보기시험')).to_be_visible()
+        expect(second.get_by_text('이름:', exact=False)).to_have_count(0)
+        expect(first.get_by_role('group')).to_have_count(3)
+        groups = first.get_by_role('group').all()
+        for group in groups:
+            expect(group.get_by_role('button')).to_have_count(3)
+            date_box = group.locator('time').bounding_box()
+            slot_boxes = [button.bounding_box() for button in group.get_by_role('button').all()]
+            self.assertTrue(all(box['x'] >= date_box['x'] + date_box['width'] for box in slot_boxes))
+            self.assertEqual(len({box['y'] for box in slot_boxes}), 1)
+        broker_snap('new')
+        groups[1].get_by_role('button', name='오후').click()
+        expect(first.get_by_text('날짜를 정했어요')).to_be_visible()
+        expect(first.get_by_text('약속:', exact=False)).to_contain_text('오후')
+        expect(first.get_by_role('group')).to_have_count(0)
+        broker_snap('confirmed')
+        first.get_by_role('button', name='약속 취소하기').click()
+        for reason in ('이미 거래됐어요', '그 날짜가 안 돼요', '집주인 확인이 필요해요'):
+            expect(first.get_by_role('button', name=reason)).to_be_visible()
+        first.get_by_role('button', name='이미 거래됐어요').click()
+        expect(first.get_by_text('이번엔 어려워요: 이미 거래됐어요')).to_be_visible()
+        expect(first.get_by_role('link', name='매물 내리기')).to_have_attribute('href','#properties')
+        expect(first.get_by_text('약속:', exact=False)).to_have_count(0)
+        broker_snap('declined')
+        self.assertEqual(page.evaluate('window.calls.map(([name,a])=>[name,a.p_revision,a.p_day,a.p_time,a.p_reason])'),
+                         [['pf_admin_update_visit', 0, days[1], 'afternoon', None],
+                          ['pf_admin_update_visit', 1, None, None, 'traded']])
+
+    def test_broker_at_390(self): self.run_at(390, lambda c,p: self.broker(c,p,390))
+    def test_broker_at_1280(self): self.run_at(1280, lambda c,p: self.broker(c,p,1280))

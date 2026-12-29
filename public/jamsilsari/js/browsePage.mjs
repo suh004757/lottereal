@@ -283,7 +283,8 @@ export async function showDetail(repo,account,visitEnabled = async () => false) 
   const actions = detailActions(phone.getAttribute('href'),fav);
   // Outside the actions, which become a two-button bar on phones.
   const written = listingNumberLabel(row) ? [link('글로 문의하기',`../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`,'button written-inquiry')] : [];
-  contact.append(el('h2','이 매물 문의'),el('p',row.status.explanation));
+  const contactTitle = el('h2','이 매물 문의');
+  contact.append(contactTitle,el('p',row.status.explanation));
   if (row.status.notice) contact.append(el('p',row.status.notice));
   const officeText = el('div',null,{class:'contact-disclosure'});
   for (const line of office.children) officeText.append(el('p',line.textContent));
@@ -298,7 +299,7 @@ export async function showDetail(repo,account,visitEnabled = async () => false) 
     call.classList.remove('primary');
     actions.classList.add('visit-detail-actions');
     actions.prepend(link('이 집 보고 싶어요',`visit.html?id=${encodeURIComponent(id)}`,'button primary'));
-    contact.prepend(actions);
+    contactTitle.after(actions);
     const small = matchMedia('(max-width: 43.999rem)');
     sharing.classList.add('visit-share-control');
     const placeFavorite = () => small.matches ? sharing.append(fav) : actions.append(fav);

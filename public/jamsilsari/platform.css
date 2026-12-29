@@ -375,8 +375,11 @@ body[data-page=complex] #main {padding-bottom:2rem}
 .visit-chips label {position:relative;cursor:pointer;max-width:100%}
 .visit-chips input {position:absolute;width:1px;height:1px;opacity:0}
 .visit-chips span {display:flex;align-items:center;min-height:44px;padding:.25rem .5rem;border:1px solid var(--muted);border-radius:.5rem;color:var(--ink);background:var(--paper)}
-.visit-chips:has(input[name=days]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.1rem),1fr))}
-.visit-chips input[name=days] + span {justify-content:center;text-align:center;font-size:.875rem;padding-inline:.15rem}
+.visit-chips:has(input[name=days]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.visit-chips input[name=days] + span {justify-content:center;white-space:nowrap;font-size:clamp(.75rem,3.5vw,.875rem);padding-inline:.15rem}
+@media (min-width:36rem) {
+  .visit-chips:has(input[name=days]) {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 .visit-chips input:checked + span {background:var(--navy);color:white;border-color:var(--navy)}
 .visit-chips input:focus-visible + span {outline:2px solid var(--ink);outline-offset:2px}
 .visit-chips input:disabled + span {border-style:dashed;color:var(--muted)}
@@ -385,10 +388,14 @@ body[data-page=complex] #main {padding-bottom:2rem}
 .visit-consent,.visit-form summary {min-height:44px;cursor:pointer;padding-block:.5rem}
 .visit-form [role=alert]:empty,.visit-surface [role=alert]:empty {display:none}
 .visit-progress [aria-current] {font-weight:700}
-.visit-share-control {display:flex;flex-wrap:wrap;gap:.4rem}
+.visit-share-control {display:flex;flex-wrap:wrap;gap:.4rem;margin-block-start:12px}
 .contact-slip .visit-detail-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
 .detail-layout aside .panel .visit-detail-actions :is(button,.button) {width:100%;margin:0;padding-inline:.35rem;text-align:center}
 .contact-slip .visit-detail-actions .button.primary {background:var(--yellow);color:var(--ink);border-color:var(--yellow)}
+@media (min-width:44rem) {
+  .contact-slip .visit-detail-actions {margin-block:.75rem 16px}
+  .contact-slip .visit-detail-actions .primary {grid-column:1 / -1}
+}
 .detail-layout {display:grid; gap:1.25rem; align-items:start; margin-bottom:2rem}
 .detail-layout aside {display:grid; gap:1rem}
 .photos {display:grid; gap:.5rem; grid-template-columns:repeat(2,1fr)}

@@ -17,5 +17,5 @@ for script in docs/platform/apply-0[4-6][0-9]-*.sql docs/platform/apply-07[0-4]-
   -f docs/platform/rollback-074-visit-request.sql \
   -c "do \$\$ begin assert not public.pf_visit_enabled(); assert to_regprocedure('public.pf_visit_status_read(text)') is null; assert (select count(*) from public.pf_visit_requests)=1; end \$\$" \
   -f docs/platform/apply-074-visit-request.sql -f docs/platform/verify-074-visit-request.sql \
-  -c "do \$\$ begin assert (select count(*) from public.pf_visit_requests)=1; assert (select count(*) from public.pf_visit_audit)=6; end \$\$"
+  -c "do \$\$ begin assert (select count(*) from public.pf_visit_requests)=1; assert (select count(*) from public.pf_visit_audit)=7; end \$\$"
 printf 'ok - rollback and reapply preserve requests and audit\n'
