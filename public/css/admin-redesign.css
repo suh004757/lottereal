@@ -1,5 +1,6 @@
 /* Admin redesign components only. Shared tokens and type are owned by the parent theme. */
 .office-join-admin {margin-block:0 24px; overflow-wrap:anywhere}
+#pf-offices-body .admin-form {align-items:start}
 .office-join-admin fieldset {min-inline-size:0}
 .office-join-admin p {white-space:pre-wrap}
 .office-join-actions {display:flex; flex-wrap:wrap; gap:8px}

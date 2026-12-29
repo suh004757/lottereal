@@ -36,18 +36,8 @@ export function officeJoinFailure(error) {
   return 'unknown';
 }
 
-// Use the already published disclosure rather than keeping a second copy of it.
-async function loadDisclosure() {
-  const response = await fetch('seek.html',{credentials:'same-origin'});
-  if (!response.ok) return;
-  const doc = new DOMParser().parseFromString(await response.text(),'text/html');
-  const items = [...doc.querySelectorAll('footer .disclosure > :is(strong,p)')].filter(node => !node.querySelector('a[href^="feedback.html"]'));
-  if (items.length) $('#join-disclosure').replaceWith(...items);
-}
-
 async function start() {
   shell();
-  void loadDisclosure().catch(() => {});
   const form = $('#join-form'), submit = form.querySelector('[type=submit]'), notice = $('#join-unavailable'), status = $('#join-status');
   form.addEventListener('submit',event => event.preventDefault());
   const {getClient} = await import('./client.mjs');
