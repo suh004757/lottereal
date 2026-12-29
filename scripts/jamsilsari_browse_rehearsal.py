@@ -6,6 +6,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from functools import partial
 from pathlib import Path
+import re
 from threading import Thread
 from time import monotonic
 from urllib.parse import unquote, urlencode, urlparse
@@ -172,25 +173,25 @@ def run(args):
                 page.goto(root + 'index.html')
                 expect(page.locator('#count')).to_have_text('28건')
                 if not args.baseline:
-                    section = page.get_by_role('region', name='롯데부동산이 광고했던 매물')
-                    districts = section.locator('summary')
-                    expect(districts).to_have_count(6)
-                    expect(districts.first).to_contain_text('삼전동 3건')
-                    expect(districts.first).to_contain_text('월세 1, 전세 2')
-                    districts.first.press('Enter')
-                    dates = section.locator('details[open] time')
-                    expect(dates).to_have_text(['2026년 12월','2026년 10월'])
+                    section = page.get_by_role('region', name='과거 플랫폼에 올라왔던 매물 종류입니다')
+                    cards = section.locator('#past-ad-list > li')
+                    expect(cards).to_have_count(6)
+                    expect(cards.first.get_by_role('heading')).to_have_text('삼전동 전세')
+                    expect(cards.first.locator('time')).to_have_text('2026년 12월')
+                    expect(cards.first.get_by_role('link')).to_have_attribute('href', re.compile(r'^seek\.html\?from=jamsilsari&type=%EC%A0%84%EC%84%B8&place='))
+                    assert not re.search(r'\d건', section.inner_text())
                     section.get_by_role('button', name='더 보기').click()
-                    expect(districts).to_have_count(7)
-                    expect(districts.last).to_be_focused()
+                    assert cards.count() > 6
+                    expect(cards.nth(6).get_by_role('link')).to_be_focused()
                     expect(section.get_by_role('button', name='더 보기')).to_have_count(0)
-                    expect(section.locator('li :is(a,button,img)')).to_have_count(0)
-                    expect(section.get_by_role('link')).to_have_count(2)
+                    section.get_by_role('button', name='전세', exact=True).click()
+                    expect(section.get_by_role('button', name='전세', exact=True)).to_have_attribute('aria-pressed', 'true')
+                    assert all(name.endswith('전세') for name in cards.get_by_role('heading').all_inner_texts())
                     expect(section.get_by_role('link', name='비슷한 집 구하기')).to_have_attribute('href', 'seek.html')
                     expect(section.get_by_role('link', name='집 내놓기')).to_have_attribute('href', 'request.html')
-                    aligned('#past-ads a')
+                    aligned('.past-ad-actions a')
                     assert section.evaluate("e => ['results','completed'].every(id => document.getElementById(id).compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)")
-                    assert '삼전동 3건' not in page.locator('script[type="application/ld+json"]').first.text_content()
+                    assert '삼전동 전세' not in page.locator('script[type="application/ld+json"]').first.text_content()
                     assert not any(word in section.inner_text() for word in ('거래완료','중개','계약','실적'))
                     snap('past-ads', '#past-ads')
                     if args.past_ads_only:
