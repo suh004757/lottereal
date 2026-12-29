@@ -98,7 +98,7 @@ class InquiryMvpPageTest(unittest.TestCase):
         self.assertNotIn('createInquiry', detail)
         self.assertIn("lottereal:open-inquiry", detail)
         self.assertIn('listingId: listing.id', detail)
-        self.assertIn('listingTitle: listing.title', detail)
+        self.assertRegex(detail, r'listingTitle:\s*\[listingNumberLabel\(listing\),\s*listing\.title\b')
         self.assertIn("addEventListener('lottereal:open-inquiry'", widget)
         self.assertIn("openPanel('inquiry')", widget)
         self.assertIn("addEventListener('inquiry-chat-context'", chat)

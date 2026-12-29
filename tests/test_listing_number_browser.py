@@ -69,7 +69,8 @@ class ListingNumberBrowserTest(unittest.TestCase):
                         expect(page.locator('.listing-number')).to_have_text('매물번호 90000001 (직방과 같은 번호)')
                         page.evaluate("window.addEventListener('lottereal:open-inquiry', e => window.observedInquiry = e.detail)")
                         page.locator('[data-listing-chat-open]:visible').first.click()
-                        self.assertIn('매물번호 90000001',page.evaluate('window.observedInquiry.listingTitle'))
+                        self.assertEqual(page.evaluate('window.observedInquiry'),
+                                         {'listingId': AD, 'listingTitle': '매물번호 90000001 / 시험 매물 0'})
                         fits()
                         page.goto(origin+'/jamsilsari/index.html')
                         expect(page.locator('.listing-number')).to_have_count(2)
