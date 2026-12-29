@@ -88,7 +88,9 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                                     expect(badge).to_be_visible()
                                     expect(page.get_by_text('우리 사무소가 지금 광고하고 있는 매물입니다.',exact=False)).to_be_visible()
                                     if name == 'detail':
-                                        facts = page.locator('.lr-listing-facts')
+                                        facts = page.locator('dl',has=page.get_by_text('전용면적',exact=True))
+                                        expect(facts).to_have_css('display','block')
+                                        self.assertGreaterEqual(facts.locator('dd').first.evaluate('e => e.clientWidth'),120)
                                         for text in ('41.25㎡','3층 / 총 6층','관리비 없음','입주가능일','즉시'):
                                             expect(facts.get_by_text(text,exact=True)).to_be_visible()
                                     capture(f'lotte-{name}-open-ad','main' if name=='detail' else '.lr-listing-freshness')

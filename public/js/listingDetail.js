@@ -182,7 +182,7 @@ function renderDetail(listing) {
     const facts = listing.advertisingReview === 'required' && memberLegalFacts(listing.advertisingFacts,listing.advertisingTransaction);
     if (facts) {
       const ledger = document.createElement('dl');
-      ledger.className = 'lr-listing-facts';
+      ledger.className = 'lr-detail-facts';
       for (const [label,value] of facts) {
         const entry = document.createElement('div');
         const term = document.createElement('dt');
