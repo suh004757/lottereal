@@ -4276,6 +4276,24 @@ h1 {
   font-weight: 800;
 }
 
+.lr-listing-thumb--empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: auto;
+  min-height: 132px;
+  background: #e9eff8;
+}
+
+.lr-listing-thumb--empty::after {
+  content: none;
+}
+
+.lr-listing-thumb--empty em {
+  color: #33476a;
+  font-style: normal;
+  font-weight: 600;
+}
+
 .lr-listing-topline {
   display: flex;
   justify-content: space-between;
@@ -4402,7 +4420,7 @@ h1 {
     padding: 20px;
   }
 
-  .lr-listing-thumb {
+  .lr-listing-thumb:not(.lr-listing-thumb--empty) {
     min-height: 210px;
   }
 

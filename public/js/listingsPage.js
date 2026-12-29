@@ -188,8 +188,7 @@ function buildListingCard(item) {
   const card = document.createElement('article');
   card.className = 'lr-card lr-card--listing lr-card--listing-premium';
 
-  const image = safeImageUrl(item.image || (Array.isArray(item.images) && item.images[0]))
-    || 'img/bg-img/lotte_street_view.webp';
+  const image = safeImageUrl(item.image || (Array.isArray(item.images) && item.images[0]));
   const badge = item.property_type || item.type || '매물';
   const telLink = SAFE_CONTACT_TEL;
   const details = extractDetails(item);
@@ -205,7 +204,15 @@ function buildListingCard(item) {
   thumbnail.className = 'lr-card__thumb lr-listing-thumb';
   thumbnail.href = detailUrl;
   thumbnail.setAttribute('aria-label', item.title || '매물 상세 보기');
-  thumbnail.style.backgroundImage = `url(${JSON.stringify(image)})`;
+  if (image) {
+    thumbnail.style.backgroundImage = `url(${JSON.stringify(image)})`;
+  } else {
+    // A shared street photo would look like this home; say that there is no photo instead.
+    thumbnail.classList.add('lr-listing-thumb--empty');
+    const empty = document.createElement('em');
+    empty.textContent = '사진 준비 중';
+    thumbnail.appendChild(empty);
+  }
   const badgeElement = document.createElement('span');
   badgeElement.textContent = badge;
   thumbnail.appendChild(badgeElement);
@@ -224,7 +231,7 @@ function buildListingCard(item) {
       </div>
       ${freshnessCopy ? '' : `<p class="lr-text">${escapeHtml(buildShortDescription(item, freshness))}</p>`}
       <div class="lr-card__actions lr-listing-actions">
-        <a class="lr-btn lr-btn--ghost lr-btn--block" href="${detailUrl}">사진·상세 보기</a>
+        <a class="lr-btn lr-btn--ghost lr-btn--block" href="${detailUrl}">${image ? '사진·상세 보기' : '상세 보기'}</a>
         <a class="lr-btn lr-btn--primary lr-btn--block contact-btn" href="${telLink}">${escapeHtml(getPhoneButtonLabel())}</a>
       </div>
     </div>
