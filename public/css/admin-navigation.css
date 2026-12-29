@@ -14,6 +14,16 @@
   gap: 4px;
 }
 
+.shared-admin-nav__more { margin-top: 12px; }
+.shared-admin-nav__more > summary {
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: var(--admin-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .shared-admin-nav__label {
   margin: 16px 12px 8px;
   color: var(--admin-muted);
@@ -65,7 +75,7 @@
   align-items: start;
 }
 
-.shared-admin-nav :is(a,button):focus-visible { outline: 2px solid var(--admin-accent); outline-offset: -2px; }
+.shared-admin-nav :is(a,button,summary):focus-visible { outline: 2px solid var(--admin-accent); outline-offset: -2px; }
 
 @media (max-width: 1024px) {
   body.admin-dashboard-shell {

@@ -2,11 +2,12 @@ import './adminTextSize.mjs';
 
 const groups = [
   ['', [['dashboard','오늘 할 일']]],
-  ['매물', [['properties','우리 매물'],['imported-listings','가져온 매물'],['joint-listings','공동중개 매물'],['pf-requests','집 내놓기 요청'],['deals','광고했던 매물']]],
-  ['손님', [['inquiries','손님 문의'],['seek-requests','집 구하는 손님'],['match-intros','소개할 손님'],['member-withdrawals','회원 탈퇴 요청'],['site-feedback','사이트 의견']]],
-  ['기록', [['pf-metrics','성과'],['reports','시장 글']]],
-  ['설정', [['alert-recipients.html','알림 받는 사람'],['pf-offices','함께하는 중개사무소']]],
+  ['매물', [['properties','우리 매물'],['imported-listings','가져온 매물'],['pf-requests','집 내놓기 요청']]],
+  ['손님', [['inquiries','손님 문의'],['seek-requests','집 구하는 손님'],['match-intros','소개할 손님']]],
 ];
+// Kept one click away so the everyday list stays short; it opens by itself when something inside needs an answer.
+const rare = [['joint-listings','공동중개 매물'],['deals','광고했던 매물'],['member-withdrawals','회원 탈퇴 요청'],['site-feedback','사이트 의견'],
+  ['pf-metrics','성과'],['reports','시장 글'],['alert-recipients.html','알림 받는 사람'],['pf-offices','함께하는 중개사무소']];
 const tabs = [['dashboard','오늘'],['properties','매물'],['pf-requests','요청'],['inquiries','문의']];
 
 export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
@@ -33,6 +34,14 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
     for (const [key,text] of entries) addLink(group,key,text);
     panel.append(group);
   }
+  const more = make('details','shared-admin-nav__more');
+  const moreCount = make('span','shared-admin-nav__count');
+  const summary = make('summary','','가끔 쓰는 메뉴');
+  summary.append(moreCount);
+  more.append(summary);
+  for (const [key,text] of rare) addLink(more,key,text);
+  panel.append(more);
+  const pending = new Map();
   for (const [key,text] of tabs) addLink(bottom,key,text);
   const toggle = make('button','shared-admin-nav__toggle','더보기');
   toggle.type = 'button';
@@ -73,6 +82,7 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
       if (id === current) link.setAttribute('aria-current',key === 'report-editor.html' ? 'location' : 'page');
       else link.removeAttribute('aria-current');
     }
+    if (rare.some(([id]) => id === current)) more.open = true;
     toggle.classList.toggle('is-current',!tabs.some(([id]) => id === key));
     if (!tabs.some(([id]) => id === key)) toggle.setAttribute('aria-current','location');
     else toggle.removeAttribute('aria-current');
@@ -83,6 +93,10 @@ export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
     setPendingCount(key,value) {
       const text = Number.isSafeInteger(value) && value > 0 ? String(value) : '';
       for (const link of links.get(key) || []) link.lastElementChild.textContent = text;
+      if (!rare.some(([id]) => id === key)) return;
+      if (text && !pending.get(key)) more.open = true;
+      pending.set(key,Number(text));
+      moreCount.textContent = String([...pending.values()].reduce((sum,count) => sum + count,0) || '');
     },
   };
 }

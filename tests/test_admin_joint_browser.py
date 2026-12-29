@@ -76,6 +76,8 @@ class JointBrowserTests(unittest.TestCase):
         page.keyboard.press('Escape')
         if width == 390:
             page.get_by_role('button', name='더보기').click()
+        expect(page.get_by_role('link', name='공동중개 매물', exact=True)).to_be_hidden()
+        page.locator('.shared-admin-nav__more > summary').click()
         page.get_by_role('link', name='공동중개 매물', exact=True).click()
         section = page.locator('#joint-listings-section')
         expect(section.get_by_role('heading', name='공동중개 매물')).to_be_visible()
