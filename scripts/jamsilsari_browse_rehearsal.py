@@ -213,7 +213,7 @@ def run(args):
                 assert page.locator('.types').evaluate('(node) => node.scrollWidth <= node.clientWidth')
                 assert len(set(page.locator('.site-head nav a:visible').evaluate_all('(nodes) => nodes.map(n => n.getBoundingClientRect().top)'))) == 1
                 snap('home')
-                search = page.get_by_role('combobox', name='단지 이름으로 매물·실거래가 찾기')
+                search = page.get_by_role('combobox', name='단지 이름이나 매물번호로 찾기')
                 search.fill('주공5');expect(page.get_by_role('listbox').get_by_role('option', name='잠실주공5단지', exact=False)).to_be_visible()
                 search.press('Escape');expect(search).to_have_attribute('aria-expanded', 'false')
                 search.fill('잠실 엘스');search.press('ArrowDown');snap('search');search.press('Enter')

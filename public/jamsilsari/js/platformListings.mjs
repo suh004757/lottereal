@@ -52,9 +52,14 @@ export function mapEnabled({key, cspApproved} = {}) {
   return cspApproved === true && typeof key === 'string' && /^[a-f0-9]{32}$/i.test(key);
 }
 const publishable = isJamsilsariPublicVerification;
+// An imported ad is as old as the ad itself, not as the day we copied it here.
+const adDated = (row,status) => {
+  const day = status.tier === 'ad_unconfirmed' ? Date.parse(`${row.ad_registered_on}T00:00:00+09:00`) : NaN;
+  return Number.isFinite(day) ? {...status,verifiedAt:new Date(day).toISOString()} : status;
+};
 const withDisplay = (row,v,status) => {
   const d=v.legal_display;
-  return {...row,transaction_type:v.transaction_type,status,legalDisplay:d,tenantMethod:v.tenant_method,dong:dongOf(d?.location),
+  return {...row,transaction_type:v.transaction_type,status:adDated(row,status),legalDisplay:d,tenantMethod:v.tenant_method,dong:dongOf(d?.location),
     officialFieldEvidence:v.official_field_evidence,
     publicationStage:v.publication_stage,
     importedFieldProvenance:v.imported_field_provenance,

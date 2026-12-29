@@ -1,6 +1,6 @@
 const ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const VIEW = 'pf_public_listing_numbers';
-const FIELDS = 'listing_id,listing_number,is_imported';
+const FIELDS = 'listing_id,listing_number,is_imported,registered_on';
 const EXTERNAL = /^[0-9]{1,64}$/;
 const OWN = /^([가-힣]+[0-9]{0,2})\s+([1-9][0-9]{0,18})번$/;
 
@@ -51,7 +51,8 @@ export async function attachListingNumbers(client, listings, {admin = false} = {
   }
   return listings.map(row => {
     const number = numbers.get(row.id);
-    return number ? {...row,listing_number:number.listing_number,is_imported:number.is_imported} : row;
+    return number ? {...row,listing_number:number.listing_number,is_imported:number.is_imported,
+      ...(number.is_imported && /^20\d{2}-\d{2}-\d{2}$/.test(number.registered_on ?? '') ? {ad_registered_on:number.registered_on} : {})} : row;
   });
 }
 

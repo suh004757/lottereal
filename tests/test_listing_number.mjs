@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {attachListingNumbers, findPublicListingNumbers, listingNumberKey, listingNumberLabel, matchesListingNumber} from '../public/js/utils/listingNumber.mjs';
+import {selectListings} from '../public/jamsilsari/js/platformListings.mjs';
 
 const id = '00000000-0000-4000-8000-000000000072';
 const own = {listing_id:id,listing_number:'삼전 3번',is_imported:false};
@@ -25,10 +26,22 @@ test('공개 번호만 연결하고, 072가 없는 DB에서는 기존 매물만 
   assert.deepEqual(await findPublicListingNumbers(legacy,['90000001']),[]);
   const db = {from:view => ({select:fields => ({in:(key,values) => {
     assert.equal(view,'pf_public_listing_numbers');
-    assert.equal(fields,'listing_id,listing_number,is_imported');
+    assert.equal(fields,'listing_id,listing_number,is_imported,registered_on');
     assert.deepEqual(values,key === 'listing_id' ? [id] : ['삼전:3']);
     return {data:[{...own,source_url:'private-fixture'}]};
   }})})};
   assert.deepEqual(await attachListingNumbers(db,[row]),[{...row,listing_number:own.listing_number,is_imported:false}]);
+  const adDb = {from:() => ({select:() => ({in:() => ({data:[{...ad,registered_on:'2026-12-11'}]})})})};
+  assert.equal((await attachListingNumbers(adDb,[row]))[0].ad_registered_on,'2026-12-11');
   assert.equal((await findPublicListingNumbers(db,['삼전3','삼전 3번'])).length,1);
+});
+
+test('직방 매물의 올린 날과 순서는 옮긴 날이 아니라 광고 등록일을 따른다', () => {
+  const now = new Date('2026-12-29T12:00:00+09:00');
+  const ids = [1,2,3].map(n => id.slice(0,-1)+n);
+  const rows = ids.map((key,i) => ({id:key,ad_registered_on:['2026-12-11','2026-12-28',undefined][i]}));
+  const shown = tier => selectListings(rows,ids.map(listing_id => ({listing_id,tier,verified_at:'2026-12-29T10:00:00+09:00',transaction_type:'전세'})),{now});
+  assert.deepEqual(shown('ad_unconfirmed').map(row => row.id),[ids[2],ids[1],ids[0]]);
+  assert.equal(shown('ad_unconfirmed')[2].status.verifiedAt,'2026-12-10T15:00:00.000Z');
+  assert.ok(shown('site_visit').every(row => row.status.verifiedAt === '2026-12-29T01:00:00.000Z'));
 });

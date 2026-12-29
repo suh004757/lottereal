@@ -62,12 +62,16 @@ create or replace view public.pf_listing_numbers_072 with (security_barrier=true
 select l.id as listing_id,
        case when a.listing_id is not null or i.id is not null then coalesce(a.current_ad_ref,i.source_ref)
             else n.bucket||' '||n.serial||'번' end as listing_number,
-       (a.listing_id is not null or i.id is not null) as is_imported
+       (a.listing_id is not null or i.id is not null) as is_imported,
+       -- 갱신으로 광고 번호가 바뀌면 옛 광고의 등록일을 쓰지 않습니다.
+       case when i.source_ref=coalesce(a.current_ad_ref,i.source_ref)
+              and i.facts->>'source_registered_on' ~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'
+            then i.facts->>'source_registered_on' end as registered_on
 from public.property_listings l
 left join public.pf_listing_number_ledger n on n.listing_id=l.id
 left join public.pf_imported_ad_publications a on a.listing_id=l.id
 left join lateral (
-  select x.id,x.source_ref from public.pf_imported_listings x
+  select x.id,x.source_ref,x.facts from public.pf_imported_listings x
   where x.id=a.imported_listing_id or x.listing_id=l.id or (x.listing_id is null and x.id=l.id)
   order by (x.id is not distinct from a.imported_listing_id) desc,x.imported_at desc,x.id
   limit 1
@@ -76,7 +80,7 @@ revoke all on public.pf_listing_numbers_072 from public,anon,authenticated,servi
 
 create or replace view public.pf_public_listing_numbers with (security_barrier=true) as
 select n.listing_id,n.listing_number,n.is_imported,
-       replace(regexp_replace(n.listing_number,'번$',''),' ',':') as search_key
+       replace(regexp_replace(n.listing_number,'번$',''),' ',':') as search_key,n.registered_on
 from public.pf_listing_numbers_072 n
 join public.property_listings l on l.id=n.listing_id
 where l.closed_at is null and l.admin_deleted_at is null and n.listing_number is not null
