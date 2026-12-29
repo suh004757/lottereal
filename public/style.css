@@ -4147,6 +4147,10 @@ h1 {
   letter-spacing: -0.01em;
 }
 
+.lr-hero__card .lr-input {
+  box-sizing: border-box;
+}
+
 .lr-filter-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

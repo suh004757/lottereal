@@ -279,12 +279,13 @@ export async function showDetail(repo,account) {
   info.append(el('h2','매물 정보'),ledger); media.append(info);
   const contact = el('section',null,{class:'panel contact-slip'});
   const actions = detailActions(phone.getAttribute('href'),favorite(row,account));
-  if (listingNumberLabel(row)) actions.append(link('글로 문의하기',`../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`,'button'));
+  // Outside the actions, which become a two-button bar on phones.
+  const written = listingNumberLabel(row) ? [link('글로 문의하기',`../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`,'button written-inquiry')] : [];
   contact.append(el('h2','이 매물 문의'),el('p',row.status.explanation));
   if (row.status.notice) contact.append(el('p',row.status.notice));
   const officeText = el('div',null,{class:'contact-disclosure'});
   for (const line of office.children) officeText.append(el('p',line.textContent));
-  contact.append(actions,el('p',BROKER_FEE,{class:'fine'}),officeText); aside.append(contact);
+  contact.append(actions,...written,el('p',BROKER_FEE,{class:'fine'}),officeText); aside.append(contact);
   const type = transactionType(row);
   if (['매매','전세'].includes(type)) contact.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
   for (const panel of [tradePanel(row,catalog,type),costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
