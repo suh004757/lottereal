@@ -116,6 +116,13 @@ begin
   end if;
   select tier into latest_tier from public.pf_listing_verifications where listing_id=p_id
     order by verified_at desc,id desc limit 1;
+  -- Moving a staff-confirmed home from Jamsilsari to the main site withdraws only
+  -- the Jamsilsari record. A never-confirmed advertisement stays hidden.
+  if latest_tier='withdrawn' then
+    select tier into latest_tier from public.pf_listing_verifications where listing_id=p_id and tier<>'withdrawn'
+      order by verified_at desc,id desc limit 1;
+    return coalesce(latest_tier in ('owner_listed','site_visit','tenant_listed'),false);
+  end if;
   return coalesce(latest_tier in ('owner_listed','site_visit','tenant_listed') or
     (latest_tier='ad_unconfirmed' and pub.stage='ad_unconfirmed'
       and pub.ad_ends_on>=public.pf_ad_seoul_day(statement_timestamp())),false);
@@ -534,7 +541,9 @@ create or replace view public.pf_public_listing_verifications_h1 with (security_
   from public.pf_listing_verifications v
   left join public.pf_imported_ad_publications pub on pub.listing_id=v.listing_id
   where public.pf_verification_is_visible(v.id,v.listing_id)
-    and public.pf_imported_ad_public_visible(v.listing_id)
+    -- Admins can still open an expired home, so its recheck label must come with it.
+    and (public.pf_imported_ad_public_visible(v.listing_id) or (v.tier='ad_unconfirmed'
+      and current_setting('role',true)='authenticated' and auth.uid() is not null and coalesce(auth.jwt()->'app_metadata'->>'role'='admin',false)))
     and (pub.listing_id is null or exists(select from public.property_listings p where p.id=v.listing_id and p.admin_deleted_at is null))
     and coalesce(v.legal_display->>'location','') !~ '[0-9][[:space:]]*호($|실|[^가-힣])';
 revoke all on public.pf_public_listing_verifications_h1 from public,anon,authenticated,service_role;

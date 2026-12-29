@@ -217,5 +217,23 @@ begin
   assert not exists(select from public.property_listings where id=closed_listing),'expired ad leaked on reopen';
   assert not exists(select from public.pf_public_listing_verifications_h1 where listing_id=closed_listing);
   reset role;
+  -- An admin can open the expired home, but never without its recheck label.
+  set local role authenticated;
+  assert exists(select from public.property_listings where id=closed_listing);
+  assert exists(select from public.pf_public_listing_verifications_h1 where listing_id=closed_listing and tier='ad_unconfirmed'),'admin sees expired ad without label';
+  reset role;
+  -- Withdrawn without any confirmation stays hidden; a confirmed home moved to the main site does not.
+  insert into public.pf_listing_verifications(listing_id,tier,note,verified_by) values(closed_listing,'withdrawn','합성 시험',actor);
+  set local role anon;
+  assert not exists(select from public.property_listings where id=closed_listing),'unconfirmed ad leaked after withdrawal';
+  reset role;
+  insert into public.pf_listing_verifications(listing_id,tier,intake_channel,landlord_consent_confirmed,listing_scope,note,verified_by,transaction_type,legal_display,verification_evidence)
+    select closed_listing,'owner_listed','전화',true,'exclusive','합성 시험',actor,transaction_type,legal_display,'{}'
+      from public.pf_listing_verifications where listing_id=closed_listing and tier='ad_unconfirmed' limit 1;
+  insert into public.pf_listing_verifications(listing_id,tier,note,verified_by) values(closed_listing,'withdrawn','합성 시험',actor);
+  set local role anon;
+  assert exists(select from public.property_listings where id=closed_listing),'confirmed home lost when moved to the main site';
+  assert not exists(select from public.pf_public_listing_verifications_h1 where listing_id=closed_listing);
+  reset role;
 end $$;
 rollback;

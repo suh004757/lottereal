@@ -274,7 +274,7 @@ def run(args):
                 assert abs(page.evaluate('scrollY') - old_y) <= 70
                 page.get_by_role('link',name='찜한 매물',exact=True).click()
                 page.locator('#favorites [data-compare]').first.click();page.locator('#favorites [data-compare]').nth(1).click()
-                expect(page.locator('.comparison table tbody tr')).to_have_count(7)
+                expect(page.locator('.comparison table tbody tr')).to_have_count(8)
                 expect(page.locator('.comparison').get_by_text('23만원',exact=True)).to_have_count(2)
                 snap('compare','.comparison')
                 page.goto(root + 'complex.html?id=jamsil-els');page.get_by_role('tab',name='월세').click()
