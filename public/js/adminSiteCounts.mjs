@@ -40,7 +40,8 @@ export function siteCountsPanel(api,el,button) {
       listings.length ? table('많이 본 매물 (최대 10개)',['매물 번호'],listings.map(row => [row.listing_number || `${row.listing_id.slice(0,8)}…`,Number(row.current),Number(row.previous)])) : el('p','이번 기간에 본 매물이 없습니다.'),
       table('들어온 길이 확인된 집 구하기 신청',['들어온 길'],seekRows),
       el('h3','90일 목표 (2027-03-28까지)'),
-      el('p',`유효 신청 ${number(goal.applications)} / 10건, 공개 매물 ${number(goal.listings)} / 3건, 집 보기 ${number(goal.viewings)} / 2건`));
+      el('p',`유효 신청 ${number(goal.applications)} / 10건, 공개 매물 ${number(goal.listings)} / 3건, 집 보기 ${number(goal.viewings)} / 2건`),
+      el('p','공개 매물은 새로 의뢰받아 올린 매물만 셉니다. 직방에서 옮겨 온 매물은 빠집니다.'));
   }
   let version = 0;
   const periods = [7,28];

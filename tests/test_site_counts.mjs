@@ -59,3 +59,14 @@ test('sends only fixed values, dedupes clicks and swallows failed requests',() =
     assert.deepEqual(run(page).requests,[payload('price','direct')]);
   }
 });
+
+test('public database functions never delete or update without a condition',async () => {
+  // The hosted API refuses such statements; the disposable test database does not.
+  const {readFileSync,readdirSync} = await import('node:fs');
+  for (const name of readdirSync('docs/platform').filter(file => /^apply-(07[89]|0[89]\d|1\d\d)-.*\.sql$/.test(file))) {
+    const sql = readFileSync(`docs/platform/${name}`,'utf8').replace(/--.*$/gm,'');
+    for (const statement of sql.match(/\b(?:delete\s+from|update\s+public\.)[^;]*;/gi) ?? []) {
+      assert.match(statement,/\bwhere\b/i,`${name}: ${statement}`);
+    }
+  }
+});

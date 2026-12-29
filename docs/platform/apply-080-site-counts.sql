@@ -47,8 +47,8 @@ begin
   d := (clock_timestamp() at time zone 'Asia/Seoul')::date;
   select s.day,s.salt into day_saved,salt_saved from public.pf_site_day_secret s;
   if day_saved is distinct from d then
-    delete from public.pf_site_seen;
-    delete from public.pf_site_day_secret;
+    delete from public.pf_site_seen where true;
+    delete from public.pf_site_day_secret where true;
     salt_saved := uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid());
     insert into public.pf_site_day_secret values(true,d,salt_saved);
   end if;
@@ -147,7 +147,8 @@ begin
         'listings',(select count(*) from public.pf_public_listing_numbers n
           join public.pf_public_listing_verifications_h1 v using(listing_id)
           cross join lateral (select min(h.verified_at) as first_publication from public.pf_listing_verifications h
-            where h.listing_id=n.listing_id and h.tier in ('owner_listed','site_visit','tenant_listed','ad_unconfirmed')) first
+            where h.listing_id=n.listing_id and h.tier in ('owner_listed','site_visit','tenant_listed')
+              and not exists (select from public.pf_imported_ad_publications i where i.listing_id=n.listing_id)) first
           where (first.first_publication at time zone 'Asia/Seoul')::date between goal_start and least(today,goal_end))))
   );
 end $$;
