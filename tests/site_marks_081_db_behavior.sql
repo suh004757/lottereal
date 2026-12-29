@@ -26,6 +26,8 @@ do $$ begin
   assert not exists (select from public.pf_site_seen); assert not exists (select from public.pf_site_day_secret);
   assert (select sum(hits) from public.pf_site_daily)=1;
 end $$;
+set request.jwt.claims='{}';
+set request.jwt.claim.sub='';
 set role anon;
 do $$ begin perform public.pf_count_event('visit',null,'google'); end $$;
 reset role;

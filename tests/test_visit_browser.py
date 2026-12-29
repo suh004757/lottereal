@@ -46,6 +46,9 @@ class VisitBrowserTest(unittest.TestCase):
                 return r.fulfill(body=CLIENT, content_type='text/javascript')
             if url.path.startswith('/rest/v1/rpc/'):
                 name = url.path.rsplit('/', 1)[-1]
+                if name == 'pf_count_event':
+                    self.assertEqual(set(r.request.post_data_json), {'p_event', 'p_listing', 'p_source'})
+                    return r.fulfill(status=204)
                 if name == 'pf_visit_enabled':
                     return r.fulfill(status=404, body='') if enabled[0] is None else r.fulfill(json=enabled[0])
                 if name == 'pf_listing_sun_read':

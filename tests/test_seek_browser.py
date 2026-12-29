@@ -45,7 +45,7 @@ class SeekBrowserTests(unittest.TestCase):
                     self.assertTrue(submit.is_disabled())
                     submit.evaluate('node => node.click()')
                     page.wait_for_timeout(100)
-                    self.assertEqual([item for item in methods if item[0] == 'POST'], [])
+                    self.assertEqual([item for item in methods if item[0] == 'POST' and not item[1].endswith('/rest/v1/rpc/pf_count_event')], [])
                     self.assertTrue(page.url.endswith('/jamsilsari/seek.html'))
                     context.close()
                     browser.close()

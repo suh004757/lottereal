@@ -129,6 +129,8 @@ def fill_valid(page) -> None:
 
 
 def assert_clean(page, blocked: list[str], errors: list[str]) -> None:
+    # The fixture host is outside the page's CSP, so the visit count is refused there.
+    errors = [error for error in errors if '/rest/v1/rpc/pf_count_event' not in error]
     assert not errors, errors
     assert not [url for url in blocked if not ("fonts.googleapis.com" in url or "fonts.gstatic.com" in url)], blocked
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
