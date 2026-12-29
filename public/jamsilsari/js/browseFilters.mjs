@@ -1,4 +1,5 @@
-import {$,el,link} from './shared.mjs';
+import {$,el,link,listingLink} from './shared.mjs';
+import {listingNumberKey,listingNumberLabel,matchesListingNumber} from '../../js/utils/listingNumber.mjs';
 import {wonFromManwon} from './displayMoney.mjs';
 import {TYPES,transactionType} from './platformListings.mjs';
 import {SERVICE_DONGS} from './legalListing.mjs';
@@ -37,16 +38,21 @@ export function filterRows(rows, opts, complexes) {
   return result.sort((a,b) => (opts.sort === 'price' ? num(price(a),Infinity) - num(price(b),Infinity) :
     opts.sort === 'area' ? num(factsOf(b).area,-Infinity) - num(factsOf(a).area,-Infinity) : 0) || confirmed(b) - confirmed(a) || a.id.localeCompare(b.id));
 }
-export function initSearch(complexes) {
+export function initSearch(complexes, rows = []) {
   const input = $('#complex-search'), list = $('#complex-suggestions'), status = $('#complex-search-status');
   let options = [], selected = -1;
   const close = () => {list.hidden = true; input.setAttribute('aria-expanded','false'); input.removeAttribute('aria-activedescendant');selected = -1;};
-  const choose = index => {if (options[index]) location.href = complexHref(options[index].slug);};
+  const choose = index => {if (options[index]) location.href = options[index].href;};
   function paint() {
-    close(); options = searchComplexes(complexes,input.value);
-    status.textContent = input.value.trim() ? options.length ? `단지 ${options.length}곳` : '검색한 단지가 없습니다.' : '';
+    close();
+    const matches = rows.filter(row => matchesListingNumber(row,input.value));
+    const places = matches.length ? [] : searchComplexes(complexes,input.value);
+    const byNumber = Boolean(matches.length || (!places.length && listingNumberKey(input.value)));
+    options = byNumber ? matches.map(row => ({text:listingNumberLabel(row),href:listingLink(row.id)})) :
+      places.map(c => ({text:`${c.name} · ${c.dong}`,href:complexHref(c.slug)}));
+    status.textContent = input.value.trim() ? byNumber ? `찾은 매물 ${options.length}건` : options.length ? `단지 ${options.length}곳` : '검색한 단지가 없습니다.' : '';
     list.replaceChildren(...options.map((c,i) => {
-      const node = el('li',`${c.name} · ${c.dong}`,{id:`suggestion-${i}`,role:'option','aria-selected':'false'});
+      const node = el('li',c.text,{id:`suggestion-${i}`,role:'option','aria-selected':'false'});
       node.addEventListener('mousedown',event => event.preventDefault());
       node.addEventListener('click',() => choose(i));return node;
     }));

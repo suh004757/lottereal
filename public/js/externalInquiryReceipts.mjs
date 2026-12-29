@@ -43,10 +43,10 @@ function listingKey(receipt) {
   return `${receipt.source}|${receipt.listingNumber}`;
 }
 
-export function renderPublicReceipts(receipts = [], summary = null) {
+export function renderPublicReceipts(receipts = [], summary = null, links = null) {
   const safeSummary = normalizeRenderedSummary(summary);
   if (!Array.isArray(receipts) || receipts.length === 0) {
-    return `
+    return `${safeSummary?.total ? renderSummary(safeSummary) : ''}
       <div class="lr-receipt-empty">
         <strong>아직 공개할 수 있는 관심 기록이 없습니다.</strong>
         <span>찾으시는 지역과 조건을 알려주시면 맞는 매물을 함께 찾아드립니다.</span>
@@ -59,8 +59,8 @@ export function renderPublicReceipts(receipts = [], summary = null) {
   const current = receipts.filter((receipt) => receipt.isCurrent);
   const history = receipts.filter((receipt) => !receipt.isCurrent);
   const groups = [
-    renderGroup('지금 관심', '최근 24시간, 1시간 단위', current, current.length),
-    renderGroup('지난 관심 기록', '접수 날짜 기준', history, HISTORY_VISIBLE)
+    renderGroup('지금 관심', '최근 24시간, 1시간 단위', current, current.length, links),
+    renderGroup('지난 관심 기록', '접수 날짜 기준', history, HISTORY_VISIBLE, links)
   ].join('');
 
   // These are inquiry records, not a live inventory: a past record must not read as an open listing
@@ -93,9 +93,9 @@ function renderSummary(summary) {
   `;
 }
 
-function renderGroup(title, note, receipts, visible) {
+function renderGroup(title, note, receipts, visible, links) {
   if (receipts.length === 0) return '';
-  const rows = groupByListing(receipts).map(renderRow);
+  const rows = groupByListing(receipts).map(row => renderRow(row,links));
   const shown = rows.slice(0, visible).join('');
   const rest = rows.slice(visible);
   const more = rest.length
@@ -122,14 +122,19 @@ function groupByListing(receipts) {
   return [...byKey.values()];
 }
 
-function renderRow(receipt) {
+function renderRow(receipt, links) {
   const count = receipt.count > 1 ? `<span class="lr-receipt-count">관심 ${receipt.count}회</span>` : '';
+  const href = links?.get(receipt.listingNumber);
+  const detail = /^(?:listing-detail\.html|jamsilsari\/listing\.html)\?id=[0-9a-f-]{36}$/i.test(href ?? '') ? href : '';
+  const numberVisible = Boolean(detail || links === null);
+  const inquiry = numberVisible ? `contact.html?source=zigbang&amp;listing=${encodeURIComponent(receipt.listingNumber)}#inquiry-options` : 'contact.html?intent=listing#inquiry-options';
   return `
     <li class="lr-receipt-row${receipt.isCurrent ? ' is-current' : ''}">
       <span class="lr-receipt-time">${escapeHtml(receipt.timeLabel)}</span>
       <span class="lr-receipt-type">${escapeHtml(receipt.transactionType)}</span>
-      <strong>매물번호 ${escapeHtml(receipt.listingNumber)}${count}</strong>
-      <a class="lr-receipt-inquire" data-listing-reference-inquiry href="contact.html?source=zigbang&amp;listing=${encodeURIComponent(receipt.listingNumber)}#inquiry-options">${receipt.isCurrent ? '이 매물 문의' : '비슷한 매물 문의'}</a>
+      <strong>${numberVisible ? `매물번호 ${escapeHtml(receipt.listingNumber)}` : '직방 문의'}${count}</strong>
+      ${detail ? `<a class="lr-receipt-inquire" href="${escapeHtml(detail)}">이 매물 보기</a>` :
+        `<a class="lr-receipt-inquire" ${numberVisible ? 'data-listing-reference-inquiry' : ''} href="${inquiry}">${numberVisible && receipt.isCurrent ? '이 매물 문의' : '비슷한 매물 문의'}</a>`}
     </li>
   `;
 }

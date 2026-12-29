@@ -10,6 +10,7 @@ import { getListingDetailUrl } from './utils/listingRoutes.mjs';
 import { getExternalProfileLinks } from './config/externalProfiles.mjs';
 import { safeImageUrl } from './publicRenderSecurity.mjs';
 import { createRequestGeneration } from './utils/requestGeneration.mjs';
+import { listingNumberLabel } from './utils/listingNumber.mjs';
 import {
   getListingFreshness,
   getListingFreshnessCopy,
@@ -226,6 +227,7 @@ function buildListingCard(item) {
           <span>${escapeHtml(freshnessCopy.message)}</span>
         </div>` : ''}
       <div class="lr-listing-price">${freshnessCopy && price ? `<small>${escapeHtml(freshnessCopy.pricePrefix)}</small>` : ''}${escapeHtml(price)}</div>
+      ${listingNumberLabel(item) ? `<p class="listing-number">${escapeHtml(listingNumberLabel(item))}</p>` : ''}
       <div class="lr-listing-facts">
         ${visibleDetails.map((detail) => `<span><strong>${escapeHtml(detail.label)}</strong>${escapeHtml(detail.value)}</span>`).join('')}
       </div>

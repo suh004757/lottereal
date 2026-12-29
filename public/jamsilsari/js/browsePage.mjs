@@ -8,6 +8,7 @@ import {bindFilters,filterRows,initSearch,listingDate} from './browseFilters.mjs
 import {paintTowns,initHomeKinds,conditionLink} from './complexPage.mjs';
 import {KAKAO_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
+import {listingNumberElement,listingNumberLabel} from '../../js/utils/listingNumber.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
 import {fieldEvidenceBadge,separateVerifiedTotalFloors} from './officialListingEvidence.mjs';
@@ -78,6 +79,8 @@ export function card(row, account, level = 'h2') {
   const heading = el(level);
   heading.append(link(row.title || '매물 상세',listingLink(row.id)));
   body.append(kind,heading,el('p',listingPrice(row),{class:'price'}));
+  const number = listingNumberElement(row);
+  if (number) body.append(number);
   const facts = factLine(row);
   if (facts.length) body.append(el('p',facts.join(row.status.tier === 'ad_unconfirmed' ? ', ' : ' · '),{class:'fine'}));
   body.append(checkedAt(row.status),tags(row.status,row.tenantMethod));
@@ -120,11 +123,13 @@ export async function showIndex(repo, account) {
     return {complexes:[]};
   });
   const {complexes} = catalog;
-  if (complexes.length) {paintTowns(complexes);initSearch(complexes);$('#complex-search').disabled = false;}
+  if (complexes.length) paintTowns(complexes);
   void initHomeKinds();
   let active, current = [];
   const {active:rows,verifications} = await browseRows(repo);
   active = rows;
+  initSearch(complexes,active);
+  $('#complex-search').disabled = false;
   function render(opts) {
     current = filterRows(active,opts,complexes);
     results.replaceChildren(...(current.length ? current.map(row => browseCard(row,account)) : [noListings(Boolean(active.length),opts)]));
@@ -255,6 +260,8 @@ export async function showDetail(repo,account) {
     dong:row.dong,area:row.legalDisplay.area,images:row.images,confirmed:row.status.verifiedAt,
     dateLabel:row.status.tier === 'ad_unconfirmed' ? '올린 날' : '확인일'},location.href);
   facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',factLine(row).join(row.status.tier === 'ad_unconfirmed' ? ', ' : ' · ')),checkedAt(row.status));
+  const number = listingNumberElement(row,true);
+  if (number) facts.querySelector('.price').after(number);
   if (row.status.tier !== 'ad_unconfirmed') facts.append(el('p',STAMP_NOTE,{class:'stamp-note'}));
   facts.append(tags(row.status,row.tenantMethod),shareButton(share));
   top.append(facts,stamp(row.status));
@@ -272,6 +279,7 @@ export async function showDetail(repo,account) {
   info.append(el('h2','매물 정보'),ledger); media.append(info);
   const contact = el('section',null,{class:'panel contact-slip'});
   const actions = detailActions(phone.getAttribute('href'),favorite(row,account));
+  if (listingNumberLabel(row)) actions.append(link('글로 문의하기',`../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`,'button'));
   contact.append(el('h2','이 매물 문의'),el('p',row.status.explanation));
   if (row.status.notice) contact.append(el('p',row.status.notice));
   const officeText = el('div',null,{class:'contact-disclosure'});

@@ -1,4 +1,5 @@
-import { createInquiry } from './services/backendAdapter.js';
+import { createInquiry,getListingById } from './services/backendAdapter.js';
+import { listingNumberLabel } from './utils/listingNumber.mjs';
 import {prefillJamsilsari} from './jamsilsariInquiry.mjs';
 import {
   buildInquiryPayload,
@@ -54,6 +55,16 @@ function syncListingReference() {
 function applyQueryPrefill() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('from') === 'jamsilsari') {
+    const id = params.get('listingId');
+    if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id ?? '')) {
+      form.querySelector('input[name="inquiryType"][value="listing"]').checked = true;
+      void getListingById(id).then(row => {
+        const number = listingNumberLabel(row);
+        const field = form.elements.message;
+        if (number && !field.value) field.value = `${number} 매물에 대해 문의합니다.\n`;
+      }).catch(() => {});
+      return;
+    }
     form.querySelector('input[name="inquiryType"][value="consultation"]').checked = true;
     void prefillJamsilsari(form,params);
     return;

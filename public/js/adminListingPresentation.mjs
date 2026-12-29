@@ -1,4 +1,5 @@
 import {formatListingDisplayPrice, formatManwonAmount} from './utils/propertyPrice.mjs';
+import {matchesListingNumber} from './utils/listingNumber.mjs';
 
 const LISTING_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export const LISTING_VISIBILITIES = Object.freeze(['롯데부동산', '잠실살이', '거래 완료', '불러오지 못함']);
@@ -28,7 +29,7 @@ export function filterAdminListings(rows, {query='',visibility='',ageDays=0,elig
     const verifiedAt = Date.parse(row.last_verified_at || '');
     const isOld = cutoff === null || (!row.closed_at && (!Number.isFinite(verifiedAt) || verifiedAt <= cutoff));
     const searchable = [row.title,row.address,row.complex_name,row.complex,row.district].filter(Boolean).join(' ').toLocaleLowerCase('ko-KR');
-    return (!needle || searchable.includes(needle)) &&
+    return (!needle || matchesListingNumber(row,needle) || searchable.includes(needle)) &&
       (!visibility || row.visibility === visibility) && isOld && (!eligibleOnly || publicationEligibility(row).eligible);
   });
 }

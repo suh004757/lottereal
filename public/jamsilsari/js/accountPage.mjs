@@ -7,6 +7,7 @@ import {browseCard,browseRows} from './browsePage.mjs';
 import {listingFacts} from './complexData.mjs';
 import {showMyRequests} from './memberRequests.mjs';
 import {clearBuildingTransfers} from '../../js/buildingTransfer.mjs';
+import {listingNumberLabel} from '../../js/utils/listingNumber.mjs';
 
 async function currentMember(client) {
   const session = (await requireResult(client.auth.getSession()))?.session;
@@ -269,10 +270,11 @@ export async function showMe(repo,account,memberClient) {
     const box = el('div',null,{class:'ledger-scroll comparison',tabindex:'0',role:'region','aria-label':'고른 매물 비교 표'});
     const table = el('table',null,{class:'price-ledger'}), head = el('thead'), tr = el('tr'), body = el('tbody');
     tr.append(el('th','항목',{scope:'col'}),...selection.map(row => el('th',row.title,{scope:'col'})));head.append(tr);
-    for (const label of ['가격','전용면적','층','방·욕실','관리비','입주일','상태','날짜']) {
+    for (const label of ['가격',...(selection.some(row => listingNumberLabel(row)) ? ['매물번호'] : []),'전용면적','층','방·욕실','관리비','입주일','상태','날짜']) {
       const line = el('tr');line.append(el('th',label,{scope:'row'}));
       for (const row of selection) {
-        const text = label === '가격' ? `${transactionType(row)} ${row.legal ? row.legal.find(([k]) => k === '거래예정가격')[1] : listingPrice(row)}` :
+        const text = label === '매물번호' ? listingNumberLabel(row).replace(/^매물번호 /,'') :
+          label === '가격' ? `${transactionType(row)} ${row.legal ? row.legal.find(([k]) => k === '거래예정가격')[1] : listingPrice(row)}` :
           label === '상태' ? row.legal ? '광고주 확인' : row.status.tierLabel :
           label === '날짜' ? `${row.status?.tier === 'ad_unconfirmed' ? '올린 날' : '확인일'} ${checked.format(new Date(row.last_confirmed_at ?? row.status.verifiedAt))}` : listingFacts(row)[label];
         line.append(el('td',text || '—'));

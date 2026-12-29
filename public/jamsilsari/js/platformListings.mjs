@@ -9,6 +9,7 @@ import {
 } from './publicVerification.mjs';
 import {PUBLIC_LISTING_SELECT_FIELDS} from '../../js/publicListingFields.mjs';
 import {getPublicListingFromSupabase} from '../../js/services/publicListingRepository.mjs';
+import {attachListingNumbers} from '../../js/utils/listingNumber.mjs';
 import {formatListingDisplayPrice} from '../../js/utils/propertyPrice.mjs';
 import {money} from './complexData.mjs';
 import {quoteLease, leaseDays, SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
@@ -143,12 +144,15 @@ export function browseRepository(client) {
         const ids = eligible.map(v => v.listing_id);
         if (ids.length) listings.push(...((await dataOf(client.from('property_listings').select(safeFields).in('id',ids))) || []));
       }
-      return {listings,verifications};
+      return {listings:await attachListingNumbers(client,listings),verifications};
     },
     async fetchVerification(id) {
       const row = await verificationReader()(fields => client.from(source).select(fields).eq('listing_id',id).maybeSingle());
       return publishable(row) ? row : null;
     },
-    fetchListing:id => getPublicListingFromSupabase(client,safeFields,id),
+    async fetchListing(id) {
+      const row = await getPublicListingFromSupabase(client,safeFields,id);
+      return row ? (await attachListingNumbers(client,[row]))[0] : null;
+    },
   };
 }

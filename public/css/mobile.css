@@ -285,6 +285,11 @@
     display: none !important;
   }
 
+  .lr-hero__card[data-filter-form] {
+    display: grid !important;
+    min-width: 0;
+  }
+
   /* Reduce particles on mobile */
   .particle:nth-child(n+4) {
     display: none;

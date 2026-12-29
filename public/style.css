@@ -4321,6 +4321,14 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.listing-number {
+  margin: .25rem 0 .5rem;
+  font-size: .875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .lr-listing-price small {
   display: block;
   margin-bottom: 2px;

@@ -50,6 +50,7 @@ import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
 import { resolveLotteRealListingChannelState, resolveLotteRealListingChannelStates } from './services/listingSeparation.mjs';
 import { DELETED_LISTINGS, LISTING_VISIBILITIES, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility } from './adminListingPresentation.mjs';
+import { attachListingNumbers,listingNumberLabel } from './utils/listingNumber.mjs';
 import { hasUnsavedListingChanges, listingFormSnapshot, validateListingFields } from './adminFormState.mjs';
 import { mountListingPaste } from './adminListingPaste.mjs';
 import { publicationFieldErrors, publicationPayload } from './adminPublicationForm.mjs';
@@ -533,9 +534,10 @@ async function getAdminListings(force = false) {
   const generation = ++listingsLoadGeneration;
   const request = (async () => {
     const [rows,ownerState] = await Promise.all([loadAllListingPages(listListingsAdmin, 1000),ownerCheck?.load().catch(() => null)]);
-    const states = await resolveLotteRealListingChannelStates(getSupabaseClient(), rows);
+    const client = getSupabaseClient();
+    const [states,numbered] = await Promise.all([resolveLotteRealListingChannelStates(client,rows),attachListingNumbers(client,rows,{admin:true})]);
     const ownerRows = new Map(ownerState?.listings.map(row => [row.listing_id,row]));
-    const decorated = rows.map((item,index) => ({...ownerFreshness(item,ownerRows.get(item.id)),visibility:listingVisibility(item,states[index]),ownerCheckState:ownerState ? ownerRows.get(item.id) || {} : null}));
+    const decorated = numbered.map((item,index) => ({...ownerFreshness(item,ownerRows.get(item.id)),visibility:listingVisibility(item,states[index]),ownerCheckState:ownerState ? ownerRows.get(item.id) || {} : null}));
     if (generation === listingsLoadGeneration) cachedAdminListings = decorated;
     return generation === listingsLoadGeneration ? decorated : (listingsLoadPromise || cachedAdminListings || decorated);
   })();
@@ -678,6 +680,7 @@ async function loadListingsAdmin(force = false) {
       const issue = listingPriceIssue(item);
       detail.append(
         text('strong',formatAdminListingPrice(item),'admin-listing-price'),
+        ...(listingNumberLabel(item) ? [text('p',listingNumberLabel(item),'listing-number')] : []),
         text('h2',[item.title || '이름 없는 매물',listingFacts(item)].filter(Boolean).join(', ')),
         text('p',item.address || '주소 없음'),
         text('p',state,`admin-listing-state${stale.has(item) ? ' admin-listing-state--due' : ''}`),

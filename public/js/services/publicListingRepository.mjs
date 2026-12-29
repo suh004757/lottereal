@@ -5,7 +5,7 @@ export function assertSupabasePrivilegedProvider(provider) {
 }
 
 export async function listPublicListingsFromSupabase(supabase, selectQuery, {
-  query = '', page = 1, pageSize = 12, propertyType = '', city = '', district = '', minPrice, maxPrice
+  query = '', page = 1, pageSize = 12, propertyType = '', city = '', district = '', minPrice, maxPrice, listingIds = []
 } = {}) {
   if (!supabase) throw new Error('Supabase client unavailable');
   const from = (page - 1) * pageSize;
@@ -15,7 +15,8 @@ export async function listPublicListingsFromSupabase(supabase, selectQuery, {
     .select(selectQuery)
     .order('created_at', { ascending: false })
     .range(from, to);
-  if (query) {
+  if (listingIds.length) request = request.in('id',listingIds);
+  else if (query) {
     // Quoted so commas and brackets in a search do not split the or() filter.
     const value = `"%${String(query).replace(/[\\"]/g, '\\$&')}%"`;
     request = request.or(`title.ilike.${value},description.ilike.${value},address.ilike.${value},city.ilike.${value},district.ilike.${value}`);

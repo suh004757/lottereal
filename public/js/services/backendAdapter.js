@@ -8,6 +8,7 @@ import { getSupabaseClient } from '../config/supabaseConfig.js';
 import { PUBLIC_LISTING_SELECT_QUERY } from '../publicListingFields.mjs';
 import { SAFE_CONTACT_PHONE } from '../utils/contactPhone.mjs';
 import { mapListingPayloadToDatabase } from '../utils/adminListingPayload.mjs';
+import { attachListingNumbers,findPublicListingNumbers } from '../utils/listingNumber.mjs';
 import {
   assertSupabasePrivilegedProvider,
   getPublicListingFromSupabase,
@@ -467,15 +468,18 @@ async function createInquiryMock(payload) {
 
 async function listListingsPublicSupabase({ query, page, pageSize, propertyType, city, district, minPrice, maxPrice }) {
   const supabase = getSupabaseClient();
+  const listingIds = (await findPublicListingNumbers(supabase,[query])).map(row => row.listing_id);
   const listings = await listPublicListingsFromSupabase(supabase, PUBLIC_LISTING_SELECT_QUERY, {
-    query, page, pageSize, propertyType, city, district, minPrice, maxPrice
+    query, page, pageSize, propertyType, city, district, minPrice, maxPrice, listingIds
   });
-  return (await separateLotteRealListings(supabase, listings, {showImported:true})).listings;
+  const visible = (await separateLotteRealListings(supabase, listings, {showImported:true})).listings;
+  return attachListingNumbers(supabase,visible);
 }
 
 async function getListingByIdSupabase(id) {
   const supabase = getSupabaseClient();
-  return getPublicListingFromSupabase(supabase, PUBLIC_LISTING_SELECT_QUERY, id);
+  const listing = await getPublicListingFromSupabase(supabase, PUBLIC_LISTING_SELECT_QUERY, id);
+  return listing ? (await attachListingNumbers(supabase,[listing]))[0] : null;
 }
 
 async function getDashboardStatsSupabase() {

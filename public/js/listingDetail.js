@@ -12,6 +12,7 @@ import { SAFE_CONTACT_TEL, getPhoneButtonLabel, getPublicContactPhone } from './
 import { formatListingDisplayPrice } from './utils/propertyPrice.mjs';
 import { getListingDetailUrl } from './utils/listingRoutes.mjs';
 import { listingDescriptionPlainText, renderListingDescription } from './utils/listingDescription.mjs';
+import { listingNumberElement, listingNumberLabel } from './utils/listingNumber.mjs';
 import {
   getListingFreshness,
   getListingFreshnessCopy,
@@ -165,6 +166,8 @@ function renderDetail(listing) {
     listing.property_type && formattedPrice.includes(listing.property_type) ? '' : (listing.property_type || '')
   ].filter(Boolean);
   if (infoEl) infoEl.textContent = infoParts.join(listing.advertisingReview ? ', ' : ' · ');
+  const number = listingNumberElement(listing,true);
+  if (number) infoEl?.after(number);
   if (tagsEl) tagsEl.innerHTML = (listing.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join('');
   if (featuresEl) {
     const features = listing.features || [];
@@ -334,7 +337,7 @@ function bindInquiryButtons(listing) {
       window.dispatchEvent(new CustomEvent('lottereal:open-inquiry', {
         detail: {
           listingId: listing.id,
-          listingTitle: listing.title || '롯데부동산 매물'
+          listingTitle: [listingNumberLabel(listing),listing.title || '롯데부동산 매물'].filter(Boolean).join(' / ')
         }
       }));
     });
