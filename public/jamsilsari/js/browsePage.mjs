@@ -9,6 +9,7 @@ import {paintTowns,initHomeKinds,conditionLink} from './complexPage.mjs';
 import {KAKAO_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {TIERS} from './listingStatus.mjs';
+import {sunPanel} from './sunHours.mjs';
 import {listingNumberElement,listingNumberLabel} from '../../js/utils/listingNumber.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
@@ -223,7 +224,7 @@ function costsPanel(row) {
   }
   return panel;
 }
-export async function showDetail(repo,account,visitEnabled = async () => false) {
+export async function showDetail(repo,account,visitEnabled = async () => false,readSun = async () => null) {
   const target = $('#detail');
   backToResults();
   const catalog = await loadComplexes().catch(() => null);
@@ -298,6 +299,7 @@ export async function showDetail(repo,account,visitEnabled = async () => false) 
   if (['매매','전세'].includes(type)) contact.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
   for (const panel of [tradePanel(row,catalog,type),costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
   layout.append(media,aside); target.append(layout);
+  void readSun(id).then(value => {const panel = sunPanel(value); if (panel) info.after(panel);}).catch(() => {});
   void visitEnabled().then(enabled => {
     if (enabled !== true) return;
     const call = actions.querySelector('a');

@@ -48,6 +48,8 @@ class VisitBrowserTest(unittest.TestCase):
                 name = url.path.rsplit('/', 1)[-1]
                 if name == 'pf_visit_enabled':
                     return r.fulfill(status=404, body='') if enabled[0] is None else r.fulfill(json=enabled[0])
+                if name == 'pf_listing_sun_read':
+                    return r.fulfill(json={'direction': '동향', 'direction_basis': '거실 기준', 'winter': [1.4, 1.6], 'spring': [0, 6.3], 'summer': [0, 0.1], 'computed_on': '2026-12-29'})
                 if name == 'pf_request_status_read':
                     return r.fulfill(content_type='application/json', body='null')
                 args = r.request.post_data_json
@@ -111,6 +113,11 @@ class VisitBrowserTest(unittest.TestCase):
             banner, bottom = notice.bounding_box(), bar.bounding_box()
             self.assertLessEqual(banner['y'] + banner['height'], bottom['y'])
         page.get_by_role('button', name='필수 기능만').click()
+        sun = page.locator('.sun-hours')
+        self.assertEqual(sun.locator('dd').all_text_contents(), ['약 1시간 30분', '6시간 30분 이하', '거의 안 들어요'])
+        expect(sun).to_contain_text('실제와 다를 수 있으니')
+        sun.get_by_text('어떻게 계산했나요?').click()
+        expect(sun).to_contain_text('자세한 값은 적지 않아요')
         self.snap(page, f'listing-{width}')
         start.click()
         form = page.locator('#visit-form')

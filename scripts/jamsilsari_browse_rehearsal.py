@@ -99,6 +99,8 @@ def run(args):
                     parsed = urlparse(request.url)
                     if request.method == 'POST' and parsed.path == '/rest/v1/rpc/pf_visit_enabled':
                         route.fulfill(json=False, headers={'Access-Control-Allow-Origin': '*'})  # Read-only feature switch.
+                    elif request.method == 'POST' and parsed.path == '/rest/v1/rpc/pf_listing_sun_read':
+                        route.fulfill(json=None, headers={'Access-Control-Allow-Origin': '*'})  # Read-only.
                     elif request.method not in {'GET', 'HEAD', 'OPTIONS'}:
                         writes.append(request.method)
                         route.fulfill(status=204)

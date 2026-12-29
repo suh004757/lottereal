@@ -511,6 +511,10 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .legal-info dl div {border-top:1px solid var(--line); padding:.5rem 0}
 .legal-info dt {color:var(--muted); font-size:.875rem}
 .legal-info dd {margin:0}
+.sun-hours summary {min-height:44px; padding-top:.6rem; cursor:pointer}
+.sun-hours ul {margin:.2rem 0 .8rem; padding-left:1.2rem}
+.sun-hours li {margin:.35rem 0}
+@media (min-width:44rem) {.legal-info.sun-hours dl {grid-template-columns:repeat(3,minmax(0,1fr))}}
 .contact-slip .fine,.contact-disclosure {color:#e2e8f0}
 .contact-roles div {display:grid; gap:.1rem; justify-content:start; border-color:rgba(255,255,255,.22)}
 .contact-roles dt {font-size:.82rem; color:#cbd5e1}
