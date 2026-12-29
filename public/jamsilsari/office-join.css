@@ -1,0 +1,11 @@
+.join-next ol {list-style:decimal; padding-inline-start:2rem}
+.join-next li {padding-inline-start:.25rem}
+.join-form h2,.join-form .fine {margin:0}
+.join-form input:not([type=checkbox]),.join-form select,.join-form textarea {width:100%; min-height:44px}
+.join-form .seek-show {overflow-wrap:anywhere}
+.join-entry {min-width:0}
+body[data-page=office-join] footer a {display:inline-flex; align-items:center; min-height:44px}
+@media (min-width:62rem) {
+  .join-entry {grid-column:1; grid-row:1}
+  .join-next {grid-column:2; grid-row:1}
+}

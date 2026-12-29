@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://wcs.naver.com; form-action 'self'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index,follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>우리 사무소도 함께하기 | 잠실살이</title>
+<meta name="description" content="우리 사무소 매물을 잠실살이에 올리고 싶은 중개사님이 신청하는 곳이에요.">
+<link rel="canonical" href="https://lottes.co.kr/jamsilsari/office-join.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="platform.css">
+<link rel="stylesheet" href="seek.css">
+<link rel="stylesheet" href="office-join.css">
+<script type="module" src="js/officeJoinPage.mjs"></script>
+</head>
+<body data-page="office-join">
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="site-head"><div class="wrap head-row">
+<a href="index.html" class="brand" data-brand>잠실살이</a>
+<nav aria-label="잠실살이 메뉴"><a href="index.html">매물 찾기</a><a href="seek.html">집 구해요</a><a href="request.html">집 내놓기</a><a href="me.html">찜한 매물</a><a href="login.html" data-auth-link>로그인</a></nav>
+</div></header>
+<main class="wrap" id="main" tabindex="-1">
+<header class="intro seek-intro"><h1>우리 사무소도 함께하기</h1><p>우리 사무소 매물을 잠실살이에 올리고 싶은 중개사님이 신청하는 곳이에요. 손님 문의는 매물을 올린 사무소로 바로 가요.</p></header>
+<div class="request-layout join-layout">
+<aside class="next join-next" aria-labelledby="join-guide-title"><h2 id="join-guide-title">이렇게 진행돼요</h2><ol>
+<li>신청서를 남겨 주세요. 1분이면 돼요.</li>
+<li>서울부동산정보광장에서 등록된 사무소인지 확인해요.</li>
+<li>거기에 나온 사무소 번호로 전화드려 대표님께 신청하신 게 맞는지 여쭤봐요.</li>
+<li>확인이 끝나면 초대 링크를 보내드려요. 링크를 열고 로그인하면 매물을 올릴 수 있어요.</li>
+</ol></aside>
+<div class="join-entry">
+<section class="panel" id="join-unavailable" tabindex="-1"><h2>지금은 신청서를 보낼 수 없어요</h2><p>잠시 후 다시 시도하거나 전화해 주세요.</p><a class="button" href="tel:050714025055">전화 0507-1402-5055</a></section>
+<form class="panel form-stack seek-form join-form" id="join-form" method="post" autocomplete="off" novalidate hidden>
+<h2>이용 신청서</h2>
+<p id="join-status" class="seek-status" role="status" tabindex="-1" hidden></p>
+<div><label for="office_name">사무소 이름</label><input id="office_name" name="office_name" maxlength="80" aria-describedby="error-office_name" required><span class="field-error" id="error-office_name"></span></div>
+<div><label for="registration_no">중개사무소 등록번호</label><p id="registration-help" class="fine">사무소에 걸린 중개사무소 등록증에 적혀 있어요.</p><input id="registration_no" name="registration_no" maxlength="16" placeholder="예: 11710-2018-00000" aria-describedby="registration-help error-registration_no" required><span class="field-error" id="error-registration_no"></span></div>
+<div><label for="representative">대표자 이름</label><input id="representative" name="representative" maxlength="30" aria-describedby="error-representative" required><span class="field-error" id="error-representative"></span></div>
+<div><label for="applicant_name">신청하는 분 이름</label><input id="applicant_name" name="applicant_name" maxlength="30" aria-describedby="error-applicant_name" required><span class="field-error" id="error-applicant_name"></span></div>
+<div><label for="role">역할</label><select id="role" name="role" aria-describedby="error-role" required><option value="">골라 주세요</option></select><span class="field-error" id="error-role"></span></div>
+<div><label for="phone">연락받을 번호</label><input id="phone" name="phone" type="tel" inputmode="tel" maxlength="20" aria-describedby="error-phone" required><span class="field-error" id="error-phone"></span></div>
+<div><label for="join-message">전할 말 (선택, 300자까지)</label><textarea id="join-message" name="message" maxlength="300" rows="3" aria-describedby="error-message"></textarea><span class="field-error" id="error-message"></span></div>
+<p class="fine">서류는 지금 보내지 않으셔도 돼요. 등록 정보가 다를 때만 등록증을 부탁드려요.</p>
+<section class="seek-show" aria-label="개인정보 안내">
+<p class="fine" id="join-privacy"></p>
+<label class="check seek-consent"><input type="checkbox" name="privacy_consent" aria-describedby="join-privacy error-privacy_consent" required><span id="join-consent"></span></label><span class="field-error" id="error-privacy_consent"></span>
+</section>
+<button class="primary seek-send" type="submit" disabled>신청서 보내기</button>
+</form>
+</div>
+</div>
+</main>
+<footer><div class="wrap disclosure"><p><a href="feedback.html" rel="noreferrer" referrerpolicy="no-referrer">의견 보내기</a></p><div id="join-disclosure"><a href="seek.html">중개사무소 정보 보기</a></div></div></footer>
+</body>
+</html>

@@ -1,0 +1,101 @@
+import {$,el,shell} from './shared.mjs';
+
+export const OFFICE_JOIN_ROLES = ['대표','소속공인중개사','중개보조원'];
+// Keep the reviewed notice and its stored version together.
+export const OFFICE_JOIN_PRIVACY = Object.freeze({
+  version:'office-join-078-v1',
+  notice:'사무소 이름, 등록번호, 대표자와 신청하는 분 이름, 역할, 연락받을 번호, 전할 말을 받아요. 신청 확인과 연락에만 쓰고, 처리가 끝나면 관리자가 지워요.',
+  consent:'신청에 필요한 개인정보를 수집하고 이용하는 데 동의해요 (필수).',
+});
+export const OFFICE_JOIN_INTRO = '아직 초대받지 않으셨다면 신청서를 남겨 주세요. 사무소를 확인하고 초대 링크를 보내드려요.';
+
+export function validateOfficeJoin(raw) {
+  const text = key => typeof raw[key] === 'string' ? raw[key].replace(/^[ \t\r\n]+|[ \t\r\n]+$/g,'') : '';
+  const length = value => [...value].length;
+  const errors = {}, value = {};
+  for (const [key,label,max] of [['office_name','사무소 이름',80],['registration_no','중개사무소 등록번호',16],['representative','대표자 이름',30],['applicant_name','신청하는 분 이름',30],['role','역할',10],['phone','연락받을 번호',20],['message','전할 말',300]]) {
+    const input = text(key);
+    value[`p_${key}`] = key === 'phone' ? input.replace(/[ ()-]/g,'') : input || null;
+    if (!input && key !== 'message') errors[key] = `${label} 항목을 확인해 주세요.`;
+    else if ((raw[key] != null && typeof raw[key] !== 'string') || length(typeof raw[key] === 'string' ? raw[key] : '') > max || (key === 'message' ? /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/ : /[\x00-\x1f\x7f]/).test(input)) errors[key] = `${label} 항목은 ${max}자까지 적을 수 있어요. 입력 내용을 확인해 주세요.`;
+  }
+  if (!/^[0-9]{5}-[0-9]{4}-[0-9]{5}$/.test(value.p_registration_no ?? '')) errors.registration_no = '등록증에 적힌 번호를 예시처럼 적어 주세요.';
+  if (!OFFICE_JOIN_ROLES.includes(value.p_role)) errors.role = '역할을 골라 주세요.';
+  if (!/^0[0-9]{8,10}$/.test(value.p_phone)) errors.phone = '연락받을 번호를 확인해 주세요.';
+  if (raw.privacy_consent !== true) errors.privacy_consent = '개인정보 안내를 읽고 동의해 주세요.';
+  value.p_privacy_version = OFFICE_JOIN_PRIVACY.version;
+  return {value,errors};
+}
+
+export function officeJoinFailure(error) {
+  if (['PGRST202','42883','55000'].includes(error?.code)) return 'unavailable';
+  if (['22023','P0001','42501'].includes(error?.code)) return 'failed';
+  return 'unknown';
+}
+
+// Use the already published disclosure rather than keeping a second copy of it.
+async function loadDisclosure() {
+  const response = await fetch('seek.html',{credentials:'same-origin'});
+  if (!response.ok) return;
+  const doc = new DOMParser().parseFromString(await response.text(),'text/html');
+  const items = [...doc.querySelectorAll('footer .disclosure > :is(strong,p)')].filter(node => !node.querySelector('a[href^="feedback.html"]'));
+  if (items.length) $('#join-disclosure').replaceWith(...items);
+}
+
+async function start() {
+  shell();
+  void loadDisclosure().catch(() => {});
+  const form = $('#join-form'), submit = form.querySelector('[type=submit]'), notice = $('#join-unavailable'), status = $('#join-status');
+  form.addEventListener('submit',event => event.preventDefault());
+  const {getClient} = await import('./client.mjs');
+  const client = getClient();
+  $('#join-privacy').textContent = OFFICE_JOIN_PRIVACY.notice;
+  $('#join-consent').textContent = OFFICE_JOIN_PRIVACY.consent;
+  form.elements.role.append(...OFFICE_JOIN_ROLES.map(role => el('option',role,{value:role})));
+  const raw = () => ({...Object.fromEntries(new FormData(form)),privacy_consent:form.elements.privacy_consent.checked});
+  const paintError = (key,message) => {
+    $(`#error-${key}`).textContent = message;
+    if (message) form.elements[key].setAttribute('aria-invalid','true');
+    else form.elements[key].removeAttribute('aria-invalid');
+  };
+  form.addEventListener('input',event => {
+    status.hidden = true;
+    if (event.target.hasAttribute('aria-invalid')) paintError(event.target.name,validateOfficeJoin(raw()).errors[event.target.name] ?? '');
+  });
+  let pending = false, active = true;
+  window.addEventListener('pagehide',() => {active = false; form.reset();},{once:true});
+  window.addEventListener('pageshow',event => {if (event.persisted) location.reload();});
+  form.addEventListener('submit',async () => {
+    if (pending || !active || form.hidden) return;
+    const {value,errors} = validateOfficeJoin(raw());
+    for (const control of form.elements) if (control.name) paintError(control.name,errors[control.name] ?? '');
+    const keys = Object.keys(errors);
+    status.hidden = !keys.length;
+    if (keys.length) {
+      status.textContent = `${keys.length}개 항목을 확인해 주세요.`;
+      form.elements[keys[0]].focus();return;
+    }
+    pending = true;submit.setAttribute('aria-disabled','true');submit.textContent = '보내는 중…';
+    try {
+      const {data,error} = await client.rpc('pf_submit_office_join',value);
+      if (!active) return;
+      if (error) throw error;
+      if (data !== true) throw new Error('Unknown result');
+      const receipt = el('section',null,{class:'panel seek-receipt',tabindex:'-1'});
+      receipt.append(el('h2','신청을 받았어요'),el('p','등록된 사무소인지 확인한 뒤 대표님께 전화드려요. 확인이 끝나면 초대 링크를 보내드려요.'),el('p','사무소 대표번호로 전화드려요. 모르는 번호로 등록증이나 인증번호를 요구하면 보내지 마세요.'),el('a','매물 둘러보기',{href:'index.html',class:'button'}));
+      form.reset();form.replaceWith(receipt);receipt.focus();
+    } catch (error) {
+      if (!active) return;
+      const kind = officeJoinFailure(error);
+      if (kind === 'unavailable') {form.hidden = true;notice.hidden = false;notice.focus();return;}
+      status.hidden = false;
+      status.textContent = kind === 'failed' ? '신청서를 보내지 못했어요. 입력 내용을 확인하고 잠시 후 다시 시도하거나 전화해 주세요.' : '신청서를 받았는지 확인하지 못했어요. 잠시 후 같은 내용으로 다시 시도하거나 전화해 주세요.';
+      status.focus();
+    } finally {pending = false;submit.removeAttribute('aria-disabled');submit.textContent = '신청서 보내기';}
+  });
+  submit.disabled = false;
+  notice.hidden = true;
+  form.hidden = false;
+}
+
+if (typeof document !== 'undefined' && $('#join-form')) void start().catch(() => {});

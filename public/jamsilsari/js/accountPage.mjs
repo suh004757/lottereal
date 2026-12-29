@@ -1,4 +1,5 @@
 import {$,el,link,readIds,saveIds,setMessage,requireResult,rememberOffice,paintViewSwitch,changeAccount,signOutHere} from './shared.mjs';
+import {OFFICE_JOIN_INTRO} from './officeJoinPage.mjs';
 import {CONSENT_VERSION,ENABLE_CONTRACTS,ENABLE_EMAIL_SIGN_IN,ENABLE_KAKAO_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
 import {inviteContinuation} from './tenancyContract.mjs';
 import {safeReturn,syncFavorites,startGoogle,startKakao,sendMagicLink,rememberConsent,takeConsent,oauthIssue} from './platformAuth.mjs';
@@ -158,7 +159,11 @@ export async function showLogin(client) {
     const signUp = el('details',null,{class:'login-join'});
     signUp.append(el('summary','처음이세요? 가입하기'),form);
     target.append(signIn,signUp);
-    if (officeLogin) target.append(el('p','아직 초대받지 않으셨다면 0507-1402-5055로 전화해 주세요. 사무소를 확인하고 초대 링크를 보내드려요.'),link('공동중개업소 이용 안내 (PDF)','../downloads/jamsilsari-office-guide.pdf'));
+    if (officeLogin) {
+      const urgent = el('p','급하시면 ');
+      urgent.append(link('0507-1402-5055','tel:050714025055'));
+      target.append(el('p',OFFICE_JOIN_INTRO),link('이용 신청하기','office-join.html','button primary'),link('공동중개업소 이용 안내 (PDF)','../downloads/jamsilsari-office-guide.pdf'),urgent);
+    }
     if (kakao && /KAKAOTALK/i.test(navigator.userAgent)) {
       target.append(el('p','카카오톡에서 로그인이 계속되지 않으면 메뉴에서 외부 브라우저로 연 뒤, 그 브라우저에서 다시 로그인해 주세요.',{class:'fine'}));
     }

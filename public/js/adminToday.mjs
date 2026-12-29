@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, visitCounts, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, visitCounts, officeJoinCount, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -81,6 +81,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
       ['집 보기','seek-requests','visits',visitCounts,([pending,today]) => [checkedCount(pending)+checkedCount(today),`새 요청 ${pending}건, 오늘 약속 ${today}건`],'확인하기'],
       ['전화번호를 지울지 확인할 집 보기 요청','seek-requests','visits',visitCounts,([,,review=0]) => [checkedCount(review)],'확인하기',null,true],
     ] : []),
+    ...(officeJoinCount ? [['함께하고 싶다는 사무소','office-joins','officeJoins',officeJoinCount,n => [checkedCount(n)],'확인하기',null,'곳']] : []),
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
@@ -122,7 +123,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     title.textContent = label;
     reason.textContent = suggested ? '잠실살이에 올릴 수 있는지 살펴보세요.' : reasons[key];
     what.append(title);
-    if (key !== 'visits') what.append(reason);
+    if (!inlineCount && key !== 'visits') what.append(reason);
     status.setAttribute('role','status');
     action.href = `#${section}`;
     action.className = 'admin-btn admin-btn--ghost';
@@ -153,7 +154,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) { if (['portal','seeks','visits','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
+    if (source.pending) { if (['portal','seeks','visits','officeJoins','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge,inlineCount,title,label} of source.items) {
       if (badge) onTaskCount?.(badge,null);
@@ -172,7 +173,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
         const [number,detail] = results[i];
         li.hidden = number === 0;
         if (inlineCount) {
-          title.textContent = `${label} ${number}건`;
+          title.textContent = `${label} ${number}${inlineCount === true ? '건' : inlineCount}`;
           status.hidden = true;
         }
         status.textContent = detail ? `${number}건 (${detail})` : `${number}건`;
@@ -183,7 +184,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     } catch (error) {
       const closed = notOpenedYet(error);
       for (const {li,status,action,retry,inlineCount} of source.items) {
-        li.hidden = closed || Boolean(inlineCount);
+        li.hidden = closed || inlineCount === true;
         status.textContent = '불러오지 못함';
         action.hidden = true;
         retry.hidden = closed;

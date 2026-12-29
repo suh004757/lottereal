@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs
 
 import scripts.platform_request_watch as watch
-from platform_request_content import FALLBACK, preview, render_detail
+from platform_request_content import FALLBACK, preview, render_counts, render_detail
 from platform_request_kakao import write_private_json
 
 ID = '123e4567-e89b-42d3-a456-426614174000'
@@ -26,6 +26,17 @@ class Response(io.BytesIO):
 
 
 class ContentTest(unittest.TestCase):
+    def test_office_join_notifications_are_count_only(self):
+        from platform_phone_alert import _payload
+        counts = {'office_join_request': 2}
+        text, destination = render_counts(counts)
+        self.assertEqual(text, '사무소 이용 신청 2건')
+        self.assertTrue(destination.endswith('#office-joins'))
+        self.assertEqual(_payload(counts, False, True), {
+            'title':'새 사무소 이용 신청 2건','route':'officeJoins','body':'관리자 화면에서 확인하세요'})
+        with self.assertRaises(ValueError):
+            render_detail(dict(kind='office_join_request', id=ID, phone='01000000000'))
+
     def test_fail_closed_on_mixed_text_and_unicode(self):
         for text in ('연락 주세요. +00 12 34 56 78', '⓪①② ③④⑤', '공 일 공 하나 둘 셋 넷',
                      '연락 주세요. 영일영 일이삼사 오육칠팔', '문의 test@example.invalid',
@@ -85,6 +96,8 @@ class ContentTest(unittest.TestCase):
             self.disconnects.append(data)
             self.connections.pop(data['p_label'], None)
             return Response(True)
+        if request.full_url.endswith('/pf_request_watch_batch_078'):
+            raise HTTPError(request.full_url,404,'RPC unavailable',{},Response({'code':'PGRST202'}))
         if request.full_url.endswith('/pf_request_watch_batch'):
             args = json.loads(request.data)
             self.requests.append(args)

@@ -11,6 +11,7 @@ content/daily/*.json
 .hermes/
 __pycache__/
 *.py[cod]
+.qa/shots/
 
 # Internal LotteReal operating guidance must never ship through GitHub Pages.
 docs/LOTTEREAL_AUTONOMY.md

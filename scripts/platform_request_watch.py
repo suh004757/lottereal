@@ -80,12 +80,18 @@ def _connections(values, opener, *, required):
 
 
 def _fetch_batch(values, cursor, cutoff, label, opener):
-    body = _watch_rpc(values, 'pf_request_watch_batch',
-                      {'p_since': cursor, 'p_content_since': cutoff, 'p_label': label}, opener)
+    payload = {'p_since': cursor, 'p_content_since': cutoff, 'p_label': label}
+    try:
+        body = _watch_rpc(values, 'pf_request_watch_batch_078', payload, opener)
+    except HTTPError as exc:
+        with exc:
+            if exc.code != 404 or json.load(exc).get('code') != 'PGRST202':
+                raise
+        body = _watch_rpc(values, 'pf_request_watch_batch', payload, opener)
     counts, details = body['counts'], body['details']
     fence = _parse_timestamp(body['fence_at'])
     last = _parse_timestamp(cursor)
-    if (not isinstance(counts, dict) or set(counts) not in (set(TITLES), set(TITLES) - {'seek_request'})
+    if (not isinstance(counts, dict) or not set(TITLES) - {'seek_request', 'office_join_request'} <= counts.keys() <= TITLES.keys()
             or any(type(n) is not int or n < 0 for n in counts.values())
             or not isinstance(details, list) or len(details) > 3 or fence < last
             or (fence == last and (details or any(counts.values())))):

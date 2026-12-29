@@ -5,9 +5,11 @@ import unicodedata
 
 ADMIN = 'https://lottes.co.kr/admin/dashboard.html'
 ROUTES = {'listing_request': 'listing-requests', 'site_inquiry': 'site-inquiries',
+          'office_join_request': 'office-joins',
           'seek_request': 'seek-requests',
           'member_withdrawal': 'member-withdrawals'}
 TITLES = {'listing_request': '집 내놓기', 'site_inquiry': '사이트 문의',
+          'office_join_request': '사무소 이용 신청',
           'seek_request': '집 구해요',
           'member_withdrawal': '회원 탈퇴 요청'}
 UUID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', re.ASCII)
@@ -72,6 +74,8 @@ def _move_in(value):
 
 
 def render_detail(row):
+    if row.get('kind') == 'office_join_request':
+        raise ValueError('office applications are count-only')
     kind, identifier = row['kind'], row['id']
     if not isinstance(identifier, str) or not UUID.fullmatch(identifier):
         raise ValueError('invalid alert identifier')

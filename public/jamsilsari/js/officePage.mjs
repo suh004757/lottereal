@@ -1,5 +1,6 @@
 import {ENABLE_SIGN_IN,MEMBER_PHOTOS_ENABLED} from './config.mjs';
 import {el,rememberOffice,changeAccount} from './shared.mjs';
+import {OFFICE_JOIN_INTRO} from './officeJoinPage.mjs';
 import {parseListingText} from '../../js/listingTextParser.mjs';
 import {officeDraft, todayInSeoul} from './officeDraft.mjs';
 import {lookupBuildingRegister} from '../../js/buildingRegister.mjs';
@@ -12,6 +13,13 @@ const message = document.querySelector('#office-message');
 const list = document.querySelector('#office-list');
 const status = {active:'게시 중', paused:'임시 중단', unlisted:'내림', completed:'거래완료'};
 let active = true;
+function joinOffice() {
+  const actions = el('div',null,{class:'actions'}), urgent = el('p','급하시면 ');
+  urgent.append(el('a','0507-1402-5055',{href:'tel:050714025055'}));
+  actions.append(el('a','이용 신청하기',{href:'office-join.html',class:'button primary'}),
+    el('a','공동중개업소 이용 안내 (PDF)',{href:'../downloads/jamsilsari-office-guide.pdf',class:'button'}));
+  list.append(el('p',OFFICE_JOIN_INTRO),actions,urgent);
+}
 function clear() { active = false; list.replaceChildren(); message.textContent = ''; }
 window.addEventListener('pagehide', clear, {once:true});
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
@@ -61,7 +69,8 @@ async function init() {
   const session = data?.session;
   if (!session?.user?.id || !session.access_token) {
     message.textContent = '초대받은 중개사무소 계정으로 로그인해 주세요.';
-    list.append(el('a','로그인',{href:`login.html?return=${encodeURIComponent('/jamsilsari/office.html')}`,class:'button primary'}));
+    list.append(el('a','로그인',{href:`login.html?return=${encodeURIComponent('/jamsilsari/office.html')}`,class:'button'}));
+    joinOffice();
     return;
   }
   actor = session.user.id;
@@ -69,8 +78,8 @@ async function init() {
   if (!active) return;
   if (failed?.code === '42501') {
     rememberOffice(false);
-    message.textContent = '이 계정은 아직 사무소와 연결되지 않았어요. 초대 링크를 받으셨다면 그 링크를 열어 주세요. 처음이시면 0507-1402-5055로 전화해 주세요.';
-    list.append(el('a','공동중개업소 이용 안내 (PDF)',{href:'../downloads/jamsilsari-office-guide.pdf',class:'button'}));
+    message.textContent = '이 계정은 아직 사무소와 연결되지 않았어요. 초대 링크를 받으셨다면 그 링크를 열어 주세요.';
+    joinOffice();
     const change = el('button','다른 계정으로 로그인',{type:'button',class:'button'});
     change.addEventListener('click',() => changeAccount(client,'/jamsilsari/office.html').catch(() => {message.textContent = '계정을 바꾸지 못했습니다. 다시 시도해 주세요.';}));
     list.append(' ',change);

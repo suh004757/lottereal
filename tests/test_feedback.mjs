@@ -27,7 +27,7 @@ test('all footer links use only allowlisted pages and private links send no refe
     const page = file.replace('.html','');
     const html = readFileSync(new URL(file,dir),'utf8');
     const footer = html.match(/<footer\b[^>]*>[\s\S]*<\/footer>/)[0];
-    if (['status','owner-check','invite','office-invite','building','visit'].includes(page)) {
+    if (['status','owner-check','invite','office-invite','building','visit','office-join'].includes(page)) {
       assert.match(footer,/href="feedback\.html" rel="noreferrer" referrerpolicy="no-referrer"/);
       assert.equal(feedbackSource(page),null);
     } else {

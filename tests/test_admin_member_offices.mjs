@@ -32,7 +32,7 @@ test('registry review lists uncertain, stale and unresolved sanctions without cl
 
 test('office payload needs both checks and the registered phone format', () => {
   assert.deepEqual(officePayload({ ...office, office_name: ' 합성공인중개사사무소 ' }).office_name, '합성공인중개사사무소');
-  assert.throws(() => officePayload({ ...office, documents_checked: false }), /등록증/);
+  assert.throws(() => officePayload({ ...office, documents_checked: false }), /공공 기록/);
   assert.throws(() => officePayload({ ...office, representative_checked: false }), /대표자/);
   assert.throws(() => officePayload({ ...office, registered_phone: '010-1234-5678x' }), /전화번호/);
   assert.throws(() => officePayload({ ...office, registration_no: '1' }), /등록번호/);

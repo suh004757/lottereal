@@ -4,6 +4,7 @@ const ROUTES = Object.freeze({
   intros: '/admin/dashboard.html#match-intros',
   listings: '/admin/dashboard.html#listing-requests',
   seeks: '/admin/dashboard.html#seek-requests',
+  officeJoins: '/admin/dashboard.html#office-joins',
   inquiries: '/admin/dashboard.html#site-inquiries',
   withdrawals: '/admin/dashboard.html#member-withdrawals',
   feedback: '/admin/dashboard.html#site-feedback',
