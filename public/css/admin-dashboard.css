@@ -1156,7 +1156,7 @@ textarea {
 .admin-visit :is(h4,p) { margin: 0 0 .35rem; }
 .admin-visit p { color: var(--admin-text); font-size: var(--admin-font-size-body); }
 .admin-visit .admin-visit-result { font-weight: 700; }
-.admin-visit :is(.admin-visit-contact,.admin-visit-reasons) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.admin-visit-reasons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .admin-visit [hidden] { display: none; }
 .admin-visit-controls { display: grid; justify-items: start; gap: .5rem; margin-top: .5rem; }
 .admin-visit-day { display: grid; grid-template-columns: 7em minmax(0,1fr); align-items: center; gap: .25rem; width: 100%; }

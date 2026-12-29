@@ -131,7 +131,8 @@ class VisitBrowserTest(unittest.TestCase):
         expect(policy).to_have_attribute('href', '../privacy.html#visit-privacy')
         with context.new_page() as privacy:
             privacy.goto(ORIGIN + '/privacy.html#visit-privacy')
-            expect(privacy.locator('#visit-privacy + p + p')).to_contain_text('180일')
+            expect(privacy.locator('#visit-privacy + p')).to_contain_text('30일')
+            expect(privacy.locator('#visit-privacy + p')).to_contain_text('전화번호를 삭제합니다')
         details.click()
         for i in range(3):
             date.nth(i).click()
@@ -142,13 +143,16 @@ class VisitBrowserTest(unittest.TestCase):
         expect(first).not_to_be_checked()
         expect(date.nth(3).locator('input')).to_be_enabled()
         form.get_by_text('오후', exact=True).click()
-        form.locator('select').select_option('3개월 안')
+        self.assertEqual(form.locator('input:not([type=checkbox]), select, textarea').evaluate_all(
+            'nodes => nodes.map(node => node.name)'), ['phone'])
         form.get_by_label('전화번호').fill('01000000741')
         form.get_by_text('집 보기 약속 잡기를 위한', exact=False).click()
         self.snap(page, f'visit-{width}')
         form.get_by_role('button', name='보고 싶다고 남기기').click()
         expect(page.get_by_role('heading', name='남겨 주셔서 고마워요')).to_be_visible()
         sent = page.evaluate('window.submitted')
+        self.assertEqual(set(sent), {'p_listing_id', 'p_days', 'p_times', 'p_phone', 'p_privacy_version'})
+        self.assertEqual(sent['p_privacy_version'], 'visit-074-v1')
         self.assertEqual(sent['p_listing_id'], AD)
         self.assertEqual(len(sent['p_days']), 2)
         self.assertEqual(sent['p_times'], ['afternoon'])
@@ -206,7 +210,7 @@ class VisitBrowserTest(unittest.TestCase):
         days = [(day + timedelta(days=i)).isoformat() for i in (1, 2, 3)]
         row = dict(id=AD, listing_number='시험 1번', listing_id=AD, status='new', transaction_type='전세', amount=12300,
                    preferred_days=days, preferred_times=['morning', 'afternoon', 'evening'], phone='01000000742',
-                   name='집보기시험', dong='삼전동', move_in='빨리', revision=0)
+                   dong='삼전동', revision=0)
         admin = "{id:'00000000-0000-4000-8000-000000000048',app_metadata:{role:'admin'}}"
         context.route('**/js/services/authService.js', lambda r: r.fulfill(content_type='text/javascript', body=f'''
           const admin={admin};
@@ -216,7 +220,7 @@ class VisitBrowserTest(unittest.TestCase):
         '''))
         context.route('**/js/config/supabaseConfig.js', lambda r: r.fulfill(content_type='text/javascript', body=f'''
           const admin={admin}, initial={json.dumps(row)};
-          let visits=[initial,{{...initial,id:'{OWN}',listing_number:'시험 2번',name:null}}];
+          let visits=[initial,{{...initial,id:'{OWN}',listing_number:'시험 2번'}}];
           window.calls=[];
           const query = (data=[]) => new Proxy({{}}, {{get(_, key) {{
             if(key==='then') return resolve=>resolve({{data:structuredClone(data),count:data.length}});
@@ -241,7 +245,7 @@ class VisitBrowserTest(unittest.TestCase):
         page.goto(ORIGIN + '/admin/dashboard.html#seek-requests')
         page.keyboard.press('Escape')
         section = page.locator('#seek-requests-section [data-admin-visits]')
-        first, second = section.get_by_role('article').first, section.get_by_role('article').last
+        first = section.get_by_role('article').first
 
         def broker_snap(state):
             page.evaluate('window.scrollTo(0,0)')
@@ -264,8 +268,7 @@ class VisitBrowserTest(unittest.TestCase):
             }'''))
             self.snap(page, f'visit-admin-{width}-{state}')
 
-        expect(first.get_by_text('이름: 집보기시험')).to_be_visible()
-        expect(second.get_by_text('이름:', exact=False)).to_have_count(0)
+        expect(first.get_by_role('link', name='01000000742')).to_be_visible()
         expect(first.get_by_role('group')).to_have_count(3)
         groups = first.get_by_role('group').all()
         for group in groups:

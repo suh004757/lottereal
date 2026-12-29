@@ -3,7 +3,6 @@ import {callPublicRpc} from './privateLink.mjs';
 import {browseRepository,loadDetail,listingPrice,transactionType} from './platformListings.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {listingNumberLabel} from '../../js/utils/listingNumber.mjs';
-import {SEEK_MOVE_INS} from './seekModel.mjs';
 import {appendStatusReceipt,statusToken} from './requestStatusIntegration.mjs';
 import {VISIT_VERSION} from './visitModel.mjs';
 import {visitChoices} from './visitChoices.mjs';
@@ -28,7 +27,6 @@ async function start() {
   facts.append(el('p',[row.dong,floor,listingNumberLabel(row)].filter(Boolean).join(', ')));
   if (row.status.tier === 'ad_unconfirmed') facts.append(el('p',row.status.tierLabel));
   summary.append(facts); summary.hidden = false;
-  for (const value of SEEK_MOVE_INS) form.elements.move_in.append(el('option',value,{value}));
   const choices = visitChoices(form.querySelector('[data-visit-choices]'));
   const submit = form.querySelector('[type=submit]');
   form.addEventListener('submit',async event => {
@@ -40,8 +38,7 @@ async function start() {
     submit.disabled = true;
     try {
       const result = await requireResult(client.rpc('pf_submit_visit_with_status',{
-        p_listing_id:id,...dates,p_phone:phone,p_name:form.elements.customer_name.value.trim() || null,
-        p_move_in:form.elements.move_in.value,p_privacy_version:VISIT_VERSION,
+        p_listing_id:id,...dates,p_phone:phone,p_privacy_version:VISIT_VERSION,
       }));
       const token = statusToken(result);
       const receipt = el('section',null,{tabindex:'-1'});

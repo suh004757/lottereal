@@ -6,7 +6,11 @@ begin
   assert not has_table_privilege('anon','public.pf_visit_requests','SELECT,INSERT,UPDATE,DELETE');
   assert not has_table_privilege('anon','public.pf_visit_config','SELECT,INSERT,UPDATE,DELETE');
   assert not has_table_privilege('anon','public.pf_visit_audit','SELECT,INSERT,UPDATE,DELETE');
-  assert has_function_privilege('anon','public.pf_submit_visit_with_status(uuid,date[],text[],text,text,text,text)','EXECUTE');
+  assert has_function_privilege('anon','public.pf_submit_visit_with_status(uuid,date[],text[],text,text)','EXECUTE');
+  assert has_function_privilege('service_role','public.pf_visit_forget(boolean)','EXECUTE');
+  assert not has_function_privilege('anon','public.pf_visit_forget(boolean)','EXECUTE');
+  assert not has_function_privilege('authenticated','public.pf_visit_forget(boolean)','EXECUTE');
+  assert not has_table_privilege('service_role','public.pf_visit_requests','SELECT,INSERT,UPDATE,DELETE');
   assert has_function_privilege('anon','public.pf_visit_status_read(text)','EXECUTE');
   assert has_function_privilege('anon','public.pf_visit_status_change(text,integer,text,date[],text[])','EXECUTE');
   assert not has_function_privilege('anon','public.pf_admin_list_visits(integer)','EXECUTE');

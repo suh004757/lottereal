@@ -32,10 +32,8 @@ export function mountAdminVisits(root,api,{onChanged,onListing} = {}) {
     item.append(el('h4',[row.listing_number && `매물번호 ${row.listing_number}`,row.dong,row.transaction_type,price(row)].filter(Boolean).join(', ')),
       el('p',`${VISIT_STATES[row.status]}${row.reason ? `: ${VISIT_REASONS[row.reason]}` : ''}`,'admin-visit-result'));
     if (row.status === 'confirmed') item.append(el('p',`약속: ${dateLabel(row.agreed_day)} ${VISIT_TIMES[row.agreed_time]}`));
-    const contact = el('div',null,'admin-visit-contact');
-    if (row.name) contact.append(el('span',`이름: ${row.name}`));
     const phone = el('a',row.phone,'admin-btn admin-btn--ghost');phone.href=`tel:${row.phone}`;
-    contact.append(phone,el('span',`이사 시기: ${row.move_in}`));item.append(contact);
+    item.append(phone);
     if (row.reason === 'traded') {
       const remove = el('a','매물 내리기','admin-btn admin-btn--ghost');remove.href='#properties';
       remove.addEventListener('click',event => {if (onListing) {event.preventDefault();onListing(row);}});

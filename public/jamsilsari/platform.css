@@ -383,8 +383,7 @@ body[data-page=complex] #main {padding-bottom:2rem}
 .visit-chips input:checked + span {background:var(--navy);color:white;border-color:var(--navy)}
 .visit-chips input:focus-visible + span {outline:2px solid var(--ink);outline-offset:2px}
 .visit-chips input:disabled + span {border-style:dashed;color:var(--muted)}
-.visit-form label > :is(select,input:not([type=checkbox])) {display:block;width:100%}
-.visit-contact {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.visit-form label > input[type=tel] {display:block;width:100%}
 .visit-consent,.visit-form summary {min-height:44px;cursor:pointer;padding-block:.5rem}
 .visit-form [role=alert]:empty,.visit-surface [role=alert]:empty {display:none}
 .visit-progress [aria-current] {font-weight:700}
