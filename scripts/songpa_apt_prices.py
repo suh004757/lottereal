@@ -475,7 +475,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
           </table>
         </div>
         <div class="lr-actions ap-next" role="group" aria-label="{e(name)} 중개 문의">
-          <a class="lr-btn lr-btn--primary" href="../jamsilsari/seek.html?complex={e(slug)}">이 단지에 집 구하기</a>
+          <a class="lr-btn lr-btn--primary" href="../jamsilsari/seek.html?complex={e(slug)}&amp;from=apt">이 단지에 집 구하기</a>
           <a class="lr-btn lr-btn--ghost" href="../jamsilsari/request.html?complex={e(slug)}">이 단지 집 내놓기</a>
           <a class="lr-btn lr-btn--ghost" href="tel:050714025055">전화 문의 0507-1402-5055</a>
         </div>

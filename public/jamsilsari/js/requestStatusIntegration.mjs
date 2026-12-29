@@ -23,6 +23,14 @@ export async function submitSeek(client,payload,enabled) {
   return statusToken(await requireResult(client.rpc('pf_submit_seek_with_status',payload)));
 }
 
+const SEEK_SOURCES = ['zigbang','villa','apt'];
+export const seekSource = value => SEEK_SOURCES.includes(value) ? value : null;
+// Adds one to a daily total for that entrance. The total keeps no request, phone, or link.
+export function countSeekSource(client,token,source) {
+  if (!token || !seekSource(source)) return;
+  Promise.resolve(client.rpc('pf_count_seek_source',{p_token:token,p_source:source})).catch(() => {});
+}
+
 export async function submitListingRequest(client,payload,enabled) {
   if (!enabled) {
     await requireResult(client.from('pf_listing_requests').insert(payload));

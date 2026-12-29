@@ -2,7 +2,7 @@ import {$,el,requireResult} from './shared.mjs';
 import {loadComplexes} from './complexData.mjs';
 import {formComplex} from './formComplex.mjs';
 import {SEEK_NEIGHBORHOODS,formatManwon,seekPayload,seekSummary,validateSeek} from './seekModel.mjs';
-import {appendStatusReceipt,requestStatusEnabled,submitSeek} from './requestStatusIntegration.mjs';
+import {appendStatusReceipt,countSeekSource,requestStatusEnabled,seekSource,submitSeek} from './requestStatusIntegration.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 
 const QUICK_PLACES = ['잠실엘스','리센츠','트리지움','파크리오','잠실동','삼전동'];
@@ -26,6 +26,11 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
   const params = new URLSearchParams(location.search);
   const choices = new Set(SEEK_NEIGHBORHOODS);
   let placesTouched = false;
+  const source = seekSource(params.get('from'));
+  if (source === 'zigbang') {
+    $('.seek-intro h1').textContent = '찾으시는 집, 저희가 찾아볼게요';
+    $('.seek-intro p').prepend('직방에서 문의해 주셔서 고맙습니다. 보셨던 집이 나갔거나 맞지 않으면, ');
+  }
   const type = params.get('type');
   const typeControl = form.elements.transaction_type;
   if ([...typeControl].some(input => input.value === type)) typeControl.value = type;
@@ -140,6 +145,7 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
     $('#seek-status').hidden = true;pending = true;submit.setAttribute('aria-disabled','true');submit.textContent = '보내는 중…';
     try {
       const token = await submitSeek(client,seekPayload(value),statusEnabled);
+      countSeekSource(client,token,source);
       if (!check()) return;
       const receipt = el('section',null,{class:'panel seek-receipt',tabindex:'-1'});
       receipt.append(el('h2','조건을 받았습니다'),el('p','롯데부동산이 조건을 확인하고 전화드리겠습니다.'),el('p',value.publish_preview ? '공개를 요청한 조건은 확인을 마친 뒤 이름과 전화번호 없이 최대 30일 동안 보입니다.' : '남긴 조건은 상담에만 사용합니다.',{class:'fine'}),el('a','매물 둘러보기',{href:'index.html',class:'button'}));
