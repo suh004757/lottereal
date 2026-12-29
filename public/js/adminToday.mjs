@@ -77,7 +77,10 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     ...(importedCount ? [['확인 전인 가져온 매물','imported-listings','imported',importedCount,n => [checkedCount(n)],'확인하기']] : []),
     ...(importedDue ? [['광고를 다시 확인할 매물','imported-listings','importedDue',importedDue,n => [checkedCount(n)],'확인하기']] : []),
     ...(seekMatches ? [['맞는 매물이 있는 손님','match-intros','seeks',seekMatches,n => [checkedCount(n)],'확인하기']] : []),
-    ...(visitCounts ? [['집 보기','seek-requests','visits',visitCounts,([pending,today]) => [checkedCount(pending)+checkedCount(today),`새 요청 ${pending}건, 오늘 약속 ${today}건`],'확인하기']] : []),
+    ...(visitCounts ? [
+      ['집 보기','seek-requests','visits',visitCounts,([pending,today]) => [checkedCount(pending)+checkedCount(today),`새 요청 ${pending}건, 오늘 약속 ${today}건`],'확인하기'],
+      ['전화번호를 지울지 확인할 집 보기 요청','seek-requests','visits',visitCounts,([,,review=0]) => [checkedCount(review)],'확인하기',null,true],
+    ] : []),
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
@@ -108,7 +111,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     portal:'직방·다방·네이버부동산의 광고를 확인하고 처리 결과를 기록하세요.',
   };
   function addTask(target, task, suggested = false) {
-    const [label,section,key,load,result,actionLabel,actionFilter] = task;
+    const [label,section,key,load,result,actionLabel,actionFilter,inlineCount] = task;
     const li = document.createElement('li');
     const what = document.createElement('div');
     const title = document.createElement('strong');
@@ -140,7 +143,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     target.append(li);
     if (!bySource.has(key)) bySource.set(key,{load,items:[],pending:false});
     const badge = ['inquiries','requests','feedback','imported'].includes(key) ? section : null;
-    bySource.get(key).items.push({li,status,action,retry,result,badge});
+    bySource.get(key).items.push({li,status,action,retry,result,badge,title,label,inlineCount});
   }
   urgent.forEach(task => addTask(root,task));
   suggestions.forEach(task => addTask(suggestionRoot,task,true));
@@ -152,20 +155,26 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     const source = bySource.get(key);
     if (source.pending) { if (['portal','seeks','visits','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
     source.pending = true;
-    for (const {li,status,action,retry,badge} of source.items) {
+    for (const {li,status,action,retry,badge,inlineCount,title,label} of source.items) {
       if (badge) onTaskCount?.(badge,null);
-      li.hidden = false;
+      li.hidden = Boolean(inlineCount);
       action.hidden = true;
       retry.hidden = true;
+      title.textContent = label;
+      status.hidden = false;
       status.textContent = '불러오는 중';
     }
     updateEmptyStates();
     try {
       const value = await source.load();
       const results = source.items.map(({result}) => result(value));
-      source.items.forEach(({li,status,action,retry,badge},i) => {
+      source.items.forEach(({li,status,action,retry,badge,title,label,inlineCount},i) => {
         const [number,detail] = results[i];
         li.hidden = number === 0;
+        if (inlineCount) {
+          title.textContent = `${label} ${number}건`;
+          status.hidden = true;
+        }
         status.textContent = detail ? `${number}건 (${detail})` : `${number}건`;
         action.hidden = number === 0;
         retry.hidden = true;
@@ -173,8 +182,8 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
       });
     } catch (error) {
       const closed = notOpenedYet(error);
-      for (const {li,status,action,retry} of source.items) {
-        li.hidden = closed;
+      for (const {li,status,action,retry,inlineCount} of source.items) {
+        li.hidden = closed || Boolean(inlineCount);
         status.textContent = '불러오지 못함';
         action.hidden = true;
         retry.hidden = closed;

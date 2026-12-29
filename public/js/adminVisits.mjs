@@ -19,7 +19,7 @@ export function mountAdminVisits(root,api,{onChanged,onListing} = {}) {
       if (reset) {rows.replaceChildren();offset = 0;}
       rows.append(...results.map(card));offset += results.length;
       more.hidden = results.length < 50;
-      root.hidden = !offset;
+      root.hidden = !offset && !message.textContent;
     } catch (error) {
       root.hidden = notOpenedYet(error);
       if (!root.hidden) {message.textContent = '집 보기 요청을 불러오지 못했습니다.';more.textContent = '다시 불러오기';more.hidden = false;}
@@ -39,6 +39,39 @@ export function mountAdminVisits(root,api,{onChanged,onListing} = {}) {
       remove.addEventListener('click',event => {if (onListing) {event.preventDefault();onListing(row);}});
       item.append(remove);
     }
+    if (row.forget_review_due === true) item.append(el('p','30일이 지났습니다. 필요 없으면 전화번호를 지워 주세요.'));
+    if (row.can_forget === true) {
+      const controls = el('div',null,'admin-visit-controls');
+      const open = button('전화번호 지우기'), confirm = el('div',null,'admin-visit-forget-confirm');
+      const erase = button('지우기'), keep = button('그대로 두기');
+      confirm.hidden = true;
+      open.setAttribute('aria-expanded','false');
+      confirm.append(el('p','지우면 되돌릴 수 없습니다. 이 손님의 전화번호를 지울까요?'),erase,keep);
+      open.addEventListener('click',() => {
+        confirm.hidden = false;open.setAttribute('aria-expanded','true');keep.focus();
+      });
+      keep.addEventListener('click',() => {
+        confirm.hidden = true;open.setAttribute('aria-expanded','false');open.focus();
+      });
+      erase.addEventListener('click',async () => {
+        if (erase.disabled) return;
+        erase.disabled = keep.disabled = open.disabled = true;
+        try {
+          await api.rpc('pf_admin_forget_visit',{p_id:row.id,p_revision:row.revision});
+          item.remove();
+          message.textContent = '전화번호를 지웠습니다.';
+          await load();onChanged?.();
+        } catch {
+          message.textContent = '전화번호를 지우지 못했습니다. 요청을 다시 열어 확인해 주세요.';
+        } finally {
+          erase.disabled = keep.disabled = open.disabled = false;
+          message.focus();
+        }
+      });
+      controls.append(open,confirm);item.append(controls);
+      return item;
+    }
+    if (row.forget_review_due === true) return item;
     const today = seoulDay();
     const canCancel = row.status === 'confirmed' && row.agreed_day >= today;
     if (row.status !== 'new' && !canCancel) return item;

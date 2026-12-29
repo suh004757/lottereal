@@ -202,7 +202,7 @@ class VisitBrowserTest(unittest.TestCase):
             expect(page.get_by_role('link', name='이 집 보고 싶어요')).to_have_count(0)
         self.run_at(390, exercise)
 
-    def broker(self, context, page, width):
+    def broker(self, context, page, width, modern=True):
         from playwright.sync_api import expect
         self.fixture(context, {}, [True])
         page.set_viewport_size({'width': width, 'height': 1400 if width == 390 else 1050})
@@ -219,7 +219,7 @@ class VisitBrowserTest(unittest.TestCase):
           export const signOutAdmin=async()=>{{}};
         '''))
         context.route('**/js/config/supabaseConfig.js', lambda r: r.fulfill(content_type='text/javascript', body=f'''
-          const admin={admin}, initial={json.dumps(row)};
+          const admin={admin}, initial={json.dumps(row)}, modern={json.dumps(modern)};
           let visits=[initial,{{...initial,id:'{OWN}',listing_number:'시험 2번'}}];
           window.calls=[];
           const query = (data=[]) => new Proxy({{}}, {{get(_, key) {{
@@ -228,8 +228,14 @@ class VisitBrowserTest(unittest.TestCase):
           }}}});
           const client = {{auth:{{getUser:async()=>({{data:{{user:admin}}}}),getSession:async()=>({{data:{{session:{{user:admin}}}}}})}},
             from:()=>query(),rpc(name,args){{
-              if(name==='pf_admin_list_visits') return query(visits);
-              if(name==='pf_admin_visit_today') return query([visits.filter(v=>v.status==='new').length,0]);
+              if(name==='pf_admin_list_visits') return query(visits.map(v=>modern ? {{...v,can_forget:v.status==='declined',forget_review_due:v.status==='declined'}} : v));
+              if(name==='pf_admin_visit_today') return query([visits.filter(v=>v.status==='new').length,0,...(modern?[visits.filter(v=>v.status==='declined').length]:[])]);
+              if(name==='pf_admin_forget_visit' && modern) {{
+                window.calls.push([name,args]);
+                const match=visits.find(v=>v.id===args.p_id);
+                if(!match || match.status!=='declined' || match.revision!==args.p_revision) return {{error:{{code:'40001'}}}};
+                visits=visits.filter(v=>v!==match);return {{data:true}};
+              }}
               if(name!=='pf_admin_update_visit') return query();
               window.calls.push([name,args]);
               const row=visits.find(v=>v.id===args.p_id);
@@ -269,6 +275,7 @@ class VisitBrowserTest(unittest.TestCase):
             self.snap(page, f'visit-admin-{width}-{state}')
 
         expect(first.get_by_role('link', name='01000000742')).to_be_visible()
+        expect(first.get_by_role('button', name='전화번호 지우기')).to_have_count(0)
         expect(first.get_by_role('group')).to_have_count(3)
         groups = first.get_by_role('group').all()
         for group in groups:
@@ -280,6 +287,7 @@ class VisitBrowserTest(unittest.TestCase):
         broker_snap('new')
         groups[1].get_by_role('button', name='오후').click()
         expect(first.get_by_text('날짜를 정했어요')).to_be_visible()
+        expect(first.get_by_role('button', name='전화번호 지우기')).to_have_count(0)
         expect(first.get_by_text('약속:', exact=False)).to_contain_text('오후')
         expect(first.get_by_role('group')).to_have_count(0)
         broker_snap('confirmed')
@@ -294,6 +302,40 @@ class VisitBrowserTest(unittest.TestCase):
         self.assertEqual(page.evaluate('window.calls.map(([name,a])=>[name,a.p_revision,a.p_day,a.p_time,a.p_reason])'),
                          [['pf_admin_update_visit', 0, days[1], 'afternoon', None],
                           ['pf_admin_update_visit', 1, None, None, 'traded']])
+        review = page.locator('[data-admin-today]').get_by_text('전화번호를 지울지 확인할 집 보기 요청 1건', exact=True)
+        page.evaluate("location.hash = '#dashboard'")
+        if modern:
+            expect(review).to_be_visible()
+        else:
+            expect(page.locator('[data-admin-today]').get_by_text('집 보기', exact=True)).to_be_visible()
+            expect(review).to_be_hidden()
+        page.evaluate("location.hash = '#seek-requests'")
+        expect(first.get_by_text('이번엔 어려워요: 이미 거래됐어요')).to_be_visible()
+        open_forget = first.get_by_role('button', name='전화번호 지우기')
+        if not modern:
+            expect(open_forget).to_have_count(0)
+            return
+        expect(first.get_by_text('30일이 지났습니다. 필요 없으면 전화번호를 지워 주세요.')).to_be_visible()
+        erase = first.get_by_role('button', name='지우기', exact=True)
+        keep = first.get_by_role('button', name='그대로 두기')
+        expect(erase).to_be_hidden()
+        open_forget.click()
+        expect(first.get_by_text('지우면 되돌릴 수 없습니다. 이 손님의 전화번호를 지울까요?')).to_be_visible()
+        expect(keep).to_be_focused()
+        broker_snap('forget-confirm')
+        keep.press('Enter')
+        expect(open_forget).to_be_focused()
+        expect(erase).to_be_hidden()
+        self.assertEqual(page.evaluate('window.calls.length'), 2)
+        open_forget.click()
+        erase.click()
+        expect(section.get_by_role('article')).to_have_count(1)
+        expect(section.get_by_text('전화번호를 지웠습니다.')).to_be_visible()
+        self.assertEqual(page.evaluate('window.calls.at(-1)'), ['pf_admin_forget_visit', {'p_id': AD, 'p_revision': 2}])
+        page.evaluate("location.hash = '#dashboard'")
+        expect(page.locator('[data-admin-today]').get_by_text('집 보기', exact=True)).to_be_visible()
+        expect(review).to_be_hidden()
 
     def test_broker_at_390(self): self.run_at(390, lambda c,p: self.broker(c,p,390))
     def test_broker_at_1280(self): self.run_at(1280, lambda c,p: self.broker(c,p,1280))
+    def test_broker_with_074_db(self): self.run_at(390, lambda c,p: self.broker(c,p,390,modern=False))

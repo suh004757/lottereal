@@ -1159,6 +1159,8 @@ textarea {
 .admin-visit-reasons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .admin-visit [hidden] { display: none; }
 .admin-visit-controls { display: grid; justify-items: start; gap: .5rem; margin-top: .5rem; }
+.admin-visit-forget-confirm { display: flex; flex-wrap: wrap; gap: .5rem; }
+.admin-visit-forget-confirm p { flex-basis: 100%; }
 .admin-visit-day { display: grid; grid-template-columns: 7em minmax(0,1fr); align-items: center; gap: .25rem; width: 100%; }
 .admin-visit-day time { font-weight: 600; }
 .admin-visit-slots { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); max-width: 21rem; gap: .25rem; }
