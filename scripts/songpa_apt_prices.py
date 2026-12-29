@@ -264,7 +264,8 @@ def _period(months: list[str]) -> str:
     return f"{first[:4]}년 {int(first[4:])}월~{last[:4]}년 {int(last[4:])}월"
 
 
-def _head(title: str, description: str, canonical: str, prefix: str, ld: list[dict]) -> str:
+def _head(title: str, description: str, canonical: str, prefix: str, ld: list[dict], *, site_counts: bool = False) -> str:
+    counts = f'<script type="module" src="{prefix}js/siteCounts.mjs"></script>\n  ' if site_counts else ''
     ld_tags = "\n".join(f'  <script type="application/ld+json">{json.dumps(obj, ensure_ascii=False, separators=(",", ":"))}</script>' for obj in ld)
     return f"""<!DOCTYPE html>
 <html lang="ko">
@@ -272,7 +273,7 @@ def _head(title: str, description: str, canonical: str, prefix: str, ld: list[di
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self' https://www.googletagmanager.com https://wcs.pstatic.net; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://wcs.naver.com; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <script src="{prefix}js/privacyAnalytics.js"></script>
+  {counts}<script src="{prefix}js/privacyAnalytics.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <title>{e(title)}</title>
   <meta name="description" content="{e(description)}">
@@ -522,7 +523,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
   </main>
 
 """
-    return _head(title, description, url, "../", ld) + body + _foot("../")
+    return _head(title, description, url, "../", ld, site_counts=True) + body + _foot("../")
 
 
 def render_hub(rows: list[dict], months: list[str], as_of: str) -> str:
@@ -578,7 +579,7 @@ def render_hub(rows: list[dict], months: list[str], as_of: str) -> str:
   </main>
 
 """
-    return _head(title, description, url, "", ld) + body + _foot("")
+    return _head(title, description, url, "", ld, site_counts=True) + body + _foot("")
 
 
 SITEMAP_PATTERN = rf"{re.escape(f'{SITE}/{HUB_NAME}')}|{re.escape(SITE)}/apartments/[^<]+\.html"

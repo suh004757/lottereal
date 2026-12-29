@@ -1,6 +1,7 @@
 import {buildPublicationForm} from './adminPublicationForm.mjs';
 import {parseListingText} from './listingTextParser.mjs';
 import {mountAdminListingRequestsBoard} from './adminRequestBoard.mjs';
+import {siteCountsPanel} from './adminSiteCounts.mjs';
 const tiers = { owner_listed: '소유자 의뢰', site_visit: '방문 확인', tenant_listed: '임차인 의뢰' };
 const routes = { '방문': '방문', '전화': '전화' };
 const scopes = { unknown: '아직 확인 안 함', exclusive: '우리만', shared: '다른 곳에도' };
@@ -485,6 +486,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
     const money = value => value === null ? '입력 없음' : `${Number(value).toLocaleString('ko-KR')}원`;
     const countValue = value => value === null ? '입력 없음' : `${value.toLocaleString('ko-KR')}건`;
     return target => {
+      target.append(siteCountsPanel(api,el,button));
       const kpis = el('div','',{class:'pf-performance-kpis'});
       for (const [name,value] of [['이번 달 광고비',money(current.spend)],['계약 수',countValue(current.contracts)],['계약 1건당 광고비',current.contracts === 0 ? '계약 0건 · 계산하지 않음' : money(current.costPerContract)]]) {
         const card = el('section','',{class:'pf-performance-kpi'});

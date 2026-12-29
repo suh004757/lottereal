@@ -412,7 +412,7 @@ def render_area_page(area: dict, slot: dict, months: list[str], as_of: str, sibl
   </main>
 
 """
-    return apt._head(title, description, url, "../", ld) + body + apt._foot("../")
+    return apt._head(title, description, url, "../", ld, site_counts=True) + body + apt._foot("../")
 
 
 def render_hub(rows: list[dict], months: list[str], as_of: str, trades_available: bool = False) -> str:
@@ -469,7 +469,7 @@ def render_hub(rows: list[dict], months: list[str], as_of: str, trades_available
   </main>
 
 """
-    return apt._head(title, description, url, "", ld) + body + apt._foot("")
+    return apt._head(title, description, url, "", ld, site_counts=True) + body + apt._foot("")
 
 
 def jamsilsari_data(data: dict, config: dict) -> dict:

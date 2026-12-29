@@ -1281,7 +1281,18 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-today-suggestions { margin-block-start: 2rem; }
 .admin-today-suggestions h2 { font-size: 1.125rem; }
 
-/* Performance starts with monthly outcomes, then separate single-scale charts. */
+/* Performance: site counts above monthly outcomes and single-scale charts. */
+.pf-site-counts { min-width: 0; padding: .875rem; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-card); overflow-wrap: anywhere; }
+.pf-site-counts h2 { margin: 0 0 .5rem; font-size: 1.125rem; }
+.pf-site-counts h3 { margin-block: 1rem .35rem; font-size: 1rem; }
+.pf-site-counts p { margin-block: .45rem; color: var(--admin-muted); }
+.pf-site-counts p:empty { display: none; }
+.pf-site-counts-period { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pf-site-counts-period button { min-height: 44px; }
+#pf-metrics-section .pf-site-counts-period button[aria-pressed=true] { border-color: var(--admin-accent); color: var(--admin-accent); font-weight: 700; }
+.pf-site-counts table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 1rem; font-size: .875rem; }
+.pf-site-counts caption { text-align: left; font-weight: 700; margin-bottom: .25rem; }
+.pf-site-counts :is(th,td) { padding: .35rem .2rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--admin-border); }
 .pf-performance-kpis { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin-block: 1rem 1.5rem; }
 .pf-performance-kpi { min-width: 0; padding: 1rem; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-card); }
 .pf-performance-kpi h2 { margin: 0; color: var(--admin-muted); font-size: .875rem; }
