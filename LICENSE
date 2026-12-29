@@ -1,0 +1,60 @@
+Copyright (c) 2020-2026 롯데부동산 운영자 및 각 저작권자 (LotteReal, https://lottes.co.kr)
+
+이 저장소는 누구나 볼 수 있지만 오픈소스가 아닙니다.
+아래 조건은 롯데부동산 측이 저작재산권을 보유한 부분에 적용됩니다.
+
+1. 허락 없이 할 수 있는 것
+   GitHub와 롯데부동산 사이트에서 내용을 보는 것. GitHub 이용약관에 따른 GitHub 안의
+   포크와 법이 허용하는 이용도 막지 않습니다.
+
+2. 먼저 서면 허락을 받아야 하는 것
+   위 1번을 제외하고 저작재산권자의 허락이 필요한 모든 이용. 복제, 수정, 배포와
+   다음이 포함됩니다.
+   가. 돈을 벌기 위한 이용. 판매, 유료 서비스, 광고 수익, 외주 납품, 회사 업무.
+   나. 부동산 중개, 매물 광고, 매물 정보 제공 등 부동산 서비스에 쓰는 것.
+       무료 서비스여도 같습니다.
+   다. 코드나 화면의 창작적 표현을 복제하거나 변형하여 서비스를 만드는 것.
+       AI 도구를 이용하는 경우도 같습니다.
+
+3. 허락하지 않는 것
+   롯데부동산과 잠실살이의 이름, 로고, 사진, 매물 정보, 글을 저작권, 상표권,
+   데이터베이스제작자의 권리 등 관련 법령이 보호하는 범위에서 다른 서비스에
+   이용하는 것.
+
+허락의 범위, 기간, 이용료는 서면으로 따로 정합니다. 허락 없이 이용하면 이용 중단과
+삭제를 요구하고, 법에 따라 손해배상을 청구할 수 있습니다. 코드는 있는 그대로 보여
+드리는 것이며, 법이 허용하는 범위에서 사용 결과를 보증하거나 책임지지 않습니다.
+
+다음 자료에는 이 조건이 적용되지 않으며, 관련 법령과 각 자료의 라이선스 및
+이용조건을 따릅니다.
+- public/js/vendor, public/css/bootstrap.min.css, public/fonts 등 외부에서 만든
+  소프트웨어와 글꼴
+- 국토교통부, 한국부동산원 등 공공기관이 제공한 자료
+- 그 밖에 출처를 따로 적은 자료
+
+이용 허락 문의: https://lottes.co.kr/contact.html
+
+----------------------------------------------------------------------
+
+This repository is publicly visible but is NOT open source. These terms apply
+to the parts in which LotteReal holds copyright.
+
+1. Allowed without asking: viewing the content on GitHub and on the LotteReal
+   site, forking within GitHub under its Terms of Service, and uses permitted
+   by law.
+2. Written permission required first: every other use that needs the copyright
+   holder's permission, including copying, modifying and distributing;
+   (a) any use intended to make money; (b) any use in a real estate service,
+   even if it is free; and (c) building a service by copying or adapting the
+   creative expression of the code or screens, including through AI tools.
+3. Not allowed: using the LotteReal or Jamsilsari names, logos, photographs,
+   property listings or written content in another service, to the extent
+   protected by copyright, trademark, database and other applicable law.
+
+Scope, duration and fees are agreed in writing. For use without permission we
+may demand that it stop and be removed, and claim damages as provided by law.
+The code is shown as is, without warranty or liability to the extent permitted
+by law. These terms do not apply to third-party software and
+fonts, public-sector data or other separately credited materials, which are
+governed by applicable law and their own licenses and terms.
+If the Korean and English texts differ, the Korean text prevails.

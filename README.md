@@ -163,3 +163,7 @@ git diff --check
 Pull requests run the regression suites and build the same Pages artifact without deploying it. Merges to `main` deploy through GitHub Actions, after which representative production routes and private-source exclusions are smoke-tested.
 
 See [`DEPLOY.md`](./DEPLOY.md) for the deployment and rollback boundary.
+
+## License
+
+Public to read, but not open source. Any use beyond viewing needs written permission first, including commercial use and any use in a real estate service, even a free one; see [LICENSE](./LICENSE). Third-party components and public-sector data keep their own terms.
