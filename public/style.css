@@ -3244,6 +3244,17 @@ h1 {
 
 .lr-detail__description strong { color: var(--lr-text); }
 
+.lr-detail-facts { margin: 0; }
+.lr-detail-facts > div {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 1fr) minmax(0, 2fr);
+  gap: .75rem;
+  padding: .5rem 0;
+  border-bottom: 1px solid var(--lr-border);
+}
+.lr-detail-facts dt { color: var(--lr-text); font-weight: 600; }
+.lr-detail-facts dd { margin: 0; overflow-wrap: anywhere; }
+
 
 .lr-form {
   display: grid;

@@ -3,6 +3,7 @@ import {listingStatus} from './listingStatus.mjs';
 import {
   isJamsilsariPublicVerification,
   JAMSILSARI_LEGACY_VERIFICATION_PROJECTION,
+  JAMSILSARI_OFFICIAL_EVIDENCE_PROJECTION,
   JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION,
   JAMSILSARI_PUBLIC_VERIFICATION_SOURCE
 } from './publicVerification.mjs';
@@ -54,6 +55,8 @@ const withDisplay = (row,v,status) => {
   const d=v.legal_display;
   return {...row,transaction_type:v.transaction_type,status,legalDisplay:d,tenantMethod:v.tenant_method,dong:dongOf(d?.location),
     officialFieldEvidence:v.official_field_evidence,
+    publicationStage:v.publication_stage,
+    importedFieldProvenance:v.imported_field_provenance,
     ...(d ? {price:d.price ?? null,deposit:d.deposit ?? null,monthly_rent:d.rent ?? null,maintenance_fee:d.fee} : {})};
 };
 function compareVerification(a,b) {
@@ -73,7 +76,8 @@ export function selectListings(listings, verifications, options = {}) {
     const joined = withDisplay(row,v,status);
     const price = comparablePrice(joined);
     if ((options.type && transactionType(joined) !== options.type) || (options.district && joined.dong !== options.district) ||
-        (options.tier && status.tier !== options.tier) || (options.maxPrice != null && (price === null || price > options.maxPrice))) return [];
+        (options.tier && status.tier !== options.tier) || (options.confirmedOnly && !status.confirmed) ||
+        (options.maxPrice != null && (price === null || price > options.maxPrice))) return [];
     return [joined];
   }).sort((a,b) => Number(a.status.needsReview) - Number(b.status.needsReview) ||
     Date.parse(b.status.verifiedAt) - Date.parse(a.status.verifiedAt) || a.id.localeCompare(b.id));
@@ -84,6 +88,7 @@ export function completedListings(verifications, options) {
     return status?.completed ? [{id:row.listing_id,status}] : [];
   });
 }
+export const isConfirmedListing = row => row?.legal ? Number.isFinite(Date.parse(row.last_confirmed_at)) : row?.status?.confirmed === true;
 export async function loadDetail({fetchVerification, fetchListing}, id, options) {
   if (!isListingId(id)) return null;
   const verification = await fetchVerification(id);
@@ -102,7 +107,11 @@ function verificationReader() {
   let fields = projection;
   return async read => {
     let {data,error} = await read(fields);
-    if (fields === projection && ['42703','PGRST204'].includes(error?.code) && /\bofficial_field_evidence\b/i.test(error.message ?? '')) {
+    if (fields === projection && ['42703','PGRST204'].includes(error?.code) && /\b(publication_stage|imported_field_provenance)\b/i.test(error.message ?? '')) {
+      fields = JAMSILSARI_OFFICIAL_EVIDENCE_PROJECTION;
+      ({data,error} = await read(fields));
+    }
+    if (fields !== JAMSILSARI_LEGACY_VERIFICATION_PROJECTION && ['42703','PGRST204'].includes(error?.code) && /\bofficial_field_evidence\b/i.test(error.message ?? '')) {
       fields = JAMSILSARI_LEGACY_VERIFICATION_PROJECTION;
       ({data,error} = await read(fields));
     }

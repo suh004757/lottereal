@@ -94,3 +94,14 @@ test('direct links use the stable listing id and route published homes to Jamsil
   assert.equal(await resolveLotteRealListingChannel(client, ids.home), 'jamsilsari');
   assert.equal(jamsilsariDetailUrl(ids.home), `jamsilsari/listing.html?id=${ids.home}`);
 });
+
+test('imported ads stay on Lotte before and after staff confirmation', async () => {
+  for (const [tier,publication_stage,review] of [['ad_unconfirmed','ad_unconfirmed','required'],['owner_listed','owner_confirmed',undefined]]) {
+    const row = verification(ids.home,{tier,publication_stage});
+    const result = await separateLotteRealListings(syntheticClient({data:[row]}),[{id:ids.home}],{showImported:true});
+    assert.equal(result.listings[0]?.id,ids.home);
+    assert.equal(result.listings[0]?.advertisingReview,review);
+  }
+  const failure = await separateLotteRealListings(syntheticClient({error:{code:'42501'}}),[{id:ids.home}],{showImported:true});
+  assert.equal(failure.listings[0].advertisingReview,'unknown');
+});

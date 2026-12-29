@@ -6,7 +6,7 @@ export function latestHomeLinks(officeRows, memberRows) {
   return [...officeRows.map(row => [row.listing_id,row.verified_at,row,false]),
     ...memberRows.map(row => [row.id,row.last_confirmed_at,row,true])]
     .filter(([id,date,{tier,transaction_type}]) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) &&
-      Number.isFinite(Date.parse(date)) && tier !== 'withdrawn' && ['매매','전세','월세'].includes(transaction_type))
+      Number.isFinite(Date.parse(date)) && tier !== 'withdrawn' && tier !== 'ad_unconfirmed' && ['매매','전세','월세'].includes(transaction_type))
     .sort((a,b) => Date.parse(b[1]) - Date.parse(a[1]) || a[0].localeCompare(b[0]))
     .slice(0,3).map(([id,,row,member],i) => {
       const area = row.legal_display?.area;
@@ -22,14 +22,15 @@ async function showRecentHomes(root) {
   try {
     const {getClient} = await import('../jamsilsari/js/client.mjs');
     const client = getClient();
-    const read = async (source,columns,id,date) => {
-      const {data,error} = await client.from(source).select(columns)
-        .order(date,{ascending:false}).order(id).limit(3).abortSignal(AbortSignal.timeout(8000));
+    const read = async (source,columns,id,date,confirmedOnly = false) => {
+      let query = client.from(source).select(columns);
+      if (confirmedOnly) query = query.in('tier',['site_visit','owner_listed','tenant_listed']);
+      const {data,error} = await query.order(date,{ascending:false}).order(id).limit(3).abortSignal(AbortSignal.timeout(8000));
       if (error || !Array.isArray(data)) throw new Error('Recent homes unavailable');
       return data;
     };
     const links = latestHomeLinks(...await Promise.all([
-      read(JAMSILSARI_PUBLIC_VERIFICATION_SOURCE,'listing_id,verified_at,tier,transaction_type,legal_display','listing_id','verified_at'),
+      read(JAMSILSARI_PUBLIC_VERIFICATION_SOURCE,'listing_id,verified_at,tier,transaction_type,legal_display','listing_id','verified_at',true),
       MEMBER_LISTINGS_ENABLED ? read('pf_public_member_listings','id,last_confirmed_at,transaction_type,legal_display','id','last_confirmed_at') : [],
     ]));
     if (!links.length) return;

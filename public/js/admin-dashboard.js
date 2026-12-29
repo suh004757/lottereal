@@ -60,7 +60,7 @@ import { mountListingSteps } from './adminListingSteps.mjs';
 import { mountWizardChoices, mountWizardBuildingRegister, mountComplexPicker, suggestedChannel } from './adminListingWizard.mjs';
 import { mountListingDraft } from './adminListingDraft.mjs';
 import {buildingListingValues,takeBuildingTransfer} from './buildingTransfer.mjs';
-import {markBuildingRegisterFields} from './buildingRegister.mjs';
+import {lookupBuildingRegister,markBuildingRegisterFields} from './buildingRegister.mjs';
 import { renderListingImages } from './adminListingImages.mjs';
 import { matchComplex } from '../jamsilsari/js/complexData.mjs';
 import { advertisingTermsValue, confirmationValues, inferAdvertisingChoice, inferConfirmationSource, localDateValue, SUCCESS_ACTION_LABELS } from './adminListingConfirmation.mjs';
@@ -183,7 +183,16 @@ async function initAdminDashboard() {
     });
     importedBoard = mountAdminImportedListings(document.getElementById('imported-listings-section'),platformApi,{
       onOpen:row => openModal(null,'jamsilsari',null,null,null,false,row),
-      onChanged:() => refreshToday?.('imported'),
+      async onOpenPosted(id) {
+        try {
+          const item = (await getAdminListings(true)).find(row => row.id === id);
+          if (!item) throw new Error();
+          location.hash = '#properties';
+          await openModal(item);
+        } catch { window.alert('우리 매물에서 다시 열어 주세요.'); }
+      },
+      lookup:payload => lookupBuildingRegister(getSupabaseClient(),payload),
+      onChanged:() => { refreshToday?.('imported'); refreshToday?.('importedDue'); },
     });
     seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
       loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
@@ -252,6 +261,8 @@ async function initAdminDashboard() {
       feedbackCount:() => platformApi.rpc('pf_admin_feedback_unread_count'),
       importedCount:importedBoard.countWaiting,
       onImportedWaiting:() => importedBoard.activate('','waiting'),
+      importedDue:importedBoard.countDue,
+      onImportedDue:() => { importedBoard.activate('','open_ad_due'); void importedBoard.refresh('',false); },
       jointReviews: () => platformApi.rpc('pf_admin_joint_list'),
       onJointReview: () => jointLedger.showReviews?.(),
       portalReminders: () => portalPosting.list(),
@@ -1360,9 +1371,10 @@ function renderPublicationHistory(rows, active) {
     .sort((a,b) => String(b.verified_at || '').localeCompare(String(a.verified_at || '')));
   list.replaceChildren(...history.map(row => {
     const item = document.createElement('li');
-    const tier = {owner_listed:'소유자 의뢰',site_visit:'방문 확인',tenant_listed:'임차인 의뢰',withdrawn:'게시 내림'}[row.tier];
+    const tier = {owner_listed:'소유자 의뢰',site_visit:'방문 확인',tenant_listed:'임차인 의뢰',withdrawn:'게시 내림',ad_unconfirmed:'집주인이나 중개사 재확인 필요'}[row.tier];
     const evidence = row.verification_evidence || {};
-    item.textContent = [formatKst(row.verified_at) || '날짜 없음',tier || '확인 등급 없음',row.intake_channel,evidence.requested_on && `의뢰일 ${evidence.requested_on}`,evidence.office_verified === true && '등록증과 신고 전화 일치 확인',evidence.landlord_consent === true && '집주인 동의 확인'].filter(Boolean).join(' · ');
+    const day = formatKst(row.verified_at) || '날짜 없음';
+    item.textContent = [row.tier === 'ad_unconfirmed' ? `올린 날 ${day}` : day,tier || '확인 등급 없음',row.intake_channel,evidence.requested_on && `의뢰일 ${evidence.requested_on}`,evidence.office_verified === true && '등록증과 신고 전화 일치 확인',evidence.landlord_consent === true && '집주인 동의 확인'].filter(Boolean).join(' · ');
     return item;
   }));
   details.hidden = history.length === 0;
@@ -1747,6 +1759,7 @@ function bindPropertyForm() {
             listingId = await createListingWithReadback(payload, id, {allowReadback:!submittedImport});
           } catch (error) {
             if (!submittedImport || error?.code !== '23505') throw error;
+            if (error.message === 'IMPORT_ALREADY_POSTED') throw error;
             const rows = await platformApi.rpc('admin_list_listing_verifications', {listing_id:id});
             if (latestPublication(rows, id)) {
               // Published before, so only the link to the imported row can be missing.

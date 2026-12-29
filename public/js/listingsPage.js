@@ -95,7 +95,7 @@ function renderListings(data, filters = {}) {
   summary.innerHTML = `
     <div>
       <p class="lr-kicker">${hasListings ? '검색 결과' : '현재 공개 매물'}</p>
-      <h2>${hasListings ? `${data.length}개 매물을 확인했습니다` : (hasFilters ? '이 조건의 공개 매물은 지금 없습니다' : '지금 사이트에 올린 매물은 없습니다')}</h2>
+      <h2>${hasListings ? `공개 매물 ${data.length}개` : (hasFilters ? '이 조건의 공개 매물은 지금 없습니다' : '지금 사이트에 올린 매물은 없습니다')}</h2>
     </div>
     <p>${hasListings ? buildFilterSummary(filters) : '대부분의 매물은 직방·다방에 먼저 올리고 있습니다. 조건을 알려주시면 그쪽 매물과 등록 전 매물까지 함께 찾아드립니다.'}</p>
   `;

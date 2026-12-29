@@ -76,7 +76,7 @@ export function mountAdminBoard(root, config) {
   if (!root) return {activate() {},refresh() {}};
 
   const {title,route,statuses,newStatus,columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra,
-    actionable,listActions,searchLabel='이름, 전화번호, 내용'} = config;
+    actionable,listActions,statusFilters=statuses,statusMatches=(row,value) => row.status === value,searchLabel='이름, 전화번호, 내용'} = config;
   const listHash = adminDeepLink(route);
   const scroller = root.closest('.admin-main') || document.scrollingElement;
   const list = el('div');
@@ -89,7 +89,7 @@ export function mountAdminBoard(root, config) {
   header.append(heading,tools);
   const form = el('form',null,'board-bar board-filters');
   form.setAttribute('aria-label',`${title} 검색`);
-  const status = select({'':'상태 전체',...statuses},'','상태');
+  const status = select({'':'상태 전체',...statusFilters},'','상태');
   const deal = select({'':'거래 전체',...Object.fromEntries(Object.keys(trades).map(key => [key,key]))},'','거래');
   const search = el('input',null,'board-control board-search');
   search.type = 'search';
@@ -141,7 +141,7 @@ export function mountAdminBoard(root, config) {
 
   function matching() {
     return (records || []).map((row,index) => ({row,number:records.length-index})).filter(({row}) =>
-      (!filters.status || row.status === filters.status) && (!filters.trade || boardTrade(trade(row)) === filters.trade) &&
+      (!filters.status || statusMatches(row,filters.status)) && (!filters.trade || boardTrade(trade(row)) === filters.trade) &&
       boardMatches(searchFields.map(get => get(row)),phone(row),filters.query));
   }
 

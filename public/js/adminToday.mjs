@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, importedCount, onImportedWaiting, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -75,6 +75,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
 
     ['집 내놓기 요청','pf-requests','requests',() => opened(() => count('admin_list_listing_requests',{status_filter:'new'})),n => [checkedCount(n)],'확인하기'],
     ...(importedCount ? [['확인 전인 가져온 매물','imported-listings','imported',importedCount,n => [checkedCount(n)],'확인하기']] : []),
+    ...(importedDue ? [['광고를 다시 확인할 매물','imported-listings','importedDue',importedDue,n => [checkedCount(n)],'확인하기']] : []),
     ...(seekMatches ? [['맞는 매물이 있는 손님','match-intros','seeks',seekMatches,n => [checkedCount(n)],'확인하기']] : []),
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
@@ -96,6 +97,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     feedback:'잠실살이를 쓰면서 남긴 의견을 읽어 주세요.',
     requests:'손님이 집을 내놓고 싶다고 요청했어요.',
     imported:'손님에게 보이기 전에 가져온 내용을 확인해 주세요.',
+    importedDue:'광고 종료일이 가까워졌거나 지났는지, 가격과 입주일이 바뀌었는지 확인해 주세요.',
     seeks:'소개할지 아직 정하지 않은 손님입니다.',
     listings:'아직 거래할 수 있는 매물인지 확인해 주세요.',
     owners:'집주인 답변과 3일 넘게 답이 없는 매물을 살펴보세요.',
@@ -125,6 +127,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     else if (actionFilter) action.addEventListener('click',() => onListingFilter?.(actionFilter));
     else if (key === 'joint') action.addEventListener('click',() => onJointReview?.());
     else if (key === 'imported') action.addEventListener('click',() => onImportedWaiting?.());
+    else if (key === 'importedDue') action.addEventListener('click',() => onImportedDue?.());
     else if (key === 'owners') action.addEventListener('click',event => {event.preventDefault(); onOwnerChecks?.();});
     retry.type = 'button';
     retry.className = 'admin-btn admin-btn--ghost';
@@ -145,7 +148,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) { if (['portal','seeks','owners','feedback','imported'].includes(key)) source.again = true; return; }
+    if (source.pending) { if (['portal','seeks','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge} of source.items) {
       if (badge) onTaskCount?.(badge,null);

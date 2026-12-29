@@ -5,12 +5,22 @@ const CITY = /^[가-힣 ]{2,24}$/;
 // Only geocode a neighbourhood. Never send a listing address, building or unit
 // to the map provider.
 export function coarseMapQueries(rows = []) {
-  return [...new Set(rows.flatMap(row => {
+  return coarseMapGroups(rows).map(group => group.query);
+}
+
+export function coarseMapGroups(rows = []) {
+  const grouped = new Map();
+  for (const row of rows) {
     const dong = [row?.dong,row?.district].find(value => typeof value === 'string' && DONG.test(value.trim()))?.trim();
-    if (!dong) return [];
+    if (!dong) continue;
     const city = typeof row?.city === 'string' && CITY.test(row.city.trim()) ? row.city.trim() : '';
-    return [city ? `${city} ${dong}` : dong];
-  }))];
+    const query = city ? `${city} ${dong}` : dong;
+    const group = grouped.get(query) ?? {query,confirmed:0,adUnconfirmed:0};
+    if (row?.status?.tier === 'ad_unconfirmed') group.adUnconfirmed++;
+    else group.confirmed++;
+    grouped.set(query,group);
+  }
+  return [...grouped.values()];
 }
 
 export function enableMap(getRows,key) {
@@ -40,11 +50,11 @@ export function enableMap(getRows,key) {
     try {
       const maps = await load();
       if (generation !== request || region.hidden) return;
-      const queries = coarseMapQueries(getRows());
-      if (!queries.length) {region.textContent = '표시할 동 위치가 없습니다.'; return;}
+      const groups = coarseMapGroups(getRows());
+      if (!groups.length) {region.textContent = '표시할 동 위치가 없습니다.'; return;}
       const geocoder = new maps.services.Geocoder();
-      const positions = await Promise.all(queries.map(query => new Promise(resolve => {
-        geocoder.addressSearch(query,(rows,status) => resolve(status === maps.services.Status.OK && rows[0] ? {query,row:rows[0]} : null));
+      const positions = await Promise.all(groups.map(group => new Promise(resolve => {
+        geocoder.addressSearch(group.query,(rows,status) => resolve(status === maps.services.Status.OK && rows[0] ? {...group,row:rows[0]} : null));
       })));
       if (generation !== request || region.hidden) return;
       const found = positions.filter(Boolean);
@@ -56,8 +66,10 @@ export function enableMap(getRows,key) {
       for (const hit of found) {
         const position = point(hit);
         // A circle, not a pin: the page knows the neighbourhood, not the building.
-        new maps.Circle({map,center:position,radius:450,strokeWeight:2,strokeColor:'#23558f',strokeOpacity:.8,fillColor:'#1d47b2',fillOpacity:.12});
-        new maps.CustomOverlay({map,position,content:el('span',hit.query.split(' ').at(-1),{class:'map-label'})});
+        const unconfirmedOnly = hit.adUnconfirmed > 0 && hit.confirmed === 0;
+        new maps.Circle({map,center:position,radius:450,strokeWeight:2,strokeColor:unconfirmedOnly ? '#9a5c00' : '#23558f',strokeOpacity:.8,fillColor:unconfirmedOnly ? '#f5a623' : '#1d47b2',fillOpacity:.12});
+        const counts = [hit.confirmed ? `확인 ${hit.confirmed}` : '',hit.adUnconfirmed ? `재확인 필요 ${hit.adUnconfirmed}` : ''].filter(Boolean).join(', ');
+        new maps.CustomOverlay({map,position,content:el('span',`${hit.query.split(' ').at(-1)}${hit.adUnconfirmed ? ', ' : ' · '}${counts}`,{class:hit.adUnconfirmed ? 'map-label has-unconfirmed' : 'map-label'})});
         bounds.extend(position);
       }
       if (found.length > 1) map.setBounds(bounds,90,90,60,90);
