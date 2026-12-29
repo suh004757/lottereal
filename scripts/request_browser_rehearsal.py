@@ -264,8 +264,7 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     assert_clean(page, blocked, errors)
     page.locator('#propertyFormMessage').scroll_into_view_if_needed()
     page.screenshot(path=str(out / f"admin-request-linked-{width}.png"))
-    assert not errors, errors
-    assert not [url for url in blocked if not ("fonts.googleapis.com" in url or "fonts.gstatic.com" in url)], blocked
+    assert_clean(page, blocked, errors)
     context.close()
     return {"viewport": width, "status": "published", "capture": capture.name,
             "publish_editor_visible": editor_visible}
