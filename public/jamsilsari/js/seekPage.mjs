@@ -29,7 +29,7 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
   const source = seekSource(params.get('from'));
   if (source === 'zigbang') {
     $('.seek-intro h1').textContent = '찾으시는 집, 저희가 찾아볼게요';
-    $('.seek-intro p').prepend('직방에서 문의해 주셔서 고맙습니다. 보셨던 집이 나갔거나 맞지 않으면, ');
+    $('.seek-intro p').prepend('직방에서 문의해 주셔서 고맙습니다. ');
   }
   const type = params.get('type');
   const typeControl = form.elements.transaction_type;
