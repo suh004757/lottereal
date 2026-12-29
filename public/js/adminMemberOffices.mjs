@@ -63,7 +63,7 @@ export function officePayload(values) {
 }
 
 export function fillOfficeJoin(form, row) {
-  for (const name of ['registration_no','office_name','representative']) form.elements[name].value = row[name];
+  for (const name of ['registration_no','office_name']) form.elements[name].value = row[name];
 }
 
 export function registryArgs(officeId, values) {
@@ -181,7 +181,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
   }
   const secrets = el('div', '', { 'aria-live': 'polite' });
   views['pf-offices'].insertBefore(secrets, content['pf-offices']);
-  let active = '', generation = 0, busy = false, joinOffset = 0, focusJoins = false;
+  let active = '', generation = 0, busy = false, joinOffset = 0, focusJoins = false, finishedOnly = false;
   window.addEventListener('pagehide', () => { generation++; secrets.replaceChildren();content['pf-offices'].replaceChildren(); });
   window.addEventListener('pageshow', event => {if (event.persisted && active === 'pf-offices') void load(active);});
 
@@ -218,11 +218,13 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
     const form = el('form', '', { class: 'admin-form', 'aria-label': '회원 사무소 등록' });
     const phone = field('등록관청 신고 전화', input('registered_phone', { required: '', type: 'tel', placeholder: '02-000-0000', 'aria-describedby':'registered-office-phone-help' }));
     phone.append(el('small',PHONE_HELP,{id:'registered-office-phone-help'}));
+    const representative = field('대표자(개업공인중개사)', input('representative', {required:'',maxlength:'30','aria-describedby':'office-representative-help'}));
+    representative.append(el('small','대표자는 공공 기록에 나온 이름을 적으세요.',{id:'office-representative-help'}));
     form.append(el('h2', '사무소 등록', { class: 'pf-form-group' }),
       field('중개사무소 등록번호', input('registration_no', { required: '', maxlength: '40', autocomplete: 'off' })),
       field('사무소명(등록증과 같게)', input('office_name', { required: '', maxlength: '80' })),
       field('소재지', input('address', { required: '', maxlength: '160' })),
-      field('대표자(개업공인중개사)', input('representative', { required: '', maxlength: '30' })),
+      representative,
       phone,
       check('documents_checked', '공공 기록(다르면 등록증)으로 사무소를 확인했습니다'),
       check('representative_checked', '공공 기록에 나온 번호로 전화해 대표에게 확인했습니다'),
@@ -238,7 +240,8 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
 
   function joinList(result, form) {
     const board = el('section','',{class:'office-join-admin','aria-labelledby':'office-join-heading'});
-    board.append(el('h3','이용 신청 목록',{id:'office-join-heading',tabindex:'-1'}));
+    board.append(el('h3',finishedOnly ? '연락처를 지울 이용 신청' : '이용 신청 목록',{id:'office-join-heading',tabindex:'-1'}));
+    if (finishedOnly) board.append(el('a','전체 신청 보기',{href:'#office-joins',class:'admin-btn admin-btn--ghost'}));
     if (!Array.isArray(result)) {
       const retry = el('button','다시 시도',{type:'button'});
       retry.addEventListener('click',() => load('pf-offices'));
@@ -256,9 +259,9 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       const open = ['new','checking'].includes(row.status);
       const args = {p_id:row.id,p_revision:row.revision};
       card.append(el('legend',row.office_name),el('p',`${JOIN_STATUS[row.status]} (${local(row.created_at)} 접수)`),
-        el('p',`중개사무소 등록번호: ${row.registration_no}`),el('p',`대표자: ${row.representative}`),
-        el('p',`신청하는 분: ${row.applicant_name} (${row.role})`),el('p',`연락받을 번호: ${row.phone}`),el('p',`전할 말: ${row.message || '없어요'}`),
-        el('p','① 서울부동산정보광장에서 등록번호로 찾기 ② 이름, 대표자, 영업 상태가 같은지 보기 ③ 신청서 번호가 아니라 그곳에 나온 번호로 전화하기'));
+        el('p',`중개사무소 등록번호: ${row.registration_no}`),
+        el('p',`신청하는 분: ${row.applicant_name} (${row.role})`),el('p',`연락받을 번호: ${row.phone}`),el('p',`전할 말: ${row.message || '없어요'}`));
+      if (open) card.append(el('p','① 서울부동산정보광장에서 등록번호로 찾기 ② 사무소 이름과 영업 상태 확인하기. 대표자는 공공 기록에 나온 이름을 적으세요. ③ 신청서 번호가 아니라 그곳에 나온 번호로 전화하기'));
       if (open) card.append(field('처리 메모 (선택)',note));
       else if (row.admin_note) card.append(el('p',`처리 메모: ${row.admin_note}`));
       if (row.handled_at) card.append(el('p',`마지막 처리: ${local(row.handled_at)}`));
@@ -270,20 +273,22 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
         actions.append(node);
       };
       const change = (next,message) => save('pf_admin_update_office_join',{...args,p_status:next,p_note:note.value.trim() || null},message);
-      button('확인 시작',() => change('checking','확인을 시작했어요.'),row.status === 'new');
-      button('사무소 등록 칸에 채우기',() => {
-        form.parentElement.open = true;
-        if (['address','registered_phone'].some(key => form.elements[key].value) ||
-            ['documents_checked','representative_checked'].some(key => form.elements[key].checked)) {
-          status['pf-offices'].textContent = '다른 사무소의 확인 내용이 섞이지 않도록 소재지, 신고 전화, 확인 표시를 먼저 비워 주세요.';
-          form.elements.address.focus();return;
-        }
-        fillOfficeJoin(form,row);form.elements.registration_no.focus();
-      },open);
-      button('거절',() => {if (window.confirm('이 신청을 거절할까요?')) change('declined','신청을 거절했어요.');},open);
-      if (row.status === 'checking') button('초대 보냈어요',() => {
-        if (window.confirm('기존 초대 화면에서 만든 링크를 확인한 분에게 보내셨나요?')) change('invited','초대를 보냈다고 기록했어요.');
-      });
+      if (!finishedOnly) {
+        button('확인 시작',() => change('checking','확인을 시작했어요.'),row.status === 'new');
+        button('사무소 등록 칸에 채우기',() => {
+          form.parentElement.open = true;
+          if (['address','registered_phone','representative'].some(key => form.elements[key].value) ||
+              ['documents_checked','representative_checked'].some(key => form.elements[key].checked)) {
+            status['pf-offices'].textContent = '다른 사무소의 확인 내용이 섞이지 않도록 소재지, 대표자, 신고 전화, 확인 표시를 먼저 비워 주세요.';
+            form.elements.address.focus();return;
+          }
+          fillOfficeJoin(form,row);form.elements.registration_no.focus();
+        },open);
+        button('거절',() => {if (window.confirm('이 신청을 거절할까요?')) change('declined','신청을 거절했어요.');},open);
+        if (row.status === 'checking') button('초대 보냈어요',() => {
+          if (window.confirm('기존 초대 화면에서 만든 링크를 확인한 분에게 보내셨나요?')) change('invited','초대를 보냈다고 기록했어요.');
+        });
+      }
       button('연락처 지우기',() => {
         if (window.confirm('연락처와 함께 이름, 전할 말 등 신청서에 적힌 내용과 처리 메모도 지워요. 되돌릴 수 없어요. 지울까요?')) {
           save('pf_admin_forget_office_join',args,'신청서 내용을 지웠어요. 처리 기록만 남아요.');
@@ -448,7 +453,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       if (id === 'pf-offices') {
         const [offices,joins] = await Promise.all([
           call('admin_list_offices'),
-          call('pf_admin_list_office_joins',{p_offset:joinOffset}).catch(error => MISSING.includes(error.code) ? null : false),
+          call('pf_admin_list_office_joins',{p_offset:joinOffset,...(finishedOnly ? {p_finished_only:true} : {})}).catch(error => MISSING.includes(error.code) ? null : false),
         ]);
         if (mine !== generation) return;
         const form = officeForm();
@@ -486,11 +491,13 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
   }
 
   return {
-    activate(id,{showJoins = false} = {}) {
+    activate(id,{showJoins = false,showFinished = false} = {}) {
       if (active === 'pf-offices' && id !== active) {
         secrets.replaceChildren();content['pf-offices'].replaceChildren();joinOffset = 0;focusJoins = false;
       }
       if (showJoins) {joinOffset = 0;focusJoins = true;}
+      if (showFinished !== finishedOnly) joinOffset = 0;
+      finishedOnly = showFinished;
       if (active !== id) generation++;
       active = id;
       if (views[id]) return load(id);

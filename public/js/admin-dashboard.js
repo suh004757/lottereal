@@ -227,7 +227,9 @@ async function initAdminDashboard() {
       openRequest: openPlatformRequest,
       onListingPublicationChange: () => loadListingsAdmin(true),
     });
-    memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin, onJoinChanged:() => refreshToday?.('officeJoins') });
+    memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin, onJoinChanged:() => {
+      refreshToday?.('officeJoins');refreshToday?.('officeJoinsForget');
+    } });
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
     dealsReview = mountAdminDeals(document.getElementById('deals-section'),platformApi);
     jointLedger = mountAdminJointLedger({
@@ -277,8 +279,8 @@ async function initAdminDashboard() {
       siteCounts:loadTodaySiteCounts,
       feedbackCount:() => platformApi.rpc('pf_admin_feedback_unread_count'),
       visitCounts:() => platformApi.rpc('pf_admin_visit_today'),
-      officeJoinCount:async () => (await platformApi.list(async client => {
-        const {data,error} = await client.rpc('pf_admin_list_office_joins',{p_count_only:true});
+      officeJoinCount:async (finished = false) => (await platformApi.list(async client => {
+        const {data,error} = await client.rpc('pf_admin_list_office_joins',{p_count_only:true,...(finished ? {p_finished_only:true} : {})});
         return {data:{count:data},error};
       })).count,
       importedCount:importedBoard.countWaiting,
@@ -430,7 +432,8 @@ function activateSection(section) {
   if (section === 'match-intros') matchIntro?.activate();
   else matchIntro?.clear();
   if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);
-  memberOffices?.activate(section,{showJoins:section === 'pf-offices' && location.hash === '#office-joins'});
+  const showFinished = section === 'pf-offices' && location.hash === '#office-joins-forget';
+  memberOffices?.activate(section,{showJoins:showFinished || (section === 'pf-offices' && location.hash === '#office-joins'),showFinished});
   return true;
 }
 

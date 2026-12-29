@@ -3,6 +3,8 @@
 .join-form h2,.join-form .fine {margin:0}
 .join-form input:not([type=checkbox]),.join-form select,.join-form textarea {width:100%; min-height:44px}
 .join-form .seek-show {overflow-wrap:anywhere}
+.join-form .join-privacy {display:grid; gap:.5rem; margin-bottom:.5rem}
+.join-privacy p {margin:0}
 .join-entry {min-width:0}
 body[data-page=office-join] footer a {display:inline-flex; align-items:center; min-height:44px}
 @media (min-width:62rem) {

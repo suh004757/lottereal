@@ -3,8 +3,11 @@ import {$,el,shell} from './shared.mjs';
 export const OFFICE_JOIN_ROLES = ['대표','소속공인중개사','중개보조원'];
 // Keep the reviewed notice and its stored version together.
 export const OFFICE_JOIN_PRIVACY = Object.freeze({
-  version:'office-join-078-v1',
-  notice:'사무소 이름, 등록번호, 대표자와 신청하는 분 이름, 역할, 연락받을 번호, 전할 말을 받아요. 신청 확인과 연락에만 쓰고, 처리가 끝나면 관리자가 지워요.',
+  version:'office-join-078-v2',
+  purpose:'이용 신청 접수, 등록된 사무소인지와 신청할 수 있는 분인지 확인, 결과 안내',
+  fields:'사무소 이름, 등록번호, 신청하는 분 이름과 역할, 연락받을 번호 (선택: 전할 말)',
+  retention:'신청을 승인하거나 거절하거나 취소하실 때까지 보관하고, 그 뒤 바로 지워요.',
+  choice:'동의하지 않으셔도 되지만, 그러면 신청을 받을 수 없어요. 전할 말은 적지 않아도 괜찮아요.',
   consent:'신청에 필요한 개인정보를 수집하고 이용하는 데 동의해요 (필수).',
 });
 export const OFFICE_JOIN_INTRO = '아직 초대받지 않으셨다면 신청서를 남겨 주세요. 사무소를 확인하고 초대 링크를 보내드려요.';
@@ -13,7 +16,7 @@ export function validateOfficeJoin(raw) {
   const text = key => typeof raw[key] === 'string' ? raw[key].replace(/^[ \t\r\n]+|[ \t\r\n]+$/g,'') : '';
   const length = value => [...value].length;
   const errors = {}, value = {};
-  for (const [key,label,max] of [['office_name','사무소 이름',80],['registration_no','중개사무소 등록번호',16],['representative','대표자 이름',30],['applicant_name','신청하는 분 이름',30],['role','역할',10],['phone','연락받을 번호',20],['message','전할 말',300]]) {
+  for (const [key,label,max] of [['office_name','사무소 이름',80],['registration_no','중개사무소 등록번호',16],['applicant_name','신청하는 분 이름',30],['role','역할',10],['phone','연락받을 번호',20],['message','전할 말',300]]) {
     const input = text(key);
     value[`p_${key}`] = key === 'phone' ? input.replace(/[ ()-]/g,'') : input || null;
     if (!input && key !== 'message') errors[key] = `${label} 항목을 확인해 주세요.`;
@@ -49,7 +52,7 @@ async function start() {
   form.addEventListener('submit',event => event.preventDefault());
   const {getClient} = await import('./client.mjs');
   const client = getClient();
-  $('#join-privacy').textContent = OFFICE_JOIN_PRIVACY.notice;
+  for (const key of ['purpose','fields','retention','choice']) $(`#join-privacy-${key}`).textContent = OFFICE_JOIN_PRIVACY[key];
   $('#join-consent').textContent = OFFICE_JOIN_PRIVACY.consent;
   form.elements.role.append(...OFFICE_JOIN_ROLES.map(role => el('option',role,{value:role})));
   const raw = () => ({...Object.fromEntries(new FormData(form)),privacy_consent:form.elements.privacy_consent.checked});

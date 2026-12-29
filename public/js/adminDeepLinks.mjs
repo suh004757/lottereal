@@ -6,6 +6,7 @@ const ROUTES = Object.freeze({
   'site-inquiries': { section: 'inquiries', kind: 'site-inquiry' },
   'seek-requests': { section: 'seek-requests', kind: 'seek-request' },
   'office-joins': { section: 'pf-offices', kind: 'office-join' },
+  'office-joins-forget': { section: 'pf-offices', kind: 'office-join-forget' },
   'match-intros': { section: 'match-intros', kind: 'match-intro' },
   'site-feedback': { section: 'site-feedback', kind: 'site-feedback' },
   'imported-listings': { section: 'imported-listings', kind: 'imported-listings' },
@@ -27,13 +28,13 @@ export function parseAdminDeepLink(hash = '') {
   const [routeName, rawId = ''] = parts;
   if (!Object.hasOwn(ROUTES, routeName)) return null;
   const route = ROUTES[routeName];
-  if (!route || (parts.length > 1 && route.kind === 'office-join') || (rawId && !UUID.test(rawId))) return null;
+  if (!route || (parts.length > 1 && route.kind.startsWith('office-join')) || (rawId && !UUID.test(rawId))) return null;
   return { ...route, id: rawId.toLowerCase() };
 }
 
 export function adminDeepLink(kind, id = '') {
   const routeName = Object.entries(ROUTES).find(([, route]) => route.kind === kind)?.[0];
-  if (!routeName || (id && (kind === 'office-join' || !UUID.test(id)))) throw new Error('관리자 링크 대상을 확인해 주세요.');
+  if (!routeName || (id && (kind.startsWith('office-join') || !UUID.test(id)))) throw new Error('관리자 링크 대상을 확인해 주세요.');
   return `#${routeName}${id ? `/${id.toLowerCase()}` : ''}`;
 }
 

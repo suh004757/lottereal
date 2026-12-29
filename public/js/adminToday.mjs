@@ -82,6 +82,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
       ['전화번호를 지울지 확인할 집 보기 요청','seek-requests','visits',visitCounts,([,,review=0]) => [checkedCount(review)],'확인하기',null,true],
     ] : []),
     ...(officeJoinCount ? [['함께하고 싶다는 사무소','office-joins','officeJoins',officeJoinCount,n => [checkedCount(n)],'확인하기',null,'곳']] : []),
+    ...(officeJoinCount ? [['신청 끝난 사무소 연락처 지우기','office-joins-forget','officeJoinsForget',() => officeJoinCount(true),n => [checkedCount(n)],'확인하기',null,'건']] : []),
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
@@ -154,7 +155,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) { if (['portal','seeks','visits','officeJoins','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
+    if (source.pending) { if (['portal','seeks','visits','officeJoins','officeJoinsForget','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge,inlineCount,title,label} of source.items) {
       if (badge) onTaskCount?.(badge,null);

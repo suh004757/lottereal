@@ -9,7 +9,7 @@ from tests.test_admin_help_browser import CHROME, PUBLIC, ROOT, QuietHandler, sy
 
 ROW = {'id': '00000000-0000-4000-8000-000000000780', 'status': 'new', 'revision': 1,
        'office_name': '합성 중개사무소', 'registration_no': '00000-2000-00000',
-       'representative': '합성 대표', 'applicant_name': '합성 신청인', 'role': '대표',
+       'applicant_name': '합성 신청인', 'role': '대표',
        'phone': '01000000000', 'message': '합성 메모', 'created_at': '2026-12-27T01:00:00Z'}
 
 
@@ -76,10 +76,12 @@ class OfficeJoinBrowserTests(unittest.TestCase):
         go = form.get_by_role('button', name='신청서 보내기')
         go.click()
         expect(form.locator('#office_name')).to_be_focused()
-        expect(form.locator('#join-status')).to_have_text('7개 항목을 확인해 주세요.')
+        expect(form.locator('#join-status')).to_have_text('6개 항목을 확인해 주세요.')
         self.assertEqual(sent, [])
         self.capture(page, f'error-{width}', 'main', '#join-form :is(input:not([type=checkbox]),select,textarea,button,.check)')
-        for key in ('office_name','registration_no','representative','applicant_name','phone','message'):
+        expect(form.locator('[name=representative]')).to_have_count(0)
+        expect(form.locator('#join-privacy')).to_contain_text('그 뒤 바로 지워요.')
+        for key in ('office_name','registration_no','applicant_name','phone','message'):
             form.locator(f'[name={key}]').fill(ROW[key])
         form.locator('[name=role]').select_option('대표')
         form.locator('[name=privacy_consent]').check()
@@ -92,6 +94,8 @@ class OfficeJoinBrowserTests(unittest.TestCase):
         expect(page.get_by_role('heading', name='신청을 받았어요')).to_be_visible()
         self.assertEqual(len(sent), 3)
         self.assertTrue(all(payload == sent[0] for payload in sent))
+        self.assertNotIn('p_representative', sent[0])
+        self.assertEqual(sent[0]['p_privacy_version'], 'office-join-078-v2')
         expect(page.locator('footer .disclosure strong')).to_be_visible()
         self.capture(page, f'receipt-{width}', 'main', '.seek-receipt a')
 
@@ -110,7 +114,11 @@ class OfficeJoinBrowserTests(unittest.TestCase):
         const query = new Proxy({{}}, {{get(_,k) {{return k==='then' ? ok=>ok({{data:[],count:0}}) : ()=>query;}}}});
         const client = {{auth:{{getUser:async()=>({{data:{{user:admin}}}}),getSession:async()=>({{data:{{session:{{user:admin}}}}}})}},from:()=>query,
           rpc(name,args) {{
-            if(name==='pf_admin_list_office_joins') return {{data:args.p_count_only ? Number(['new','checking'].includes(row.status)) : row.forgotten ? [] : [structuredClone(row)]}};
+            if(name==='pf_admin_list_office_joins') {{
+              const open = ['new','checking'].includes(row.status);
+              const visible = !row.forgotten && (!args.p_finished_only || !open);
+              return {{data:args.p_count_only ? Number(visible && (args.p_finished_only || open)) : visible ? [structuredClone(row)] : []}};
+            }}
             if(name==='pf_admin_update_office_join') {{row.status=args.p_status;row.revision++;return {{data:true}};}}
             if(name==='pf_admin_forget_office_join') {{row.forgotten=true;return {{data:true}};}}
             return query;
@@ -132,17 +140,28 @@ class OfficeJoinBrowserTests(unittest.TestCase):
         expect(section.get_by_text('확인 중', exact=False)).to_be_visible()
         section.get_by_role('button', name='사무소 등록 칸에 채우기').click()
         form = page.get_by_role('form', name='회원 사무소 등록')
-        for key in ('registration_no','office_name','representative'):
+        for key in ('registration_no','office_name'):
             expect(form.locator(f'[name={key}]')).to_have_value(ROW[key])
-        for key in ('address','registered_phone'):
+        for key in ('representative','address','registered_phone'):
             expect(form.locator(f'[name={key}]')).to_have_value('')
         for key in ('documents_checked','representative_checked'):
             expect(form.locator(f'[name={key}]')).not_to_be_checked()
+        expect(form.get_by_text('대표자는 공공 기록에 나온 이름을 적으세요.')).to_be_visible()
         self.capture(page, f'admin-{width}', '#pf-offices-body', '#pf-offices-body :is(button,input:not([type=checkbox]),summary,label:has(input[type=checkbox]))')
         page.on('dialog', lambda dialog: dialog.accept())
         section.get_by_role('button', name='거절').click()
+        expect(section.get_by_text('거절함', exact=False)).to_be_visible()
+        page.evaluate("location.hash = 'dashboard'")
+        expect(page.get_by_text('신청 끝난 사무소 연락처 지우기 1건')).to_be_visible()
+        page.locator('[data-admin-today] a[href="#office-joins-forget"]').click()
+        expect(page.locator('#office-join-heading')).to_have_text('연락처를 지울 이용 신청')
+        expect(section.get_by_text(ROW['applicant_name'], exact=False)).to_be_visible()
+        self.capture(page, f'cleanup-{width}', '.office-join-admin', '.office-join-admin :is(a,button)')
         section.get_by_role('button', name='연락처 지우기').click()
         expect(section.get_by_text('이 페이지에는 신청이 없어요.')).to_be_visible()
+        expect(section.get_by_text(ROW['applicant_name'], exact=False)).to_have_count(0)
+        page.evaluate("location.hash = 'dashboard'")
+        expect(page.get_by_text('신청 끝난 사무소 연락처 지우기 1건')).to_have_count(0)
 
     def test_screens(self):
         with sync_playwright() as pw:

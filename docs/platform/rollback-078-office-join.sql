@@ -2,8 +2,8 @@
 begin;
 set local lock_timeout='2s';
 set local statement_timeout='30s';
-drop function if exists public.pf_submit_office_join(text,text,text,text,text,text,text,text);
-drop function if exists public.pf_admin_list_office_joins(integer,boolean);
+drop function if exists public.pf_submit_office_join(text,text,text,text,text,text,text);
+drop function if exists public.pf_admin_list_office_joins(integer,boolean,boolean);
 drop function if exists public.pf_admin_update_office_join(uuid,integer,text,text);
 drop function if exists public.pf_admin_forget_office_join(uuid,integer);
 drop function if exists public.pf_request_watch_batch_078(timestamptz,timestamptz,text);

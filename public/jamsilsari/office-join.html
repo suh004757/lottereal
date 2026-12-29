@@ -39,16 +39,22 @@
 <p id="join-status" class="seek-status" role="status" tabindex="-1" hidden></p>
 <div><label for="office_name">사무소 이름</label><input id="office_name" name="office_name" maxlength="80" aria-describedby="error-office_name" required><span class="field-error" id="error-office_name"></span></div>
 <div><label for="registration_no">중개사무소 등록번호</label><p id="registration-help" class="fine">사무소에 걸린 중개사무소 등록증에 적혀 있어요.</p><input id="registration_no" name="registration_no" maxlength="16" placeholder="예: 11710-2018-00000" aria-describedby="registration-help error-registration_no" required><span class="field-error" id="error-registration_no"></span></div>
-<div><label for="representative">대표자 이름</label><input id="representative" name="representative" maxlength="30" aria-describedby="error-representative" required><span class="field-error" id="error-representative"></span></div>
+
 <div><label for="applicant_name">신청하는 분 이름</label><input id="applicant_name" name="applicant_name" maxlength="30" aria-describedby="error-applicant_name" required><span class="field-error" id="error-applicant_name"></span></div>
 <div><label for="role">역할</label><select id="role" name="role" aria-describedby="error-role" required><option value="">골라 주세요</option></select><span class="field-error" id="error-role"></span></div>
 <div><label for="phone">연락받을 번호</label><input id="phone" name="phone" type="tel" inputmode="tel" maxlength="20" aria-describedby="error-phone" required><span class="field-error" id="error-phone"></span></div>
 <div><label for="join-message">전할 말 (선택, 300자까지)</label><textarea id="join-message" name="message" maxlength="300" rows="3" aria-describedby="error-message"></textarea><span class="field-error" id="error-message"></span></div>
 <p class="fine">서류는 지금 보내지 않으셔도 돼요. 등록 정보가 다를 때만 등록증을 부탁드려요.</p>
 <section class="seek-show" aria-label="개인정보 안내">
-<p class="fine" id="join-privacy"></p>
+<div class="fine join-privacy" id="join-privacy">
+<p><strong>왜:</strong> <span id="join-privacy-purpose"></span></p>
+<p><strong>무엇을:</strong> <span id="join-privacy-fields"></span></p>
+<p><strong>언제까지:</strong> <span id="join-privacy-retention"></span></p>
+<p id="join-privacy-choice"></p>
+</div>
 <label class="check seek-consent"><input type="checkbox" name="privacy_consent" aria-describedby="join-privacy error-privacy_consent" required><span id="join-consent"></span></label><span class="field-error" id="error-privacy_consent"></span>
 </section>
+<p class="fine">대표가 아니시면 대표님께 먼저 말씀해 주세요. 서울부동산정보광장에 나온 사무소 번호로 전화드려 대표님께 확인해요.</p>
 <button class="primary seek-send" type="submit" disabled>신청서 보내기</button>
 </form>
 </div>
