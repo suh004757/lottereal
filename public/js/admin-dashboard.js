@@ -1371,7 +1371,7 @@ function renderPublicationHistory(rows, active) {
     .sort((a,b) => String(b.verified_at || '').localeCompare(String(a.verified_at || '')));
   list.replaceChildren(...history.map(row => {
     const item = document.createElement('li');
-    const tier = {owner_listed:'소유자 의뢰',site_visit:'방문 확인',tenant_listed:'임차인 의뢰',withdrawn:'게시 내림',ad_unconfirmed:'집주인이나 중개사 재확인 필요'}[row.tier];
+    const tier = {owner_listed:'소유자 의뢰',site_visit:'방문 확인',tenant_listed:'임차인 의뢰',withdrawn:'게시 내림',ad_unconfirmed:'중개사 재확인 필요'}[row.tier];
     const evidence = row.verification_evidence || {};
     const day = formatKst(row.verified_at) || '날짜 없음';
     item.textContent = [row.tier === 'ad_unconfirmed' ? `올린 날 ${day}` : day,tier || '확인 등급 없음',row.intake_channel,evidence.requested_on && `의뢰일 ${evidence.requested_on}`,evidence.office_verified === true && '등록증과 신고 전화 일치 확인',evidence.landlord_consent === true && '집주인 동의 확인'].filter(Boolean).join(' · ');

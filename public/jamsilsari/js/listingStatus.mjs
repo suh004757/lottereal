@@ -4,7 +4,7 @@ export const TIERS = Object.freeze({
   site_visit: ['중개사무소 방문 확인', '중개사무소가 현장에서 매물과 거주 상태를 직접 확인했습니다.'],
   owner_listed: ['소유자 직접 의뢰', '소유자 또는 가족이 방문·전화로 중개를 의뢰했습니다. 중개사무소가 아직 방문하지 않았습니다.'],
   tenant_listed: ['거주 임차인 의뢰', '현재 거주 임차인이 방문·전화로 중개를 의뢰했습니다. 중개사무소가 아직 방문하지 않았습니다.'],
-  ad_unconfirmed: ['집주인이나 중개사 재확인 필요', '우리 사무소가 지금 광고하고 있는 매물이에요. 방문하기 전에 가격과 입주일을 다시 확인해 드려요.'],
+  ad_unconfirmed: ['중개사 재확인 필요', '우리 사무소가 지금 광고하고 있는 매물이에요. 방문하기 전에 가격과 입주일을 다시 확인해 드려요.'],
 });
 const day = 86400000;
 export function listingStatus(row, {now = new Date(), showCompleted = SHOW_COMPLETED} = {}) {

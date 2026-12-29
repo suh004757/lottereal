@@ -12,7 +12,7 @@ from tests.test_international_browser_e2e import CHROME, PUBLIC, sync_playwright
 BASE = 'http://127.0.0.1'
 ID = 'db000000-0000-4000-8000-000000000071'
 TITLE = '가상동 빌라 월세'
-LABEL = '집주인이나 중개사 재확인 필요'
+LABEL = '중개사 재확인 필요'
 UNKNOWN = '매물 확인 상태를 불러오지 못했습니다'
 
 

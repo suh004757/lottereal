@@ -59,7 +59,7 @@ export function getListingFreshnessCopy(freshness, language = 'ko') {
   if (!freshness?.needsReview) return null;
   if (language === 'ko' && freshness.advertisingReview) {
     const required = freshness.advertisingReview === 'required';
-    const label = required ? '집주인이나 중개사 재확인 필요' : '매물 확인 상태를 불러오지 못했습니다';
+    const label = required ? '중개사 재확인 필요' : '매물 확인 상태를 불러오지 못했습니다';
     const message = required ? '우리 사무소가 지금 광고하고 있는 매물입니다. 방문하기 전에 가격과 입주일을 다시 확인해 드립니다.'
       : '방문하기 전에 가격과 입주일을 전화로 확인해 주십시오.';
     return {label,message,description:`${label}. ${message}`,pricePrefix:'광고 가격'};
