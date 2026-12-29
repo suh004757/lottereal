@@ -97,6 +97,17 @@ function renderUnavailable() {
   }
 }
 
+// Their CSS sets display, which outranks the hidden attribute
+function hideMedia() {
+  const media = document.querySelector('.lr-detail__media');
+  if (media) media.style.display = 'none';
+  const layout = document.querySelector('.lr-detail');
+  if (layout) {
+    layout.style.gridTemplateColumns = 'minmax(0, 720px)';
+    layout.style.justifyContent = 'center';
+  }
+}
+
 /**
  * 거래 완료로 내려간 매물이나 잘못된 링크로 들어온 경우 빈 화면 대신 다음 행동을 안내합니다.
  */
@@ -124,14 +135,7 @@ function renderClosed() {
     if (featuresEl.previousElementSibling?.tagName === 'H4') featuresEl.previousElementSibling.hidden = true;
   }
   // Nothing left to show or ask about this listing: drop the empty photo and listing chat
-  // Their CSS sets display, which outranks the hidden attribute
-  const media = document.querySelector('.lr-detail__media');
-  if (media) media.style.display = 'none';
-  const layout = document.querySelector('.lr-detail');
-  if (layout) {
-    layout.style.gridTemplateColumns = 'minmax(0, 720px)';
-    layout.style.justifyContent = 'center';
-  }
+  hideMedia();
   document.querySelectorAll('[data-listing-chat-open]').forEach((link) => { link.style.display = 'none'; });
   const inquirySection = document.getElementById('inquiry');
   if (inquirySection) inquirySection.hidden = true;
@@ -203,6 +207,11 @@ function renderImageGallery(listing) {
   } else if (listing.image) {
     const safeImage = safeImageUrl(listing.image);
     if (safeImage) safeImages = [safeImage];
+  }
+
+  if (!safeImages.length) {
+    hideMedia();
+    return;
   }
 
   // Set the first safe image as the main image

@@ -16,7 +16,8 @@ export async function listPublicListingsFromSupabase(supabase, selectQuery, {
     .order('created_at', { ascending: false })
     .range(from, to);
   if (query) {
-    const value = `%${query}%`;
+    // Quoted so commas and brackets in a search do not split the or() filter.
+    const value = `"%${String(query).replace(/[\\"]/g, '\\$&')}%"`;
     request = request.or(`title.ilike.${value},description.ilike.${value},address.ilike.${value},city.ilike.${value},district.ilike.${value}`);
   }
   if (propertyType) request = request.eq('property_type', propertyType);
