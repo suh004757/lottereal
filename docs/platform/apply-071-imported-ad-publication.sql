@@ -1,6 +1,6 @@
 -- 071: publish sanitized external-ad facts before owner reconfirmation. Apply after 068.
 -- Frontend contract: p_facts is memberLegalFacts with the existing snake_case keys,
--- plus transaction_type and optional field_provenance. No raw source metadata.
+-- plus transaction_type and optional private building_dong. No caller provenance.
 begin;
 set local lock_timeout = '2s';
 set local statement_timeout = '30s';
@@ -82,32 +82,92 @@ alter table public.pf_imported_ad_field_provenance enable row level security;
 alter table public.pf_imported_ad_field_provenance force row level security;
 revoke all on public.pf_imported_ad_field_provenance from public,anon,authenticated,service_role;
 
-create or replace function public.pf_promote_imported_ad_from_owner_check() returns trigger
+-- Register provenance has a separate server-only write contract. Imported review
+-- checks are structured as {field,reason}; neither shape is accepted from the
+-- publication caller.
+create table if not exists public.pf_imported_ad_trusted_fields (
+  imported_listing_id uuid not null references public.pf_imported_listings(id) on delete restrict,
+  field text not null check (field in ('use','approved_on','total_floors','parking','area','floor')),
+  source text not null check (source='register'),
+  observed_at timestamptz not null,
+  selected_value jsonb not null,
+  imported_updated_at timestamptz not null,
+  primary key(imported_listing_id,field)
+);
+alter table public.pf_imported_ad_trusted_fields enable row level security;
+alter table public.pf_imported_ad_trusted_fields force row level security;
+revoke all on public.pf_imported_ad_trusted_fields from public,anon,authenticated,service_role;
+
+create or replace function public.pf_record_imported_ad_trusted_field(
+  p_imported_listing_id uuid,p_field text,p_observed_at timestamptz,p_value jsonb,p_expected_updated_at timestamptz) returns void
 language plpgsql security definer set search_path=pg_catalog,public as $$
-declare publication public.pf_imported_ad_publications;
 begin
-  select p.* into publication from public.pf_imported_ad_publications p
-    where p.listing_id=new.listing_id for update;
-  if not found or publication.stage<>'ad_unconfirmed'
-     or exists(select from public.property_listings x where x.id=new.listing_id and x.closed_at is not null) then
-    return new;
+  if p_imported_listing_id is null or p_field not in ('use','approved_on','total_floors','parking','area','floor')
+     or p_observed_at is null or p_observed_at>clock_timestamp() or p_expected_updated_at is null
+     or coalesce(jsonb_typeof(p_value),'null') not in ('number','string') then
+    raise exception 'IMPORT_AD_TRUSTED_FIELD_INVALID' using errcode='22023';
   end if;
-  update public.pf_listing_verifications v
-    set tier='owner_listed', verified_at=new.confirmed_at, verification_evidence=coalesce(v.verification_evidence,'{}'::jsonb)
-      || jsonb_build_object('owner_confirmation',jsonb_build_object(
-        'channel','owner_check','confirmed_at',new.confirmed_at))
-    where v.id=publication.verification_id and v.tier='ad_unconfirmed';
-  if found then
-    update public.pf_imported_ad_publications
-      set stage='owner_confirmed',owner_confirmed_at=new.confirmed_at
-      where imported_listing_id=publication.imported_listing_id;
-  end if;
+  insert into public.pf_imported_ad_trusted_fields(imported_listing_id,field,source,observed_at,selected_value,imported_updated_at)
+    values(p_imported_listing_id,p_field,'register',p_observed_at,p_value,p_expected_updated_at)
+    on conflict(imported_listing_id,field) do update set observed_at=excluded.observed_at,
+      selected_value=excluded.selected_value,imported_updated_at=excluded.imported_updated_at;
+end $$;
+revoke all on function public.pf_record_imported_ad_trusted_field(uuid,text,timestamptz,jsonb,timestamptz)
+  from public,anon,authenticated,service_role;
+grant execute on function public.pf_record_imported_ad_trusted_field(uuid,text,timestamptz,jsonb,timestamptz) to service_role;
+
+-- Compare the current imported snapshot with the private title-register cache.
+-- No match is preferable to crediting a different parcel, building, or value.
+create or replace function public.pf_imported_ad_register_matches(
+  p_source jsonb,p_checks jsonb,p_legal jsonb,p_building text)
+returns table(field text,observed_at timestamptz)
+language sql stable set search_path=pg_catalog,public as $$
+  with parcel as (
+    select regexp_match(p_source->>'address', '^([가-힣]+동) (산 ?)?([0-9]{1,4})(?:-([0-9]{1,4}))?$') as a
+    where p_source->>'address'=p_legal->>'location'
+  ), candidates as (
+    select b.value,c.fetched_at from parcel p join public.building_register_cache c on
+      c.bjdong_cd=case p.a[1] when '잠실동' then '10100' when '신천동' then '10200' when '풍납동' then '10300'
+        when '송파동' then '10400' when '석촌동' then '10500' when '삼전동' then '10600' when '가락동' then '10700'
+        when '문정동' then '10800' when '장지동' then '10900' when '방이동' then '11100' when '오금동' then '11200'
+        when '거여동' then '11300' when '마천동' then '11400' end
+      and c.plat_gb_cd=case when p.a[2] is null then '0' else '1' end
+      and c.bun=lpad(p.a[3],4,'0') and c.ji=lpad(coalesce(p.a[4],''),4,'0')
+    cross join lateral jsonb_array_elements(c.buildings) b(value)
+    where c.fetched_at between statement_timestamp()-interval '30 days' and statement_timestamp()
+      and (p_building is null or b.value->>'dong'=p_building)
+  )
+  select f.key,c.fetched_at from candidates c cross join lateral (values
+    ('use',c.value->'mainUse'),('approved_on',c.value->'approvalDate'),
+    ('total_floors',c.value->'aboveFloors'),('parking',c.value->'parking')) f(key,value)
+  where (select count(*) from candidates)=1 and f.value=p_legal->f.key
+    and (f.key<>'parking' or p_legal->>'parking_basis'='건축물대장상 총')
+    and (exists(select from jsonb_array_elements(p_checks) ck where ck->>'field'=f.key)
+      or (f.key in ('use','approved_on') and p_source->f.key is distinct from f.value)
+      or (f.key='total_floors' and regexp_replace(coalesce(p_source->>f.key,''),'[[:space:]층]','','g') is distinct from f.value#>>'{}')
+      or (f.key='parking' and p_source->f.key is distinct from f.value));
+$$;
+revoke all on function public.pf_imported_ad_register_matches(jsonb,jsonb,jsonb,text) from public,anon,authenticated,service_role;
+
+-- An availability answer remains owner-check evidence, but it must not rewrite
+-- the advertising stage. The existing staff listing save is the only promotion.
+drop trigger if exists pf_imported_ad_owner_promote on public.pf_owner_confirmations;
+drop function if exists public.pf_promote_imported_ad_from_owner_check();
+
+-- Both publishing paths reserve the imported row UUID as the property UUID.
+-- Also protect rows linked to a different UUID by an earlier release.
+create or replace function public.pf_guard_imported_listing_insert() returns trigger
+language plpgsql security definer set search_path=pg_catalog,public as $$
+declare state text;
+begin
+  select status into state from public.pf_imported_listings where id=new.id for update;
+  if state='posted' then raise exception 'IMPORT_ALREADY_POSTED' using errcode='23505'; end if;
   return new;
 end $$;
-revoke all on function public.pf_promote_imported_ad_from_owner_check() from public,anon,authenticated,service_role;
-drop trigger if exists pf_imported_ad_owner_promote on public.pf_owner_confirmations;
-create trigger pf_imported_ad_owner_promote after insert on public.pf_owner_confirmations
-  for each row execute function public.pf_promote_imported_ad_from_owner_check();
+revoke all on function public.pf_guard_imported_listing_insert() from public,anon,authenticated,service_role;
+drop trigger if exists pf_imported_listing_insert_guard on public.property_listings;
+create trigger pf_imported_listing_insert_guard before insert on public.property_listings
+  for each row execute function public.pf_guard_imported_listing_insert();
 
 create or replace function public.pf_withdraw_imported_ad_on_close() returns trigger
 language plpgsql security definer set search_path=pg_catalog,public as $$
@@ -129,18 +189,19 @@ language plpgsql security definer set search_path=pg_catalog,public as $$
 declare actor uuid := public.pf_require_admin(); imported public.pf_imported_listings;
   prior public.pf_imported_ad_publications; tx text; legal jsonb; listing uuid; verification uuid;
   stamp timestamptz; title_value text; description_value text;
-  provenance jsonb; required text[]; missing text[];
+  building_dong text; required text[]; missing text[];
 begin
   if p_id is null or p_expected_updated_at is null or jsonb_typeof(p_facts) is distinct from 'object' then
     raise exception 'IMPORT_AD_FACTS_INVALID' using errcode='22023';
   end if;
   if exists(select from jsonb_object_keys(p_facts) k where k in
-       ('title','description','unit','unit_note','unit_id','source','source_ref','original_description')) then
+       ('title','description','unit','unit_note','unit_id','source','source_ref','original_description','field_provenance')) then
     raise exception 'IMPORT_AD_FACTS_INVALID' using errcode='22023';
   end if;
   select p.* into imported from public.pf_imported_listings p where p.id=p_id for update;
   if not found then raise exception 'IMPORT_NOT_FOUND' using errcode='P0002'; end if;
-  tx:=p_facts->>'transaction_type'; legal:=p_facts-array['transaction_type','field_provenance'];
+  tx:=p_facts->>'transaction_type'; building_dong:=p_facts->>'building_dong';
+  legal:=p_facts-array['transaction_type','building_dong'];
   required:=array['transaction_type','location','use','area','total_floors','move_in','rooms','baths','approved_on',
     'parking','parking_basis','fee','fee_basis','direction','direction_basis']
     || case when legal ? 'floor_band' then array['floor_band'] else array['floor'] end
@@ -153,22 +214,19 @@ begin
       and not (legal ?| array['fee_items','fee_unitemized']) then
     legal:=legal||'{"fee_unitemized":true}'::jsonb;
   end if;
-  provenance:=coalesce(p_facts->'field_provenance','{}'::jsonb);
-  if jsonb_typeof(provenance) is distinct from 'object' then
-    raise exception 'IMPORT_AD_FACTS_INVALID' using errcode='22023';
-  end if;
-  if exists(select from jsonb_each_text(provenance) x where not (legal ? x.key)
-      or x.value is null or x.value not in ('register','review')
-      or (x.value='register' and x.key not in ('use','total_floors','approved_on','parking','floor','area')))
-     or not public.pf_h1_fields_display_valid((legal-'fee_includes')||jsonb_build_object('location','잠실동 0'),tx)
+  if not public.pf_h1_fields_display_valid((legal-'fee_includes')||jsonb_build_object('location','잠실동 1'),tx)
      or jsonb_typeof(legal->'location') is distinct from 'string'
      or legal->>'location'<>btrim(legal->>'location') or char_length(legal->>'location')>160
-     or legal->>'location' !~ '(^|[^가-힣])[가-힣]+[0-9]{0,2}동[[:space:]]+(산[[:space:]]*)?[0-9]+(-[0-9]+)?($|[^0-9-])'
-     or legal->>'location' ~ '동[[:space:]]+[0-9]+[[:space:]]*동'
+     or normalize(legal->>'location',NFKC) !~ '^[가-힣]+[0-9]{0,2}동 (산 ?)?[0-9]+(-[0-9]+)?$'
+     or legal->>'location'<>normalize(legal->>'location',NFKC)
+     or (legal->>'use' ~ '(아파트|공동주택)' and
+       (building_dong is null or building_dong<>normalize(building_dong,NFKC)
+        or building_dong !~ '^[0-9A-Za-z가-힣-]{1,18}동$'))
+     or (p_facts ? 'building_dong' and (jsonb_typeof(p_facts->'building_dong')<>'string'
+        or building_dong<>normalize(building_dong,NFKC) or building_dong !~ '^[0-9A-Za-z가-힣-]{1,18}동$'))
      or exists(select from jsonb_each(legal) x where jsonb_typeof(x.value)='string'
-       and (public.pf_import_value_has_private(x.value) or normalize(x.value #>> '{}',NFKC) ~ '[0-9][[:space:]]*호($|실|[^가-힣])'))
-     or (imported.unit_note ~ '^[0-9]{2,}([[:space:]]*호(실)?)?$' and (' '||(legal->>'location')||' ') ~
-       ('[[:space:],(]'||substring(imported.unit_note from '^[0-9]+')||'[[:space:],)]')) then
+       and (public.pf_import_value_has_private(x.value) or normalize(x.value #>> '{}',NFKC) ~ '[0-9][[:space:]]*호($|실|[^가-힣])'
+         or (x.key in ('use','direction','direction_basis') and strpos(normalize(x.value #>> '{}',NFKC),nullif(btrim(normalize(imported.unit_note,NFKC)),''))>0))) then
     raise exception 'IMPORT_AD_FACTS_INVALID' using errcode='22023';
   end if;
   if legal ? 'fee_includes' then
@@ -181,36 +239,44 @@ begin
       raise exception 'IMPORT_AD_FACTS_INVALID' using errcode='22023';
     end if;
   end if;
-  p_facts:=legal||jsonb_build_object('transaction_type',tx,'field_provenance',provenance);
+  p_facts:=legal||jsonb_build_object('transaction_type',tx)
+    ||case when building_dong is null then '{}'::jsonb else jsonb_build_object('building_dong',building_dong) end;
   select p.* into prior from public.pf_imported_ad_publications p where p.imported_listing_id=p_id;
   if found then
     if prior.published_facts=p_facts then return prior.listing_id; end if;
     raise exception 'IMPORT_ALREADY_POSTED' using errcode='LR071';
   end if;
+  if imported.status='posted' then raise exception 'IMPORT_ALREADY_POSTED' using errcode='LR067'; end if;
   if imported.status<>'waiting' then raise exception 'IMPORT_NOT_WAITING' using errcode='55000'; end if;
   if imported.updated_at is distinct from p_expected_updated_at then
     raise exception 'IMPORT_STALE' using errcode='LR711';
   end if;
+  if exists(select from public.property_listings where id=p_id) then
+    raise exception 'IMPORT_LISTING_ID_CONFLICT' using errcode='23505';
+  end if;
   stamp:=clock_timestamp();
 
-  title_value:=format('%s %s %s',legal->>'location',legal->>'use',tx);
+  title_value:=format('%s %s %s',split_part(legal->>'location',' ',1),case
+    when legal->>'use' ~ '상가\s*주택' then '상가주택' when legal->>'use' ~ '다세대|연립|빌라' then '빌라'
+    when legal->>'use' ~ '다가구|단독' then '단독주택' when legal->>'use' ~ '아파트' then '아파트'
+    when legal->>'use' ~ '오피스텔' then '오피스텔' else legal->>'use' end,tx);
   description_value:=concat_ws(E'\n',
-    format('용도 %s · 전용 %s㎡',legal->>'use',legal->>'area'),
+    format('용도 %s, 전용 %s㎡',legal->>'use',legal->>'area'),
     format('층 %s/%s층',coalesce(legal->>'floor',legal->>'floor_band'),legal->>'total_floors'),
-    format('방 %s · 욕실 %s · 입주 %s',legal->>'rooms',legal->>'baths',legal->>'move_in'),
+    format('방 %s, 욕실 %s, 입주 %s',legal->>'rooms',legal->>'baths',legal->>'move_in'),
     format('방향 %s (%s)',legal->>'direction',legal->>'direction_basis'),
     format('주차 %s (%s)',legal->>'parking',legal->>'parking_basis'),
     format('관리비 %s만원 (%s)%s',legal->>'fee',legal->>'fee_basis',
-      case when legal->'fee_unitemized'='true'::jsonb then ' · 비목별 금액을 확인할 수 없음' else '' end));
+      case when legal->'fee_unitemized'='true'::jsonb then ', 비목별 금액을 확인할 수 없음' else '' end));
 
-  insert into public.property_listings(title,description,price,deposit,monthly_rent,currency,property_type,
+  listing:=p_id;
+  insert into public.property_listings(id,title,description,price,deposit,monthly_rent,currency,property_type,
     address,city,district,images)
-  values(title_value,description_value,
+  values(listing,title_value,description_value,
     case tx when '매매' then (legal->>'price')::numeric when '전세' then (legal->>'deposit')::numeric else (legal->>'rent')::numeric end,
     case when tx='월세' then (legal->>'deposit')::numeric end,
     case when tx='월세' then (legal->>'rent')::numeric end,
-    'KRW',tx,legal->>'location','서울','송파구',array[]::text[])
-  returning id into listing;
+    'KRW',tx,legal->>'location','서울','송파구',array[]::text[]);
 
   insert into public.pf_listing_verifications(listing_id,tier,intake_channel,landlord_consent_confirmed,
     listing_scope,note,transaction_type,legal_display,verification_evidence,tenant_method,verified_by,verified_at)
@@ -222,7 +288,27 @@ begin
     reason,actor_id,published_at)
   values(p_id,listing,verification,p_facts,'외부 광고를 옮김, 집주인 재확인 전',actor,stamp);
   insert into public.pf_imported_ad_field_provenance(imported_listing_id,field,observed_at,source)
-    select p_id,key,stamp,value from jsonb_each_text(provenance);
+    select p_id,field,observed_at,source from (
+      select distinct on(field) field,observed_at,source from (
+        select case c->>'field' when 'address' then 'location'
+                 when 'floor' then case when legal ? 'floor_band' then 'floor_band' else 'floor' end
+                 else c->>'field' end as field,
+               imported.updated_at as observed_at,'review'::text as source,2 as priority
+          from jsonb_array_elements(imported.checks) c
+          where jsonb_typeof(c)='object' and jsonb_typeof(c->'field')='string'
+        union all
+        select t.field,t.observed_at,t.source,1 from public.pf_imported_ad_trusted_fields t
+          where t.imported_listing_id=p_id and t.imported_updated_at=imported.updated_at and t.selected_value=legal->t.field
+            and (t.field<>'parking' or legal->>'parking_basis'='건축물대장상 총')
+        union all
+        select m.field,m.observed_at,'register',1
+          from public.pf_imported_ad_register_matches(imported.facts,imported.checks,legal,building_dong) m
+      ) candidates where legal ? field
+        and field in ('location','use','price','deposit','rent','area','floor','floor_band','total_floors',
+          'move_in','rooms','baths','approved_on','parking','parking_basis','fee','fee_basis','fee_items',
+          'fee_unitemized','direction','direction_basis')
+      order by field,priority,observed_at desc
+    ) chosen;
   update public.pf_imported_listings set status='posted',listing_id=listing,updated_at=stamp,handled_by=actor
     where id=p_id;
   return listing;
@@ -267,18 +353,19 @@ grant execute on function public.admin_list_imported_listings(text,int,int) to a
 -- Existing 068 evidence stays intact. Imported provenance exposes no source_ref, unit, or staff identity.
 create or replace view public.pf_public_listing_verifications_h1 with (security_barrier=true) as
   select v.listing_id,v.tier,v.listing_scope,v.verified_at,v.transaction_type,v.legal_display,v.tenant_method,
-    coalesce((select jsonb_object_agg(e.field,jsonb_build_object(
+    case when v.tier='ad_unconfirmed' then '{}'::jsonb else coalesce((select jsonb_object_agg(e.field,jsonb_build_object(
       'source','국토교통부 건축물대장','checked_on',(e.checked_at at time zone 'Asia/Seoul')::date))
       from public.pf_listing_official_field_evidence e
       where e.verification_id=v.id and e.verified_location=v.legal_display->>'location'
         and e.listing_address is not distinct from (select p.address from public.property_listings p where p.id=v.listing_id)
         and e.official_value=v.legal_display->e.field
-        and (e.field<>'parking' or v.legal_display->>'parking_basis'='건축물대장상 총')),'{}'::jsonb) as official_field_evidence,
-    case when v.tier in ('owner_listed','site_visit') and pub.stage='ad_unconfirmed' then 'owner_confirmed' else pub.stage end as publication_stage,
+        and (e.field<>'parking' or v.legal_display->>'parking_basis'='건축물대장상 총')),'{}'::jsonb) end as official_field_evidence,
+    case when v.tier in ('owner_listed','site_visit','tenant_listed') and pub.stage='ad_unconfirmed' then 'owner_confirmed' else pub.stage end as publication_stage,
     coalesce((select jsonb_object_agg(fp.field,jsonb_strip_nulls(jsonb_build_object(
       'source',case fp.source when 'register' then '국토교통부 건축물대장' else '외부 광고' end,
       'observed_on',(fp.observed_at at time zone 'Asia/Seoul')::date,
-      'owner_confirmed_on',(pub.owner_confirmed_at at time zone 'Asia/Seoul')::date)) order by fp.field)
+      'owner_confirmed_on',(case when v.tier in ('owner_listed','site_visit')
+        then v.verified_at else pub.owner_confirmed_at end at time zone 'Asia/Seoul')::date)) order by fp.field)
       from public.pf_imported_ad_field_provenance fp
       where fp.imported_listing_id=pub.imported_listing_id and pub.verification_id=v.id),'{}'::jsonb) as imported_field_provenance
   from public.pf_listing_verifications v

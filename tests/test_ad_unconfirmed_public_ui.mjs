@@ -1,4 +1,19 @@
 import test from 'node:test';
+import {importedAdFacts} from '../public/js/adminImportedAd.mjs';
+
+test('import preview rejects surplus address text and requires a separate apartment building', () => {
+  const row = {facts:{address:'가상동 산 9-1',use:'아파트',transaction_type:'월세'},checks:[],unit_note:'별채 A-071'};
+  assert.ok(importedAdFacts(row).missing.includes('건물 동'));
+  const ready = importedAdFacts(row,undefined,undefined,'101동');
+  assert.equal(ready.payload.location,'가상동 산 9-1');
+  assert.equal(ready.title,'가상동 아파트 월세');
+  assert.equal(ready.payload.building_dong,'101동');
+  assert.ok(!JSON.stringify(ready.payload).includes(row.unit_note));
+  assert.ok(!Object.hasOwn(ready.payload,'field_provenance'));
+  for (const suffix of [' 101동',' A-071',' 별채',' #3','\n']) {
+    assert.ok(importedAdFacts({...row,facts:{...row.facts,address:row.facts.address+suffix}}).missing.includes('동과 지번'));
+  }
+});
 import assert from 'node:assert/strict';
 
 import {listingStatus,TIERS} from '../public/jamsilsari/js/listingStatus.mjs';
@@ -23,11 +38,11 @@ const make = (tag,text,attrs={}) => ({tag,text,attrs,children:[],append(...child
 test('ad_unconfirmed is a fourth public stage without changing the existing three', () => {
   assert.deepEqual(Object.keys(TIERS),['site_visit','owner_listed','tenant_listed','ad_unconfirmed']);
   assert.deepEqual(TIERS.ad_unconfirmed,[
-    '집주인 재확인 전',
-    '우리 사무소가 지금 광고하고 있는 매물이에요. 집주인에게 다시 확인하기 전이라, 방문하기 전에 가격과 입주일을 확인해 드려요.',
+    '집주인이나 중개사 재확인 필요',
+    '우리 사무소가 지금 광고하고 있는 매물이에요. 방문하기 전에 가격과 입주일을 다시 확인해 드려요.',
   ]);
   const status = listingStatus(verification,{now});
-  assert.equal(status.tierLabel,'집주인 재확인 전');
+  assert.equal(status.tierLabel,'집주인이나 중개사 재확인 필요');
   assert.equal(status.dateLabel,'올린 날');
   assert.equal(status.confirmed,false);
   assert.equal(status.needsReview,false);
@@ -75,7 +90,7 @@ test('detail field evidence says register basis or broker recheck beside support
   const unresolved = fieldEvidenceBadge('사용승인일',official,legal_display,status,make,provenance);
   assert.equal(register.text,'건축물대장 기준');
   assert.equal(register.children[0].text,'2026.12.28 확인');
-  assert.equal(unresolved.text,'중개사 재확인');
+  assert.equal(unresolved.text,'집주인이나 중개사 재확인 필요');
   assert.match(unresolved.attrs.class,/needs-broker-review/);
   assert.equal(fieldEvidenceBadge('전용면적',official,legal_display,status,make,provenance),null);
   assert.deepEqual(separateVerifiedTotalFloors([['층수','4층 / 총 6층']],official,legal_display,status,provenance),[['해당 층','4층'],['총층수','6층']]);

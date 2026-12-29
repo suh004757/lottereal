@@ -100,7 +100,7 @@ export function showImportedReviewNotes(form,notes = []) {
   list.replaceChildren();
   summary.hidden = !notes.length;
   notes.forEach(({name,label,reason},index) => {
-    const text = `중개사 재확인: ${reason}`;
+    const text = `${AD_UNCONFIRMED_LABEL}: ${reason}`;
     const item = document.createElement('li');
     item.textContent = `${label}: ${text}`;
     list.append(item);
@@ -128,7 +128,7 @@ function detailValue(row,key) {
   for (const {reason} of checks) {
     const marker = document.createElement('strong');
     marker.dataset.importReviewNote = '';
-    marker.textContent = `중개사 재확인: ${reason}`;
+    marker.textContent = `${AD_UNCONFIRMED_LABEL}: ${reason}`;
     wrapper.append(marker);
   }
   return wrapper;
@@ -195,10 +195,10 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
   dialog.setAttribute('aria-label','손님 화면 미리 보기');
   root.append(dialog);
   function preview(row, opener) {
-    const query = lookup && importedRegisterQuery(row);
-    let register, parkingBasis, busy = false, comparing = Boolean(query);
+    let query = lookup && importedRegisterQuery(row);
+    let register, parkingBasis, buildingDong, busy = false, comparing = Boolean(query);
     const render = () => {
-      const prepared = importedAdFacts(row,register,parkingBasis);
+      const prepared = importedAdFacts(row,register,parkingBasis,buildingDong);
       const heading = document.createElement('h2');
       heading.textContent = '손님 화면 미리 보기';
       heading.tabIndex = -1;
@@ -221,8 +221,8 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
         const display = prepared.payload;
         const status = {tier:'ad_unconfirmed'};
         const day = new Date().toISOString().slice(0,10);
-        const provenance = Object.fromEntries(Object.entries(display.field_provenance).map(([field,source]) =>
-          [field,{source:source === 'register' ? '국토교통부 건축물대장' : '외부 광고',observed_on:day}]));
+        const provenance = Object.fromEntries((row.checks ?? []).map(({field}) =>
+          [field,{source:'외부 광고',observed_on:day}]).filter(([field]) => prepared.provenance[field] === 'review'));
         const rows = separateVerifiedTotalFloors(prepared.facts,null,display,status,provenance).map(([label,value]) => {
           const badge = fieldEvidenceBadge(label,null,display,status,el,provenance);
           if (!badge) return [label,value];
@@ -234,6 +234,22 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
       } else notice.textContent = `공개하려면 더 필요한 항목: ${prepared.missing.join(', ')}`;
       if (comparing) notice.textContent = '건축물대장과 비교하고 있습니다.';
       else if (query && !register?.building) notice.textContent += ' 건축물대장으로 정하지 못한 항목은 광고 값을 보여드려요.';
+      if (!comparing && (prepared.missing.includes('건물 동') || buildingDong)) {
+        const label = document.createElement('label');
+        label.textContent = '건물 동 (직원용) ';
+        const input = document.createElement('input');
+        input.value = buildingDong ?? '';
+        input.maxLength = 19;
+        label.append(input,make('건물 동 적용',() => {
+          buildingDong = input.value;
+          query = lookup && importedRegisterQuery(row,buildingDong);
+          register = undefined;
+          comparing = Boolean(query);
+          render();
+          compareRegister();
+        }));
+        dialog.append(label);
+      }
       if (!comparing && prepared.missing.includes('주차 기준') && prepared.payload.parking != null) {
         const label = document.createElement('label');
         label.textContent = '광고의 주차 기준 ';
@@ -254,9 +270,11 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
           await api.rpc('pf_admin_publish_imported_ad',{p_id:row.id,p_facts:prepared.payload,p_expected_updated_at:row.updated_at});
           dialog.close();
           onChanged();
-          await board.refresh('집주인 재확인 전으로 올렸습니다.');
+          await board.refresh(`‘${AD_UNCONFIRMED_LABEL}’로 올렸습니다.`);
         } catch (err) {
-          if (['LR711','LR071','55000','P0002'].includes(err?.code)) {
+          if (['LR067','LR071','23505'].includes(err?.code)) {
+            dialog.close(); await board.refresh(importedAlreadyPostedMessage);
+          } else if (['LR711','55000','P0002'].includes(err?.code)) {
             dialog.close(); await board.refresh('목록이 바뀌었어요. 다시 열어 확인해 주세요.');
           } else notice.textContent = '올리지 못했습니다. 표시 항목을 확인한 뒤 다시 시도해 주세요.';
         } finally {busy = false; controls.forEach(item => {item.disabled = false;});}
@@ -267,23 +285,26 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
     dialog.onclose = () => {if (opener.isConnected) opener.focus();};
     render();
     dialog.showModal();
-    const pending = dialog.firstChild;
-    if (query) Promise.resolve().then(() => lookup(query)).then(importedRegisterResult,() => ({})).then(result => {
-      register = result;
-      comparing = false;
-      if (dialog.open && pending === dialog.firstChild) {
+    compareRegister();
+    function compareRegister() {
+      const pending = dialog.firstChild;
+      if (!query) return;
+      Promise.resolve().then(() => lookup(query)).then(importedRegisterResult,() => ({})).then(result => {
+        if (!dialog.open || pending !== dialog.firstChild) return;
+        register = result;
+        comparing = false;
         render();
         dialog.firstChild.focus({preventScroll:true});
         dialog.scrollTop = 0;
-      }
-    });
+      });
+    }
   }
   function actions(row,bar,{message,button,advanceAfterAction,show}) {
     if (row.status === 'waiting') {
       bar.append(button('지금도 있어요',() => {show?.(); onOpen(row);},true));
       const {missing} = importedAdFacts(row);
       if (missing.length) bar.append(textNode(`공개하려면 더 필요한 항목: ${missing.join(', ')}`));
-      if (row.updated_at && (!missing.length || (lookup && importedRegisterQuery(row)))) {
+      if (row.updated_at && (!missing.length || (lookup && importedRegisterQuery(row)) || missing.includes('건물 동'))) {
         const open = button(missing.length ? '표시 항목 살펴보기' : '광고 중인 그대로 올리기',() => preview(row,open));
         bar.append(open);
       }
@@ -327,10 +348,10 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
   }
   const board = mountAdminBoard(root.querySelector('[data-imported-board]'),{
     title:'가져온 매물',route:'imported-listings',statuses,newStatus:'waiting',
-    statusFilters:{...statuses,open_ad_due:'집주인 재확인 필요 (7일)'},
+    statusFilters:{...statuses,open_ad_due:`${AD_UNCONFIRMED_LABEL} (7일)`},
     statusMatches:(row,value) => value === 'open_ad_due' ? row.open_ad_due === true : row.status === value,
     columns:[['trade','거래',trade],['title','동과 지번',address],['price','가격',price],
-      ['area','면적',row => area(row.facts.area)],['review','재확인',row => row.open_ad_due ? '올린 지 7일 지남 · 집주인 재확인 필요' : `재확인 ${row.checks.length}개`],['status','상태'],['reviewActions','확인 결과']],
+      ['area','면적',row => area(row.facts.area)],['review','재확인',row => row.open_ad_due ? `올린 지 7일 지남, ${AD_UNCONFIRMED_LABEL}` : `재확인 ${row.checks.length}개`],['status','상태'],['reviewActions','확인 결과']],
     loadPage:async offset => (await list(null,50,offset)).rows,
     async loadOne(id) {
       for (let offset = 0;; offset += 50) {
@@ -341,7 +362,7 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
     },
     trade,phone:() => '',searchLabel:'동과 지번, 매물 이름',searchFields:[address,row => row.facts.title],
     detailTitle:address,
-    detailFields:row => [['상태',statuses[row.status]],...(row.open_ad_due ? [['재확인','올린 지 7일 지남 · 집주인 재확인 필요']] : []),...keyDetails(row)],
+    detailFields:row => [['상태',statuses[row.status]],...(row.open_ad_due ? [['재확인',`올린 지 7일 지남, ${AD_UNCONFIRMED_LABEL}`]] : []),...keyDetails(row)],
     actionable:row => row.status === 'waiting',
     renderExtra:renderReviewGroups,
     renderActions:actions,listActions:actions,

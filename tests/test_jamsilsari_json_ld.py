@@ -20,3 +20,12 @@ class JamsilsariJsonLdTest(unittest.TestCase):
                 self.assertIn(data['name'], body)
                 self.assertIn(data['description'], body)
                 self.assertIn('script-src-attr \'none\'', html)
+
+    def test_homepage_describes_lotte_inventory_without_claiming_every_listing_was_confirmed(self):
+        html = (PUBLIC / 'index.html').read_text(encoding='utf-8')
+        block, = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+        data = json.loads(block)
+        expected = '롯데부동산의 매물을 단지별 실거래가와 함께 봅니다.'
+        self.assertEqual(data['description'], expected)
+        self.assertIn(f'<p>{expected}</p>', html)
+        self.assertNotIn('롯데부동산이 확인한 매물을', html)

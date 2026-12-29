@@ -1,6 +1,6 @@
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const PUBLIC_TYPES = new Set(['매매', '전세', '월세']);
-const ACTIVE_TIERS = new Set(['owner_listed', 'site_visit', 'tenant_listed']);
+const ACTIVE_TIERS = new Set(['owner_listed', 'site_visit', 'tenant_listed', 'ad_unconfirmed']);
 const PUBLIC_DONG = /(?:^|\s)[가-힣]+\d{0,2}동(?=\s|\d|$)/;
 const UNIT_NUMBER = /(?:^|[\s,])(?:제?\s*)?\d+\s*호(?:\s|$)/;
 

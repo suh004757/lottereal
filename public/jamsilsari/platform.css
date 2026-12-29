@@ -122,6 +122,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .stamp.old {color:#7d8594; border-color:#7d8594; transform:rotate(-8deg)}
 .stamp.ad-unconfirmed {border-radius:.45rem; border-style:dashed; color:#7a4a00; border-color:#b87000; background:#fff8e8; transform:rotate(-2deg)}
 .stamp.ad-unconfirmed::after {border-radius:.25rem; border-style:dashed}
+.stamp.ad-unconfirmed b {font-size:.72rem}
 
 /* 검색 조건 */
 .filters {display:grid; gap:1rem; padding:1.1rem 0 1.25rem; border-bottom:1px solid var(--line)}
@@ -195,7 +196,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 /* 매물장 행 */
 .cards {list-style:none; margin:0 0 2rem; padding:0}
 .card {position:relative; display:grid; grid-template-columns:1fr; gap:.9rem; padding:1.4rem 0; border-bottom:1px solid var(--line)}
-.card-ad-unconfirmed {margin-inline:-.65rem; padding-inline:.65rem; border-inline-start:4px solid #b87000; background:linear-gradient(90deg,#fff8e8 0,rgba(255,248,232,0) 72%)}
+
 .card-photo {position:relative; margin:0; aspect-ratio:4/3; border-radius:.6rem; overflow:hidden; background:var(--lake)}
 .card-photo img {width:100%; height:100%; object-fit:cover}
 .card-photo.none {display:grid; place-items:center; color:var(--muted); font-family:var(--display); font-size:1.2rem}
@@ -217,7 +218,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .tag.only {background:#e4edf8; color:var(--pen); font-weight:600}
 .tag.ad-unconfirmed {background:#fff0d4; color:#714300; border:1px solid #d8a34d; font-weight:700}
 .ad-unconfirmed-date time {color:#714300}
-.ad-unconfirmed-note {padding:.65rem .8rem; border-inline-start:3px solid #b87000; background:#fff8e8; color:#5f3b00}
+
 .fav {position:relative; z-index:2; justify-self:start; min-height:44px; border-color:var(--line); font-weight:500}
 .fav::before {content:''; width:1.05rem; height:1.05rem; background:currentColor;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.2 0 3.8 1.2 5.2 3 1.4-1.8 3-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat}

@@ -1,5 +1,5 @@
 -- 071 rollback disables new imported-ad publication but retains published rows,
--- immutable audit/provenance, stage semantics, owner promotion, and close withdrawal.
+-- immutable audit/provenance, stage semantics, staff verification, and close withdrawal.
 begin;
 set local lock_timeout='2s';
 set local statement_timeout='30s';

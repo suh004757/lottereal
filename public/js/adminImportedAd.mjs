@@ -1,4 +1,4 @@
-import {FLOOR_BANDS, LOT, memberLegalFacts} from '../jamsilsari/js/legalListing.mjs';
+import {FLOOR_BANDS, hasBuilding, memberLegalFacts} from '../jamsilsari/js/legalListing.mjs';
 import {TIERS} from '../jamsilsari/js/listingStatus.mjs';
 import {parcelFromAddress} from './buildingRegister.mjs';
 
@@ -15,21 +15,24 @@ const level = x => {
 };
 const count = x => typeof x === 'number' ? x : /^\d+(?:\.\d+)?$/.test(text(x)) ? Number(x) : undefined;
 const adRooms = x => count(x) ?? (/방\s*(\d+)|^(\d+)\s*개$/.exec(text(x) || '')?.slice(1).find(Boolean) || ({원룸:1,투룸:2,쓰리룸:3})[text(x)]);
+const parcelPattern = /^([가-힣]+[0-9]{0,2}동) (?:산 ?)?[0-9]+(?:-[0-9]+)?(?![\s\S])/u;
+const buildingPattern = /^[0-9A-Za-z가-힣-]{1,18}동(?![\s\S])/u;
 const unitPattern = /\d+\s*호(?:실|$|[^가-힣])/u;
+const homeKind = use => /상가\s*주택/.test(use) ? '상가주택' : /다세대|연립|빌라/.test(use) ? '빌라' : /다가구|단독/.test(use) ? '단독주택' : /아파트/.test(use) ? '아파트' : /오피스텔/.test(use) ? '오피스텔' : use;
 
-export function importedAdFacts(row, register, parkingBasis) {
+export function importedAdFacts(row, register, parkingBasis, buildingDong) {
   const ad = row.facts;
   const tx = ad.transaction_type;
   const room = adRooms(ad.rooms);
   const move = text(ad.move_in);
   const korean = /^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일(?:\s*이후)?$/.exec(move || '');
   const fee = typeof ad.fee === 'number' ? ad.fee / 10000 : undefined;
-  const location = text(ad.address);
-  const unit = text(row.unit_note)?.replace(/\s*호(?:실)?$/u,'');
-  const bareUnit = unit && /^\d+$/.test(unit) && new RegExp(`(?:^|[\\s,(])${unit}(?:$|[\\s,)])`).test(location);
+  const parcel = typeof ad.address === 'string' && parcelPattern.exec(ad.address);
+  const location = parcel ? ad.address : undefined;
+  const building = buildingPattern.test(buildingDong ?? '') ? buildingDong : undefined;
   const band = FLOOR_BANDS.includes(text(ad.floor)) ? text(ad.floor) : undefined;
   const payload = {
-    transaction_type:tx,location:location && !unitPattern.test(location) && !bareUnit ? location : undefined,
+    transaction_type:tx,location,
     use:text(ad.use),area:ad.area,...(band ? {floor_band:band} : {floor:level(ad.floor)}),total_floors:level(ad.total_floors),
     move_in:['즉시','즉시 입주'].includes(move) ? '즉시' : korean ? `${korean[1]}-${korean[2].padStart(2,'0')}-${korean[3].padStart(2,'0')}` : move,
     rooms:room == null ? undefined : Number(room),baths:ad.baths,approved_on:text(ad.approved_on),
@@ -54,7 +57,7 @@ export function importedAdFacts(row, register, parkingBasis) {
     const key = field === 'address' ? 'location' : field === 'floor' && band ? 'floor_band' : field;
     if (key !== 'transaction_type' && payload[key] != null && !provenance[key]) provenance[key] = 'review';
   }
-  const valid = {transaction_type:['매매','전세','월세'].includes(tx), location:nonempty(payload.location) && LOT.test(payload.location),
+  const valid = {transaction_type:['매매','전세','월세'].includes(tx), location:!!location,
     use:nonempty(payload.use),area:num(payload.area,.01),floor:band || (num(payload.floor,-100,500,true) && payload.floor !== 0 && !(payload.floor > payload.total_floors)),
     total_floors:num(payload.total_floors,1,500,true),move_in:payload.move_in === '즉시' || iso(payload.move_in),rooms:num(payload.rooms,0,100000,true),
     baths:num(payload.baths,0,100000,true),approved_on:iso(payload.approved_on),parking:num(payload.parking,0,payload.parking_basis === '세대당' ? 100 : 100000,payload.parking_basis === '건축물대장상 총'),
@@ -62,17 +65,25 @@ export function importedAdFacts(row, register, parkingBasis) {
     direction:nonempty(payload.direction),direction_basis:nonempty(payload.direction_basis),
     price:tx !== '매매' || num(payload.price,.01),deposit:!['전세','월세'].includes(tx) || num(payload.deposit,tx === '전세' ? .01 : 0),rent:tx !== '월세' || num(payload.rent,.01)};
   const missing = Object.keys(valid).filter(key => !valid[key]).map(key => labels[key]);
+  if (!hasBuilding({use:payload.use,location:building ? `${location ?? '가상동 0'} ${building}` : ''})) missing.push('건물 동');
+  const privateUnit = text(row.unit_note);
+  for (const key of ['use','direction','direction_basis']) {
+    const value = payload[key];
+    if (value && (unitPattern.test(value) || (privateUnit && value.includes(privateUnit)))) missing.push(labels[key]);
+  }
   if (payload.floor > payload.total_floors) missing[missing.indexOf(labels.floor)] = '해당 층 (총층수 이하)';
   const facts = missing.length ? null : memberLegalFacts(payload,tx);
   if (!missing.length && !facts) missing.push('법정 표시 항목');
-  return {facts,missing,payload:{...payload,field_provenance:provenance},title:`${payload.location} ${payload.use} ${tx}`};
+  return {facts,missing,payload:{...payload,...(building ? {building_dong:building} : {})},provenance,
+    title:[parcel?.[1],homeKind(payload.use),tx].filter(Boolean).join(' ')};
 }
 
-export function importedRegisterQuery(row) {
-  const parcel = parcelFromAddress(text(row.facts.address) || '');
+export function importedRegisterQuery(row, buildingDong) {
+  if (!parcelPattern.test(row.facts.address ?? '')) return null;
+  const parcel = parcelFromAddress(row.facts.address);
   if (!parcel || parcel.outside) return null;
   const unit = text(row.unit_note);
-  return {...parcel,...(unit && /^[\dA-Za-z가-힣-]{1,18}$/u.test(unit) ? {unit} : {})};
+  return {...parcel,...(buildingPattern.test(buildingDong ?? '') ? {buildingDong} : {}),...(unit && /^[\dA-Za-z가-힣-]{1,18}$/u.test(unit) ? {unit} : {})};
 }
 export function importedRegisterResult(result) {
   const building = result?.buildings?.[result.selected];

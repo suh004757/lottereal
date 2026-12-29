@@ -14,7 +14,7 @@ sql=("${pgbin}psql" -h "$instance" -d postgres -X -v ON_ERROR_STOP=1)
 apply=docs/platform/apply-071-imported-ad-publication.sql
 verify=docs/platform/verify-071-imported-ad-publication.sql
 rollback=docs/platform/rollback-071-imported-ad-publication.sql
-"${sql[@]}" -q -f tests/imported_ad_071_db_bootstrap.sql -f "$apply" -f "$verify" -f tests/imported_ad_071_db_behavior.sql
+"${sql[@]}" -q -f tests/imported_ad_071_db_bootstrap.sql -f docs/platform/apply-052-owner-check.sql -c 'update public.pf_owner_check_config set enabled=true' -f "$apply" -f "$verify" -f tests/imported_ad_071_db_behavior.sql
 "${sql[@]}" -q -f tests/imported_ad_071_db_keep.sql
 record="select jsonb_build_object('publication',(select to_jsonb(p) from public.pf_imported_ad_publications p where imported_listing_id='30000000-0000-4000-8000-000000000071'),'listing',(select to_jsonb(l) from public.property_listings l join public.pf_imported_ad_publications p on p.listing_id=l.id where p.imported_listing_id='30000000-0000-4000-8000-000000000071'),'verification',(select to_jsonb(v) from public.pf_listing_verifications v join public.pf_imported_ad_publications p on p.verification_id=v.id where p.imported_listing_id='30000000-0000-4000-8000-000000000071'))"
 "${sql[@]}" -Atq -c "$record" >"$instance/before"

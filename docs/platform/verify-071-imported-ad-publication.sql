@@ -17,8 +17,12 @@ do $$ begin
   assert not exists(select from unnest(array['anon','authenticated','service_role']) r
     cross join unnest(array['public.pf_imported_ad_publications','public.pf_imported_ad_field_provenance']) t
     where has_table_privilege(r,t,'select,insert,update,delete'));
-  assert exists(select from pg_trigger where tgrelid='public.pf_owner_confirmations'::regclass
-    and tgname='pf_imported_ad_owner_promote' and tgenabled='O' and not tgisinternal);
+  assert not exists(select from pg_trigger where tgrelid='public.pf_owner_confirmations'::regclass
+    and tgname='pf_imported_ad_owner_promote' and not tgisinternal);
+  assert (select relrowsecurity and relforcerowsecurity from pg_class
+    where oid='public.pf_imported_ad_trusted_fields'::regclass);
+  assert has_function_privilege('service_role','public.pf_record_imported_ad_trusted_field(uuid,text,timestamptz,jsonb,timestamptz)','execute');
+  assert not has_function_privilege('authenticated','public.pf_record_imported_ad_trusted_field(uuid,text,timestamptz,jsonb,timestamptz)','execute');
   assert exists(select from pg_trigger where tgrelid='public.property_listings'::regclass
     and tgname='pf_imported_ad_close_withdraw' and tgenabled='O' and not tgisinternal);
   assert (select pg_get_constraintdef(oid) from pg_constraint

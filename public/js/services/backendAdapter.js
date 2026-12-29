@@ -15,7 +15,7 @@ import {
 } from './publicListingRepository.mjs';
 import {
   resolveLotteRealListingChannel,
-  separateLotteRealListings
+  separateLotteRealListings, resolveLotteRealPublicPresentation
 } from './listingSeparation.mjs';
 
 // 리스팅 페이로드 스키마 정의
@@ -142,6 +142,9 @@ export async function getLotteRealListingChannel(id) {
   if (provider !== 'supabase') return 'lotte';
   return resolveLotteRealListingChannel(getSupabaseClient(), id);
 }
+
+export const getLotteRealPublicPresentation = id => APP_CONFIG.BACKEND_PROVIDER === 'supabase'
+  ? resolveLotteRealPublicPresentation(getSupabaseClient(),id) : Promise.resolve({channel:'lotte'});
 
 /**
  * 대시보드 통계를 가져옵니다.
@@ -467,7 +470,7 @@ async function listListingsPublicSupabase({ query, page, pageSize, propertyType,
   const listings = await listPublicListingsFromSupabase(supabase, PUBLIC_LISTING_SELECT_QUERY, {
     query, page, pageSize, propertyType, city, district, minPrice, maxPrice
   });
-  return (await separateLotteRealListings(supabase, listings)).listings;
+  return (await separateLotteRealListings(supabase, listings, {showImported:true})).listings;
 }
 
 async function getListingByIdSupabase(id) {

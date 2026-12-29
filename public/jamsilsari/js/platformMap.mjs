@@ -68,8 +68,8 @@ export function enableMap(getRows,key) {
         // A circle, not a pin: the page knows the neighbourhood, not the building.
         const unconfirmedOnly = hit.adUnconfirmed > 0 && hit.confirmed === 0;
         new maps.Circle({map,center:position,radius:450,strokeWeight:2,strokeColor:unconfirmedOnly ? '#9a5c00' : '#23558f',strokeOpacity:.8,fillColor:unconfirmedOnly ? '#f5a623' : '#1d47b2',fillOpacity:.12});
-        const counts = [hit.confirmed ? `확인 ${hit.confirmed}` : '',hit.adUnconfirmed ? `재확인 전 ${hit.adUnconfirmed}` : ''].filter(Boolean).join(' · ');
-        new maps.CustomOverlay({map,position,content:el('span',`${hit.query.split(' ').at(-1)} · ${counts}`,{class:hit.adUnconfirmed ? 'map-label has-unconfirmed' : 'map-label'})});
+        const counts = [hit.confirmed ? `확인 ${hit.confirmed}` : '',hit.adUnconfirmed ? `재확인 필요 ${hit.adUnconfirmed}` : ''].filter(Boolean).join(', ');
+        new maps.CustomOverlay({map,position,content:el('span',`${hit.query.split(' ').at(-1)}${hit.adUnconfirmed ? ', ' : ' · '}${counts}`,{class:hit.adUnconfirmed ? 'map-label has-unconfirmed' : 'map-label'})});
         bounds.extend(position);
       }
       if (found.length > 1) map.setBounds(bounds,90,90,60,90);

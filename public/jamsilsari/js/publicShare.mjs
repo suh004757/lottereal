@@ -40,7 +40,7 @@ export function listingShare({id,member,complex,type,price,dong,area,images,conf
   const title = [TYPES.includes(type) ? type : '',price].filter(Boolean).join(' ') || '매물 상세';
   const description = [SERVICE_DONGS.includes(dong) ? dong : '',
     Number.isFinite(area) && area > 0 ? `전용 ${area}㎡` : '',
-    Number.isFinite(Date.parse(confirmed)) ? `${dateLabel} ${dateFormat.format(new Date(confirmed))}` : ''].filter(Boolean).join(' · ');
+    Number.isFinite(Date.parse(confirmed)) ? `${dateLabel} ${dateFormat.format(new Date(confirmed))}` : ''].filter(Boolean).join(dateLabel === '올린 날' ? ', ' : ' · ');
   const first = (Array.isArray(images) ? images : []).map(safeImageUrl).find(Boolean);
   const image = first ? new URL(first,base) : null;
   // Never forward query strings or private/signed member photo URLs to the provider.

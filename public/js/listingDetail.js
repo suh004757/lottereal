@@ -3,7 +3,7 @@
  * URL 파라미터에서 ID를 가져와 리스팅 상세 정보를 표시하고 통합 문의 채팅을 엽니다.
  */
 
-import { getListingById, getLotteRealListingChannel } from './services/backendAdapter.js';
+import { getListingById, getLotteRealPublicPresentation } from './services/backendAdapter.js';
 import { jamsilsariDetailUrl } from './services/listingSeparation.mjs';
 import { escapeHtml, safeImageUrl } from './publicRenderSecurity.mjs';
 import { buildAbsoluteUrl, renderJsonLd, updateSeoMeta } from './utils/seo.js';
@@ -40,14 +40,14 @@ const phoneBtn = document.getElementById('phoneBtn');
  */
 async function init() {
   try {
-    const channel = id ? await getLotteRealListingChannel(id) : 'lotte';
+    const {channel,advertisingReview,staffVerifiedAt} = await getLotteRealPublicPresentation(id);
     if (channel === 'jamsilsari') {
       renderJamsilsariRedirect();
       return;
     }
     const listing = id ? await getListingById(id) : null;
     if (listing) {
-      renderDetail(listing);
+      renderDetail({...listing,advertisingReview,last_verified_at:staffVerifiedAt ?? listing.last_verified_at});
       bindPhoneBtn(listing);
       bindInquiryButtons(listing);
       return;
@@ -159,7 +159,7 @@ function renderDetail(listing) {
     // 가격에 이미 거래유형이 들어 있으면 다시 붙이지 않습니다
     listing.property_type && formattedPrice.includes(listing.property_type) ? '' : (listing.property_type || '')
   ].filter(Boolean);
-  if (infoEl) infoEl.textContent = infoParts.join(' · ');
+  if (infoEl) infoEl.textContent = infoParts.join(listing.advertisingReview ? ', ' : ' · ');
   if (tagsEl) tagsEl.innerHTML = (listing.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join('');
   if (featuresEl) {
     const features = listing.features || [];
@@ -239,7 +239,7 @@ function applySeo(listing, formattedPrice, freshness) {
     ? `${listing.title} | 롯데부동산`
     : '매물 상세 | 롯데부동산';
   const location = [listing.district, listing.city, listing.address].filter(Boolean).join(' ');
-  const description = [
+  const description = freshness.advertisingReview ? getSafeListingDescription(listing,freshness,'ko') : [
     listing.title,
     location,
     formattedPrice,

@@ -51,6 +51,24 @@ alter table public.pf_imported_listings enable row level security;
 alter table public.pf_imported_listings force row level security;
 revoke all on public.pf_imported_listings from public,anon,authenticated,service_role;
 
+-- Existing 067 path: the full editor links the imported row to the listing id it
+-- already owns. 071 must serialize with and preserve this path.
+create function public.admin_set_imported_listing(p_id uuid,p_status text,p_listing_id uuid default null) returns void
+language plpgsql security definer set search_path=pg_catalog,public as $$
+declare actor uuid:=public.pf_require_admin(); current_status text;
+begin
+  if p_status not in ('waiting','posted','ended','later') or (p_status='posted')<>(p_listing_id is not null) then
+    raise exception 'IMPORT_INVALID' using errcode='22023';
+  end if;
+  select status into current_status from public.pf_imported_listings where id=p_id for update;
+  if not found then raise exception 'IMPORT_NOT_FOUND' using errcode='P0002'; end if;
+  if current_status='posted' then raise exception 'IMPORT_ALREADY_POSTED' using errcode='LR067'; end if;
+  update public.pf_imported_listings set status=p_status,listing_id=p_listing_id,
+    updated_at=clock_timestamp(),handled_by=actor where id=p_id;
+end $$;
+revoke all on function public.admin_set_imported_listing(uuid,text,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.admin_set_imported_listing(uuid,text,uuid) to authenticated;
+
 create table public.pf_listing_verifications(
   id uuid primary key default gen_random_uuid(),listing_id uuid not null references public.property_listings(id),
   tier text not null constraint pf_listing_verifications_tier_check
@@ -74,6 +92,7 @@ $$;
 revoke all on function public.pf_verification_is_visible(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.pf_verification_is_visible(uuid,uuid) to anon,authenticated;
 
+create table public.building_register_cache(bjdong_cd text,plat_gb_cd text,bun text,ji text,buildings jsonb,fetched_at timestamptz);
 create table public.pf_listing_official_field_evidence(
  verification_id uuid not null references public.pf_listing_verifications(id),field text not null,
  official_value jsonb not null,checked_at timestamptz not null,verified_location text not null,listing_address text,
@@ -131,12 +150,9 @@ exception when others then return false;
 end $$;
 revoke all on function public.pf_h1_fields_display_valid(jsonb,text) from public,anon,authenticated,service_role;
 
-create table public.pf_owner_check_links(id uuid primary key default gen_random_uuid(),listing_id uuid not null references public.property_listings(id));
-create table public.pf_owner_check_responses(link_id uuid not null references public.pf_owner_check_links(id),response_no int not null,primary key(link_id,response_no));
-create table public.pf_owner_confirmations(
- id bigint generated always as identity primary key,listing_id uuid not null references public.property_listings(id),
- link_id uuid not null,response_no int not null,confirmed_at timestamptz not null,retracted_at timestamptz,
- foreign key(link_id,response_no) references public.pf_owner_check_responses(link_id,response_no));
-alter table public.pf_owner_confirmations enable row level security;
-alter table public.pf_owner_confirmations force row level security;
-revoke all on public.pf_owner_confirmations from public,anon,authenticated,service_role;
+create extension pgcrypto;
+create function public.admin_set_listing_closed(listing_id uuid,closed boolean) returns void
+language plpgsql security definer as $$ begin
+  perform public.pf_require_admin();
+  update public.property_listings set closed_at=case when $2 then clock_timestamp() end where id=$1;
+end $$;

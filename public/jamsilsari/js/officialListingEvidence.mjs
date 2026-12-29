@@ -1,3 +1,4 @@
+import {TIERS} from './listingStatus.mjs';
 const SOURCE = '국토교통부 건축물대장';
 const FIELD_BY_LABEL = Object.freeze({
   '용도':'use',
@@ -40,7 +41,7 @@ export function fieldEvidenceBadge(label,evidence,display,status,make,provenance
   }
   const official = officialEvidenceBadge(label,evidence,display,make);
   if (official || status?.tier !== 'ad_unconfirmed' || !fields.some(field => importedField(field,provenance))) return official;
-  return make('span','중개사 재확인',{class:'official-evidence needs-broker-review'});
+  return make('span',TIERS.ad_unconfirmed[0],{class:'official-evidence needs-broker-review'});
 }
 
 export function separateVerifiedTotalFloors(facts,evidence,display,status,provenance) {
