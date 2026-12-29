@@ -88,7 +88,7 @@ begin
     from public.pf_imported_ad_field_provenance where source='register' group by imported_listing_id
   ), inventory as (
     select i.id,i.unit_note as unit,coalesce(l.address,i.facts->>'address') as address,
-      coalesce(a.published_facts->>'building_dong',d.building_dong) as building_dong,
+      coalesce(nullif(btrim(a.published_facts->>'building_dong'),''),nullif(btrim(d.building_dong),'')) as building_dong,
       coalesce(v.transaction_type,i.facts->>'transaction_type') as transaction_type,
       coalesce(a.current_ad_ref,i.source_ref) as current_ref,r.refs,
       coalesce(i.status in ('waiting','later','posted') and l.closed_at is null and l.admin_deleted_at is null,false) as active,
@@ -132,6 +132,17 @@ language sql immutable set search_path=pg_catalog as $$
   select coalesce(ref ~ '^[0-9]{1,64}$' and ref !~ '^(0(1[016789]|2|[3-6][1-5]|70)|8210)[0-9]{7,8}$',false);
 $$;
 
+-- H1 and the staff editor use '즉시', while the plan displays '즉시입주'.
+create or replace function public.pf_ad_sync_h1_move_in(raw text) returns text
+language sql immutable strict set search_path=pg_catalog as $$
+  select case when value ~ '^즉시([[:space:]]*입주([[:space:]]*가능)?)?$' then '즉시'
+    when parts is not null then public.pf_ad_iso_day(format('%s-%s-%s',parts[1],lpad(parts[2],2,'0'),lpad(parts[3],2,'0')))::text
+    else raw end
+  from (select value,regexp_match(value,
+    '^([1-9][0-9]{3})년[[:space:]]*([0-9]{1,2})월[[:space:]]*([0-9]{1,2})일([[:space:]]*이후)?$') parts
+    from (select btrim(normalize(raw,NFKC)) as value) normalized) parsed;
+$$;
+
 -- Exact managed 071 copy. 071 has no price line: prices go in the three listing columns.
 -- Do not guess how to rewrite staff-customized prose or regenerate it from source fields.
 create or replace function public.pf_ad_sync_071_description(legal jsonb) returns text
@@ -157,7 +168,10 @@ declare
   ref text := p_item->>'ref'; tx text := p_item->>'transaction_type'; old_ref text;
   kinds jsonb := p_item->'kinds'; changes jsonb := p_item->'changes'; audit_changes jsonb := '{}';
   is_new boolean := kinds ? 'new'; renew boolean := kinds ? 'renewed'; changed boolean := kinds ? 'changed';
-  building text := p_item->>'building_dong'; addr text := p_item->>'address';
+  learn jsonb := coalesce(p_item->'learn','[]');
+  learn_unit boolean := learn ? 'unit'; learn_building boolean := learn ? 'building_dong';
+  building text := case when learn_building then p_item->>'learned_building' else p_item->>'building_dong' end;
+  addr text := p_item->>'address'; address_parts text[];
   facts jsonb; legal jsonb; before_value jsonb; after_value jsonb; display_value jsonb;
   k text; term_keys text[]; prior_checked timestamptz; old_registered date; old_end date;
   registered date; ends date; fee numeric; site jsonb; publication_facts jsonb;
@@ -171,6 +185,11 @@ begin
     raise exception using errcode='P7301';
   end if;
   term_keys := array['fee','move_in'] || case tx when '매매' then array['price'] when '전세' then array['deposit'] else array['deposit','rent'] end;
+  if learn <> '[]' and (is_new or renew or learn not in ('["unit"]','["building_dong"]','["unit","building_dong"]')
+      or (learn_unit and (p_item->>'unit' is distinct from '***' or p_unit is null or p_unit !~ '^[A-Z]?[0-9]{1,6}$'))
+      or (learn_building and (p_item->>'building_dong' is distinct from '***' or building is null))) then
+    raise exception using errcode='P7301';
+  end if;
   if not is_new then
     -- Same row lock order as 071 (listing -> publication -> latest verification).
     -- Apply pre-acquires the table writer locks in the same order; preview takes no row locks.
@@ -201,6 +220,18 @@ begin
     if (prior_checked > p_seen) then raise exception using errcode='P7302'; end if;
     if tx is distinct from coalesce(v.transaction_type,i.facts->>'transaction_type') or (not renew and ref<>old_ref) then
       raise exception using errcode='P7301';
+    end if;
+    if learn_unit or learn_building then
+      address_parts := regexp_match(normalize(btrim(coalesce(l.address,i.facts->>'address')),NFKC),
+        '^(?:(?:서울특별시|서울)[[:space:]]+)?(?:송파구[[:space:]]+)?([가-힣]+동)[[:space:]]+(산[[:space:]]*)?([0-9]{1,4})(?:[[:space:]]*-[[:space:]]*([0-9]{1,4}))?(?:[[:space:]]*번지)?(?:[[:space:]]+([0-9A-Za-z가-힣-]{1,18}동))?$');
+      if address_parts is null or addr <> (address_parts[1]||' '||
+          case when address_parts[2] is null then '' else '산' end||address_parts[3]::integer::text||
+          coalesce('-'||address_parts[4]::integer::text,''))
+        or (learn_unit and nullif(regexp_replace(i.unit_note,'[[:space:]]','','g'),'') is not null)
+        or (learn_building and coalesce(nullif(btrim(a.published_facts->>'building_dong'),''),
+           nullif(btrim(d.building_dong),''),address_parts[5]) is not null) then
+        raise exception using errcode='P7301';
+      end if;
     end if;
     facts := i.facts;
     legal := v.legal_display;
@@ -262,7 +293,7 @@ begin
       audit_changes := audit_changes || jsonb_build_object(k,jsonb_build_object('before',before_value,'after',after_value));
       facts := jsonb_set(facts,array[k],after_value);
       if legal is not null then
-        display_value := after_value;
+        display_value := case when k='move_in' then to_jsonb(public.pf_ad_sync_h1_move_in(after_value#>>'{}')) else after_value end;
         if k='fee' then
           fee := trim_scale((after_value#>>'{}')::numeric/10000);
           display_value := to_jsonb(fee);
@@ -283,7 +314,8 @@ begin
     end if;
     if legal is not null and (renew or changed) then
       -- Same location shim as 071; do not change location, floor, or any other register field.
-      if not coalesce(public.pf_h1_fields_display_valid((legal-'fee_includes')||jsonb_build_object('location','잠실동 1'),tx),false) then
+      if not coalesce(public.pf_h1_fields_display_valid((legal-'fee_includes')||jsonb_build_object('location','잠실동 1',
+        'move_in',public.pf_ad_sync_h1_move_in(legal->>'move_in')),tx),false) then
         raise exception using errcode='P7301';
       end if;
       if changed and l.description is distinct from public.pf_ad_sync_071_description(v.legal_display) then
@@ -298,6 +330,10 @@ begin
     end if;
   end if;
 
+  if (is_new or changes ? 'move_in') and facts->>'move_in'='즉시입주' then
+    facts := jsonb_set(facts,'{move_in}','"즉시"');
+  end if;
+
   if p_commit then
     if is_new then
       insert into public.pf_imported_listings(source,source_ref,facts,unit_note,status)
@@ -309,10 +345,11 @@ begin
           select p_source,aliases.old_number,target from (values (old_ref),(i.source_ref)) as aliases(old_number)
           on conflict do nothing;
       end if;
-      if renew or changed then
+      if renew or changed or learn_unit then
         -- Keep source_ref aligned for the immutable 072 view's registered_on guard.
         update public.pf_imported_listings set facts=sync_item.facts,
-          source_ref=case when renew then ref else source_ref end,updated_at=clock_timestamp() where id=target;
+          source_ref=case when renew then ref else source_ref end,
+          unit_note=case when learn_unit then p_unit else unit_note end,updated_at=clock_timestamp() where id=target;
       end if;
       if a.listing_id is not null then
         if renew or changed then
@@ -326,14 +363,18 @@ begin
         else
           update public.pf_imported_ad_publications set ad_checked_at=p_seen where imported_listing_id=target;
         end if;
-      else
-        insert into public.pf_ad_sync_drafts(imported_id,building_dong,checked_at) values(target,building,p_seen)
-          on conflict(imported_id) do update set checked_at=excluded.checked_at;
+      end if;
+      if a.listing_id is null or learn_building then
+        insert into public.pf_ad_sync_drafts(imported_id,building_dong,checked_at)
+          values(target,case when learn_building then building end,p_seen)
+          on conflict(imported_id) do update set checked_at=excluded.checked_at,
+            building_dong=case when learn_building then excluded.building_dong else pf_ad_sync_drafts.building_dong end;
       end if;
     end if;
   end if;
 
   return jsonb_build_object('id',target,'checked_at',jsonb_build_object('before',prior_checked,'after',p_seen))
+    || case when learn <> '[]' then jsonb_build_object('learn',learn) else '{}' end
     || case when is_new then jsonb_build_object('draft',jsonb_build_object('before',null,'after',facts || jsonb_build_object('status','waiting'))) else '{}' end
     || case when changed then jsonb_build_object('changes',audit_changes) else '{}' end
     || case when renew then jsonb_build_object('renewal',jsonb_build_object('before',old_period,'after',new_period),
@@ -349,12 +390,13 @@ declare
   declared integer; unique_count integer; slot integer := 0;
   item_status text; item_reason text; value text;
 begin
-  if jsonb_typeof(p_plan) is distinct from 'object' or p_plan->'version' is distinct from '1'::jsonb
+  if jsonb_typeof(p_plan) is distinct from 'object' or not coalesce(p_plan->'version' in ('1'::jsonb,'2'::jsonb),false)
      or source_value is distinct from '직방' or p_commit is null or p_only is null or cardinality(p_only)=0
      or array_position(p_only,null) is not null or not (p_only<@all_kinds)
      or jsonb_typeof(p_plan->'items') is distinct from 'array' or p_plan->>'plan_id' is null
      or coalesce(p_plan->>'snapshot','') !~ '^[0-9a-f]{64}$' or coalesce(p_plan->>'input_sha256','') !~ '^[0-9a-f]{64}$'
-     or jsonb_typeof(coalesce(p_plan->'private_units','{}'))<>'object' then
+     or jsonb_typeof(coalesce(p_plan->'private_units','{}'))<>'object'
+     or jsonb_typeof(coalesce(p_plan->'private_buildings','{}'))<>'object' then
     raise exception 'AD_SYNC_PLAN_INVALID' using errcode='22023';
   end if;
   if jsonb_array_length(p_plan->'items')>10000 or pg_column_size(p_plan)>10000000 then
@@ -397,6 +439,11 @@ begin
     or j->'kinds' is null or not (j->'kinds'=any(array['["same"]','["changed"]','["renewed"]','["renewed","changed"]','["new"]','["missing"]','["conflict"]']::jsonb[]))) then
     raise exception 'AD_SYNC_PLAN_INVALID' using errcode='22023';
   end if;
+  if exists(select from jsonb_array_elements(p_plan->'items') e(j) where j->'kinds' ?| p_only and (
+       (j->'learn' ? 'unit' and (p_plan->'private_units')->>(j->>'ref') is null) or
+       (j->'learn' ? 'building_dong' and (p_plan->'private_buildings')->>(j->>'ref') is null))) then
+    raise exception 'AD_SYNC_ORIGINAL_INPUT_REQUIRED' using errcode='22023';
+  end if;
   -- A selected target is consumed at most once. Keep preview and commit validation consistent.
   if exists(select from jsonb_array_elements(p_plan->'items') e(j)
     where j->'kinds' ?| array['same','changed','renewed','new'] group by j->>'ref' having count(*)>1)
@@ -416,7 +463,8 @@ begin
           item_status := 'review';
         else
           begin
-            detail := public.pf_ad_sync_one(source_value,item,(p_plan->'private_units')->>value,seen,p_commit);
+            detail := public.pf_ad_sync_one(source_value,item||jsonb_build_object('learned_building',(p_plan->'private_buildings')->>value),
+              (p_plan->'private_units')->>value,seen,p_commit);
             item_status := case when p_commit then 'applied' else 'would_apply' end;
           exception
             when sqlstate 'P7301' then item_status := 'failed'; item_reason := '광고 조건 또는 현재 매물 상태를 확인해 주세요.';
@@ -444,7 +492,7 @@ begin
   return response;
 end $$;
 
-revoke all on function public.pf_ad_sync_version(),public.pf_ad_sync_ref_valid(text),public.pf_ad_sync_071_description(jsonb),
+revoke all on function public.pf_ad_sync_version(),public.pf_ad_sync_ref_valid(text),public.pf_ad_sync_h1_move_in(text),public.pf_ad_sync_071_description(jsonb),
   public.pf_ad_sync_one(text,jsonb,text,timestamptz,boolean),public.pf_ad_sync_snapshot(text,jsonb),
   public.pf_ad_sync_apply(jsonb,text[],boolean) from public,anon,authenticated,service_role;
 grant execute on function public.pf_ad_sync_snapshot(text,jsonb),public.pf_ad_sync_apply(jsonb,text[],boolean) to service_role;

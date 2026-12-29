@@ -83,7 +83,32 @@ class AdSyncTests(unittest.TestCase):
         for ref in (OLD, NEW):
             for seen, saved in [(None, '101동'), ('101동', None)]:
                 with self.subTest(ref=ref, seen=seen, saved=saved):
+                    if ref == OLD and saved is None:
+                        item = self.first(input_ad(ref=ref, building_dong=seen), db_row(building_dong=saved))
+                        self.assertEqual((item['kinds'], item['learn'], item['building_dong']), (['same'], ['building_dong'], '***'))
+                        continue
                     self.assertEqual(self.first(input_ad(ref=ref, building_dong=seen), db_row(building_dong=saved))['reason'], '건물 동 확인 필요')
+
+    def test_learn_only_blanks_on_current_number(self):
+        row = db_row(unit=None, building_dong=None)
+        item = self.first(input_ad(rent=110), row)
+        self.assertEqual((item['kinds'], item['learn'], item['unit'], item['building_dong']),
+                         (['changed'], ['unit', 'building_dong'], '***', '***'))
+        self.assertNotIn('learn', self.first(input_ad(), db_row(unit='확인이 필요한 직원 메모')))
+        self.assertNotIn('learn', self.first(input_ad(ref=NEW), row))
+        self.assertNotIn('learn', self.first(input_ad(address='잠실동 9999-2'), row))
+
+    def test_move_in_equivalence_and_raw_before(self):
+        for stored, seen in [('2027년 1월 29일 이후', '2027-01-29'), ('2027년 1월 29일', '2027년 1월 29일 이후'),
+                             ('즉시입주가능', '즉시 입주 가능'), ('즉시', '즉시입주가능')]:
+            with self.subTest(stored=stored, seen=seen):
+                self.assertEqual(self.first(input_ad(move_in=seen), db_row(site={**db_row()['site'], 'move_in': stored}))['kinds'], ['same'])
+        row = db_row(site={'move_in': '2027년 1월 29일 이후', 'fee': '확인 전'})
+        item = self.first(input_ad(move_in='즉시 입주 가능', fee=150000, deposit=None, rent=None), row)
+        self.assertEqual(item['changes'], {'move_in': {'before': '2027년 1월 29일 이후', 'after': '즉시입주'},
+                                          'fee': {'before': '확인 전', 'after': 150000}})
+        for bad in ('2027년 2월 29일 이후', '추후 연락'):
+            self.assertEqual(self.first(input_ad(move_in=bad))['reason'], ad_sync.REASONS['terms'])
 
     def test_new_ref_without_unit(self):
         self.assertEqual(self.first(input_ad(ref=NEW, unit=None, building_dong='102동'))['kinds'], ['conflict'])

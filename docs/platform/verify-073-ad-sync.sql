@@ -4,7 +4,7 @@ set local statement_timeout = '30s';
 do $$
 declare
   api regprocedure[] := array['public.pf_ad_sync_snapshot(text,jsonb)','public.pf_ad_sync_apply(jsonb,text[],boolean)']::regprocedure[];
-  helpers regprocedure[] := array['public.pf_ad_sync_version()','public.pf_ad_sync_ref_valid(text)',
+  helpers regprocedure[] := array['public.pf_ad_sync_version()','public.pf_ad_sync_ref_valid(text)','public.pf_ad_sync_h1_move_in(text)',
     'public.pf_ad_sync_071_description(jsonb)','public.pf_ad_sync_one(text,jsonb,text,timestamp with time zone,boolean)']::regprocedure[];
   tables regclass[] := array['public.pf_ad_sync_runs','public.pf_ad_sync_drafts','public.pf_ad_sync_old_refs']::regclass[];
   f regprocedure; t regclass; r text;

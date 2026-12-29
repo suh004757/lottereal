@@ -43,6 +43,11 @@ PARCEL = re.compile(r'(?:(?:서울특별시|서울)\s+)?(?:송파구\s+)?([가-�
 REF = re.compile(r'[0-9]{1,64}')
 PHONE_REF = re.compile(r'(?:0(?:1[016789]|2|[3-6][1-5]|70)|8210)[0-9]{7,8}')
 DRAFT_FIELDS = (*TERMS, *REGISTER, 'households', 'rooms', 'baths', 'direction', 'direction_basis', 'elevator')
+INPUT_REQUIRED = '선택한 new/learn 항목에 원본 --input 파일이 필요합니다.'
+
+
+class InputRequired(ValueError):
+    pass
 
 
 def text(v):
@@ -96,7 +101,13 @@ def known(field, value):
     if field == 'approved_on':
         return day(value)
     if field == 'move_in':
-        return day(value) or (text(value) if text(value) in ('즉시', '즉시입주', '즉시 입주', '협의', '입주 협의', '협의 가능') else None)
+        value = text(value)
+        match = re.fullmatch(r'([1-9][0-9]{3})년\s*([0-9]{1,2})월\s*([0-9]{1,2})일(?:\s*이후)?', value)
+        if match:
+            return day(f'{match[1]}-{match[2].zfill(2)}-{match[3].zfill(2)}')
+        if re.fullmatch(r'즉시(?:\s*입주(?:\s*가능)?)?', value):
+            return '즉시입주'
+        return day(value) or (value if value in ('협의', '입주 협의', '협의 가능') else None)
     if field == 'direction':
         return text(value) if text(value) in ('동', '서', '남', '북', '동향', '서향', '남향', '북향', '남동향', '남서향', '북동향', '북서향') else None
     if field == 'direction_basis':
@@ -180,7 +191,7 @@ def make_plan(raw, snapshot, input_sha256):
         elif hit and (addr != old_addr or (room and old_room and room != old_room)
                       or (dong and old_dong and dong != old_dong)):
             finish(item, 'conflict', 'address')
-        elif (hit and dong != old_dong) or (not hit and any(
+        elif (hit and old_dong and not dong) or (not hit and any(
                 r['refs'] and bool(dong) != bool(identities[r['id']][1]) for r in candidates)):
             finish(item, 'conflict', 'building')
         elif not hit and not room and at_parcel:
@@ -218,8 +229,17 @@ def make_plan(raw, snapshot, input_sha256):
                 finish(item, 'new', None if room else 'unit')
                 continue
             item['id'] = r['id']
+            if hit:
+                learn = [field for field, value, saved in (
+                    ('unit', room, hit.get('unit')),
+                    ('building_dong', dong, old_dong),
+                ) if value and not text(saved)]
+                if learn:
+                    item['learn'] = learn
+                    if 'building_dong' in learn:
+                        item['building_dong'] = '***'
             # A null observation is unknown, not permission to erase a verified value.
-            item['changes'] = {k: {'before': known(k, r['site'].get(k)), 'after': v} for k, v in values.items()
+            item['changes'] = {k: {'before': r['site'].get(k), 'after': v} for k, v in values.items()
                                if v is not None and v != known(k, r['site'].get(k))}
             register_diff = {}
             for k in REGISTER:
@@ -248,7 +268,7 @@ def make_plan(raw, snapshot, input_sha256):
                 addr, dong, room = identities[r['id']]
                 finish({'id': r['id'], 'ref': r['current_ref'], 'address': addr, 'building_dong': dong,
                         'unit': '***' if room else None}, 'missing', 'missing')
-    return {'version': 1, 'plan_id': str(uuid4()), 'source': raw['source'], 'observed_at': stamp.isoformat(),
+    return {'version': 2, 'plan_id': str(uuid4()), 'source': raw['source'], 'observed_at': stamp.isoformat(),
             'input_sha256': input_sha256,
             'scope': 'all_active' if raw.get('scope') == 'all_active' else 'partial',
             'declared_total': raw['declared_total'], 'unique_refs': unique, 'snapshot': snapshot['version'],
@@ -269,26 +289,32 @@ def valid_term(field, value):
 
 
 def payload_for_apply(plan, only, input_path):
-    if not isinstance(plan, dict) or 'private_units' in plan:
+    if not isinstance(plan, dict) or {'private_units', 'private_buildings'} & plan.keys():
         raise ValueError('invalid plan file')
-    needed = {item['ref']: item for item in plan['items'] if 'new' in only and 'new' in item['kinds']}
+    needed = {item['ref']: item for item in plan['items']
+              if set(only).intersection(item['kinds']) and ('new' in item['kinds'] or item.get('learn'))}
     if not needed:
         return plan
     if input_path is None:
-        raise ValueError('new requires --input')
+        raise InputRequired(INPUT_REQUIRED)
     body = input_path.read_bytes()
     if sha256(body).hexdigest() != plan['input_sha256']:
         raise ValueError('original input does not match plan')
     raw = json.loads(body)
     by_ref = {ref(ad.get('ref')): ad for ad in raw['ads']}
     private_units = {}
+    private_buildings = {}
     for key, item in needed.items():
         addr, dong, room = identify(by_ref[key])
-        if (addr, dong, '***' if room else None) != (item['address'], item['building_dong'], item['unit']):
+        learn = item.get('learn', [])
+        if (addr, '***' if 'building_dong' in learn else dong, '***' if room else None) != (
+                item['address'], item['building_dong'], item['unit']):
             raise ValueError('input identity does not match plan')
-        if room:
+        if room and ('new' in item['kinds'] or 'unit' in learn):
             private_units[key] = room
-    return {**plan, 'private_units': private_units}
+        if dong and 'building_dong' in learn:
+            private_buildings[key] = dong
+    return {**plan, 'private_units': private_units, 'private_buildings': private_buildings}
 
 
 def save_plan(path, data):
@@ -307,7 +333,7 @@ def main(argv=None, *, request=supabase_request):
     plan.add_argument('--out', type=Path, required=True)
     apply = sub.add_parser('apply')
     apply.add_argument('--plan', type=Path, required=True)
-    apply.add_argument('--input', type=Path, help='original input; required when selecting new')
+    apply.add_argument('--input', type=Path, help='original input; required for selected new/learn items')
     apply.add_argument('--only', required=True)
     apply.add_argument('--commit', action='store_true')
     args = parser.parse_args(argv)
@@ -317,6 +343,8 @@ def main(argv=None, *, request=supabase_request):
     try:
         body = (args.input if args.command == 'plan' else args.plan).read_bytes()
         raw = json.loads(body)
+        if args.command == 'apply':
+            raw = payload_for_apply(raw, only, args.input)
         env = load_env(args.env_file)
         if not (env.get('SUPABASE_SECRET_KEY') or env.get('SUPABASE_SERVICE_ROLE_KEY')) and request is supabase_request:
             raise ValueError('service credentials required')
@@ -327,12 +355,14 @@ def main(argv=None, *, request=supabase_request):
             save_plan(args.out, result)
             print(dump({'counts': result['counts'], 'missing_suppressed': result['missing_suppressed']}))
         else:
-            payload = payload_for_apply(raw, only, args.input)
             _, result = request('POST', 'rpc/pf_ad_sync_apply', env,
-                                {'p_plan': payload, 'p_only': only, 'p_commit': args.commit})
+                                {'p_plan': raw, 'p_only': only, 'p_commit': args.commit})
             print(dump(result))
             if any(r['status'] == 'failed' for r in result['items']):
                 return 1
+    except InputRequired:
+        print(f'ad-sync: {INPUT_REQUIRED}', file=sys.stderr)
+        return 2
     except (ValueError, RuntimeError, KeyError, TypeError, OSError, OverflowError) as exc:
         # Existing HTTP helper exceptions may contain server data. Print only fixed diagnostics.
         print(f'ad-sync: {type(exc).__name__}; 입력, 권한, 계획 시점 또는 DB 연결을 확인해 주세요.', file=sys.stderr)

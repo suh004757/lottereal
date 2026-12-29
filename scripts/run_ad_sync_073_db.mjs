@@ -251,13 +251,81 @@ try {
   await assert.rejects(service.query('select * from public.pf_ad_sync_old_refs'),{code:'42501'});
   check('historical refs, old/stale/contention rejections and actual role denial');
 
+  // Simulate a legacy published import with neither private identity field populated.
+  await db.query('update public.pf_imported_listings set unit_note=null where id=$1',[SAME]);
+  await db.query("update public.pf_imported_ad_publications set published_facts=(published_facts-'building_dong') where listing_id=$1",[SAME]);
+  const learnRoom = 'B654321', learnBuilding = '707동', learnedRef = '90000009';
+  const sameAd = ad(sameRef,3,{unit:learnRoom,building_dong:learnBuilding,move_in:'즉시 입주 가능'});
+  const learn = await make('learn',[sameAd]);
+  const learning = learn.plan.items[0];
+  assert.deepEqual(learning.kinds,['same']);
+  assert.deepEqual(learning.learn,['unit','building_dong']);
+  assert.equal(learning.unit,'***'); assert.equal(learning.building_dong,'***');
+  const noLeak = value => {
+    const text = JSON.stringify(value);
+    assert.ok(!text.includes(learnRoom)); assert.ok(!text.includes(learnBuilding));
+  };
+  noLeak(learning);
+  const learnArgs = ['apply','--plan',learn.output,'--only','same'];
+  const runsBefore = (await row('select count(*)::int as count from public.pf_ad_sync_runs')).count;
+  await assert.rejects(run([...learnArgs,'--commit']),error => {
+    assert.equal(error.code,2); assert.match(error.stderr,/--input/); noLeak(error.stderr); return true;
+  });
+  await assert.rejects(apply(learn.plan,['same']),error => {
+    assert.equal(error.message,'AD_SYNC_ORIGINAL_INPUT_REQUIRED'); noLeak(error.message); return true;
+  });
+  const learnPreview = await run([...learnArgs,'--input',learn.input]);
+  noLeak(learnPreview);
+  assert.equal(learnPreview.items[0].status,'would_apply');
+  assert.equal((await row('select unit_note from public.pf_imported_listings where id=$1',[SAME])).unit_note,null);
+  assert.equal((await row('select count(*)::int as count from public.pf_ad_sync_runs')).count,runsBefore);
+  const learnt = await run([...learnArgs,'--input',learn.input,'--commit']);
+  assert.deepEqual(learnt.items[0].learn,['unit','building_dong']); noLeak(learnt);
+  assert.deepEqual(await row(`select i.unit_note,d.building_dong from public.pf_imported_listings i
+    join public.pf_ad_sync_drafts d on d.imported_id=i.id where i.id=$1`,[SAME]),{unit_note:learnRoom,building_dong:learnBuilding});
+  noLeak(await row('select result from public.pf_ad_sync_runs where plan_id=$1',[learn.plan.plan_id]));
+  await db.query('set role anon');
+  noLeak(await row(`select to_jsonb(l) as listing,to_jsonb(v) as verification,to_jsonb(n) as number
+    from public.property_listings l join public.pf_public_listing_verifications_h1 v on v.listing_id=l.id
+    join public.pf_public_listing_numbers n on n.listing_id=l.id where l.id=$1`,[SAME]));
+  for (const sql of ['select unit_note from public.pf_imported_listings','select building_dong from public.pf_ad_sync_drafts',
+    "select public.pf_ad_sync_snapshot('직방',null)"]) {
+    await assert.rejects(db.query(sql),error => { assert.equal(error.code,'42501'); noLeak(error.message); return true; });
+  }
+  await db.query('reset role');
+  const wrongRoom = await make('wrong-room',[{...sameAd,unit:'B654322'}]);
+  assert.deepEqual(wrongRoom.plan.items[0].kinds,['conflict']);
+  assert.equal(wrongRoom.plan.items[0].learn,undefined);
+  const differentUnit = await make('different-unit',[{...sameAd,ref:learnedRef,unit:'B654322'}]);
+  assert.deepEqual(differentUnit.plan.items[0].kinds,['new']);
+  const afterLearning = await make('after-learning',[{...sameAd,ref:learnedRef,registered_on:days.new,expires_on:days.new_end}]);
+  assert.deepEqual(afterLearning.plan.items[0].kinds,['renewed']);
+  assert.equal(afterLearning.plan.items[0].id,SAME);
+  const renewal = await apply(afterLearning.plan,['renewed']);
+  assert.equal(renewal.items[0].status,'applied'); noLeak(renewal);
+  assert.equal((await number(SAME)).listing_number,learnedRef);
+  check('learn masked identity from same number, preserve privacy and renew only matching unit');
+
+  const draftId = drafts[1].id;
+  await db.query(`update public.pf_imported_listings set facts=facts||'{"move_in":"확인 전","fee":"관리비 확인 중"}' where id=$1`,[draftId]);
+  const legacy = await make('legacy-terms',[ad(noUnitRef,5,{building_dong:null,move_in:'2027년 1월 29일 이후',fee:91500})]);
+  assert.deepEqual(legacy.plan.items[0].changes,{move_in:{before:'확인 전',after:'2027-01-29'},fee:{before:'관리비 확인 중',after:91500}});
+  assert.equal((await apply(legacy.plan,['changed'])).items[0].status,'applied');
+  const equivalent = await make('legacy-equivalent',[ad(noUnitRef,5,{building_dong:null,move_in:'2027년 1월 29일'})]);
+  assert.deepEqual(equivalent.plan.items[0].kinds,['same']);
+  const immediate = await make('public-immediate',[ad(newRef,1,{move_in:'즉시입주가능'})]);
+  assert.deepEqual(immediate.plan.items[0].changes.move_in,{before:days.move,after:'즉시입주'});
+  assert.equal((await apply(immediate.plan,['changed'])).items[0].status,'applied');
+  assert.equal((await row("select legal_display->>'move_in' as move_in from public.pf_listing_verifications where listing_id=$1",[AD])).move_in,'즉시');
+  check('legacy draft values replaced; equivalent dates skipped; canonical immediate respects 071');
+
   await migration073('rollback'); await migration073('rollback');
   assert.equal((await row("select to_regprocedure('public.pf_ad_sync_apply(jsonb,text[],boolean)') as f")).f,null);
   assert.deepEqual(await number(AD),{listing_number:newRef,registered_on:days.new});
   assert.deepEqual(await history(),past);
   await migration073('apply'); await migration073('verify');
   assert.deepEqual(await apply(main.plan,['new']),receipt);
-  assert.equal((await row('select count(*)::int as count from public.pf_ad_sync_runs')).count,2);
+  assert.equal((await row('select count(*)::int as count from public.pf_ad_sync_runs')).count,6);
   check('rollback and reapply retain receipts, accepted values, old refs and 070/072');
   if (process.env.PG_TEST_PRINT_PLAN === '1') {
     console.log(JSON.stringify({source:main.plan.source,counts:main.plan.counts,item:byRef[newRef]}));
