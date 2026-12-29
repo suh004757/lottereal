@@ -359,19 +359,32 @@ function paintOrder(buildings, cx, cy) {
   return ordered;
 }
 
+// Buildings between the viewer and the marked wall, so they can be drawn faintly.
+function screens(model, cx, cy) {
+  const {ax, ay, bx, by, nx, ny, z} = model.wall, ids = new Set();
+  for (const b of model.buildings) {
+    if (!b.id) continue;
+    search: for (const t of [.08, .3, .5, .7, .92]) for (const height of [z[0] + .2, z[1] - .2]) {
+      if (blocked(b.edges, lerp(ax, bx, t) + .1 * nx, lerp(ay, by, t) + .1 * ny, height, cx, cy, TILT / VERTICAL)) { ids.add(b.id); break search; }
+    }
+  }
+  return ids;
+}
+
 function camera(model, angle, width, height) {
   const cx = Math.cos(angle), cy = Math.sin(angle), tilt = TILT, vertical = VERTICAL;
   const xs = [], ys = [];
-  for (const b of model.buildings) for (const [x, y] of b.ring) {
+  // Frame the home and its close neighbours; farther buildings may run off the edge but still cast shadows.
+  for (const b of model.buildings) if (!b.id || b.near) for (const [x, y] of b.ring) {
     xs.push(-x * cy + y * cx);
     const base = (x * cx + y * cy) * tilt;
-    ys.push(base, base - (b.h + 1.55) * vertical);
+    ys.push(base, base - (Math.min(b.h, model.buildings[0].h + 6) + 1.55) * vertical);
   }
   const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
   const scale = Math.min(width * .88 / (right - left), height * .82 / (bottom - top));
   const ox = width / 2 - (left + right) * scale / 2, oy = height / 2 - (top + bottom) * scale / 2;
   const project = (x, y, z = 0) => [ox + scale * (-x * cy + y * cx), oy + scale * ((x * cx + y * cy) * tilt - z * vertical)];
-  return {cx, cy, tilt, vertical, scale, project, order: paintOrder(model.buildings, cx, cy)};
+  return {cx, cy, tilt, vertical, scale, project, order: paintOrder(model.buildings, cx, cy), faint: screens(model, cx, cy)};
 }
 
 function startAngle(model) {
@@ -421,9 +434,11 @@ function draw(ctx, model, view, light, bands, width, height) {
   ctx.strokeStyle = '#dedfdb'; ctx.lineWidth = .65; ctx.stroke();
   floorShadows(ctx, model, light, project);
   for (const b of order) {
+    ctx.globalAlpha = view.faint.has(b.id) ? .14 : 1;
     for (const e of b.edges) if (e.nx * cx + e.ny * cy > 1e-5) facade(ctx, model, e, light, bands, view);
     roof(ctx, b, view, light);
   }
+  ctx.globalAlpha = 1;
   compass(ctx, view, width);
 }
 
@@ -458,7 +473,7 @@ export function mountSunScene(host, scene) {
   mounts.get(host)?.();
   const doc = host.ownerDocument, win = doc.defaultView;
   const root = element(doc, 'div', 'sun-scene');
-  const note = element(doc, 'p', 'sun-scene-note', '건물 겉모습과 창문은 실제 사진이 아니라 그림이에요. 건물 모양은 단순하게 줄였고, 일부 높이는 어림한 값이에요.');
+  const note = element(doc, 'p', 'sun-scene-note', '건물 겉모습과 창문은 실제 사진이 아니라 그림이에요. 건물 모양은 단순하게 줄였고, 일부 높이는 어림한 값이에요. 우리 집을 가리는 앞 건물은 흐리게 그렸어요.');
   const canvas = element(doc, 'canvas', 'sun-scene-canvas');
   const cleanRoot = () => { root.remove(); mounts.delete(host); };
   host.append(root);
@@ -474,6 +489,7 @@ export function mountSunScene(host, scene) {
 
   const model = geometry(scene);
   for (const b of model.buildings) {
+    b.near = Math.hypot(...[0, 1].map(k => b.ring.reduce((sum, p) => sum + p[k], 0) / b.ring.length)) < 24;
     b.room = roofRoom(b);
     if (b.room) b.roomEdges = ringEdges(b.room);
   }
