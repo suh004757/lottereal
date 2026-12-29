@@ -8,6 +8,7 @@ import {bindFilters,filterRows,initSearch,listingDate} from './browseFilters.mjs
 import {paintTowns,initHomeKinds,conditionLink} from './complexPage.mjs';
 import {KAKAO_JS_KEY,MAP_CSP_APPROVED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
+import {TIERS} from './listingStatus.mjs';
 import {listingNumberElement,listingNumberLabel} from '../../js/utils/listingNumber.mjs';
 import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
 import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
@@ -141,7 +142,7 @@ export async function showIndex(repo, account) {
     }
   }
   if (active.some(isConfirmedListing)) form.after(el('p',STAMP_NOTE,{class:'fine list-note stamp-note'}));
-  if (active.some(row => row.status?.tier === 'ad_unconfirmed')) form.after(el('p','우리 사무소가 지금 광고하고 있는 매물이에요. 방문하기 전에 가격과 입주일을 다시 확인해 드려요.',{class:'fine list-note ad-unconfirmed-note'}));
+  if (active.some(row => row.status?.tier === 'ad_unconfirmed')) form.after(el('p',`‘${TIERS.ad_unconfirmed[0]}’는 광고를 올린 뒤 달라진 것이 있는지 다시 살펴본다는 뜻이에요. 시간이 지나면 가격이나 입주일이 바뀌거나 거래가 끝났을 수 있어서, 보러 가시기 전에 중개사가 한 번 더 확인해 드려요.`,{class:'fine list-note ad-unconfirmed-note'}));
   const seal = $('#hero-seal');
   const confirmedRows = active.filter(isConfirmedListing);
   if (seal && confirmedRows.length) {
@@ -264,7 +265,10 @@ export async function showDetail(repo,account,visitEnabled = async () => false) 
   if (number) facts.querySelector('.price').after(number);
   if (row.status.tier !== 'ad_unconfirmed') facts.append(el('p',STAMP_NOTE,{class:'stamp-note'}));
   const sharing = shareButton(share);
-  facts.append(tags(row.status,row.tenantMethod),sharing);
+  facts.append(tags(row.status,row.tenantMethod));
+  // Say what the label means right where it is shown.
+  if (row.status.tier === 'ad_unconfirmed') facts.append(el('p',row.status.explanation,{class:'stamp-note'}));
+  facts.append(sharing);
   top.append(facts,stamp(row.status));
   target.append(top);
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});
@@ -284,7 +288,8 @@ export async function showDetail(repo,account,visitEnabled = async () => false) 
   // Outside the actions, which become a two-button bar on phones.
   const written = listingNumberLabel(row) ? [link('글로 문의하기',`../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`,'button written-inquiry')] : [];
   const contactTitle = el('h2','이 매물 문의');
-  contact.append(contactTitle,el('p',row.status.explanation));
+  contact.append(contactTitle);
+  if (row.status.tier !== 'ad_unconfirmed') contact.append(el('p',row.status.explanation));
   if (row.status.notice) contact.append(el('p',row.status.notice));
   const officeText = el('div',null,{class:'contact-disclosure'});
   for (const line of office.children) officeText.append(el('p',line.textContent));

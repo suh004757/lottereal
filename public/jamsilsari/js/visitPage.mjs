@@ -25,7 +25,7 @@ async function start() {
   facts.append(el('strong',`${transactionType(row)} ${listingPrice(row)}`));
   const floor = d.floor_band || (Number.isInteger(d.floor) ? (d.floor < 0 ? `지하 ${-d.floor}층` : `${d.floor}층`) : null);
   facts.append(el('p',[row.dong,floor,listingNumberLabel(row)].filter(Boolean).join(', ')));
-  if (row.status.tier === 'ad_unconfirmed') facts.append(el('p',row.status.tierLabel));
+  if (row.status.tier === 'ad_unconfirmed') facts.append(el('p',row.status.tierLabel),el('p',row.status.explanation,{class:'fine'}));
   summary.append(facts); summary.hidden = false;
   const choices = visitChoices(form.querySelector('[data-visit-choices]'));
   const submit = form.querySelector('[type=submit]');

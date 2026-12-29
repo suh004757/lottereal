@@ -15,9 +15,8 @@ export function coarseMapGroups(rows = []) {
     if (!dong) continue;
     const city = typeof row?.city === 'string' && CITY.test(row.city.trim()) ? row.city.trim() : '';
     const query = city ? `${city} ${dong}` : dong;
-    const group = grouped.get(query) ?? {query,confirmed:0,adUnconfirmed:0};
-    if (row?.status?.tier === 'ad_unconfirmed') group.adUnconfirmed++;
-    else group.confirmed++;
+    const group = grouped.get(query) ?? {query,count:0};
+    group.count++;
     grouped.set(query,group);
   }
   return [...grouped.values()];
@@ -66,10 +65,8 @@ export function enableMap(getRows,key) {
       for (const hit of found) {
         const position = point(hit);
         // A circle, not a pin: the page knows the neighbourhood, not the building.
-        const unconfirmedOnly = hit.adUnconfirmed > 0 && hit.confirmed === 0;
-        new maps.Circle({map,center:position,radius:450,strokeWeight:2,strokeColor:unconfirmedOnly ? '#9a5c00' : '#23558f',strokeOpacity:.8,fillColor:unconfirmedOnly ? '#f5a623' : '#1d47b2',fillOpacity:.12});
-        const counts = [hit.confirmed ? `확인 ${hit.confirmed}` : '',hit.adUnconfirmed ? `재확인 필요 ${hit.adUnconfirmed}` : ''].filter(Boolean).join(', ');
-        new maps.CustomOverlay({map,position,content:el('span',`${hit.query.split(' ').at(-1)}${hit.adUnconfirmed ? ', ' : ' · '}${counts}`,{class:hit.adUnconfirmed ? 'map-label has-unconfirmed' : 'map-label'})});
+        new maps.Circle({map,center:position,radius:450,strokeWeight:2,strokeColor:'#23558f',strokeOpacity:.8,fillColor:'#1d47b2',fillOpacity:.12});
+        new maps.CustomOverlay({map,position,content:el('span',`${hit.query.split(' ').at(-1)} ${hit.count}건`,{class:'map-label'})});
         bounds.extend(position);
       }
       if (found.length > 1) map.setBounds(bounds,90,90,60,90);

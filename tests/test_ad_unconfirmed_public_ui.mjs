@@ -39,7 +39,7 @@ test('ad_unconfirmed is a fourth public stage without changing the existing thre
   assert.deepEqual(Object.keys(TIERS),['site_visit','owner_listed','tenant_listed','ad_unconfirmed']);
   assert.deepEqual(TIERS.ad_unconfirmed,[
     '중개사 재확인 필요',
-    '우리 사무소가 지금 광고하고 있는 매물이에요. 방문하기 전에 가격과 입주일을 다시 확인해 드려요.',
+    '우리 사무소가 지금 광고하고 있는 매물이에요. 시간이 지나면 가격이나 입주일이 바뀌거나 거래가 끝났을 수 있어서, 보러 가시기 전에 중개사가 한 번 더 확인해 드려요.',
   ]);
   const status = listingStatus(verification,{now});
   assert.equal(status.tierLabel,'중개사 재확인 필요');
@@ -75,7 +75,7 @@ test('map aggregation exposes the stage without leaking an address', () => {
     {...selectListings([listing],[verification],{now})[0],city:'서울특별시',address:'비공개 합성 상세주소'},
     {city:'서울특별시',dong:'잠실동',status:{tier:'owner_listed'},address:'또 다른 비공개 합성 주소'},
   ]);
-  assert.deepEqual(groups,[{query:'서울특별시 잠실동',confirmed:1,adUnconfirmed:1}]);
+  assert.deepEqual(groups,[{query:'서울특별시 잠실동',count:2}]);
   assert.doesNotMatch(JSON.stringify(groups),/9999|상세주소/);
 });
 
