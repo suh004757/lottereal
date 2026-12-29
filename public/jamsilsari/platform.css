@@ -515,6 +515,23 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .sun-hours ul {margin:.2rem 0 .8rem; padding-left:1.2rem}
 .sun-hours li {margin:.35rem 0}
 @media (min-width:44rem) {.legal-info.sun-hours dl {grid-template-columns:repeat(3,minmax(0,1fr))}}
+.sun-scene {display:grid; gap:.55rem; min-width:0; max-width:100%; margin-block:.85rem; color:var(--ink)}
+.sun-scene-viewport {min-width:0; border:1px solid var(--line); border-radius:.75rem; overflow:hidden; background:var(--lake)}
+.sun-scene-canvas {display:block; width:100%; height:clamp(16rem,50vw,27rem); touch-action:pan-y pinch-zoom; cursor:grab}
+.sun-scene-canvas:active {cursor:grabbing}
+.sun-scene-toolbar,.sun-scene-seasons,.sun-scene-rotate {display:flex; flex-wrap:wrap; align-items:center; gap:.3rem}
+.sun-scene-toolbar {justify-content:space-between; column-gap:.65rem}
+.sun-scene button {min-width:44px; min-height:44px; padding:.28rem .55rem; font-size:.875rem; white-space:nowrap}
+.sun-scene button[aria-pressed=true] {background:var(--navy); color:var(--paper); border-color:var(--navy)}
+.sun-scene .sun-scene-rotate button {font:700 1.15rem/1 var(--text)}
+.sun-scene-time {display:grid; gap:.12rem; min-width:0; font-size:.875rem; font-weight:600}
+.sun-scene input[type=range] {width:100%; min-width:0; min-height:44px; margin:0; padding:0; border:0; accent-color:var(--pen); cursor:pointer}
+.sun-scene-strip {display:flex; height:.5rem; margin-inline:.45rem; overflow:hidden; border-radius:1rem; background:var(--lake-deep)}
+.sun-scene-strip span {flex:1}
+.sun-scene-strip :is(:first-child,:last-child) {flex:.5}
+.sun-scene-strip .is-lit {background:var(--yellow)}
+.sun-scene-status {margin:0; font-weight:700}
+.sun-scene-note {margin:0; color:var(--muted); font-size:.875rem}
 .contact-slip .fine,.contact-disclosure {color:#e2e8f0}
 .contact-roles div {display:grid; gap:.1rem; justify-content:start; border-color:rgba(255,255,255,.22)}
 .contact-roles dt {font-size:.82rem; color:#cbd5e1}
