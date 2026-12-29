@@ -30,6 +30,7 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
   const typeControl = form.elements.transaction_type;
   if ([...typeControl].some(input => input.value === type)) typeControl.value = type;
   const amount = value => /^\d{1,9}$/.test(value ?? '') ? value : '';
+  if (SEEK_NEIGHBORHOODS.includes(params.get('place'))) selectedPlaces.push(params.get('place'));
   form.elements.budget_manwon.value = amount(params.get('maxPrice'));
   form.elements.monthly_rent_manwon.value = amount(params.get('maxRent'));
 
