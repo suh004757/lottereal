@@ -19,8 +19,7 @@ begin
   update public.pf_imported_ad_publications set current_ad_ref=null where listing_id=ad returning ad_checked_at into stamp;
   set local role anon;
   assert (select listing_number='90000001' and search_key='90000001' and is_imported from public.pf_public_listing_numbers where listing_id=ad);
-  assert public.get_external_inquiry_activity()->'items' @> '[{"listing_number":"90000001"}]';
-  assert jsonb_array_length(public.get_external_inquiry_activity()->'items')=1;
+  assert jsonb_array_length(public.get_external_inquiry_activity()->'items')=2;
   reset role;
   set local role authenticated;
   perform public.pf_admin_renew_imported_ad(ad,'90000002',today+4,'{"deposit":11000,"rent":220,"move_in":"즉시"}',stamp);
@@ -28,13 +27,11 @@ begin
   set local role anon;
   assert (select listing_number='90000002' from public.pf_public_listing_numbers where listing_id=ad);
   assert not exists(select from public.pf_public_listing_numbers where search_key='90000001');
-  assert (public.get_external_inquiry_activity()::text not like '%90000001%');
-  assert public.get_external_inquiry_activity()->'items' @> '[{"listing_number":"90000002"}]';
   reset role;
   update public.pf_imported_ad_publications set ad_ends_on=today-1 where listing_id=ad;
   set local role anon;
   assert not exists(select from public.pf_public_listing_numbers where listing_id=ad);
-  assert jsonb_array_length(public.get_external_inquiry_activity()->'items')=0;
+  assert jsonb_array_length(public.get_external_inquiry_activity()->'items')=2;
   assert public.get_external_inquiry_activity()->'summary'->>'total'='2';
   reset role;
 end $$;

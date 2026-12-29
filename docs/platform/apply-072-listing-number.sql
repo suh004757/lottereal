@@ -95,26 +95,5 @@ end $$;
 revoke all on function public.pf_admin_listing_numbers(uuid[]) from public,anon,authenticated,service_role;
 grant execute on function public.pf_admin_listing_numbers(uuid[]) to authenticated;
 
--- 예전 홈도 끝난 광고나 갱신 전 번호를 다시 공개하지 않도록 기존 응답에서 걸러냅니다.
-do $$ begin
-  if to_regprocedure('public.pf_external_inquiry_activity_before_072()') is null then
-    alter function public.get_external_inquiry_activity() rename to pf_external_inquiry_activity_before_072;
-  end if;
-end $$;
-revoke all on function public.pf_external_inquiry_activity_before_072() from public,anon,authenticated,service_role;
-create or replace function public.get_external_inquiry_activity() returns jsonb
-language sql stable security definer set search_path=pg_catalog,public as $$
-  with activity as materialized (select public.pf_external_inquiry_activity_before_072() as body)
-  select jsonb_set(body,'{items}',coalesce((
-    select jsonb_agg(value order by ordinality)
-    from jsonb_array_elements(body->'items') with ordinality
-    where value->>'source'='zigbang' and exists (
-      select 1 from public.pf_public_listing_numbers n
-      where n.is_imported and n.listing_number=value->>'listing_number'
-    )
-  ),'[]'::jsonb)) from activity;
-$$;
-revoke all on function public.get_external_inquiry_activity() from public,anon,authenticated,service_role;
-grant execute on function public.get_external_inquiry_activity() to anon,authenticated;
 notify pgrst, 'reload schema';
 commit;
