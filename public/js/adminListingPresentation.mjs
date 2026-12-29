@@ -29,7 +29,7 @@ export function filterAdminListings(rows, {query='',visibility='',ageDays=0,elig
     const verifiedAt = Date.parse(row.last_verified_at || '');
     const isOld = cutoff === null || (!row.closed_at && (!Number.isFinite(verifiedAt) || verifiedAt <= cutoff));
     const searchable = [row.title,row.address,row.complex_name,row.complex,row.district].filter(Boolean).join(' ').toLocaleLowerCase('ko-KR');
-    return (!needle || matchesListingNumber(row,needle) || searchable.includes(needle)) &&
+    return (!needle || row.id === needle || matchesListingNumber(row,needle) || searchable.includes(needle)) &&
       (!visibility || row.visibility === visibility) && isOld && (!eligibleOnly || publicationEligibility(row).eligible);
   });
 }

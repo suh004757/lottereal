@@ -222,7 +222,7 @@ function costsPanel(row) {
   }
   return panel;
 }
-export async function showDetail(repo,account) {
+export async function showDetail(repo,account,visitEnabled = async () => false) {
   const target = $('#detail');
   backToResults();
   const catalog = await loadComplexes().catch(() => null);
@@ -263,7 +263,8 @@ export async function showDetail(repo,account) {
   const number = listingNumberElement(row,true);
   if (number) facts.querySelector('.price').after(number);
   if (row.status.tier !== 'ad_unconfirmed') facts.append(el('p',STAMP_NOTE,{class:'stamp-note'}));
-  facts.append(tags(row.status,row.tenantMethod),shareButton(share));
+  const sharing = shareButton(share);
+  facts.append(tags(row.status,row.tenantMethod),sharing);
   top.append(facts,stamp(row.status));
   target.append(top);
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});
@@ -278,7 +279,8 @@ export async function showDetail(repo,account) {
   }
   info.append(el('h2','매물 정보'),ledger); media.append(info);
   const contact = el('section',null,{class:'panel contact-slip'});
-  const actions = detailActions(phone.getAttribute('href'),favorite(row,account));
+  const fav = favorite(row,account);
+  const actions = detailActions(phone.getAttribute('href'),fav);
   // Outside the actions, which become a two-button bar on phones.
   const written = listingNumberLabel(row) ? [link('글로 문의하기',`../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`,'button written-inquiry')] : [];
   contact.append(el('h2','이 매물 문의'),el('p',row.status.explanation));
@@ -290,6 +292,19 @@ export async function showDetail(repo,account) {
   if (['매매','전세'].includes(type)) contact.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
   for (const panel of [tradePanel(row,catalog,type),costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
   layout.append(media,aside); target.append(layout);
+  void visitEnabled().then(enabled => {
+    if (enabled !== true) return;
+    const call = actions.querySelector('a');
+    call.classList.remove('primary');
+    actions.classList.add('visit-detail-actions');
+    actions.prepend(link('이 집 보고 싶어요',`visit.html?id=${encodeURIComponent(id)}`,'button primary'));
+    contact.prepend(actions);
+    const small = matchMedia('(max-width: 43.999rem)');
+    sharing.classList.add('visit-share-control');
+    const placeFavorite = () => small.matches ? sharing.append(fav) : actions.append(fav);
+    small.addEventListener('change',placeFavorite);
+    placeFavorite();
+  });
   if (mapEnabled({key:KAKAO_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
     const {enableMap} = await import('./platformMap.mjs');
     enableMap(() => [row],KAKAO_JS_KEY);

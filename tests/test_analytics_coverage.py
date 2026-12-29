@@ -21,7 +21,7 @@ class AnalyticsCoverageTest(unittest.TestCase):
         self.assertEqual(direct_tracking, [], f'direct tracking bypasses privacy control: {direct_tracking}')
 
     def test_jamsilsari_counts_public_pages_but_not_personal_ones(self):
-        counted = {'index.html', 'guide.html', 'building.html', 'complex.html', 'listing.html', 'request.html', 'seek.html'}
+        counted = {'index.html', 'guide.html', 'building.html', 'complex.html', 'listing.html', 'request.html', 'seek.html', 'visit.html'}
         for path in sorted((PUBLIC / 'jamsilsari').glob('*.html')):
             text = path.read_text(encoding='utf-8')
             with self.subTest(page=path.name):

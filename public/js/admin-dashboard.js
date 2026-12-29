@@ -36,6 +36,7 @@ import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
 import { mountAdminSeeks } from './adminSeeks.mjs';
+import { mountAdminVisits } from './adminVisits.mjs';
 import { mountAdminFeedback } from './adminFeedback.mjs';
 import { importedAlreadyPosted, importedAlreadyPostedMessage, importedListingPrefill, mountAdminImportedListings, showImportedReviewNotes } from './adminImportedListings.mjs';
 import { loadAllSeekPages, prepareSeekListings } from './adminSeekMatch.mjs';
@@ -75,6 +76,7 @@ let platformApi;
 let platformRequest = null;
 let jointLedger;
 let seekRequests;
+let visitRequests;
 let siteFeedback;
 let importedBoard, importedSource;
 let inquiryBoard;
@@ -198,6 +200,20 @@ async function initAdminDashboard() {
     seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
       loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
     });
+    visitRequests = mountAdminVisits(document.querySelector('[data-admin-visits]'),platformApi,{
+      onChanged:() => refreshToday?.('visits'),
+      async onListing(row) {
+        history.pushState(null,'','#properties');
+        activateSection('properties');
+        listingSearch.value = row.listing_number || row.listing_id;
+        listingVisibilityFilter.value = '';
+        listingAgeFilter.value = '';
+        eligibleListingFilter = false;
+        activeListingTab = 'public';
+        await loadListingsAdmin();
+        listingSearch.focus();
+      },
+    });
     matchIntro = mountAdminMatchIntro(document.querySelector('[data-admin-match-intro]'),platformApi,{
       load:() => loadMatchIntro(true),
       async loadPhone(id) {
@@ -260,6 +276,7 @@ async function initAdminDashboard() {
       onOwnerChecks:ownerCheck.openTasks,
       siteCounts:loadTodaySiteCounts,
       feedbackCount:() => platformApi.rpc('pf_admin_feedback_unread_count'),
+      visitCounts:() => platformApi.rpc('pf_admin_visit_today'),
       importedCount:importedBoard.countWaiting,
       onImportedWaiting:() => importedBoard.activate('','waiting'),
       importedDue:importedBoard.countDue,
@@ -400,7 +417,10 @@ function activateSection(section) {
   if (section === 'deals') dealsReview?.activate();
   else dealsReview?.deactivate();
   if (section === 'inquiries') inquiryBoard?.activate(parseAdminDeepLink(location.hash)?.id);
-  if (section === 'seek-requests') seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
+  if (section === 'seek-requests') {
+    seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
+    void visitRequests?.();
+  }
   if (section === 'site-feedback') siteFeedback?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'imported-listings') importedBoard?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'match-intros') matchIntro?.activate();

@@ -362,6 +362,33 @@ body[data-page=complex] #main {padding-bottom:2rem}
 .listing-number {margin:.25rem 0 .5rem;font-size:.875rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .comparison td {overflow-wrap:anywhere}
 .contact-slip .written-inquiry {margin-top:.75rem}
+.visit-surface {padding:clamp(.85rem,4vw,2rem);overflow-wrap:anywhere}
+.visit-surface h1 {font-size:clamp(1.6rem,5vw,2.4rem)}
+.visit-summary {display:flex;gap:.8rem;align-items:center;padding:.65rem 0;border-block:1px solid var(--line)}
+.visit-summary img {width:4.4rem;aspect-ratio:4/3;object-fit:cover;border-radius:.4rem}
+.visit-summary p {margin:.15rem 0}
+.visit-form {display:grid;gap:.75rem;margin-block:.75rem}
+.visit-form fieldset {min-width:0;padding:0;border:0;margin:0 0 .7rem}
+.visit-form legend {font-weight:700}
+.visit-form .fine {margin:.15rem 0}
+.visit-chips {display:flex;flex-wrap:wrap;gap:.35rem}
+.visit-chips label {position:relative;cursor:pointer;max-width:100%}
+.visit-chips input {position:absolute;width:1px;height:1px;opacity:0}
+.visit-chips span {display:flex;align-items:center;min-height:44px;padding:.25rem .5rem;border:1px solid var(--muted);border-radius:.5rem;color:var(--ink);background:var(--paper)}
+.visit-chips:has(input[name=days]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.1rem),1fr))}
+.visit-chips input[name=days] + span {justify-content:center;text-align:center;font-size:.875rem;padding-inline:.15rem}
+.visit-chips input:checked + span {background:var(--navy);color:white;border-color:var(--navy)}
+.visit-chips input:focus-visible + span {outline:2px solid var(--ink);outline-offset:2px}
+.visit-chips input:disabled + span {border-style:dashed;color:var(--muted)}
+.visit-form label > :is(select,input:not([type=checkbox])) {display:block;width:100%}
+.visit-contact {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.visit-consent,.visit-form summary {min-height:44px;cursor:pointer;padding-block:.5rem}
+.visit-form [role=alert]:empty,.visit-surface [role=alert]:empty {display:none}
+.visit-progress [aria-current] {font-weight:700}
+.visit-share-control {display:flex;flex-wrap:wrap;gap:.4rem}
+.contact-slip .visit-detail-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.detail-layout aside .panel .visit-detail-actions :is(button,.button) {width:100%;margin:0;padding-inline:.35rem;text-align:center}
+.contact-slip .visit-detail-actions .button.primary {background:var(--yellow);color:var(--ink);border-color:var(--yellow)}
 .detail-layout {display:grid; gap:1.25rem; align-items:start; margin-bottom:2rem}
 .detail-layout aside {display:grid; gap:1rem}
 .photos {display:grid; gap:.5rem; grid-template-columns:repeat(2,1fr)}

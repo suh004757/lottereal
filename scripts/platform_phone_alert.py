@@ -7,6 +7,7 @@ from urllib.error import HTTPError
 KINDS = {
     'listing_request': ('새 집 내놓기 접수', 'listings'),
     'seek_request': ('새 집 구해요 접수', 'seeks'),
+    'visit_request': ('새 집 보기 접수', 'seeks'),
     'site_inquiry': ('새 사이트 문의', 'inquiries'),
     'member_withdrawal': ('새 회원 탈퇴 요청', 'withdrawals'),
     'match_intro': ('새 소개할 손님', 'intros'),
@@ -31,8 +32,10 @@ def _payload(counts, test_due, kakao_ok):
     if counts.keys() == {'site_feedback'}:
         return {'title': f'사이트 의견 {counts["site_feedback"]}건', 'route': 'feedback', 'body': ''}
     title, route = KINDS[next(iter(counts))] if len(counts) == 1 else ('새 관리자 알림', 'requests')
+    if 'visit_request' in counts:
+        route = 'seeks'
     return {'title': f'{title} {sum(counts.values())}건', 'route': route,
-            'body': '카카오톡 나와의 채팅에서 내용을 확인하세요' if kakao_ok else '관리자 화면에서 확인하세요'}
+            'body': '카카오톡 나와의 채팅에서 내용을 확인하세요' if kakao_ok and 'visit_request' not in counts else '관리자 화면에서 확인하세요'}
 
 
 class PhoneRun:

@@ -3,6 +3,7 @@ import {LABELS,TYPES,listingHref,price,validStatus} from './requestStatusModel.m
 import {saveToAccount} from './memberRequests.mjs';
 import {PRIVATE_TOKEN,callPublicRpc,takeTokenFromFragment} from './privateLink.mjs';
 import {readCheckpoint} from './requestCheckpoint.mjs';
+import {renderVisitStatus,validVisitStatus} from './visitStatusView.mjs';
 
 const $ = selector => document.querySelector(selector);
 const storageKey = 'jamsilsari.request-status';
@@ -42,12 +43,21 @@ async function start() {
   if (!token) return unavailable();
   try {
     const result = await callPublicRpc('pf_request_status_read',{p_token:token});
-    if (!validStatus(result)) return unavailable();
-    try { sessionStorage.setItem(storageKey,token); } catch { /* no tab storage */ }
-    render(result);
-  } catch {
-    unavailable();
-  }
+    if (validStatus(result)) {remember();render(result);return;}
+  } catch { /* The visit link can work independently of older request links. */ }
+  try {
+    const visit = await callPublicRpc('pf_visit_status_read',{p_token:token});
+    if (!validVisitStatus(visit)) return unavailable();
+    remember();
+    $('#status-loading').hidden = true;
+    const section = $('#visit-status-content');
+    section.hidden = false;
+    renderVisitStatus(section,visit,token);
+  } catch {unavailable();}
+}
+
+function remember() {
+  try { sessionStorage.setItem(storageKey,token); } catch { /* no tab storage */ }
 }
 
 function render(value) {
@@ -145,6 +155,7 @@ function unavailable() {
   current = null;
   $('#status-loading').hidden = true;
   $('#status-content').hidden = true;
+  $('#visit-status-content').hidden = true;
   $('#status-unavailable').hidden = false;
   $('#status-unavailable').focus();
 }

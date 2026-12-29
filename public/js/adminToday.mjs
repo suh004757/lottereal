@@ -57,7 +57,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, visitCounts, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -77,6 +77,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     ...(importedCount ? [['확인 전인 가져온 매물','imported-listings','imported',importedCount,n => [checkedCount(n)],'확인하기']] : []),
     ...(importedDue ? [['광고를 다시 확인할 매물','imported-listings','importedDue',importedDue,n => [checkedCount(n)],'확인하기']] : []),
     ...(seekMatches ? [['맞는 매물이 있는 손님','match-intros','seeks',seekMatches,n => [checkedCount(n)],'확인하기']] : []),
+    ...(visitCounts ? [['집 보기','seek-requests','visits',visitCounts,([pending,today]) => [checkedCount(pending)+checkedCount(today),`새 요청 ${pending}건, 오늘 약속 ${today}건`],'확인하기']] : []),
     ['신고나 통보로 멈춘 매물','pf-member-queue','queue',queue,row => [row.moderation - row.notices],'확인하기'],
     ['사무소 사람 확인','pf-offices','offices',() => api.rpc('admin_list_offices'),rows => [rows.filter(row => registryReviewReasons(row).length > 0).length],'확인하기'],
     ...(listings ? [['확인한 지 30일 지난 매물','properties','listings',listings,row => [listingTasks(row).stale],'확인하기',{ageDays:30}]] : []),
@@ -117,7 +118,8 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     const retry = document.createElement('button');
     title.textContent = label;
     reason.textContent = suggested ? '잠실살이에 올릴 수 있는지 살펴보세요.' : reasons[key];
-    what.append(title,reason);
+    what.append(title);
+    if (key !== 'visits') what.append(reason);
     status.setAttribute('role','status');
     action.href = `#${section}`;
     action.className = 'admin-btn admin-btn--ghost';
@@ -148,7 +150,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) { if (['portal','seeks','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
+    if (source.pending) { if (['portal','seeks','visits','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge} of source.items) {
       if (badge) onTaskCount?.(badge,null);

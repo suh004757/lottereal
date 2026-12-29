@@ -108,6 +108,9 @@ PAGE_CSP = {
     'jamsilsari/index.html': MAP_CSP,
     'jamsilsari/owner-check.html': PRIVATE_LINK_CSP,
     'jamsilsari/status.html': PRIVATE_LINK_CSP,
+    'jamsilsari/visit.html': PUBLIC_CSP.replace("base-uri 'self'", "base-uri 'none'").replace(
+        " https://fonts.googleapis.com", "").replace(" https://fonts.gstatic.com", "").replace(" data: blob: https:", " data: https:").replace(
+        "form-action 'self'", "form-action 'none'"),
     'jamsilsari/listing.html': _share_csp(MAP_CSP),
     'jamsilsari/complex.html': _share_csp(PUBLIC_CSP.replace(
         'https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js;')),
@@ -227,6 +230,7 @@ NO_REFERRER_PAGES = {
     "admin/alert-connect.html",
     "jamsilsari/owner-check.html",
     "jamsilsari/status.html",
+    "jamsilsari/visit.html",
     "404.html",
     "redirect/zigbang-inquiry.html",
     "jamsilsari/dashboard.html",
