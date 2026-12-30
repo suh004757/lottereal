@@ -30,7 +30,10 @@ export function validateOfficeJoin(raw) {
   }
   const number = value.p_registration_no ?? '';
   if (!number) errors.registration_no = '중개사무소 등록번호를 적어 주세요.';
-  else if (number.length < 5 || number.length > 30 || !/^[0-9가-힣]+(?:-[0-9가-힣]+)*$/.test(number) || number.replace(/[^0-9]/g,'').length < 4) errors.registration_no = '번호를 다시 확인해 주세요. 숫자가 4개 이상 있어야 하고, 숫자와 한글, 줄표(-)만 적을 수 있어요.';
+  else if (/[^0-9가-힣-]/.test(number)) errors.registration_no = '숫자와 한글, 줄표(-)만 적을 수 있어요.';
+  else if (number.length > 30) errors.registration_no = '번호가 너무 길어요. 등록번호만 적어 주세요.';
+  else if (number.length < 5 || number.replace(/[^0-9]/g,'').length < 4) errors.registration_no = '번호가 너무 짧아요. 등록증에 적힌 번호를 끝까지 적어 주세요.';
+  else if (!/^[0-9가-힣]+(?:-[0-9가-힣]+)*$/.test(number)) errors.registration_no = '줄표(-)가 겹치거나 맨 앞뒤에 있어요. 다시 확인해 주세요.';
   if (!OFFICE_JOIN_ROLES.includes(value.p_role)) errors.role = '역할을 골라 주세요.';
   if (!/^0[0-9]{8,10}$/.test(value.p_phone)) errors.phone = '연락받을 번호를 확인해 주세요.';
   if (raw.privacy_consent !== true) errors.privacy_consent = '개인정보 안내를 읽고 동의해 주세요.';

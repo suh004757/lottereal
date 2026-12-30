@@ -34,7 +34,7 @@ test('registration number accepts every certificate format and explains what is 
     assert.equal(check(typed).value.p_registration_no,saved);
   }
   for (const typed of ['','1234','abcd-1234','가나다라마','0000--0000','0'.repeat(31)]) assert.ok(check(typed).errors.registration_no,typed);
-  assert.doesNotMatch(check('1234').errors.registration_no,/예시처럼/);
+  for (const [typed,reason] of [['',/적어 주세요/],['1234',/너무 짧아요/],['abcd-1234',/숫자와 한글/],['0000--0000',/줄표/],['0'.repeat(31),/너무 길어요/]]) assert.match(check(typed).errors.registration_no,reason,typed);
 });
 
 test('the example stays visible while typing',async () => {
