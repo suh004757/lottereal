@@ -38,6 +38,21 @@ export function mountAdminInquiryBoard(root,{client,onChanged,beforeWrite} = {})
     detailTitle:title,phone:row => row.phone,
     detailFields:row => [['이름',row.name],['전화번호',row.phone],['이메일',row.email],['거래',boardTrade(trade(row))],
       ['관련 매물',row.listing_title || row.related_listing?.title],['받은 날',date(row.created_at,true)],['상태',statuses[row.status]],['내용',row.message]],
+    bulk:{
+      statuses:[['read','확인함으로 바꾸기'],['unread','새 문의로 바꾸기']],
+      async apply(rows,next) {
+        try { await beforeWrite?.(); } catch { return rows; }
+        const waiting = [...rows], failed = [];
+        await Promise.all(Array.from({length:5},async () => {
+          for (let row; (row = waiting.shift());) {
+            try { if (!await updateInquiryStatus(row.id,next)) failed.push(row); }
+            catch { failed.push(row); }
+          }
+        }));
+        if (failed.length < rows.length) onChanged?.();
+        return failed;
+      },
+    },
     renderActions(row,bar,{button,message,refresh,isCurrent}) {
       const next = row.status === 'unread' ? 'read' : 'unread';
       bar.append(button(next === 'read' ? '확인함으로 바꾸기' : '새 문의로 바꾸기',async () => {

@@ -76,7 +76,7 @@ export function mountAdminBoard(root, config) {
   if (!root) return {activate() {},refresh() {}};
 
   const {title,route,statuses,newStatus,columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra,
-    actionable,listActions,statusFilters=statuses,statusMatches=(row,value) => row.status === value,searchLabel='이름, 전화번호, 내용'} = config;
+    actionable,listActions,bulk,statusFilters=statuses,statusMatches=(row,value) => row.status === value,searchLabel='이름, 전화번호, 내용'} = config;
   const listHash = adminDeepLink(route);
   const scroller = root.closest('.admin-main') || document.scrollingElement;
   const list = el('div');
@@ -102,10 +102,14 @@ export function mountAdminBoard(root, config) {
   form.append(search,submit);
   const notice = el('p',null,'board-notice');
   notice.setAttribute('role','status');
+  const bulkBar = el('div',null,'board-bar board-bulk');
+  bulkBar.setAttribute('role','group');
+  bulkBar.setAttribute('aria-label','고른 글 한꺼번에 바꾸기');
+  bulkBar.hidden = true;
   const results = el('div');
   const pager = el('nav',null,'board-bar board-pager');
   pager.setAttribute('aria-label','목록 쪽 번호');
-  list.append(header,form,notice,results,pager);
+  list.append(header,form,notice,bulkBar,results,pager);
   detail.hidden = true;
   root.classList.add('admin-board');
   root.replaceChildren(list,detail);
@@ -114,6 +118,7 @@ export function mountAdminBoard(root, config) {
   let viewEpoch = 0, activeId = '', activated = false;
   let page = 1, filters = {}, returnFocus = '', listScroll = 0, returning = false;
   let previous, next, detailProgress;
+  const picked = new Set();
   const idOf = row => String(row.id).toLowerCase();
   const blank = el('p',null,'board-notice');
   blank.setAttribute('role','status');
@@ -192,6 +197,69 @@ export function mountAdminBoard(root, config) {
     else heading.scrollIntoView({block:'nearest'});
   }
 
+  // Only rows on the visible page can be picked, so nothing unseen is ever changed.
+  function renderBulk(rows) {
+    const ids = new Set(rows.map(idOf));
+    for (const id of picked) if (!ids.has(id)) picked.delete(id);
+    bulkBar.hidden = !rows.length;
+    const all = el('input');
+    all.type = 'checkbox';
+    const allLabel = el('label',null,'board-check');
+    allLabel.append(all,'이 쪽 모두 고르기');
+    const count = el('span');
+    count.setAttribute('role','status');
+    const actions = bulk.statuses.map(([value,text],index) => [value,button(text,() => applyBulk(rows,value),!index)]);
+    const sync = () => {
+      all.checked = picked.size === rows.length;
+      all.indeterminate = picked.size > 0 && !all.checked;
+      count.textContent = picked.size ? `${picked.size}건 고름` : '';
+      for (const [value,control] of actions) control.disabled = !rows.some(row => picked.has(idOf(row)) && row.status !== value);
+      for (const box of results.querySelectorAll('[data-board-pick]')) box.checked = picked.has(box.dataset.boardPick);
+    };
+    all.addEventListener('change',() => {
+      picked.clear();
+      if (all.checked) ids.forEach(id => picked.add(id));
+      sync();
+    });
+    bulkBar.replaceChildren(allLabel,...actions.map(([,control]) => control),count);
+    return sync;
+  }
+
+  function pickCell(row, sync) {
+    const cell = el('td');
+    cell.setAttribute('role','cell');
+    cell.dataset.boardColumn = 'pick';
+    const label = el('label',null,'board-check');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.dataset.boardPick = idOf(row);
+    box.setAttribute('aria-label',`${boardText(detailTitle(row))} 고르기`);
+    box.addEventListener('change',() => {
+      if (box.checked) picked.add(idOf(row)); else picked.delete(idOf(row));
+      sync();
+    });
+    label.append(box);
+    cell.append(label);
+    return cell;
+  }
+
+  async function applyBulk(rows, value) {
+    const targets = rows.filter(row => picked.has(idOf(row)) && row.status !== value);
+    const parts = [form,bulkBar,results,pager];
+    parts.forEach(part => {part.inert = true;});
+    notice.textContent = `${targets.length}건을 바꾸는 중입니다.`;
+    try {
+      const failed = new Set((await bulk.apply(targets,value)).map(idOf));
+      picked.clear();
+      failed.forEach(id => picked.add(id));
+      const done = targets.length-failed.size;
+      const saved = [done && `${done}건을 ${statuses[value]} 상태로 바꿨습니다.`,
+        failed.size && `${failed.size}건은 바꾸지 못했습니다. 다시 눌러 주세요.`].filter(Boolean).join(' ');
+      if (activeId) { ++dataEpoch; loading = records = null; void ensureList(); }
+      else { await refresh(saved); if (!list.hidden) heading.focus({preventScroll:true}); }
+    } finally { parts.forEach(part => {part.inert = false;}); }
+  }
+
   function renderList() {
     const rows = matching();
     const totalPages = Math.max(1,Math.ceil(rows.length/SIZE));
@@ -201,6 +269,8 @@ export function mountAdminBoard(root, config) {
     notice.textContent = `모두 ${records.length}건, ${statuses[newStatus]} ${count}건${filtered}`;
     results.replaceChildren();
     pager.replaceChildren();
+    const shown = rows.slice((page-1)*SIZE,page*SIZE);
+    const syncBulk = bulk ? renderBulk(shown.map(({row}) => row)) : null;
     if (!rows.length) {
       results.append(el('p',records.length ? '조건에 맞는 글이 없습니다. 검색 조건을 바꿔 보세요.' : '아직 받은 글이 없습니다.'));
       restoreList();
@@ -210,15 +280,16 @@ export function mountAdminBoard(root, config) {
     table.setAttribute('role','table');
     table.setAttribute('aria-label',title);
     const headerRow = table.createTHead().insertRow();
-    for (const [,label] of columns) {
+    for (const [,label] of bulk ? [['pick','고르기'],...columns] : columns) {
       const cell = el('th',label);
       cell.scope = 'col';
       headerRow.append(cell);
     }
     const body = table.createTBody();
-    for (const {row,number} of rows.slice((page-1)*SIZE,page*SIZE)) {
+    for (const {row,number} of shown) {
       const tr = body.insertRow();
       tr.setAttribute('role','row');
+      if (bulk) tr.append(pickCell(row,syncBulk));
       for (const [key,label,get] of columns) {
         const cell = tr.insertCell();
         cell.setAttribute('role','cell');
@@ -250,6 +321,7 @@ export function mountAdminBoard(root, config) {
       }
     }
     results.append(table);
+    syncBulk?.();
     if (totalPages > 1) {
       const go = target => { page = target; renderList(); heading.focus(); };
       const back = button('이전 쪽',() => go(page-1));
@@ -272,7 +344,7 @@ export function mountAdminBoard(root, config) {
 
   async function ensureList() {
     const epoch = dataEpoch;
-    if (!records) { notice.textContent = '목록을 불러오는 중입니다.'; results.replaceChildren(); pager.replaceChildren(); }
+    if (!records) { notice.textContent = '목록을 불러오는 중입니다.'; bulkBar.hidden = true; results.replaceChildren(); pager.replaceChildren(); }
     try {
       await getRows();
       if (epoch !== dataEpoch) return;

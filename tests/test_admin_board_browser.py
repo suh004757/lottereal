@@ -35,6 +35,7 @@ const client = {auth,from(name){return query(name==='inquiries'?entries:name==='
     if(state.failWrite) return {error:{message:'synthetic write failure'}};
     const row=entries.find(r=>r.id===args.p_inquiry_id);
     if(!row) return {data:null};
+    if(row.status===args.p_status || state.failIds?.includes(row.id)) return {error:{message:'synthetic row failure'}};
     row.status=args.p_status; state.writes++;
     return {data:structuredClone(row)};
   }
@@ -91,7 +92,7 @@ class AdminBoardBrowserTests(unittest.TestCase):
         from playwright.sync_api import expect
         for width in (390,1280):
             for route,section,title,columns in (
-                ('site-inquiries','inquiries','손님 문의','번호 거래 제목 이름 전화번호 날짜 상태'),
+                ('site-inquiries','inquiries','손님 문의','고르기 번호 거래 제목 이름 전화번호 날짜 상태'),
                 ('seek-requests','seek-requests','집 구하는 손님','거래 찾는_곳 예산 방 입주 이름 날짜 상태'),
                 ('listing-requests','pf-requests','집 내놓기 요청','거래 주소 가격 집_정보 이름 날짜 상태'),
             ):
@@ -184,6 +185,52 @@ class AdminBoardBrowserTests(unittest.TestCase):
         board.get_by_role('button',name='다시 불러오기',exact=True).click()
         expect(board.get_by_text('아직 받은 글이 없습니다.')).to_be_visible()
         self.assertEqual(errors,[])
+
+    def test_inquiries_change_status_in_bulk(self):
+        from playwright.sync_api import expect
+        for width in (390,1280):
+            with self.subTest(width=width):
+                page,errors = self.open(width,'site-inquiries')
+                board = page.locator('#inquiries-section .admin-board')
+                bar = board.get_by_role('group',name='고른 글 한꺼번에 바꾸기')
+                read = bar.get_by_role('button',name='확인함으로 바꾸기')
+                unread = bar.get_by_role('button',name='새 문의로 바꾸기')
+                everything = bar.get_by_role('checkbox',name='이 쪽 모두 고르기')
+                expect(read).to_be_disabled()
+                expect(unread).to_be_disabled()
+                first = board.get_by_role('checkbox',name='예시 아파트 1 고르기',exact=True)
+                box = first.locator('..').bounding_box()
+                self.assertGreaterEqual(min(box['width'],box['height']),48)
+                first.check()
+                board.get_by_role('checkbox',name='예시 아파트 2 고르기',exact=True).check()
+                expect(bar.get_by_text('2건 고름')).to_be_visible()
+                self.assertTrue(everything.evaluate('el => el.indeterminate'))
+                self.snap(page,f'{width}-inquiry-bulk')
+                self.assertEqual(page.evaluate('document.documentElement.scrollWidth'),width)
+                # One is already read, so only the new one is written.
+                read.click()
+                expect(board.get_by_text('1건을 확인함 상태로 바꿨습니다.',exact=False)).to_be_visible()
+                self.assertEqual(page.evaluate('[boardFixture.writes,boardFixture.entries[0].status]'),[1,'read'])
+                expect(read).to_be_disabled()
+                # A partial failure stays picked, and the second page is never touched.
+                page.evaluate('boardFixture.failIds=[boardFixture.entries[2].id]')
+                everything.check()
+                expect(bar.get_by_text('50건 고름')).to_be_visible()
+                read.click()
+                expect(board.get_by_text('1건은 바꾸지 못했습니다.',exact=False)).to_be_visible()
+                expect(bar.get_by_text('1건 고름')).to_be_visible()
+                expect(board.get_by_role('checkbox',name='예시 아파트 3 고르기',exact=True)).to_be_checked()
+                self.assertEqual(page.evaluate("boardFixture.entries.map((r,i)=>r.status==='unread'?i:-1).filter(i=>i>=0)"),[2,50])
+                page.evaluate('boardFixture.failIds=[]')
+                read.click()
+                expect(bar.get_by_text('건 고름')).to_have_count(0)
+                self.assertEqual(page.evaluate('boardFixture.entries[2].status'),'read')
+                # Moving to another page drops the selection.
+                everything.check()
+                board.get_by_role('button',name='2쪽',exact=True).click()
+                expect(bar.get_by_text('건 고름')).to_have_count(0)
+                self.assertEqual(errors,[])
+                page.context.close()
 
     def test_scroll_and_keyboard_focus_restore_after_detail(self):
         from playwright.sync_api import expect
