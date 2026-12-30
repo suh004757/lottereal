@@ -82,7 +82,7 @@
     grid-template-rows: auto 1fr; /* A short page must not stretch the empty header row. */
   }
 
-  body:has(.shared-admin-nav__tabs) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body:has(.shared-admin-nav__tabs) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 
   .admin-dashboard-shell > .admin-sidebar {
     position: static;
@@ -109,7 +109,7 @@
     border-top: 1px solid var(--admin-border);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .shared-admin-nav__tabs :is(a,button) { min-width: 0; width: 100%; flex-direction: column; justify-content: center; line-height: 1.25; font-size: 16px; padding: 4px 2px; min-height: 58px; }
+  .shared-admin-nav__tabs :is(a,button) { min-width: 0; width: 100%; flex-direction: column; justify-content: center; gap: 0; line-height: 1.25; font-size: 16px; padding: 4px 2px; min-height: 58px; }
   .shared-admin-nav__tabs .shared-admin-nav__count:not(:empty) { margin-left: 0; font-size: 16px; }
   .shared-admin-nav__tabs button { border: 0; }
 
