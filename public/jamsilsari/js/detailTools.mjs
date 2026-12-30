@@ -10,16 +10,21 @@ export function gallery(images) {
   const image = el('img',null,{referrerpolicy:'no-referrer'});thumb.append(image);
   const controls = el('div',null,{class:'gallery-controls'});
   const prev = el('button','이전 사진',{type:'button'}), next = el('button','다음 사진',{type:'button'});
-  const count = el('span',null,{role:'status'});
+  const count = el('span',null,{class:'gallery-count',role:'status'});
+  const fullCount = el('span',null,{class:'gallery-count-full'}), compactCount = el('span',null,{class:'gallery-count-compact'});
+  count.append(fullCount,compactCount);
   const dialog = el('dialog',null,{class:'lightbox','aria-label':'매물 사진 크게 보기'});
   const close = el('button','닫기',{type:'button',autofocus:''});
   const big = el('img',null,{referrerpolicy:'no-referrer'});
   dialog.append(close,big);controls.append(prev,count,next);section.append(thumb,controls,dialog);
   prev.hidden = next.hidden = urls.length < 2;
+  if (urls.length < 2) controls.classList.add('single-photo');
   let index = 0, startX = null, skip = false;
   function draw() {
     const label = `매물 사진 ${index + 1}`;
-    image.src = urls[index];image.alt = label;count.textContent = `${urls.length}장 중 ${index + 1}번째`;
+    image.src = urls[index];image.alt = label;
+    fullCount.textContent = `${urls.length}장 중 ${index + 1}번째`;
+    compactCount.textContent = `${index + 1}/${urls.length}`;
     thumb.setAttribute('aria-label',`${label} 크게 보기`);
     if (dialog.open) {big.src = urls[index];big.alt = label;}
   }
@@ -28,7 +33,11 @@ export function gallery(images) {
   section.addEventListener('keydown',e => {if (['ArrowRight','ArrowLeft'].includes(e.key)) {e.preventDefault();move(e.key === 'ArrowRight' ? 1 : -1);}});
   thumb.addEventListener('touchstart',e => {startX = e.changedTouches[0].clientX;skip = false;},{passive:true});
   thumb.addEventListener('touchend',e => {if (startX != null && Math.abs(startX - e.changedTouches[0].clientX) > 40) {move(startX > e.changedTouches[0].clientX ? 1 : -1);skip = true;}startX = null;},{passive:true});
-  thumb.addEventListener('click',() => {if (skip) {skip = false;return;}dialog.showModal();draw();});
+  thumb.addEventListener('click',event => {
+    const swiped = skip; skip = false;
+    if (swiped && event.detail > 0) return;
+    dialog.showModal();draw();
+  });
   close.addEventListener('click',() => dialog.close());dialog.addEventListener('close',() => thumb.focus());
   draw();return section;
 }
@@ -59,6 +68,34 @@ export function detailActions(phone,favorite) {
   const actions = el('div',null,{class:'actions detail-actions'});
   actions.append(favorite,link('전화 문의',phone,'button primary'));
   document.body.classList.add('has-detail-actions');return actions;
+}
+export function onPhoneLayout(place) {
+  const phone = matchMedia('(width < 44rem)');
+  phone.addEventListener('change',event => place(event.matches));
+  place(phone.matches);
+}
+
+// Move the same nodes so visual, reading and tab orders stay in sync.
+export function photoFirst({top,media,photo,sharing,fav,actions,placeSummary}) {
+  const back = $('.page-intro .back');
+  const quick = el('div',null,{class:'detail-quick'});
+  const shareSlot = document.createComment('desktop share');
+  sharing.before(shareSlot);
+  back.before(quick);
+  quick.append(back);
+  $('#detail').classList.add('photo-first');
+  onPhoneLayout(phone => {
+    if (phone) {
+      quick.append(sharing,fav);
+      top.before(photo);
+    } else {
+      shareSlot.after(sharing);
+      if (actions.classList.contains('visit-detail-actions')) actions.append(fav);
+      else actions.prepend(fav);
+      media.prepend(photo);
+    }
+    placeSummary(phone);
+  });
 }
 export function backToResults() {
   const a = $('.page-intro .back');

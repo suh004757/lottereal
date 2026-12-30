@@ -3,7 +3,7 @@ import {OFFICE_JOIN_INTRO} from './officeJoinPage.mjs';
 import {CONSENT_VERSION,ENABLE_CONTRACTS,ENABLE_EMAIL_SIGN_IN,ENABLE_KAKAO_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
 import {inviteContinuation} from './tenancyContract.mjs';
 import {safeReturn,syncFavorites,startGoogle,startKakao,sendMagicLink,rememberConsent,takeConsent,oauthIssue} from './platformAuth.mjs';
-import {isListingId,listingPrice,transactionType} from './platformListings.mjs';
+import {isListingId,listingPrice,monthlyCosts,costManwon,costNote,transactionType} from './platformListings.mjs';
 import {browseCard,browseRows} from './browsePage.mjs';
 import {listingFacts} from './complexData.mjs';
 import {showMyRequests} from './memberRequests.mjs';
@@ -257,7 +257,7 @@ export async function showMe(repo,account,memberClient) {
   if (!currentIds('favorites').length && !currentIds('recent').length) {showEmpty();return;}
   const rows = new Map((await browseRows(repo)).active.map(row => [row.id,row]));
   const picked = new Set();
-  const compare = el('section',null,{class:'complex-section'}), grid = el('div');
+  const compare = el('section',null,{class:'complex-section',id:'compare',tabindex:'-1'}), grid = el('div');
   const count = el('p',null,{role:'status'});
   compare.append(el('h2','매물 비교'),el('p','아래에서 매물 2~3개를 골라 보세요.'),count,grid);
   fav.closest('section').before(compare);
@@ -275,9 +275,17 @@ export async function showMe(repo,account,memberClient) {
     const box = el('div',null,{class:'ledger-scroll comparison',tabindex:'0',role:'region','aria-label':'고른 매물 비교 표'});
     const table = el('table',null,{class:'price-ledger'}), head = el('thead'), tr = el('tr'), body = el('tbody');
     tr.append(el('th','항목',{scope:'col'}),...selection.map(row => el('th',row.title,{scope:'col'})));head.append(tr);
-    for (const label of ['가격',...(selection.some(row => listingNumberLabel(row)) ? ['매물번호'] : []),'전용면적','층','방·욕실','관리비','입주일','상태','날짜']) {
+    const rental = row => ['월세','단기임대'].includes(transactionType(row));
+    for (const label of ['가격',...(selection.some(row => listingNumberLabel(row)) ? ['매물번호'] : []),'전용면적','층','방·욕실','관리비',...(selection.some(rental) ? ['임대 실부담 비용'] : []),'입주일','상태','날짜']) {
       const line = el('tr');line.append(el('th',label,{scope:'row'}));
       for (const row of selection) {
+        if (label === '임대 실부담 비용' && rental(row)) {
+          const costs = monthlyCosts(row), period = transactionType(row) === '월세' ? '월' : '4주';
+          const cell = el('td',`${period} ${costs.monthly !== null ? '합계 ' : costs.known !== null ? '확인된 금액 ' : ''}${costManwon(costs.known)}`);
+          if (costs.missing.length) cell.append(el('p',costNote(costs.missing),{class:'fine'}));
+          line.append(cell);
+          continue;
+        }
         const text = label === '매물번호' ? listingNumberLabel(row).replace(/^매물번호 /,'') :
           label === '가격' ? `${transactionType(row)} ${row.legal ? row.legal.find(([k]) => k === '거래예정가격')[1] : listingPrice(row)}` :
           label === '상태' ? row.legal ? '광고주 확인' : row.status.tierLabel :
@@ -319,6 +327,7 @@ export async function showMe(repo,account,memberClient) {
     paintCompare();
   };
   render();
+  if (location.hash === '#compare') {compare.scrollIntoView();compare.focus({preventScroll:true});}
   $('#main').addEventListener('favorite-change',() => {
     render();
     const next = emptyState.hidden ? fav.querySelector('button') || recent.querySelector('button') || $('h1') : emptyActions.firstElementChild;

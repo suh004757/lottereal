@@ -20,7 +20,7 @@ export const isListingId = value => typeof value === 'string' && /^[a-f0-9]{8}(?
 const safeFields = PUBLIC_LISTING_SELECT_FIELDS.filter(key => !['latitude','longitude','last_verified_at','created_at'].includes(key)).join(',');
 const projection = JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION;
 const source = JAMSILSARI_PUBLIC_VERIFICATION_SOURCE;
-const amount = val => val != null && val !== '' && Number.isFinite(Number(val)) && Number(val) >= 0 ? Number(val) : null;
+const amount = val => (typeof val === 'number' || typeof val === 'string' && val.trim()) && Number.isFinite(Number(val)) && Number(val) >= 0 ? Number(val) : null;
 export function transactionType(row) {
   return TYPES.includes(row.transaction_type) ? row.transaction_type : TYPES.find(type => String(row.property_type || '').includes(type)) || '';
 }
@@ -39,12 +39,19 @@ export function comparablePrice(row) {
 }
 export function monthlyCosts(row) {
   // Legacy public projection has no generic fee fields. Missing amounts stay unknown.
-  if (transactionType(row) === '단기임대') return {rent:null,maintenance:null,fixed:null,monthly:null};
-  const rent = comparablePrice(row);
-  const maintenance = amount(row.maintenance_fee);
+  // Short stays are quoted per week, so four weeks come from the published ad itself.
+  const short = transactionType(row) === '단기임대', terms = row.legalDisplay ?? row.legal_display;
+  const fourWeeks = value => Number.isFinite(value) ? value * 4 : null;
+  const rent = short ? fourWeeks(terms?.weekly_rent) : amount(row.legal_display?.rent ?? comparablePrice(row));
+  const maintenance = short ? fourWeeks(terms?.weekly_fee) : amount(row.maintenance_fee ?? row.legal_display?.fee);
   const fixed = amount(row.fixed_fees);
-  return {rent, maintenance, fixed, monthly:[rent,maintenance,fixed].includes(null) ? null : rent + maintenance + fixed};
+  const amounts = [rent,maintenance,fixed].filter(value => value !== null);
+  const known = amounts.length ? amounts.reduce((sum,value) => sum + value) : null;
+  const missing = ['임대료','관리비','기타 고정비'].filter((_,i) => [rent,maintenance,fixed][i] === null);
+  return {rent, maintenance, fixed, known, missing, monthly:missing.length ? null : known};
 }
+export const costNote = missing => missing.length ? `${missing.join('·')}는 별도로 확인해 주세요.` : '';
+export const costManwon = value => value === null ? '확인 필요' : `${value.toLocaleString('ko-KR',{maximumFractionDigits:4})}만원`;
 export function periodCosts(row, start, end) {
   if (transactionType(row) !== '단기임대' || row.id !== SHORTSTAY_LISTING_ID || !leaseDays(start,end)) return null;
   const terms = row.legalDisplay;
@@ -53,7 +60,10 @@ export function periodCosts(row, start, end) {
       terms.deposit * 10000 !== LEASE_TERMS.deposit || terms.cleaning_fee * 10000 !== LEASE_TERMS.cleaning ||
       terms.minimum_weeks * 7 !== LEASE_TERMS.minDays) return null;
   const quote = quoteLease(start,end);
-  return quote.ok ? {known:quote.rent + quote.maintenance, cleaning:quote.cleaning, fixed:amount(row.fixed_fees), days:quote.days} : null;
+  if (!quote.ok) return null;
+  const fixed = amount(row.fixed_fees), known = quote.rent + quote.maintenance + quote.cleaning;
+  return {rentAndMaintenance:quote.rent + quote.maintenance, known, cleaning:quote.cleaning, fixed, days:quote.days,
+    total:fixed === null ? null : known + fixed * 10000};
 }
 export function mapEnabled({key, cspApproved} = {}) {
   return cspApproved === true && typeof key === 'string' && /^[a-f0-9]{32}$/i.test(key);

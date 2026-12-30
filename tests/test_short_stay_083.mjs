@@ -53,6 +53,7 @@ test('weekly rent is used in filters, sharing and visit, never monthly', () => {
 test('period quote uses original daily terms only while the weekly snapshot agrees', () => {
   const start='2030-01-01', end='2030-01-08';
   const original = quoteLease(start,end);
-  assert.deepEqual(periodCosts(row,start,end),{known:original.total,cleaning:original.cleaning,fixed:null,days:8});
+  assert.deepEqual(periodCosts(row,start,end),{rentAndMaintenance:original.rent + original.maintenance,
+    known:original.rent + original.maintenance + original.cleaning,cleaning:original.cleaning,fixed:null,days:8,total:null});
   assert.equal(periodCosts({...row,legalDisplay:{...snapshot,weekly_rent:60}},start,end),null);
 });

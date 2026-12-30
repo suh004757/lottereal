@@ -1,8 +1,8 @@
 import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing.mjs';
 import {$,el,link,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
-import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,transactionType,mapEnabled,isConfirmedListing} from './platformListings.mjs';
+import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,costNote,costManwon,transactionType,mapEnabled,isConfirmedListing} from './platformListings.mjs';
 import {loadComplexes,factLine,matchComplex,complexHref} from './complexData.mjs';
-import {gallery,tradePanel,detailActions,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
+import {gallery,tradePanel,detailActions,onPhoneLayout,photoFirst,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
 import {listingShare,shareButton} from './publicShare.mjs';
 import {bindFilters,filterRows,initSearch,listingDate} from './browseFilters.mjs';
 import {paintTowns,initHomeKinds,conditionLink} from './complexPage.mjs';
@@ -61,7 +61,10 @@ export function favorite(row, account) {
         return;
       }
       paint();
-      setMessage(button.getAttribute('aria-pressed') === 'true' ? '찜에 담았습니다.' : '찜에서 뺐습니다.');
+      const added = button.getAttribute('aria-pressed') === 'true';
+      setMessage(added ? '찜에 담았어요.' : '찜에서 뺐어요.');
+      const saved = new Set([...(account?.ids ?? []),...readIds('favorites')]);
+      if (added && saved.size >= 2) $('#message')?.append(' ',link('비교해 보기','me.html#compare','compare-shortcut'));
       button.dispatchEvent(new Event('favorite-change',{bubbles:true}));
     } catch { setMessage('찜을 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
     finally { button.removeAttribute('aria-disabled'); }
@@ -143,7 +146,10 @@ export async function showIndex(repo, account) {
     }
   }
   if (active.some(isConfirmedListing)) form.after(el('p',STAMP_NOTE,{class:'fine list-note stamp-note'}));
-  if (active.some(row => row.status?.tier === 'ad_unconfirmed')) form.after(el('p',`‘${TIERS.ad_unconfirmed[0]}’는 광고를 올린 뒤 달라진 것이 있는지 다시 살펴본다는 뜻이에요. 시간이 지나면 가격이나 입주일이 바뀌거나 거래가 끝났을 수 있어서, 보러 가시기 전에 중개사가 한 번 더 확인해 드려요.`,{class:'fine list-note ad-unconfirmed-note'}));
+  if (active.some(row => row.status?.tier === 'ad_unconfirmed')) {
+    const note = el('p',`‘${TIERS.ad_unconfirmed[0]}’는 광고를 올린 뒤 달라진 것이 있는지 다시 살펴본다는 뜻이에요. 시간이 지나면 가격이나 입주일이 바뀌거나 거래가 끝났을 수 있어서, 보러 가시기 전에 중개사가 한 번 더 확인해 드려요.`,{class:'fine list-note ad-unconfirmed-note'});
+    onPhoneLayout(phone => (phone ? results : form).after(note));
+  }
   const seal = $('#hero-seal');
   const confirmedRows = active.filter(isConfirmedListing);
   if (seal && confirmedRows.length) {
@@ -194,34 +200,43 @@ function costsPanel(row) {
   const panel = el('section',null,{class:'panel'});
   const short = type === '단기임대';
   panel.append(el('h2',short ? '4주 임대료와 관리비' : '월 실부담 비용'));
-  const d = row.legalDisplay;
-  const costs = short ? {rent:d.weekly_rent * 4,maintenance:d.weekly_fee * 4,monthly:(d.weekly_rent + d.weekly_fee) * 4} : monthlyCosts(row);
+  const costs = monthlyCosts(row);
   const list = el('dl');
-  for (const [label,value] of [[short ? '임대료' : '월세',costs.rent],['관리비',costs.maintenance],...(!short ? [['기타 고정비',costs.fixed]] : []),['합계',costs.monthly]]) {
+  for (const [label,value] of [[short ? '임대료' : '월세',costs.rent],['관리비',costs.maintenance],['기타 고정비',costs.fixed],
+    [costs.monthly === null ? '확인된 금액' : '합계',costs.known]]) {
     const line = el('div');
-    line.append(el('dt',label),el('dd',value === null ? '확인 필요' : `${value.toLocaleString('ko-KR',short ? {maximumFractionDigits:4} : undefined)}만원`));
+    line.append(el('dt',label),el('dd',costManwon(value)));
     list.append(line);
   }
-  panel.append(list,el('p','반환되는 보증금은 비용에 포함하지 않습니다.',{class:'fine'}));
-  if (short) panel.append(el('p','청소비는 계약당 한 번 별도로 부과됩니다. 공과금 등은 확인해 주세요.',{class:'fine'}));
+  panel.append(list);
+  if (costs.missing.length) panel.append(el('p',costNote(costs.missing),{class:'fine'}));
+  if (short) panel.append(el('p','청소비는 계약할 때 한 번만 따로 내요.',{class:'fine'}));
+  panel.append(el('p','돌려받는 보증금은 비용에 넣지 않아요.',{class:'fine'}));
   if (type === '월세') {
     const label = el('label','계약 기간 (개월)');
-    const months = el('input',null,{type:'number',min:'1',max:'120',step:'1',value:'12'});
+    const months = el('input',null,{type:'number',min:'1',max:'120',step:'1',value:'12','aria-describedby':'cost-months-example'});
+    const hint = el('p','예: 12개월이면 12',{class:'fine',id:'cost-months-example'});
     const result = el('p',null,{role:'status'});
-    const update = () => {result.textContent = `기간 합계: ${costs.monthly !== null && months.validity.valid && months.value ? `${(costs.monthly * months.valueAsNumber).toLocaleString('ko-KR')}만원` : '확인 필요'}`;};
-    label.append(months); months.addEventListener('input', update); update(); panel.append(label,result);
+    const update = () => {
+      const valid = months.validity.valid && months.value;
+      result.textContent = !valid ? '계약 기간을 계산할 수 없어요. 1~120 사이의 개월 수를 적어 주세요.' :
+        costs.known === null ? '기간 비용: 확인 필요' :
+          `${costs.monthly === null ? '기간 중 확인된 금액' : '기간 합계'}: ${costManwon(costs.known * months.valueAsNumber)}`;
+    };
+    label.append(months); months.addEventListener('input', update); update(); panel.append(label,hint,result);
   }
   if (type === '단기임대') {
-    const result = el('p','기간 합계: 확인 필요',{role:'status'});
+    const result = el('p','기간 비용: 확인 필요',{role:'status'});
     if (row.id === SHORTSTAY_LISTING_ID) {
       const start = el('input',null,{type:'date'}), end = el('input',null,{type:'date'});
       const a = el('label','계약 시작일'), b = el('label','계약 종료일');
       a.append(start); b.append(end);
       const update = () => {
         const quote = periodCosts(row,start.value,end.value);
-        result.textContent = quote ? `${quote.days}일 임대료·관리비 ${formatWon(quote.known)} · 청소비 ${formatWon(quote.cleaning)} · 기간 합계 ${quote.fixed === null ? '확인 필요' : formatWon(quote.known + quote.cleaning + quote.fixed * 10000)}` : '기간 합계: 확인 필요 (최소 7일)';
+        result.textContent = quote ? `${quote.days}일 임대료·관리비 ${formatWon(quote.rentAndMaintenance)} · 청소비 ${formatWon(quote.cleaning)} · ${quote.total === null ? `기간 중 확인된 금액 ${formatWon(quote.known)}. ${costNote(['기타 고정비'])}` : `기간 합계 ${formatWon(quote.total)}`}` :
+          '기간 비용을 계산할 수 없어요. 시작일과 종료일을 최소 7일이 되도록 골라 주세요.';
       };
-      start.addEventListener('change',update); end.addEventListener('change',update); panel.append(a,b);
+      start.addEventListener('change',update); end.addEventListener('change',update); update(); panel.append(a,b);
     }
     panel.append(result);
   }
@@ -264,7 +279,10 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
   const share = listingShare({id,complex:matchComplex(row,complexes)?.slug,type:transactionType(row),price:listingPrice(row),
     dong:row.dong,area:row.legalDisplay.area,images:row.images,confirmed:row.status.verifiedAt,
     dateLabel:row.status.tier === 'ad_unconfirmed' ? '올린 날' : '확인일'},location.href);
-  facts.append(kind,el('p',listingPrice(row),{class:'price'}),el('p',factLine(row).join(row.status.tier === 'ad_unconfirmed' ? ', ' : ' · ')),checkedAt(row.status));
+  const price = el('p',listingPrice(row),{class:'price'});
+  const details = el('p',factLine(row).join(row.status.tier === 'ad_unconfirmed' ? ', ' : ' · '));
+  const date = checkedAt(row.status);
+  facts.append(kind,price,details,date);
   const number = listingNumberElement(row,true);
   if (number) facts.querySelector('.price').after(number);
   if (row.status.tier !== 'ad_unconfirmed') facts.append(el('p',STAMP_NOTE,{class:'stamp-note'}));
@@ -276,7 +294,7 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
   top.append(facts,stamp(row.status));
   target.append(top);
   const layout = el('div',null,{class:'detail-layout'}), media = el('div'), aside = el('aside',null,{'aria-label':'문의와 비용'});
-  media.append(gallery(row.images));
+  const photo = gallery(row.images);
   const info = el('section',null,{class:'legal-info'}), ledger = el('dl');
   for (const [label,value] of separateVerifiedTotalFloors(display,row.officialFieldEvidence,row.legalDisplay,row.status,row.importedFieldProvenance)) {
     const line = el('div');
@@ -302,6 +320,17 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
   if (['매매','전세'].includes(type)) contact.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
   for (const panel of [tradePanel(row,catalog,type),costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
   layout.append(media,aside); target.append(layout);
+  photoFirst({top,media,photo,sharing,fav,actions,placeSummary:phone => {
+    if (phone) {
+      kind.before(price);
+      if (number) details.after(number);
+      if (row.status.tier === 'ad_unconfirmed') facts.append(date);
+    } else {
+      kind.after(price);
+      if (number) price.after(number);
+      details.after(date);
+    }
+  }});
   void readSun(id).then(value => {const panel = sunPanel(value,readScene && (() => readScene(id))); if (panel) info.after(panel);}).catch(() => {});
   void visitEnabled().then(enabled => {
     if (enabled !== true) return;
@@ -310,11 +339,8 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
     actions.classList.add('visit-detail-actions');
     actions.prepend(link('이 집 보고 싶어요',`visit.html?id=${encodeURIComponent(id)}`,'button primary'));
     contactTitle.after(actions);
-    const small = matchMedia('(max-width: 43.999rem)');
     sharing.classList.add('visit-share-control');
-    const placeFavorite = () => small.matches ? sharing.append(fav) : actions.append(fav);
-    small.addEventListener('change',placeFavorite);
-    placeFavorite();
+    if (fav.parentNode === actions) actions.append(fav);
   });
   if (mapEnabled({key:KAKAO_JS_KEY,cspApproved:MAP_CSP_APPROVED})) {
     const {enableMap} = await import('./platformMap.mjs');

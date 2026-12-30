@@ -4,7 +4,7 @@ import {BROKER_FEE,STAMP_NOTE,memberLegalFacts,dongOf} from './legalListing.mjs'
 import {MEMBER_INQUIRY_ROUTING_ENABLED} from './config.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {factLine,money} from './complexData.mjs';
-import {gallery,detailActions} from './detailTools.mjs';
+import {gallery,detailActions,photoFirst} from './detailTools.mjs';
 import {listingShare,shareButton} from './publicShare.mjs';
 
 export function memberInquiryRoute(coBrokerage, enabled = MEMBER_INQUIRY_ROUTING_ENABLED) {
@@ -54,7 +54,8 @@ export function memberPublicDetail(target,row,reportListing,extra = {}) {
   const top = el('div',null,{class:'detail-top'}), summary = el('div');
   const share = listingShare({id:row.id,member:true,complex:extra.complex,type:row.transaction_type,price:priceOf(row),
     dong:row.dong,area:row.legal_display.area,images:row.images,confirmed:row.last_confirmed_at},location.href);
-  summary.append(kindLine(row),el('p',priceOf(row),{class:'price'}),el('p',factLine(row).join(' · ')),confirmedLine(row),el('p',STAMP_NOTE,{class:'stamp-note'}),shareButton(share));
+  const kind = kindLine(row), price = el('p',priceOf(row),{class:'price'}), sharing = shareButton(share);
+  summary.append(kind,price,el('p',factLine(row).join(' · ')),confirmedLine(row),el('p',STAMP_NOTE,{class:'stamp-note'}),sharing);
   summary.append(el('p','운영 잠실살이(롯데부동산)',{class:'fine'}));
   top.append(summary);
   const section = el('section',null,{class:'panel contact-slip'});
@@ -80,7 +81,8 @@ export function memberPublicDetail(target,row,reportListing,extra = {}) {
   const actions = el('div',null,{class:'actions'});
   actions.append(operator ? link('롯데부동산에 공동중개 문의',SAFE_CONTACT_TEL,'button primary') : link('광고주 사무소 직접 문의',phone,'button primary'),link(`롯데부동산에 신고 전화 ${SAFE_CONTACT_PHONE}`,SAFE_CONTACT_TEL,'button'));
   section.append(actions,el('p',BROKER_FEE,{class:'fine'}));
-  if (extra.favorite) section.append(detailActions(operator ? SAFE_CONTACT_TEL : phone,extra.favorite));
+  const inquiryActions = extra.favorite && detailActions(operator ? SAFE_CONTACT_TEL : phone,extra.favorite);
+  if (inquiryActions) section.append(inquiryActions);
   if (['매매','전세'].includes(row.transaction_type)) section.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
   const facts = el('dl');
   for (const [name,value] of row.legal) {
@@ -119,10 +121,13 @@ export function memberPublicDetail(target,row,reportListing,extra = {}) {
   }
   visits.append(el('h2','현장 방문 기록'),visitList,el('p','누가 언제 가서 무엇을 봤는지만 적습니다. 거래 가능 여부나 권리관계를 보증하지 않습니다.',{class:'stamp-note'}));
   const layout = el('div',null,{class:'detail-layout'}), main = el('div'), aside = el('aside',null,{'aria-label':'광고주와 문의'});
-  main.append(gallery(row.images),info,visits,report); aside.append(section);
+  const photo = gallery(row.images);
+  main.append(photo,info,visits,report); aside.append(section);
   if (extra.comparison) aside.append(extra.comparison);
   layout.append(main,aside);
   target.append(top,layout);
+  if (inquiryActions) photoFirst({top,media:main,photo,sharing,fav:extra.favorite,actions:inquiryActions,
+    placeSummary:phoneLayout => phoneLayout ? kind.before(price) : kind.after(price)});
   return report;
 }
 

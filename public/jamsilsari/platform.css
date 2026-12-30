@@ -196,6 +196,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 #count {margin:0; font-size:.94rem; color:var(--muted)}
 #message:empty,#count:empty {display:none}
 #message {margin:1rem 0 0}
+.compare-shortcut {display:inline-flex; align-items:center; min-height:44px}
 
 /* 매물장 행 */
 .cards {list-style:none; margin:0 0 2rem; padding:0}
@@ -322,15 +323,17 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .photo-open {display:block; width:100%; padding:0; overflow:hidden; border-color:var(--line); touch-action:pan-y}
 .photo-open img {width:100%; aspect-ratio:4/3; max-height:32rem; object-fit:contain; background:var(--lake)}
 .gallery-controls {display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.55rem; margin-top:.55rem}
+.gallery-count-compact {display:none}
 .lightbox {border:1px solid var(--line); color:var(--ink); max-width:95vw; max-height:95dvh}
 .lightbox::backdrop {background:#152840bf}
 .lightbox img {margin-top:.65rem; max-height:74dvh; object-fit:contain}
-@media (max-width:43.999rem) {
+@media (width < 44rem) {
   body.has-detail-actions {padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   body.has-detail-actions .lr-analytics-notice {bottom:calc(78px + env(safe-area-inset-bottom))}
   html:has(body.has-detail-actions) {scroll-padding-block:7rem calc(80px + env(safe-area-inset-bottom))}
   .contact-slip .detail-actions {position:fixed; z-index:11; inset:auto 0 0; display:grid; grid-template-columns:1fr 1fr; margin:0; padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom)); background:var(--navy); border-top:1px solid var(--line)}
   .detail-layout aside .panel .detail-actions :is(button,.button) {margin:0; width:100%; justify-content:center}
+  .detail-actions > :only-child {grid-column:1/-1}
 }
 
 .ask-row {display:flex; flex-wrap:wrap; align-items:flex-end; gap:.75rem}
@@ -421,6 +424,51 @@ body[data-page=complex] #main {padding-bottom:2rem}
   .detail-layout {grid-template-columns:minmax(0,1fr) minmax(19rem,35%); gap:clamp(1.25rem,3vw,2.5rem)}
   .detail-layout aside {position:sticky; top:76px}
 }
+.detail-quick {display:contents}
+@media (width < 44rem) {
+  .page-intro:has(.detail-quick) {padding:.25rem 0 .4rem}
+  .page-intro:has(.detail-quick) h1 {font-size:1.1rem; margin:.2rem 0 0}
+  .detail-quick {display:flex; align-items:center; flex-wrap:wrap; gap:.35rem}
+  .detail-quick .back {margin-inline-end:auto; padding-inline:.2rem}
+  .detail-quick > :is(.back,.fav),.detail-quick .share-control > button {
+    min-width:44px; min-height:44px; font-size:.875rem;
+  }
+  .detail-quick :is(.fav,.share-control > button) {padding:.25rem .55rem}
+  .detail-quick .visit-share-control {margin:0}
+  .photo-first .gallery {position:relative; margin-bottom:.55rem}
+  .photo-first .photo-open img {max-height:32svh}
+  .photo-first .photo-missing {padding:.25rem 0; margin-bottom:.4rem}
+  .photo-first .gallery-controls {
+    position:absolute; inset:0; margin:0; padding:.45rem;
+    justify-content:space-between; align-items:flex-end; pointer-events:none;
+  }
+  .photo-first .gallery-controls button {
+    pointer-events:auto; min-width:44px; min-height:44px; font-size:.875rem; padding:.2rem .45rem;
+  }
+  .photo-first .gallery-count {
+    position:absolute; inset:.45rem .45rem auto auto; padding:.15rem .55rem;
+    border-radius:.3rem; background:var(--ink); color:var(--paper); font-variant-numeric:tabular-nums;
+  }
+  .photo-first .gallery-count-full {display:none}
+  .photo-first .gallery-count-compact {display:inline}
+  .photo-first .gallery-controls.single-photo {display:none}
+  .photo-first .detail-top .stamp {display:none}
+  .photo-first .detail-top:has(> .stamp) :is(.price,.card-kind) {padding-right:0; min-height:0}
+  .photo-first .detail-top .price {font-size:1.65rem; line-height:1.24}
+  .photo-first .ad-unconfirmed-date {margin-top:.35rem}
+
+  body[data-page=index] .lake-hero:not(.compact) {min-height:0}
+  body[data-page=index] .lake-hero .wrap {padding-block:.9rem}
+  body[data-page=index] .listing-head {padding-top:.85rem; gap:.4rem}
+  body[data-page=index] .filters {padding:.45rem 0 .55rem; gap:.45rem}
+  body[data-page=index] .filter-top {gap:.35rem}
+  body[data-page=index] #results {margin-bottom:.65rem}
+  body[data-page=index] #results .card {padding-block:.7rem}
+}
+@media (width < 44rem) and (height < 760px) {
+  .photo-first .photo-open img {max-height:30svh}
+}
+#compare {scroll-margin-top:8rem}
 dl {margin:0} dl div {display:flex; justify-content:space-between; gap:1rem; border-bottom:1px solid var(--line); padding:.5rem 0}
 dl div:last-child {border-bottom:0; font-weight:700}
 dd {text-align:right; margin:0; font-variant-numeric:tabular-nums}

@@ -170,7 +170,7 @@ async function init() {
     const reminder = reviewDue(row) ? el('p','재확인 필요: 아직 거래할 수 있는 매물인가요?',{class:'office-due'}) : null;
     if (reminder) item.append(reminder);
     const buttons = el('div',null,{class:'actions'});
-    const result = el('p',null,{role:'status'});
+    const result = el('p',null,{role:'status',tabindex:'-1'});
     const existing = editDraftFromRow(context,row);
     if (existing) {
       const edit = el('button','수정',{type:'button',class:'button'});
@@ -182,19 +182,41 @@ async function init() {
       });
       controls.push(edit); buttons.append(edit);
     }
+    const actionButtons = new Map();
     for (const [action,label] of [['confirm','재확인'],['unlist','내리기'],['complete','거래완료']]) {
       const command = listingCommand(context,row,action);
       if (!command) continue;
       const button = el('button',label,{type:'button',class:'button'});
-      button.addEventListener('click',() => {
-        if (running || unknown || !active) return;
-        if (action !== 'confirm' && !window.confirm(`${label} 처리할까요? 공개 매물에서 내려갑니다.`)) return;
-        run(command,result,() => {
-          reminder?.remove();
-          if (action === 'confirm') result.textContent = '재확인했습니다.';
-          else { badge.textContent = action === 'complete' ? '거래완료' : '내림'; buttons.replaceChildren(); item.dispatchEvent(new Event('office-closed')); if (editTarget?.id === row.id) draftSaved = true; result.textContent = `${label} 처리했습니다.`; }
-        });
+      actionButtons.set(action,button);
+      const save = () => run(command,result,() => {
+        reminder?.remove();
+        if (action === 'confirm') result.textContent = '재확인했어요.';
+        else {
+          badge.textContent = action === 'complete' ? '거래완료' : '내림';
+          buttons.replaceChildren(); item.dispatchEvent(new Event('office-closed'));
+          if (editTarget?.id === row.id) draftSaved = true;
+          result.textContent = `${label} 처리했어요.`; result.focus();
+        }
       });
+      if (action === 'confirm') {
+        const question = '이 집, 지금도 거래할 수 있나요?';
+        const dialog = el('dialog',null,{class:'share-dialog','aria-label':question});
+        const answers = el('div',null,{class:'actions'});
+        const yes = el('button','네, 가능해요',{type:'button',class:'primary'});
+        const no = el('button','아니요, 끝났어요',{type:'button'});
+        const cancel = el('button','취소',{type:'button',autofocus:''});
+        answers.append(yes,no,cancel); dialog.append(el('h2',question),answers); item.append(dialog);
+        controls.push(yes,no,cancel);
+        yes.addEventListener('click',() => {dialog.close();void save();});
+        no.addEventListener('click',() => {dialog.close();actionButtons.get('complete')?.click();});
+        cancel.addEventListener('click',() => dialog.close());
+        button.addEventListener('click',() => {if (active && !running && !unknown) dialog.showModal();});
+      } else {
+        button.addEventListener('click',() => {
+          if (running || unknown || !active) return;
+          if (window.confirm(`${label} 처리할까요? 공개 매물에서 내려가요.`)) void save();
+        });
+      }
       controls.push(button); buttons.append(button);
     }
     if (buttons.childElementCount) item.append(buttons,result);
