@@ -168,7 +168,7 @@ class AccountSwitchBrowserTest(unittest.TestCase):
                 page.get_by_text('이 접수가 내 계정에 연결돼요').wait_for()
                 page.locator('[name=transaction_type]').select_option('전세')
                 page.locator('[name=property_type]').select_option('아파트')
-                for name, value in (('district', '잠실동'), ('address_text', '합성 주소'), ('deposit_manwon', '50000'),
+                for name, value in (('district', '잠실동'), ('address_text', '시험시 합성동 0'), ('deposit_manwon', '50000'),
                                     ('owner_name', '합성'), ('owner_phone', '01000000000')):
                     page.locator(f'[name={name}]').fill(value)
                 page.locator('[name=owner_role]').select_option('소유자')
