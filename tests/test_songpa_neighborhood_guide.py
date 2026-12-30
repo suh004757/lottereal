@@ -51,7 +51,7 @@ class SongpaNeighborhoodGuideSurfaceTests(unittest.TestCase):
             "서울교통공사",
         ):
             self.assertIn(phrase, page)
-        self.assertIn('href="listings.html"', page)
+        self.assertIn('href="jamsilsari/#listings"', page)
         self.assertIn('href="contact.html"', page)
 
     def test_config_is_versioned_sourced_and_contains_seven_non_price_profiles(self):

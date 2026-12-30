@@ -5,7 +5,6 @@ REPO = Path(__file__).resolve().parents[1]
 PUBLIC = REPO / "public"
 CORE_KOREAN_PAGES = (
     'index.html',
-    'listings.html',
     'listing-detail.html',
     'report.html',
     'disputes.html',

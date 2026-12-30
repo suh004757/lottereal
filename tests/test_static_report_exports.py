@@ -358,7 +358,7 @@ class StaticReportExportTests(unittest.TestCase):
 
         html = (self.output_dir / f"{report['slug']}.html").read_text(encoding="utf-8")
         self.assertIn("내 조건에 맞는 매물을 함께 확인하세요", html)
-        self.assertIn('href="../listings.html">매물 보기</a>', html)
+        self.assertIn('href="../jamsilsari/#listings">매물 보기</a>', html)
         self.assertIn(
             '<a class="lr-btn lr-btn--ghost" href="../contact.html?intent=consultation#inquiry-options">문의 남기기</a>',
             html,

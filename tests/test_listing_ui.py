@@ -8,7 +8,7 @@ PUBLIC = REPO / "public"
 def korean_pages():
     return [
         path for path in PUBLIC.glob('*.html')
-        if path.name != '404.html' and '<html lang="ko"' in path.read_text(encoding='utf-8')
+        if path.name not in ('404.html', 'listings.html') and '<html lang="ko"' in path.read_text(encoding='utf-8')
     ]
 
 
@@ -34,7 +34,6 @@ class ListingUiTest(unittest.TestCase):
 
     def test_public_listing_phone_is_always_the_approved_safe_number(self):
         for relative in (
-            'js/listingsPage.js',
             'js/listingDetail.js',
         ):
             source = (PUBLIC / relative).read_text(encoding='utf-8')
@@ -55,11 +54,11 @@ class ListingUiTest(unittest.TestCase):
         self.assertIn('<p class="lr-kicker">매물 유형 찾기</p>', home)
         self.assertNotIn('<strong>추천매물</strong>', listings)
 
-    def test_listing_search_does_not_hide_inventory_behind_default_location_filters(self):
+    def test_legacy_listing_search_is_a_redirect_without_inventory(self):
         html = (PUBLIC / 'listings.html').read_text(encoding='utf-8')
-        self.assertIn('name="city" type="text" placeholder="서울" value=""', html)
-        self.assertIn('name="district" type="text" placeholder="송파구" value=""', html)
-        self.assertNotIn('name="district" type="text" placeholder="송파구" value="송파구"', html)
+        self.assertIn('content="0; url=jamsilsari/#listings"', html)
+        self.assertIn('href="jamsilsari/#listings"', html)
+        self.assertNotIn('data-listings-grid', html)
 
     def test_korean_primary_navigation_omits_process_and_english_links(self):
         for path in korean_pages():
@@ -72,11 +71,11 @@ class ListingUiTest(unittest.TestCase):
         self.assertIn('<a href="EN.html">ENGLISH</a>', home[home.index('<footer'):])
 
     def test_korean_primary_navigation_is_consistent_and_bounded(self):
-        expected = ('기업 사옥', '매물 찾기', '잠실살이', '시장·정책', '계약 사례', '자료 찾기', '문의·방문')
+        expected = ('기업 사옥', '잠실살이 매물', '시장·정책', '계약 사례', '자료 찾기', '문의·방문')
         for path in korean_pages():
             html = path.read_text(encoding='utf-8')
             nav = primary_navigation(html)
-            self.assertEqual(nav.count('<a '), 7, path.name)
+            self.assertEqual(nav.count('<a '), 6, path.name)
             for label in expected:
                 self.assertIn(f'>{label}</a>', nav, path.name)
             self.assertIn('href="corporate-buildings.html"', nav, path.name)

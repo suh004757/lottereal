@@ -488,7 +488,7 @@ export function renderStaticReport(report, siteUrl = 'https://lottes.co.kr', opt
     <div class="lr-brand"><a href="../">롯데부동산</a></div>
     <button class="lr-hamburger" aria-label="메뉴" aria-expanded="false">☰</button>
     <nav class="lr-nav" aria-label="주요 메뉴">
-      <a href="../corporate-buildings.html">기업 사옥</a><a href="../listings.html">매물 찾기</a><a href="../jamsilsari/">잠실살이</a>
+      <a href="../corporate-buildings.html">기업 사옥</a><a href="../jamsilsari/">잠실살이 매물</a>
       <a href="../report.html"${section.href === 'report.html' ? ' class="active"' : ''}>시장·정책</a><a href="../disputes.html"${section.href === 'disputes.html' ? ' class="active"' : ''}>계약 사례</a>
       <a href="../knowledge.html">자료 찾기</a><a href="../contact.html" class="lr-nav-cta">문의·방문</a>
     </nav>
@@ -499,7 +499,7 @@ export function renderStaticReport(report, siteUrl = 'https://lottes.co.kr', opt
       <h1>${escapeHtml(title)}</h1><p class="lr-report-subtitle">${escapeHtml(summary)}</p>
       ${renderGlance(report, body)}
       <div class="lr-report-info"><div class="lr-report-info-item"><span class="lr-label">발행·수정</span><span class="lr-value">발행 ${escapeHtml(published || '확인 필요')} · 수정 ${escapeHtml(modified || '확인 필요')}</span></div></div>
-      <div class="lr-report-intent-actions"><a class="lr-btn lr-btn--primary" href="tel:050714025055">전화로 바로 물어보기</a><a class="lr-btn lr-btn--ghost" href="../listings.html">매물 보기</a><a class="lr-btn lr-btn--ghost" href="../contact.html">위치·방문 안내</a></div>
+      <div class="lr-report-intent-actions"><a class="lr-btn lr-btn--primary" href="tel:050714025055">전화로 바로 물어보기</a><a class="lr-btn lr-btn--ghost" href="../jamsilsari/#listings">매물 보기</a><a class="lr-btn lr-btn--ghost" href="../contact.html">위치·방문 안내</a></div>
     </div></section>
     <section class="lr-section"><div class="lr-container"><article class="lr-report-body">${body}</article></div></section>
     <section class="lr-section lr-section--muted"><div class="lr-container"><div class="lr-disclaimer"><strong>자료 출처</strong><ul>${renderEvidence(report?.evidence_json)}</ul><p>공개 자료를 바탕으로 정리한 정보 제공용 자료이며, 특정 거래나 수익을 보장하지 않습니다. 실제 계약 전에는 최신 서류와 현장을 다시 확인해 주세요.</p></div></div></section>
@@ -513,7 +513,7 @@ export function renderStaticReport(report, siteUrl = 'https://lottes.co.kr', opt
   <div class="lr-mobile-actionbar" aria-label="빠른 상담 메뉴">
     <a href="tel:050714025055"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span><strong>전화상담</strong></a>
     <a href="../contact.html#inquiry-options"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg></span><strong>문의하기</strong></a>
-    <a href="../listings.html"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></span><strong>매물보기</strong></a>
+    <a href="../jamsilsari/#listings"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></span><strong>매물보기</strong></a>
     <a href="../contact.html"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span><strong>오시는 길</strong></a>
   </div>
   <script src="../js/analyticsEvents.js"></script><script src="../js/mobileNav.js"></script><script src="../js/phoneHandoff.js"></script><script type="module" src="../js/staticReportPage.mjs"></script>

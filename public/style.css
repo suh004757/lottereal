@@ -2410,6 +2410,12 @@ body {
   background: rgba(245, 166, 35, 0.08);
 }
 
+.lr-nav a[href$="jamsilsari/"] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .lr-nav-cta {
   color: var(--lr-ink-on-yellow) !important;
   background: var(--lr-yellow);

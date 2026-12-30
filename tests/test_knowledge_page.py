@@ -27,7 +27,7 @@ class KnowledgeSearchPageTest(unittest.TestCase):
 
     def test_core_korean_navigation_links_to_knowledge_search(self):
         missing = []
-        for name in ('index.html', 'listings.html', 'report.html', 'disputes.html', 'contact.html'):
+        for name in ('index.html', 'report.html', 'disputes.html', 'contact.html'):
             text = (PUBLIC / name).read_text(encoding='utf-8', errors='ignore')
             if 'href="knowledge.html"' not in text:
                 missing.append(name)

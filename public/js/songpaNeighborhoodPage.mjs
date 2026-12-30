@@ -59,7 +59,7 @@ function resultCard(result, rank) {
   const actions = document.createElement('div');
   actions.className = 'nh-result-card__actions';
   const listings = document.createElement('a');
-  listings.href = 'listings.html';
+  listings.href = 'jamsilsari/#listings';
   listings.textContent = '현재 매물 보기';
   listings.dataset.neighborhoodListing = '';
   const contact = document.createElement('a');
