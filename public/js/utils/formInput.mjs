@@ -7,8 +7,8 @@ export function koreanPhone(value, {maxLength = 12} = {}) {
   let text = foldDashes(foldDigits(value)).trim();
   if (/^(?:\+\s*82|82(?=[\s(1-9]))/.test(text)) {
     text = text.replace(/^(?:\+\s*)?82[\s-]*(?:\(\s*0\s*\)[\s-]*)?/, '');
-    if (text.startsWith('0') || text.startsWith('(0')) return null;
-    text = `0${text}`;
+    // Many people keep the leading zero after the country code.
+    if (!/^\(?\s*0/.test(text)) text = `0${text}`;
   }
   if (!/^(?:[0-9\s-]|\(\s*\d+(?:[\s-]+\d+)*\s*\))+$/.test(text)) return null;
   const number = text.replace(/[\s()-]/g, '');

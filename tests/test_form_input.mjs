@@ -8,10 +8,12 @@ import {listingDraftFromForm,validMemberTitle,validMemberDescription,memberVisit
 import {formatManwon,validateRequest} from '../public/jamsilsari/js/listingRequestForm.mjs';
 
 test('manwon grammar parses supported formats without guessing or rounding', () => {
-  for (const raw of ['35000','35,000',' ３５，０００　','35000만원','3.5억','3억 5천','3억 5천만원','3억5000','350000000원']) {
+  for (const raw of ['35000','35,000',' ３５，０００　','35000만원','3.5억','3억 5천','3억 5천만원','3억5000','350000000원','3억 5천만','3억5천만 원','3억 5000만']) {
     assert.deepEqual(readManwon(raw),{value:35000n,text:'3억 5,000만원'},raw);
   }
   assert.equal(readManwon('3억').value,30000n);
+  for (const [raw,value] of [['5천만',5000n],['5천만원',5000n],['2천5백만원',2500n],['1억 2천5백만',12500n],['1억 5백만원',10500n],['5백만',500n],['50만',50n],['3억원',30000n]]) assert.equal(readManwon(raw).value,value,raw);
+  for (const raw of ['5천','5백','1천500만','3.5억 5천만','1,5천만','만원']) assert.equal(readManwon(raw).error,'syntax',raw);
   assert.equal(readManwon('1억 2,000만원').value,12000n);
   for (const raw of ['1.5','1.5만원','삼억','3억 5','12-3','350000001원','35,00','3.00001억','3.5억 5천','3억 10000만원']) assert.equal(readManwon(raw).error,'syntax',raw);
   for (const max of Object.values(MONEY_MAX)) {
@@ -45,8 +47,8 @@ test('seek and request display and send the same amount; search URLs normalize t
 });
 
 test('domestic numbers only; decimal physical measures and code point limits', () => {
-  for (const [raw,expected] of [['  ＋８２ (０)１０‑００００−００００  ','01000000000'],['(02) 000-0000','020000000'],['031 000 0000','0310000000'],['070 0000 0000','07000000000'],['0507 0000 0000','050700000000']]) assert.equal(koreanPhone(raw),expected);
-  for (const raw of ['123456789','+1 000 000 0000','0100000000','070000000','010-0000-0000 ext 1','+82 010-0000-0000']) assert.equal(koreanPhone(raw),null,raw);
+  for (const [raw,expected] of [['  ＋８２ (０)１０‑００００−００００  ','01000000000'],['(02) 000-0000','020000000'],['+82 010-0000-0000','01000000000'],['82 2 000 0000','020000000'],['031 000 0000','0310000000'],['070 0000 0000','07000000000'],['0507 0000 0000','050700000000']]) assert.equal(koreanPhone(raw),expected);
+  for (const raw of ['123456789','+1 000 000 0000','0100000000','070000000','010-0000-0000 ext 1']) assert.equal(koreanPhone(raw),null,raw);
   assert.equal(koreanPhone('0507 0000 0000',{maxLength:11}),null);
   assert.equal(readDecimal('.5'),0.5);
   assert.equal(readDecimal(' ８４㎡ ',{area:true}),84);

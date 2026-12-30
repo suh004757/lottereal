@@ -8,8 +8,14 @@ const eok = new RegExp(`^(${whole})(?:\\.([0-9]+))?\\s*억(?:\\s*(?:([1-9])천|(
 const integer = text => BigInt(text.replaceAll(',', ''));
 export const MONEY_EXAMPLE = '예: 35000 또는 3억 5천만원';
 
+// Everyday wording: 5천만, 2천5백만원, 50만, 3억원. A bare 5천 stays rejected because its unit is unclear.
+const everyday = text => text
+  .replace(/(?<![\d,.])([1-9])천\s*(?:([1-9])백\s*)?(?=만)/, (_, thousands, hundreds) => `${thousands}${hundreds ?? 0}00`)
+  .replace(/(?<![\d,.])([1-9])백\s*(?=만)/, '$100')
+  .replace(/만(?:\s*원)?$/, '만원').replace(/억\s*원$/, '억');
+
 export function readManwon(raw, {min = 0n, max = MONEY_MAX.request} = {}) {
-  const text = foldDigits(raw).trim();
+  const text = everyday(foldDigits(raw).trim());
   if (!text) return {error:'empty'};
   let value;
   const plain = simple.exec(text);
