@@ -254,7 +254,7 @@ def run(args):
                 page.get_by_role('button', name='다음 사진').click();expect(page.get_by_text(counter(2),exact=True)).to_be_visible()
                 page.locator('.photo-open').click();expect(page.get_by_role('dialog')).to_be_visible();page.keyboard.press('Escape')
                 expect(page.locator('.photo-open')).to_be_focused()
-                page.locator('.detail-actions .fav').click();expect(page.locator('.detail-actions .fav')).to_have_attribute('aria-pressed', 'true')
+                fav = page.locator('#detail .fav').first;fav.click();expect(fav).to_have_attribute('aria-pressed', 'true')
                 expect(page.locator('.legal-info').get_by_text('33억 4,000만원',exact=True)).to_be_visible()
                 if width == 1280:
                     for label in ('전화 문의','중개보수 계산기','단지 시세 보기'):
@@ -307,7 +307,7 @@ def run(args):
                     page.get_by_role('button',name='필터',exact=True).click()
                     minimum = page.locator('[name=minPrice]'); maximum = page.locator('[name=maxPrice]')
                     minimum.fill('abc');page.get_by_role('button',name='조건 적용').click()
-                    assert minimum.evaluate('(n) => n.validity.patternMismatch')
+                    expect(page.locator('#filter-error')).to_contain_text('예: 35000 또는 3억 5천만원')
                     minimum.fill('20');maximum.fill('10');page.get_by_role('button',name='조건 적용').click()
                     expect(page.get_by_text('최소 금액이 최대 금액보다 커요. 다시 적어 주세요.')).to_be_visible()
                     minimum.fill('0');page.get_by_role('button',name='조건 적용').click()
@@ -315,7 +315,7 @@ def run(args):
                     page.goto(root + 'index.html');expect(page.locator('#count')).to_have_text('28건')
                     page.get_by_role('button',name='필터',exact=True).click()
                     expect(page.locator('[name=minPrice]')).to_be_disabled()
-                    expect(page.locator('#minPrice-help')).to_have_text('거래 유형을 먼저 고르세요')
+                    expect(page.locator('#minPrice-help')).to_have_text('거래 유형을 먼저 골라 주세요')
                     page.locator('#sheet-type').select_option('매매');page.locator('[name=minPrice]').fill('334000')
                     expect(page.locator('#minPrice-help')).to_have_text('33억 4,000만원')
                     page.get_by_role('button',name='조건 적용').click();expect(page.locator('#count')).to_have_text('1건')
