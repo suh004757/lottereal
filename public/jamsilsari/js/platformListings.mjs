@@ -12,7 +12,8 @@ import {getPublicListingFromSupabase} from '../../js/services/publicListingRepos
 import {attachListingNumbers} from '../../js/utils/listingNumber.mjs';
 import {formatListingDisplayPrice} from '../../js/utils/propertyPrice.mjs';
 import {money} from './complexData.mjs';
-import {quoteLease, leaseDays, SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
+import {quoteLease, leaseDays, LEASE_TERMS, SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
+import {weeklyAmount} from './shortStayDisplay.mjs';
 
 export const TYPES = ['매매','전세','월세','단기임대'];
 export const isListingId = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -25,26 +26,32 @@ export function transactionType(row) {
 }
 export function listingPrice(row) {
   const type = transactionType(row);
+  if (type === '단기임대' && Number.isFinite(row.legalDisplay?.weekly_rent)) return weeklyAmount(row.legalDisplay.weekly_rent);
   const price = type === '전세' ? row.deposit ?? row.price : row.price;
   if (['매매','전세'].includes(type) && Number.isFinite(price)) return money(price);
   return formatListingDisplayPrice({...row, property_type:type, price:type === '전세' ? row.deposit ?? row.price : row.price}, {emptyLabel:true});
 }
 export function comparablePrice(row) {
   const type = transactionType(row);
+  if (type === '단기임대') return amount(row.legalDisplay?.weekly_rent);
   if (type === '월세') return amount(row.monthly_rent ?? (row.deposit != null ? row.price : null));
   return amount(type === '전세' ? row.deposit ?? row.price : row.price);
 }
 export function monthlyCosts(row) {
   // Legacy public projection has no generic fee fields. Missing amounts stay unknown.
-  const short = transactionType(row) === '단기임대';
-  const quote = short && row.id === SHORTSTAY_LISTING_ID ? quoteLease('2026-01-01','2026-01-28') : null;
-  const rent = short ? quote?.rent / 10000 || null : comparablePrice(row);
-  const maintenance = amount(row.maintenance_fee ?? (quote ? quote.maintenance / 10000 : null));
+  if (transactionType(row) === '단기임대') return {rent:null,maintenance:null,fixed:null,monthly:null};
+  const rent = comparablePrice(row);
+  const maintenance = amount(row.maintenance_fee);
   const fixed = amount(row.fixed_fees);
   return {rent, maintenance, fixed, monthly:[rent,maintenance,fixed].includes(null) ? null : rent + maintenance + fixed};
 }
 export function periodCosts(row, start, end) {
   if (transactionType(row) !== '단기임대' || row.id !== SHORTSTAY_LISTING_ID || !leaseDays(start,end)) return null;
+  const terms = row.legalDisplay;
+  // Never quote stale hardcoded daily terms against a different ad snapshot.
+  if (!terms || terms.weekly_rent * 10000 !== LEASE_TERMS.weeklyRent || terms.weekly_fee * 10000 !== LEASE_TERMS.weeklyMaintenance ||
+      terms.deposit * 10000 !== LEASE_TERMS.deposit || terms.cleaning_fee * 10000 !== LEASE_TERMS.cleaning ||
+      terms.minimum_weeks * 7 !== LEASE_TERMS.minDays) return null;
   const quote = quoteLease(start,end);
   return quote.ok ? {known:quote.rent + quote.maintenance, cleaning:quote.cleaning, fixed:amount(row.fixed_fees), days:quote.days} : null;
 }
@@ -77,6 +84,7 @@ export function selectListings(listings, verifications, options = {}) {
   }
   return listings.flatMap(row => {
     const v = latest.get(row.id);
+    if (v?.transaction_type === '단기임대' && !publishable(v)) return [];
     const status = listingStatus(v && {...v, closed_at:row.closed_at ?? v.closed_at},options);
     if (!status || status.completed) return [];
     const joined = withDisplay(row,v,status);
@@ -98,6 +106,7 @@ export const isConfirmedListing = row => row?.legal ? Number.isFinite(Date.parse
 export async function loadDetail({fetchVerification, fetchListing}, id, options) {
   if (!isListingId(id)) return null;
   const verification = await fetchVerification(id);
+  if (verification?.transaction_type === '단기임대' && !publishable(verification)) return null;
   const status = listingStatus(verification, options);
   if (!status) return null;
   if (status.completed) return {id,status};

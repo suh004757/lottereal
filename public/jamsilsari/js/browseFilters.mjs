@@ -21,7 +21,7 @@ export function readFilters(params, complexes) {
   }
   return out;
 }
-const price = row => {const d = factsOf(row); const t = transactionType(row);return t === '월세' ? d.rent : t === '전세' ? d.deposit : d.price;};
+const price = (row,type) => {const d = factsOf(row); const t = transactionType(row);return t === '단기임대' ? (type === t ? d.weekly_rent : null) : t === '월세' ? d.rent : t === '전세' ? d.deposit : d.price;};
 export const listingDate = row => Date.parse(row.last_confirmed_at ?? row.status?.verifiedAt);
 export const confirmed = listingDate;
 export function filterRows(rows, opts, complexes) {
@@ -32,10 +32,11 @@ export function filterRows(rows, opts, complexes) {
     return (!opts.type || opts.type === t) && (!opts.complex || matchComplex(row,complexes)?.slug === opts.complex) &&
       (!opts.district || opts.district === row.dong) && (!opts.area || opts.area === area) &&
       (!opts.rooms || (opts.rooms === '4+' ? d.rooms >= 4 : d.rooms === +opts.rooms)) && (!opts.ready || d.move_in === '즉시') &&
-      inRange(t === '월세' ? d.deposit : price(row),opts.minPrice,opts.maxPrice) && inRange(d.rent,opts.minRent,opts.maxRent);
+      inRange(t === '월세' ? d.deposit : price(row,opts.type),opts.minPrice,opts.maxPrice) &&
+      (t === '월세' ? inRange(d.rent,opts.minRent,opts.maxRent) : opts.minRent == null && opts.maxRent == null);
   });
   const num = (value,fallback) => Number.isFinite(value) ? value : fallback;
-  return result.sort((a,b) => (opts.sort === 'price' ? num(price(a),Infinity) - num(price(b),Infinity) :
+  return result.sort((a,b) => (opts.sort === 'price' ? num(price(a,opts.type),Infinity) - num(price(b,opts.type),Infinity) :
     opts.sort === 'area' ? num(factsOf(b).area,-Infinity) - num(factsOf(a).area,-Infinity) : 0) || confirmed(b) - confirmed(a) || a.id.localeCompare(b.id));
 }
 export function initSearch(complexes, rows = []) {
@@ -98,8 +99,9 @@ export function bindFilters(complexes, render) {
     syncControls(fromURL());
   };
 
+  const priceLabelOf = kind => kind === '단기임대' ? '주 임대료' : kind === '월세' || kind === '전세' ? '보증금' : '가격';
   const syncMoney = (kind = type.value) => {
-    const priceLabel = kind === '월세' || kind === '전세' ? '보증금' : '가격';
+    const priceLabel = priceLabelOf(kind);
     $('#price-label').textContent = `${priceLabel}(만원)`;
     $('#price-range').hidden = !kind && !mobile.matches;
     $('#rent-range').hidden = kind !== '월세';
@@ -128,7 +130,7 @@ export function bindFilters(complexes, render) {
       const value = opts[key];
       const pair = amountKeys.includes(key) ? (key.endsWith('Rent') ? ['minRent','maxRent'] : ['minPrice','maxPrice']) : [key];
       const [min,max] = pair.map(k => opts[k]);
-      const money = pair.length === 2 ? `${key.endsWith('Rent') ? '월세' : type.value === '월세' || type.value === '전세' ? '보증금' : '가격'} ${min != null && max != null ? `${wonFromManwon(+min)}~${wonFromManwon(+max)}` : min != null ? `${wonFromManwon(+min)}부터` : `${wonFromManwon(+max)}까지`}` : null;
+      const money = pair.length === 2 ? `${key.endsWith('Rent') ? '월세' : priceLabelOf(type.value)} ${min != null && max != null ? `${wonFromManwon(+min)}~${wonFromManwon(+max)}` : min != null ? `${wonFromManwon(+min)}부터` : `${wonFromManwon(+max)}까지`}` : null;
       const caption = key === 'area' ? control(key).selectedOptions[0].textContent : key === 'complex' ? complexes.find(c => c.slug === value).name :
         key === 'rooms' ? value === '4+' ? '방 4개 이상' : `방 ${value}개` : key === 'ready' ? '즉시 입주' : money ?? value;
       const button = el('button',`${caption} ×`,{type:'button','aria-label':`${caption} 지우기`});

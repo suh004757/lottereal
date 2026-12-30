@@ -2,7 +2,7 @@ import {el,link} from './shared.mjs';
 import {callPublicRpc} from './privateLink.mjs';
 import {browseRepository,listingPrice,selectListings,transactionType} from './platformListings.mjs';
 import {listingNumberLabel} from '../../js/utils/listingNumber.mjs';
-import {dateLabel,similarHomes,visitSeekHref,VISIT_REASONS,VISIT_STATES,VISIT_TIMES} from './visitModel.mjs';
+import {dateLabel,similarHomes,visitSeekHref,visitWeeklyPrice,VISIT_REASONS,VISIT_STATES,VISIT_TIMES} from './visitModel.mjs';
 import {visitChoices} from './visitChoices.mjs';
 import {price} from './requestStatusModel.mjs';
 
@@ -12,7 +12,8 @@ export function renderVisitStatus(root,value,token) {
   const progress = el('ol',null,{class:'visit-progress'});
   progress.append(el('li',VISIT_STATES.new,value.status==='new' ? {'aria-current':'step'} : {}));
   if (value.status !== 'new') progress.append(el('li',VISIT_STATES[value.status],{'aria-current':'step'}));
-  root.replaceChildren(heading,el('p',[value.dong,value.transaction_type,price(value),value.listing_number && `매물번호 ${value.listing_number}`].filter(Boolean).join(', ')),progress);
+  const displayPrice = value.transaction_type === '단기임대' ? visitWeeklyPrice(value) : price(value);
+  root.replaceChildren(heading,el('p',[value.dong,value.transaction_type,displayPrice,value.listing_number && `매물번호 ${value.listing_number}`].filter(Boolean).join(', ')),progress);
   if (value.passed) root.append(el('p','보고 오셨어요? 계속 찾으시면 조건을 남겨 주세요.'),conditions());
   else if (value.status === 'confirmed') root.append(el('p',`${dateLabel(value.agreed_day)} ${VISIT_TIMES[value.agreed_time]}에 봬요. 정확한 시각과 만날 곳은 전화로 알려드려요.`));
   if (value.status === 'declined') root.append(el('p',VISIT_REASONS[value.reason]));

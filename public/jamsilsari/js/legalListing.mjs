@@ -1,4 +1,5 @@
 import {wonFromManwon as money} from './displayMoney.mjs';
+import {shortStayFacts} from './shortStayDisplay.mjs';
 
 export const STAMP_NOTE = '확인일은 광고주 사무소가 매물 상태를 마지막으로 확인한 날입니다. 방문 표시는 표시된 사무소가 해당 날짜에 방문한 기록으로, 잠실살이의 공식 인증이나 현재 거래 가능성·권리관계의 보증이 아닙니다.';
 export const BROKER_FEE = '중개보수는 거래 유형·금액에 따른 법정 상한 이내에서 협의합니다.';
@@ -53,6 +54,7 @@ export function memberLegalFacts(d,type) {
 // Old own-listing snapshots remain readable during the database rollout. Any snapshot
 // containing a new key must satisfy the complete member rule set; partial upgrades fail closed.
 export function ownLegalFacts(d,type) {
+  if (type === '단기임대') return shortStayFacts(d,legalFacts,LOT);
   const enhanced = ['floor_band','parking_basis','fee_items','fee_unitemized','fee_includes'].some(key => d != null && Object.hasOwn(d,key));
   return enhanced ? memberLegalFacts(d,type) : legalFacts(d,type);
 }

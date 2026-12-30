@@ -192,15 +192,18 @@ function costsPanel(row) {
   const type = transactionType(row);
   if (type !== '월세' && type !== '단기임대') return null;
   const panel = el('section',null,{class:'panel'});
-  panel.append(el('h2',type === '단기임대' ? '4주 실부담 비용' : '월 실부담 비용'));
-  const costs = monthlyCosts(row);
+  const short = type === '단기임대';
+  panel.append(el('h2',short ? '4주 임대료와 관리비' : '월 실부담 비용'));
+  const d = row.legalDisplay;
+  const costs = short ? {rent:d.weekly_rent * 4,maintenance:d.weekly_fee * 4,monthly:(d.weekly_rent + d.weekly_fee) * 4} : monthlyCosts(row);
   const list = el('dl');
-  for (const [label,value] of [[type === '단기임대' ? '임대료' : '월세',costs.rent],['관리비',costs.maintenance],['기타 고정비',costs.fixed],['합계',costs.monthly]]) {
+  for (const [label,value] of [[short ? '임대료' : '월세',costs.rent],['관리비',costs.maintenance],...(!short ? [['기타 고정비',costs.fixed]] : []),['합계',costs.monthly]]) {
     const line = el('div');
-    line.append(el('dt',label),el('dd',value === null ? '확인 필요' : `${value.toLocaleString('ko-KR')}만원`));
+    line.append(el('dt',label),el('dd',value === null ? '확인 필요' : `${value.toLocaleString('ko-KR',short ? {maximumFractionDigits:4} : undefined)}만원`));
     list.append(line);
   }
   panel.append(list,el('p','반환되는 보증금은 비용에 포함하지 않습니다.',{class:'fine'}));
+  if (short) panel.append(el('p','청소비는 계약당 한 번 별도로 부과됩니다. 공과금 등은 확인해 주세요.',{class:'fine'}));
   if (type === '월세') {
     const label = el('label','계약 기간 (개월)');
     const months = el('input',null,{type:'number',min:'1',max:'120',step:'1',value:'12'});

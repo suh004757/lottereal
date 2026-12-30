@@ -1,4 +1,4 @@
-import {dateLabel,seoulDay,VISIT_REASONS,VISIT_STATES,VISIT_TIMES} from '../jamsilsari/js/visitModel.mjs';
+import {dateLabel,seoulDay,visitWeeklyPrice,VISIT_REASONS,VISIT_STATES,VISIT_TIMES} from '../jamsilsari/js/visitModel.mjs';
 import {price} from '../jamsilsari/js/requestStatusModel.mjs';
 import {notOpenedYet} from './adminToday.mjs';
 
@@ -29,7 +29,8 @@ export function mountAdminVisits(root,api,{onChanged,onListing} = {}) {
 
   function card(row) {
     const item = el('article',null,'admin-visit');
-    item.append(el('h4',[row.listing_number && `매물번호 ${row.listing_number}`,row.dong,row.transaction_type,price(row)].filter(Boolean).join(', ')),
+    const displayPrice = row.transaction_type === '단기임대' ? visitWeeklyPrice(row) : price(row);
+    item.append(el('h4',[row.listing_number && `매물번호 ${row.listing_number}`,row.dong,row.transaction_type,displayPrice].filter(Boolean).join(', ')),
       el('p',`${VISIT_STATES[row.status]}${row.reason ? `: ${VISIT_REASONS[row.reason]}` : ''}`,'admin-visit-result'));
     if (row.status === 'confirmed') item.append(el('p',`약속: ${dateLabel(row.agreed_day)} ${VISIT_TIMES[row.agreed_time]}`));
     const phone = el('a',row.phone,'admin-btn admin-btn--ghost');phone.href=`tel:${row.phone}`;
