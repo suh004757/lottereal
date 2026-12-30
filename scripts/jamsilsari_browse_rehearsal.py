@@ -254,7 +254,7 @@ def run(args):
                 page.get_by_role('button', name='다음 사진').click();expect(page.get_by_text(counter(2),exact=True)).to_be_visible()
                 page.locator('.photo-open').click();expect(page.get_by_role('dialog')).to_be_visible();page.keyboard.press('Escape')
                 expect(page.locator('.photo-open')).to_be_focused()
-                fav = page.locator('#detail .fav').first;fav.click();expect(fav).to_have_attribute('aria-pressed', 'true')
+                fav = page.locator('main .fav:visible').first;fav.click();expect(fav).to_have_attribute('aria-pressed', 'true')
                 expect(page.locator('.legal-info').get_by_text('33억 4,000만원',exact=True)).to_be_visible()
                 if width == 1280:
                     for label in ('전화 문의','중개보수 계산기','단지 시세 보기'):
@@ -276,7 +276,7 @@ def run(args):
                 first.scroll_into_view_if_needed()
                 old_y = page.evaluate('scrollY')
                 first.click();expect(page.locator('.legal-info')).to_be_visible()
-                page.locator('.detail-actions .fav').click();page.get_by_role('link',name='매물 목록으로',exact=True).click()
+                page.locator('main .fav:visible').first.click();page.get_by_role('link',name='매물 목록으로',exact=True).click()
                 expect(page.locator('#count')).to_have_text('7건')
                 assert 'sort=price' in page.url
                 assert abs(page.evaluate('scrollY') - old_y) <= 70
