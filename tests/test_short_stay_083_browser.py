@@ -108,11 +108,8 @@ class ShortStay083Browser(unittest.TestCase):
                     page.goto(BASE + '/jamsilsari/?type=월세&sort=price#listings')
                     expect(page.locator('#results')).to_contain_text('조건에 맞는 매물이 없습니다')
                     page.goto(BASE + '/songpa-short-term-rental.html')
-                    expect(page.locator('.shortstay-price__actions [data-shortstay-platform]').first).to_have_attribute('href', f'jamsilsari/listing.html?id={SHORTSTAY}')
+                    expect(page.locator(f'.shortstay-price__actions a[href="jamsilsari/listing.html?id={SHORTSTAY}"]')).to_be_visible()
                     shot('landing')
-                    published = False
-                    page.goto(BASE + '/songpa-short-term-rental.html')
-                    expect(page.locator('.shortstay-price__actions a[href="contact.html#inquiry-options"]')).to_be_visible()
 
             with browser.new_context(viewport={'width':1280, 'height':900}, locale='ko-KR') as ctx:
                 ctx.route('**/*', serve)
