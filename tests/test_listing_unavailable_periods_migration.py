@@ -46,7 +46,8 @@ class ListingUnavailablePeriodsMigrationTest(unittest.TestCase):
 
     def test_korean_page_offers_a_lease_request_that_stays_hidden_without_availability(self):
         html = (PUBLIC / "songpa-short-term-rental.html").read_text(encoding="utf-8")
-        self.assertIn('<script type="module" src="js/leaseRequest.js"></script>', html)
+        self.assertIn('<script type="module" src="js/shortStayLanding.js"></script>', html)
+        self.assertIn("import('./leaseRequest.js')", (PUBLIC / 'js/shortStayLanding.js').read_text(encoding='utf-8'))
         section = re.search(r'<section[^>]*data-lease-request hidden>(.*?)</section>', html, re.S)
         self.assertIsNotNone(section)
         body = section.group(1)
@@ -64,7 +65,7 @@ class ListingUnavailablePeriodsMigrationTest(unittest.TestCase):
         hero = html.index('class="shortstay-hero-cta" data-lease-request-link hidden')
         self.assertLess(hero, html.index('id="apply"'))
         actionbar = html[html.index('class="lr-mobile-actionbar shortstay-actionbar"'):]
-        self.assertIn('<a href="#apply" data-lease-request-link hidden>', actionbar.split("</div>")[0])
+        self.assertIn('<a href="#apply" data-lease-request-link data-shortstay-platform hidden>', actionbar.split("</div>")[0])
 
     def test_visitors_see_a_short_listing_number_not_the_database_id(self):
         for name in ("songpa-short-term-rental.html", "songpa-short-term-rental-en.html", "songpa-short-term-rental-ja.html"):

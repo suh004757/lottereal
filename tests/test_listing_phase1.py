@@ -64,13 +64,12 @@ class ListingPhaseOneTests(unittest.TestCase):
         self.assertIn("await refreshAdminSession();", close_block)
 
     def test_listing_error_and_image_rendering_are_truthful_and_safe(self):
-        listing_page = (PUBLIC / "js" / "listingsPage.js").read_text(encoding="utf-8")
         detail = (PUBLIC / "js" / "listingDetail.js").read_text(encoding="utf-8")
         adapter = (PUBLIC / "js" / "services" / "backendAdapter.js").read_text(encoding="utf-8")
         repository = (PUBLIC / "js" / "services" / "publicListingRepository.mjs").read_text(encoding="utf-8")
-        self.assertIn("다시 시도", listing_page)
-        self.assertIn("safeImageUrl", listing_page)
-        self.assertNotIn("style=\"background-image:url('", listing_page)
+        self.assertIn("다시 시도", detail)
+        self.assertIn("safeImageUrl", detail)
+        self.assertNotIn("style=\"background-image:url('", detail)
         self.assertIn(".maybeSingle()", repository)
         self.assertIn("renderUnavailable", detail)
         self.assertIn('type="button"', detail)

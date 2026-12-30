@@ -69,7 +69,7 @@ class PublicRepositoryHygieneTests(unittest.TestCase):
         content = README.read_text(encoding="utf-8")
         expected_routes = {
             "index.html": "https://lottes.co.kr/",
-            "listings.html": "https://lottes.co.kr/listings.html",
+            "listings.html": "https://lottes.co.kr/jamsilsari/#listings",
             "report.html": "https://lottes.co.kr/report.html",
         }
         for path, url in expected_routes.items():

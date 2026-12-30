@@ -40,7 +40,7 @@ def public_copy_issues() -> list[str]:
         "고지의무",
         "분쟁을 부추기는",
     ]
-    public_paths = [PUBLIC / "index.html", PUBLIC / "listings.html"]
+    public_paths = [PUBLIC / "index.html", PUBLIC / "jamsilsari" / "index.html"]
     content_dir = REPO / "content" / "daily"
     if content_dir.exists():
         public_paths.extend(content_dir.glob("*.json"))

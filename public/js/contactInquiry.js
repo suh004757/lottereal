@@ -13,7 +13,10 @@ const status = document.querySelector('[data-inquiry-status]');
 const listingReference = document.querySelector('[data-external-listing-field]');
 const submitButton = form?.querySelector('button[type="submit"]');
 
-if (form) {
+const legacyListingInquiry = new URLSearchParams(window.location.search).get('intent') === 'listing';
+if (legacyListingInquiry) window.location.replace('jamsilsari/seek.html');
+
+if (form && !legacyListingInquiry) {
   applyQueryPrefill();
   syncListingReference();
 

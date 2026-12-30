@@ -36,6 +36,8 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                         def serve(route):
                             url = urlsplit(route.request.url)
                             path = url.path
+                            if route.request.method not in ('GET','HEAD'):
+                                return route.fulfill(status=204,headers={'access-control-allow-origin':'*'})
                             if path.startswith('/rest/v1/'):
                                 table = path.rsplit('/',1)[-1]
                                 if table == 'pf_public_listing_verifications_h1':
@@ -55,8 +57,10 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                             if path == '/capture-font.otf' and (font := os.environ.get('OPEN_AD_CAPTURE_KOREAN_FONT')):
                                 return route.fulfill(path=font,content_type='font/otf')
                             asset = PUBLIC / path.lstrip('/')
+                            if path.endswith('/'):
+                                asset /= 'index.html'
                             if asset.is_file() and asset.resolve().is_relative_to(PUBLIC):
-                                kind = 'text/javascript' if asset.suffix in ('.js','.mjs') else mimetypes.guess_type(path)[0]
+                                kind = 'text/javascript' if asset.suffix in ('.js','.mjs') else mimetypes.guess_type(asset)[0]
                                 return route.fulfill(path=asset,content_type='text/html; charset=utf-8' if kind=='text/html' else kind)
                             return route.abort()
                         ctx.route('**/*',serve)
@@ -78,30 +82,19 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                         self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                         capture('jamsilsari-open-ad','main')
 
-                        for state in ('pending','confirmed','failure'):
-                            for name,path in [('list','listings.html'),('detail',f'listing-detail.html?id={ID}')]:
-                                page.goto(f'{BASE}/{path}')
-                                expect(page.get_by_role('heading',name=TITLE,exact=True)).to_be_visible()
-                                badge = page.get_by_text(LABEL,exact=True)
-                                fallback = page.get_by_text(UNKNOWN,exact=True)
-                                if state == 'pending':
-                                    expect(badge).to_be_visible()
-                                    expect(page.get_by_text('우리 사무소가 지금 광고하고 있는 매물입니다.',exact=False)).to_be_visible()
-                                    if name == 'detail':
-                                        facts = page.locator('dl',has=page.get_by_text('전용면적',exact=True))
-                                        expect(facts).to_have_css('display','block')
-                                        self.assertGreaterEqual(facts.locator('dd').first.evaluate('e => e.clientWidth'),120)
-                                        for text in ('41.25㎡','3층 / 총 6층','관리비 없음','입주가능일','즉시'):
-                                            expect(facts.get_by_text(text,exact=True)).to_be_visible()
-                                    capture(f'lotte-{name}-open-ad','main' if name=='detail' else '.lr-listing-freshness')
-                                else:
-                                    expect(badge).to_have_count(0)
-                                if state == 'failure':
-                                    expect(fallback).to_be_visible()
-                                    self.assertNotIn('즉시 입주 가능',page.locator('main').inner_text())
-                                else:
-                                    expect(fallback).to_have_count(0)
-                                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                        for state in ('pending','confirmed'):
+                            page.goto(f'{BASE}/listing-detail.html?id={ID}')
+                            page.wait_for_url(f'{BASE}/jamsilsari/listing.html?id={ID}')
+                            expect(page.get_by_role('heading',name=TITLE,exact=True)).to_be_visible()
+                        state = 'failure'
+                        page.goto(f'{BASE}/listing-detail.html?id={ID}')
+                        expect(page.get_by_text(UNKNOWN,exact=True)).to_be_visible()
+                        self.assertNotIn('즉시 입주 가능',page.locator('main').inner_text())
+                        capture('lotte-detail-unavailable','main')
+                        page.goto(f'{BASE}/listings.html')
+                        page.wait_for_url(f'{BASE}/jamsilsari/#listings')
+                        page.goto(f'{BASE}/contact.html?intent=listing#inquiry-options')
+                        page.wait_for_url(f'{BASE}/jamsilsari/seek.html')
                         state = 'expired'
                         for path in ('listings.html',f'listing-detail.html?id={ID}',f'jamsilsari/listing.html?id={ID}'):
                             page.goto(f'{BASE}/{path}')

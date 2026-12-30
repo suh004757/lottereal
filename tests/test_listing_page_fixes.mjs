@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {listPublicListingsFromSupabase} from '../public/js/services/publicListingRepository.mjs';
 
-test('every quick listing type exists in the select it fills', async () => {
+test('old listing URL exposes the same destination with or without JS', async () => {
   const html = await readFile(new URL('../public/listings.html',import.meta.url),'utf8');
-  const options = [...html.matchAll(/<option value="([^"]*)"/g)].map(([,value]) => value);
-  for (const [,type] of html.matchAll(/data-quick-type="([^"]*)"/g)) assert.ok(options.includes(type),type);
+  assert.equal(html.match(/content="0; url=([^"]+)"/)?.[1], 'jamsilsari/#listings');
+  assert.match(html,/data-listings-redirect href="jamsilsari\/#listings"/);
 });
 
 test('commas, brackets and quotes stay inside the quoted search value', async () => {

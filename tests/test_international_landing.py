@@ -179,7 +179,7 @@ class InternationalLandingTests(unittest.TestCase):
             self.assertIn('hreflang="ja" href="https://lottes.co.kr/JP.html"', html)
             self.assertIn('hreflang="ko-KR" href="https://lottes.co.kr/"', html)
 
-        for filename in ('contact.html', 'listings.html', 'listing-detail.html'):
+        for filename in ('contact.html', 'listing-detail.html'):
             html = (PUBLIC / filename).read_text(encoding='utf-8')
             self.assertIn('hreflang="en" href="https://lottes.co.kr/EN.html"', html, filename)
             self.assertIn('hreflang="ja" href="https://lottes.co.kr/JP.html"', html, filename)

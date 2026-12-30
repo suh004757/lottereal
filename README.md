@@ -107,7 +107,7 @@ Repository-only areas such as `scripts/`, `tests/`, `supabase/`, `content/`, `sc
 Source files live under `public/`, while production URLs remain clean:
 
 - `index.html` → `https://lottes.co.kr/`
-- `listings.html` → `https://lottes.co.kr/listings.html`
+- `listings.html` → `https://lottes.co.kr/jamsilsari/#listings` (기존 주소에서 이동)
 - `report.html` → `https://lottes.co.kr/report.html`
 - `public/reports/<slug>.html` → `https://lottes.co.kr/reports/<slug>.html`
 

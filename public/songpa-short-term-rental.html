@@ -40,7 +40,7 @@
       <button class="lr-hamburger" aria-label="메뉴" aria-expanded="false">☰</button>
       <nav class="lr-nav" aria-label="주요 메뉴">
         <a href="corporate-buildings.html">기업 사옥</a>
-        <a href="listings.html">매물 찾기</a><a href="jamsilsari/">잠실살이</a>
+        <a href="jamsilsari/">잠실살이 매물</a>
         <a href="report.html">시장·정책</a>
         <a href="disputes.html">계약 사례</a>
         <a href="knowledge.html">자료 찾기</a>
@@ -52,7 +52,7 @@
   <main id="top" class="shortstay-detail">
     <div class="lr-container">
       <nav class="shortstay-breadcrumb" aria-label="현재 위치">
-        <a href="listings.html">매물 찾기</a>
+        <a href="jamsilsari/#listings">잠실살이 매물</a>
         <span aria-hidden="true">/</span>
         <span aria-current="page">방이동 단기임대 방 3개</span>
         <span aria-hidden="true">·</span>
@@ -65,7 +65,7 @@
         <h1 class="shortstay-title">올림픽공원 인근 방이동 방 3·욕실 2 단기임대</h1>
         <p class="shortstay-subtitle">주택 단기 임대차 · 최소 1주 · <span data-shortstay-availability="3c04f5dd-dcb3-46ca-9332-e7cde6f9b421" data-variant="short">11월 8일부터 입주 가능</span> · 서울아산병원 차량 약 10분</p>
         <p class="shortstay-hero-cta" data-lease-request-link hidden>
-          <a class="lr-btn lr-btn--primary" href="#apply">날짜 고르고 입주 신청</a>
+          <a class="lr-btn lr-btn--primary" href="#apply" data-shortstay-platform>날짜 고르고 입주 신청</a>
           <span>달력에서 기간을 고르면 금액이 바로 계산됩니다 · 매물번호 ST-01</span>
         </p>
       </div>
@@ -240,9 +240,9 @@
         <p class="shortstay-price__known">1주 계약 시 정해진 금액: <strong>122만원</strong> (반환되는 보증금 33만원, 퇴거 청소비 20만원 포함). 공과금은 별도입니다.</p>
         <p class="shortstay-price__known">7일을 넘는 기간은 하루 9만 8천원(임대료 8만 4천원 + 관리비 1만 4천원)씩 더해집니다.</p>
         <div class="shortstay-price__actions">
-          <a class="lr-btn lr-btn--primary" href="#apply" data-lease-request-link hidden>날짜 고르고 입주 신청</a>
+          <a class="lr-btn lr-btn--primary" href="#apply" data-lease-request-link data-shortstay-platform hidden>날짜 고르고 입주 신청</a>
           <a class="lr-btn lr-btn--ghost" href="tel:050714025055">0507-1402-5055 전화</a>
-          <a class="lr-btn lr-btn--ghost" href="contact.html#inquiry-options">문의 남기기</a>
+          <a class="lr-btn lr-btn--ghost" href="contact.html#inquiry-options" data-shortstay-platform>문의 남기기</a>
         </div>
         <p class="shortstay-price__fine">입주 희망일, 기간, 인원, 주차 필요 여부를 알려 주시면 가능 여부와 전체 조건을 안내드립니다. 첫 문의에 신분증이나 계좌 정보는 보내지 마세요.</p>
         <p class="shortstay-source-note">매물번호 ST-01 · 공개 매물 정보 최종 확인 2026-10-28. 공실 여부와 모든 조건은 계약 전에 다시 확인해 주세요.</p>
@@ -255,19 +255,19 @@
       <div>
         <p class="lr-kicker">롯데공인중개사사무소</p><p class="lr-text">서울특별시 송파구 백제고분로27길 27 101호</p><p class="lr-text">개업공인중개사 서봉현 · 중개사무소등록번호 11710-2018-00141</p><p class="lr-text">사업자등록번호 183-01-01408 · 대표전화 0507-1402-5055</p>
       </div>
-      <div class="lr-footer__links"><a href="listings.html">매물 찾기</a><a href="short-term-rentals-en.html">ENGLISH</a><a href="short-term-rentals-ja.html">日本語</a><a href="privacy.html">개인정보처리방침</a></div>
+      <div class="lr-footer__links"><a href="jamsilsari/#listings">매물 찾기</a><a href="short-term-rentals-en.html">ENGLISH</a><a href="short-term-rentals-ja.html">日本語</a><a href="privacy.html">개인정보처리방침</a></div>
     </div>
     <p class="lr-footer__copy">© <span data-current-year></span> 롯데부동산. All rights reserved.</p>
   </footer>
 
   <div class="lr-mobile-actionbar shortstay-actionbar" aria-label="빠른 상담 메뉴">
-    <a href="#apply" data-lease-request-link hidden>입주 신청</a>
+    <a href="#apply" data-lease-request-link data-shortstay-platform hidden>입주 신청</a>
     <a href="tel:050714025055">전화 문의</a>
-    <a href="contact.html#inquiry-options">문의 남기기</a>
+    <a href="contact.html#inquiry-options" data-shortstay-platform>문의 남기기</a>
   </div>
 
   <script type="module" src="js/shortStayCalendar.js"></script>
-  <script type="module" src="js/leaseRequest.js"></script>
+  <script type="module" src="js/shortStayLanding.js"></script>
   <script src="js/analyticsEvents.js"></script>
   <script src="js/mobileNav.js"></script>
   <script src="js/phoneHandoff.js"></script>

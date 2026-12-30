@@ -6,20 +6,15 @@ PUBLIC = ROOT / "public"
 
 
 class ListingSeparationIntegrationTests(unittest.TestCase):
-    def test_public_list_and_detail_use_shared_fail_open_separation(self):
-        backend = (PUBLIC / "js/services/backendAdapter.js").read_text(encoding="utf-8")
-        listing_page = (PUBLIC / "js/listingsPage.js").read_text(encoding="utf-8")
+    def test_detail_routes_to_public_jamsilsari_but_keeps_the_fallback_link(self):
         detail = (PUBLIC / "js/listingDetail.js").read_text(encoding="utf-8")
-        self.assertIn("separateLotteRealListings(supabase, listings, {showImported:true})", backend)
         self.assertIn("getLotteRealPublicPresentation", detail)
         self.assertIn("이 집은 잠실살이에서 볼 수 있습니다", detail)
-        self.assertIn("jamsilsariDetailUrl(id)", detail)
-        self.assertNotIn("JAMSILSARI_LINK_ENABLED", listing_page)
-        self.assertIn("잠실동, 신천동, 송파동 집은 잠실살이에서 보기", listing_page)
+        self.assertIn("window.location.replace(jamsilsariDetailUrl(id))", detail)
 
     def test_cross_link_reuses_existing_design(self):
-        listing_page = (PUBLIC / "js/listingsPage.js").read_text(encoding="utf-8")
-        self.assertIn("crossLink.className = 'lr-link'", listing_page)
+        listing_page = (PUBLIC / "listings.html").read_text(encoding="utf-8")
+        self.assertIn('class="lr-btn lr-btn--primary" data-listings-redirect', listing_page)
 
     def test_three_existing_live_listings_are_required_by_synthetic_rehearsal(self):
         rehearsal = (ROOT / "scripts/listing_separation_rehearsal.mjs").read_text(encoding="utf-8")

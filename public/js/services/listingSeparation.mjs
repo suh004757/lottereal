@@ -3,6 +3,7 @@ import {
   JAMSILSARI_LEGACY_VERIFICATION_PROJECTION,
   JAMSILSARI_PUBLIC_VERIFICATION_SOURCE
 } from '../../jamsilsari/js/publicVerification.mjs';
+import { listingStatus } from '../../jamsilsari/js/listingStatus.mjs';
 
 const PAGE_SIZE = 100;
 const LISTING_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -80,7 +81,7 @@ export async function resolveLotteRealPublicPresentation(client,id) {
   if (!LISTING_ID.test(id ?? '')) return {channel:'lotte'};
   try {
     const row = await readStage(fields => publicVerificationForId(client,id,fields));
-    return {channel:!sharedAd(row) && isJamsilsariPublicVerification(row) ? 'jamsilsari' : 'lotte',
+    return {channel:isJamsilsariPublicVerification(row) && listingStatus(row) ? 'jamsilsari' : 'lotte',
       advertisingReview:row?.tier === 'ad_unconfirmed' ? 'required' : undefined,
       advertisingFacts:row?.tier === 'ad_unconfirmed' ? row.legal_display : undefined,
       advertisingTransaction:row?.tier === 'ad_unconfirmed' ? row.transaction_type : undefined,

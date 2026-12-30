@@ -10,7 +10,7 @@ import { escapeHtml, safeImageUrl } from './publicRenderSecurity.mjs';
 import { buildAbsoluteUrl, renderJsonLd, updateSeoMeta } from './utils/seo.js';
 import { SAFE_CONTACT_TEL, getPhoneButtonLabel, getPublicContactPhone } from './utils/contactPhone.mjs';
 import { formatListingDisplayPrice } from './utils/propertyPrice.mjs';
-import { getListingDetailUrl } from './utils/listingRoutes.mjs';
+import { getListingDetailUrl, isCorporateListing } from './utils/listingRoutes.mjs';
 import { listingDescriptionPlainText, renderListingDescription } from './utils/listingDescription.mjs';
 import { listingNumberElement, listingNumberLabel } from './utils/listingNumber.mjs';
 import {
@@ -43,11 +43,12 @@ const phoneBtn = document.getElementById('phoneBtn');
 async function init() {
   try {
     const {channel,advertisingReview,advertisingFacts,advertisingTransaction,staffVerifiedAt} = await getLotteRealPublicPresentation(id);
-    if (channel === 'jamsilsari') {
+    const listing = id ? await getListingById(id) : null;
+    if (listing && channel === 'jamsilsari' && !isCorporateListing(listing)) {
       renderJamsilsariRedirect();
+      window.location.replace(jamsilsariDetailUrl(id));
       return;
     }
-    const listing = id ? await getListingById(id) : null;
     if (listing) {
       renderDetail({...listing,advertisingReview,advertisingFacts,advertisingTransaction,last_verified_at:staffVerifiedAt ?? listing.last_verified_at});
       bindPhoneBtn(listing);
@@ -123,11 +124,11 @@ function renderClosed() {
     links.className = 'lr-actions';
     const list = document.createElement('a');
     list.className = 'lr-btn lr-btn--ghost';
-    list.href = 'listings.html';
+    list.href = 'jamsilsari/#listings';
     list.textContent = '매물 목록 보기';
     const request = document.createElement('a');
     request.className = 'lr-btn lr-btn--primary';
-    request.href = 'contact.html?intent=listing#inquiry-options';
+    request.href = 'jamsilsari/seek.html';
     request.textContent = '조건 남기기';
     links.append(request, list);
     descEl.appendChild(links);
@@ -294,7 +295,7 @@ function applySeo(listing, formattedPrice, freshness) {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: buildAbsoluteUrl('/') },
-        { '@type': 'ListItem', position: 2, name: 'Listings', item: buildAbsoluteUrl('/listings.html') },
+        { '@type': 'ListItem', position: 2, name: '매물', item: buildAbsoluteUrl(isCorporateListing(listing) ? '/corporate-buildings.html' : '/jamsilsari/#listings') },
         { '@type': 'ListItem', position: 3, name: listing.title || 'Listing Detail', item: canonical }
       ]
     }

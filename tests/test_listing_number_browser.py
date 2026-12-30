@@ -42,6 +42,8 @@ class ListingNumberBrowserTest(unittest.TestCase):
                     with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as context:
                         def serve(route):
                             url = urlsplit(route.request.url)
+                            if route.request.method not in ('GET', 'HEAD'):
+                                return route.fulfill(status=204)
                             if url.hostname != '127.0.0.1':
                                 return route.fulfill(status=204)
                             if url.path in ('/js/config/supabaseConfig.js','/jamsilsari/js/client.mjs'):
@@ -58,19 +60,9 @@ class ListingNumberBrowserTest(unittest.TestCase):
                         origin = 'http://127.0.0.1'
                         def fits():
                             self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
-                        page.goto(origin+'/listings.html')
-                        expect(page.locator('.listing-number')).to_have_count(2)
-                        fits()
-                        for query, label in (('90000001','90000001'),('삼전3','삼전 3번'),('삼전 3번','삼전 3번')):
-                            page.locator('#listing-keyword').fill(query)
-                            page.locator('#listing-keyword').press('Enter')
-                            expect(page.locator('.listing-number')).to_have_text('매물번호 '+label)
                         page.goto(origin+'/listing-detail.html?id='+AD)
+                        page.wait_for_url('**/jamsilsari/listing.html?id='+AD)
                         expect(page.locator('.listing-number')).to_have_text('매물번호 90000001 (직방과 같은 번호)')
-                        page.evaluate("window.addEventListener('lottereal:open-inquiry', e => window.observedInquiry = e.detail)")
-                        page.locator('[data-listing-chat-open]:visible').first.click()
-                        self.assertEqual(page.evaluate('window.observedInquiry'),
-                                         {'listingId': AD, 'listingTitle': '매물번호 90000001 / 시험 매물 0'})
                         fits()
                         page.goto(origin+'/jamsilsari/index.html')
                         expect(page.locator('.listing-number')).to_have_count(2)
@@ -101,10 +93,10 @@ class ListingNumberBrowserTest(unittest.TestCase):
                         expect(page.locator('textarea[name=message]')).to_have_value('매물번호 90000001 매물에 대해 문의합니다.\n')
                         page.goto(origin+'/index.html')
                         receipts = page.locator('[data-receipt-list]')
-                        expect(receipts.get_by_role('link',name='이 매물 보기')).to_have_attribute('href','listing-detail.html?id='+AD)
+                        expect(receipts.get_by_role('link',name='이 매물 보기')).to_have_attribute('href','jamsilsari/listing.html?id='+AD)
                         expect(receipts.get_by_text('매물번호 90000002')).to_be_visible()
                         expect(receipts.get_by_role('link',name='비슷한 매물 문의')).to_have_attribute('href','contact.html?source=zigbang&listing=90000002#inquiry-options')
                         page.evaluate("sessionStorage.setItem('legacy','1')")
-                        page.goto(origin+'/listings.html')
+                        page.goto(origin+'/jamsilsari/index.html')
                         expect(page.get_by_text('시험 매물 0',exact=True)).to_be_visible()
                         expect(page.locator('.listing-number')).to_have_count(0)

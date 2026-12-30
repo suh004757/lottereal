@@ -14,7 +14,7 @@ class HomeJamsilsariLaunchTest(unittest.TestCase):
         section = home[start:home.index('</section>', start)]
         self.assertIn('잠실살이에서 최근 확인한 집', section)
         links = re.findall(r'href="([^"]+)"', section)
-        for wanted in ('jamsilsari/', 'jamsilsari/seek.html', 'jamsilsari/request.html'):
+        for wanted in ('jamsilsari/#listings', 'jamsilsari/seek.html', 'jamsilsari/request.html'):
             self.assertIn(wanted, links)
         for href in links:
             path, _, anchor = href.partition('#')

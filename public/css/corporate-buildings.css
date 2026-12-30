@@ -207,6 +207,8 @@
 .hq-property-card__facts span { padding: 13px; border-right: 1px solid var(--hq-line); border-bottom: 1px solid var(--hq-line); font-size: 0.85rem; }
 .hq-property-card__facts strong { display: block; margin-bottom: 4px; color: #5b6578; font-size: 0.65rem; letter-spacing: 0.08em; }
 .hq-property-card__note { margin: 24px 0; color: #53615d; line-height: 1.8; }
+.hq-property-card--compact { margin-top: 24px; grid-template-columns: minmax(0, 1fr); }
+.hq-property-card[hidden] { display: none; }
 
 .hq-process { padding: 110px 0; background: var(--hq-ink); color: var(--hq-white); }
 .hq-process .hq-section-title { border-color: rgba(251, 250, 246, 0.2); }

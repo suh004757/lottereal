@@ -20,7 +20,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
 const DEFAULT_PAGES = [
   'index.html',
-  'listings.html',
+  'jamsilsari/',
   'report.html',
   'reports/2026-10-17-jamsil-apartment-parking-check.html',
   'brokerage-fee-calculator.html',

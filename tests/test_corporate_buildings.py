@@ -86,7 +86,7 @@ class CorporateBuildingsTest(unittest.TestCase):
         self.assertIn('id="inquiry"', detail)
 
         hub_hero = hub[hub.index('<section class="hq-hero">'):hub.index('</section>', hub.index('<section class="hq-hero">'))]
-        for summary in ('현재 공개 1건', '방이동 삼공빌딩', '350억', '연면적 1,938.27㎡', '주차 14대', '엘리베이터 없음'):
+        for summary in ('대표 사옥', '방이동 삼공빌딩', '350억', '연면적 1,938.27㎡', '주차 14대', '엘리베이터 없음'):
             self.assertIn(summary, hub_hero)
 
     def test_inquiry_links_open_the_samgong_listing_inquiry(self):
@@ -105,11 +105,11 @@ class CorporateBuildingsTest(unittest.TestCase):
             self.assertNotIn(transport, page_js)
 
     def test_corporate_listing_uses_dedicated_routes_mobile_cta_and_visible_focus(self):
-        listings_js = (PUBLIC / 'js' / 'listingsPage.js').read_text(encoding='utf-8')
+        listings_js = (PUBLIC / 'js' / 'corporateListings.js').read_text(encoding='utf-8')
         detail_js = (PUBLIC / 'js' / 'listingDetail.js').read_text(encoding='utf-8')
         route_util = PUBLIC / 'js' / 'utils' / 'listingRoutes.mjs'
         self.assertTrue(route_util.exists())
-        self.assertIn('getListingDetailUrl(item)', listings_js)
+        self.assertIn('getListingDetailUrl(listing)', listings_js)
         self.assertIn('getListingDetailUrl({ id })', detail_js)
 
         import subprocess, json
@@ -202,7 +202,6 @@ class CorporateBuildingsTest(unittest.TestCase):
         detail = (PUBLIC / 'songpa-samgong-building.html').read_text(encoding='utf-8')
         hub = (PUBLIC / 'corporate-buildings.html').read_text(encoding='utf-8')
         home = (PUBLIC / 'index.html').read_text(encoding='utf-8')
-        listings = (PUBLIC / 'listings.html').read_text(encoding='utf-8')
         sitemap = (PUBLIC / 'Sitemap.xml').read_text(encoding='utf-8')
 
         self.assertIn('"price": "35000000000"', detail)
@@ -223,8 +222,7 @@ class CorporateBuildingsTest(unittest.TestCase):
         self.assertGreaterEqual(detail.count('data-corporate-inquiry'), 2)
         self.assertGreaterEqual(hub.count('data-corporate-inquiry'), 1)
         self.assertIn('href="corporate-buildings.html"', home)
-        self.assertIn('href="corporate-buildings.html"', listings)
-        self.assertIn('<option value="사옥 매매">사옥 매매</option>', listings)
+        self.assertIn('data-yongsan-listing hidden', hub)
         self.assertEqual(sitemap.count('<loc>https://lottes.co.kr/corporate-buildings.html</loc>'), 1)
         self.assertEqual(sitemap.count('<loc>https://lottes.co.kr/songpa-samgong-building.html</loc>'), 1)
 
