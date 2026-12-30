@@ -28,7 +28,7 @@
 @media (max-width:600px) {
   .deal-toolbar {grid-template-columns:1fr 1fr}
   .deal-toolbar label:last-of-type,.deal-toolbar button {grid-column:1/-1}
-  .deal-row {grid-template-columns:1fr 1fr;gap:6px 8px;font-size:14px}
+  .deal-row {grid-template-columns:1fr 1fr;gap:6px 8px;font-size: 16px}
   .deal-row strong,.deal-row button {grid-column:1/-1}
   .deal-item {padding-inline:8px}
 }

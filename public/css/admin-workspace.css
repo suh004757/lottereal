@@ -136,7 +136,7 @@
   gap: 8px 24px;
   padding-block: 16px;
   color: var(--admin-muted);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .admin-dashboard-shell .admin-summary div {

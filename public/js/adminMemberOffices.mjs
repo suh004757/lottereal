@@ -465,7 +465,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
           const reasons = registryReviewReasons(office,instant);
           if (reasons.length) list.append(el('li',`${office.office_name} · ${office.registration_no}: ${reasons.join(' · ')}`));
         }
-        review.append(el('h3','등록 대조 — 사람 확인'),list.childElementCount ? list : el('p','사람 확인이 필요한 사무소가 없습니다.'));
+        review.append(el('h3','다시 확인할 사무소'),list.childElementCount ? list : el('p','다시 확인할 사무소가 없습니다.'));
         target.append(review,el('h3','등록한 사무소'));
         if (!offices.length) target.append(el('p','아직 등록한 회원 사무소가 없습니다.'));
         const today = seoulToday();

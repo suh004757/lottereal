@@ -5,12 +5,12 @@
 .admin-listing-editor .building-register [role="status"] {color:var(--admin-text)}
 .admin-listing-editor [data-listing-steps] {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .admin-listing-editor [data-listing-steps] li {margin:0}
-.admin-listing-editor [data-listing-steps] button {min-height:44px;text-align:center;border:0;border-top:3px solid var(--admin-border);border-radius:0;font-size:14px}
+.admin-listing-editor [data-listing-steps] button {min-height:44px;text-align:center;border:0;border-top:3px solid var(--admin-border);border-radius:0;font-size: 16px}
 .admin-listing-editor [data-listing-steps] [aria-current] {border-color:var(--admin-accent)}
 .admin-listing-editor :is(.listing-start-actions,.listing-choice-group > div,.listing-photo-item > div) {display:flex;flex-wrap:wrap;gap:8px}
 .admin-listing-editor .listing-choice-group {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-block:8px 16px;grid-column:1/-1}
 .listing-choice-group > strong {flex-basis:100%}
-.admin-listing-editor .listing-choice-group label {display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:6px 10px;gap:6px;border:1px solid var(--admin-border-strong,var(--admin-muted));border-radius:6px;background:var(--admin-card);color:var(--admin-text);cursor:pointer;font-size:14px}
+.admin-listing-editor .listing-choice-group label {display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:6px 10px;gap:6px;border:1px solid var(--admin-border-strong,var(--admin-muted));border-radius:6px;background:var(--admin-card);color:var(--admin-text);cursor:pointer;font-size: 16px}
 .admin-listing-editor .listing-choice-group label:has(:checked) {background:var(--admin-selected);border-color:var(--admin-accent);color:var(--admin-accent);font-weight:700}
 .admin-listing-editor .listing-choice-group input {width:16px;min-height:0;height:16px;margin:0;accent-color:var(--admin-accent)}
 .admin-listing-editor [data-missing-fields] {padding:0;list-style:none;margin:0 0 16px}

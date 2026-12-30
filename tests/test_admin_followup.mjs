@@ -41,7 +41,7 @@ test('today surface keeps the urgent categories in required order and separates 
   const positions = labels.map(label => today.indexOf(`['${label}'`));
   assert.ok(positions.every(position => position >= 0));
   assert.deepEqual([...positions].sort((a,b) => a-b),positions);
-  for (const label of ['집 내놓기 요청','신고나 통보로 멈춘 매물','사무소 사람 확인']) assert.ok(today.includes(label),label);
+  for (const label of ['집 내놓기 요청','신고나 통보로 멈춘 매물','다시 확인할 사무소']) assert.ok(today.includes(label),label);
   assert.match(html,/data-inquiry-board/);
   assert.match(dashboard,/onInquiryFilter\(status\)\s*\{\s*inquiryBoard\.activate\('',status\)/);
   assert.match(html,/급한 일이 없습니다/);

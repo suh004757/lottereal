@@ -2,7 +2,7 @@
 .alert-admin-nav { position: sticky; top: 0; height: 100vh; padding: 24px 16px; border-right: 1px solid var(--admin-border); background: var(--admin-card); overflow-y: auto; }
 .alert-admin-brand { display: grid; margin: 0 12px 24px; }
 .alert-admin-brand strong { font-size: 18px; }
-.alert-admin-brand span { color: var(--admin-muted); font-size: 14px; }
+.alert-admin-brand span { color: var(--admin-muted); font-size: 16px; }
 .alert-admin-main { width: min(100%, 1120px); padding: 48px clamp(24px, 4vw, 48px); }
 .alert-admin-heading { margin-bottom: 32px; }
 .alert-admin-heading h1 { margin-bottom: 8px; }

@@ -75,6 +75,30 @@
   letter-spacing: 0;
 }
 
+/* The public site's bare p rule is hairline-thin; :where keeps this below every admin class rule. */
+body:where(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) p {
+  color: var(--admin-muted);
+  font-size: var(--admin-font-size-secondary);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+/* Same leak for links: the public site pins every a to 14px. */
+body:where(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) a {
+  font-size: inherit;
+}
+
+/* Links written inside a sentence look like links and are easy to tap. */
+body:where(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) p > a:not([class]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--admin-accent);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
 :is(.admin-dashboard-shell, .admin-workspace, .admin-login-shell, .admin-shell) h1 {
   margin-block: 0 24px;
   color: var(--admin-text);

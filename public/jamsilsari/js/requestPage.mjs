@@ -8,6 +8,8 @@ import {appendStatusReceipt,requestStatusEnabled,submitListingRequest} from './r
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 import {saveBuildingTransfer,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
 import {formComplex} from './formComplex.mjs';
+// The amount boxes depend on the deal type, so the step says what to do before any box exists.
+const PRICE_HELP = {waiting:'위에서 거래 유형을 고르면 금액 칸이 나와요.',ready:'만원 단위로 적어 주세요. 읽기 쉬운 금액을 바로 아래에 보여 드려요.'};
 export async function showRequest(getAnonymousClient,{owner,check}) {
   if (!ENABLE_REQUESTS) return;
   const preset = await formComplex(new URLSearchParams(location.search));
@@ -35,7 +37,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
   const privacy = el('ul',null,{class:'consent-facts'});
   privacy.append(...['필수: 거래 유형, 매물 종류, 동, 매물 주소와 단지 이름(단지를 고른 경우), 거래 유형별 필수 금액, 의뢰인 구분, 이름, 전화번호',
     '선택: 면적, 입주 희망일, 전할 내용, 단기임대 금액',
-    '보유기간: 접수일부터 최대 30일. 게시·거절·철회로 처리가 끝나면 지체 없이 삭제합니다.',
+    '보유기간: 접수일부터 최대 30일간 보관하며, 보유기간이 만료되거나 그 전에 게시·거절·철회로 접수 처리가 끝나면 관리자가 확인하여 접수 시 수집한 개인정보를 지체 없이 삭제합니다.',
     '접수 확인을 위해 사장님이 지정한 관리자에게 카카오톡으로 거래 유형·매물 종류·동 단위 지역·금액, 면적·대략적인 입주 시기(입력한 경우), 정해진 요청 유형 또는 확인 안내, 관리자 화면 링크를 보낼 수 있습니다. 이름·연락처·상세주소·전할 내용 원문은 보내지 않습니다. 알림 보관은 카카오 정책과 관리자 채팅 설정에 따릅니다.',
     '동의를 거부할 수 있습니다. 필수 정보에 동의하지 않으면 온라인 접수가 어렵지만, 선택 정보는 적지 않아도 접수됩니다.',
     '열람·정정·삭제와 동의 철회는 0507-1402-5055로 요청해 주세요.'].map(text => el('li',text)));
@@ -46,7 +48,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
       fields('district','동 이름 (필수)','input',required),
       fields('address_text','매물 주소 (필수)','input',required),
       fields('area_m2','면적 (㎡, 선택)','input',{inputmode:'decimal'}),fields('available_from','입주 희망일 (선택)','input',{type:'date'})),
-    group(2,'가격을 알려 주세요','입력한 금액을 칸 옆에 보여 드려요.',
+    group(2,'가격을 알려 주세요',PRICE_HELP.waiting,
       ...Object.entries(AMOUNTS).map(([key,label]) => fields(key,`${label} (만원)`,'input',{inputmode:'decimal'})),
       fields('description','전할 내용 (선택, 1,000자까지)','textarea',{rows:'4'})),
     group(3,'연락받을 분','접수 확인을 위해 전화드립니다.',fields('owner_role','의뢰인 구분 (필수)',OWNER_ROLES,required),
@@ -94,6 +96,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
   }
   function changeType() {
     const shown = {매매:['price_manwon'],전세:['deposit_manwon'],월세:['deposit_manwon','monthly_rent_manwon'],단기임대:Object.keys(AMOUNTS)};
+    controls.get('description').box.closest('fieldset').querySelector('.step-help').textContent = type.value ? PRICE_HELP.ready : PRICE_HELP.waiting;
     for (const [key,label] of Object.entries(AMOUNTS)) {
       const entry = controls.get(key);
       const needed = Boolean(REQUIRED_AMOUNTS[type.value]?.includes(key));

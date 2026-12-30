@@ -17,18 +17,18 @@
 .admin-listings-table-wrap { border-radius:0; }
 #properties-section > .admin-section__header > .admin-primary { width:auto; min-width:180px; }
 .admin-listings-table td:nth-child(2) { font-variant-numeric:tabular-nums; }
-.admin-listings-table small { display:inline-block; margin-top:4px; color:var(--admin-muted); font-size:14px; line-height:1.6; }
+.admin-listings-table small { display:inline-block; margin-top:4px; color:var(--admin-muted); font-size: 16px; line-height:1.6; }
 .admin-money-field > span { position:relative; display:block; }
 .admin-money-field > span input { width:100%; box-sizing:border-box; padding-right:56px; }
-.admin-money-field > span b { position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--admin-muted); font-size:14px; }
-.admin-money-field > small { display:block; min-height:24px; margin-top:4px; color:var(--admin-muted); font-size:14px; font-variant-numeric:tabular-nums; }
+.admin-money-field > span b { position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--admin-muted); font-size: 16px; }
+.admin-money-field > small { display:block; min-height:24px; margin-top:4px; color:var(--admin-muted); font-size: 16px; font-variant-numeric:tabular-nums; }
 @media (max-width:640px) {
   .admin-listing-filters { display:grid; }
   .admin-listings-table thead { display:none; }
   .admin-listings-table, .admin-listings-table tbody, .admin-listings-table tr, .admin-listings-table td { display:block; width:100%; box-sizing:border-box; }
   .admin-listings-table tr { padding:16px 0; border-bottom:1px solid var(--admin-border); }
   .admin-listings-table td { padding:4px 0; border:0; }
-  .admin-listings-table td::before { content:attr(data-label); display:block; color:var(--admin-muted); font-size:14px; }
+  .admin-listings-table td::before { content:attr(data-label); display:block; color:var(--admin-muted); font-size: 16px; }
   .admin-listings-table-wrap { overflow-x:visible; border-left:0; border-right:0; }
   #unifiedListingEditor { padding:0; }
   #unifiedListingEditor .admin-modal__content { min-height:100dvh; max-height:100dvh; border-radius:0; padding:16px; }

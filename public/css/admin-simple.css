@@ -35,7 +35,7 @@
 .admin-listing-cards > li { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 12px; background: var(--admin-card); border: 1px solid var(--admin-border); border-radius: 6px; padding: 16px; }
 .admin-listing-cards h2 { font-size: 18px; margin: 6px 0; }
 .admin-listing-cards p { color: var(--admin-muted); margin: 4px 0 0; }
-.admin-listing-site { color: var(--admin-accent); font-size: 14px; font-weight: 700; }
+.admin-listing-site { color: var(--admin-accent); font-size: 16px; font-weight: 700; }
 .admin-listing-actions { display: flex; align-items: start; gap: 8px; }
 .admin-listing-actions button { min-width: 44px; padding-inline: 10px; }
 .admin-listing-actions details { min-width: 0; }
@@ -47,9 +47,9 @@
 .admin-owner-dialog .admin-btn { margin: 4px; }
 .admin-owner-dialog section + section { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--admin-border); }
 .admin-listing-seek-panel { grid-column: 1 / -1; }
-.admin-seek-match, .admin-listing-seek-panel { display: grid; gap: 8px; font-size: 14px; justify-items: start; }
+.admin-seek-match, .admin-listing-seek-panel { display: grid; gap: 8px; font-size: 16px; justify-items: start; }
 .admin-seek-match > div, .admin-listing-seek-panel > ul { min-width: 0; width: 100%; }
-.admin-seek-match .admin-btn, .admin-listing-seek-panel .admin-btn, .admin-listing-actions [data-seek-match] { min-height: 44px; font-size: 14px; }
+.admin-seek-match .admin-btn, .admin-listing-seek-panel .admin-btn, .admin-listing-actions [data-seek-match] { min-height: 44px; font-size: 16px; }
 .admin-seek-match .admin-btn, .admin-listing-seek-panel .admin-btn { padding-inline: 12px; }
 .admin-listing-seek-panel li .admin-btn { display: inline-flex; align-items: center; margin: 8px 8px 0 0; }
 .admin-wizard { display: grid; grid-template-columns: minmax(128px,.6fr) minmax(0,2fr) minmax(148px,1fr); align-items: start; gap: 16px; }
@@ -84,7 +84,7 @@
   .admin-listing-cards > li { grid-template-columns: minmax(0,1fr); }
   .admin-wizard { grid-template-columns: minmax(0,1fr); }
   .admin-wizard-preview { display: none; }
-  .admin-listing-editor [data-listing-steps] button { font-size: 14px; line-height: 1.35; padding: 4px 2px; }
+  .admin-listing-editor [data-listing-steps] button { font-size: 16px; line-height: 1.35; padding: 4px 2px; }
   .admin-dashboard-shell .admin-listing-editor__footer { gap: 6px; margin-inline: 0; padding-inline: 0; }
   .admin-dashboard-shell .admin-listing-editor__footer button { min-width: 44px; padding-inline: 8px; }
 }
@@ -108,7 +108,7 @@
   border: 1px solid var(--admin-accent);
   border-radius: 6px;
   color: var(--admin-accent);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
 }
 .joint-ledger__badge--muted { border-color: var(--admin-border); color: var(--admin-muted); }
@@ -116,7 +116,7 @@
 .joint-ledger__actions { padding-top: 12px; border-top: 1px solid var(--admin-border); }
 .joint-ledger__actions button { flex: none; min-width: 88px; min-height: 44px; padding: 0 14px; }
 .joint-ledger__actions button:disabled { cursor: not-allowed; opacity: .55; }
-.joint-ledger__reason { flex: 1 1 260px; color: var(--admin-muted); font-size: 14px; }
+.joint-ledger__reason { flex: 1 1 260px; color: var(--admin-muted); font-size: 16px; }
 .joint-ledger__details { border-top: 1px solid var(--admin-border); padding-top: 8px; }
 .joint-ledger__details > summary { width: fit-content; min-height: 44px; padding: 10px 0; color: var(--admin-accent); font-weight: 700; cursor: pointer; }
 .joint-ledger__form { margin-top: 8px; }
@@ -135,14 +135,14 @@
 }
 .joint-ledger__field > input[type="checkbox"] { width: 24px; min-height: 24px; padding: 0; }
 .joint-ledger__field[hidden] { display: none; }
-.joint-ledger__help { color: var(--admin-muted); font-size: 14px; font-weight: 400; }
+.joint-ledger__help { color: var(--admin-muted); font-size: 16px; font-weight: 400; }
 .joint-ledger__form-actions { justify-content: flex-end; margin-top: 16px; }
 .joint-ledger__form-actions[hidden] { display: none; }
 .joint-ledger__actions .joint-ledger__field { min-width: 140px; }
 .joint-ledger__actions:has(> .joint-ledger__field) { align-items: flex-end; }
 
 .match-intro__group { margin-block: 16px 24px; }
-.match-intro__card { font-size: 14px; overflow-wrap: anywhere; }
+.match-intro__card { font-size: 16px; overflow-wrap: anywhere; }
 .match-intro__controls { display: grid; justify-items: start; gap: 8px; min-width: 0; }
 .match-intro__controls > .joint-ledger__field { width: min(100%, 40rem); }
 .match-intro__controls p { margin: 0; }
@@ -154,12 +154,12 @@
 .match-intro__confirm input { width: 20px; height: 20px; }
 .joint-ledger__empty { display: block !important; color: var(--admin-muted); }
 
-.admin-portal { width: min(720px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; margin: auto; padding: 16px; border: 1px solid var(--admin-border); border-radius: 6px; background: var(--admin-card); color: inherit; font-size: 14px; overflow-wrap: anywhere; }
+.admin-portal { width: min(720px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; margin: auto; padding: 16px; border: 1px solid var(--admin-border); border-radius: 6px; background: var(--admin-card); color: inherit; font-size: 16px; overflow-wrap: anywhere; }
 .admin-portal::backdrop { background: rgba(0, 0, 0, .5); }
 .admin-portal > header { justify-content: space-between; }
 .admin-portal h2 { font-size: 22px; margin: 0; }
 .admin-portal h3 { font-size: 16px; margin: 0; }
-.admin-portal .admin-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 6px; font-size: 14px; }
+.admin-portal .admin-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 6px; font-size: 16px; }
 .admin-portal-row,.admin-portal details { border: 1px solid var(--admin-border); border-radius: 6px; padding: 12px; margin-block: 8px; }
 .admin-portal summary { min-height: 44px; align-content: center; color: var(--admin-accent); cursor: pointer; }
 .admin-portal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

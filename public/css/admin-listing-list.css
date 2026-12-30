@@ -4,15 +4,15 @@
 .admin-listing-tabs button[aria-selected="true"]{color:var(--admin-accent);border-bottom-color:var(--admin-accent)}
 .admin-listing-search{display:grid;gap:6px;margin-bottom:14px;font-weight:600}
 .admin-listing-search input{width:100%;padding:8px 12px}
-.admin-listing-detail .listing-number{font-size:.875rem;font-weight:700;overflow-wrap:anywhere}
+.admin-listing-detail .listing-number{font-size: 1rem;font-weight:700;overflow-wrap:anywhere}
 .admin-listing-card{grid-template-columns:104px minmax(0,1fr) auto!important;gap:8px 16px!important}
-.admin-listing-photo{grid-row:1/3;width:104px;height:78px;overflow:hidden;border-radius:6px;background:var(--admin-selected);display:grid;place-items:center;color:var(--admin-muted);font-size:14px}
+.admin-listing-photo{grid-row:1/3;width:104px;height:78px;overflow:hidden;border-radius:6px;background:var(--admin-selected);display:grid;place-items:center;color:var(--admin-muted);font-size: 16px}
 .admin-listing-photo--none{background:var(--admin-warning-bg);color:var(--admin-warning)}
 .admin-listing-photo img{width:100%;height:100%;object-fit:cover}
 .admin-listing-detail{min-width:0}
 .admin-listing-detail h2{margin:2px 0!important}
 .admin-listing-price{display:block;font-size:18px;line-height:1.4}
-.admin-listing-facts,.admin-listing-state{font-size:14px}
+.admin-listing-facts,.admin-listing-state{font-size: 16px}
 .admin-listing-state--due,.admin-listing-price-warning{color:var(--admin-warning)!important;font-weight:700}
 .admin-listing-actions{position:relative;flex-wrap:nowrap}
 .admin-listing-actions>button,.admin-listing-actions>details>summary{white-space:nowrap}

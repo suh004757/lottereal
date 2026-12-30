@@ -36,7 +36,7 @@
   border: 1px solid var(--admin-success);
   border-radius: 6px;
   color: var(--admin-success);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -107,7 +107,7 @@
   align-items: center;
   gap: 12px;
   color: var(--admin-muted);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .admin-divider::before,
@@ -152,7 +152,7 @@
 .admin-meta,
 .admin-footnote {
   color: var(--admin-muted);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .admin-footnote {

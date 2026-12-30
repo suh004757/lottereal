@@ -27,7 +27,7 @@
 .shared-admin-nav__label {
   margin: 16px 12px 8px;
   color: var(--admin-muted);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -109,8 +109,8 @@
     border-top: 1px solid var(--admin-border);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .shared-admin-nav__tabs :is(a,button) { min-width: 0; width: 100%; justify-content: center; font-size: 14px; padding: 4px 2px; min-height: 54px; }
-  .shared-admin-nav__tabs .shared-admin-nav__count:not(:empty) { margin-left: 3px; font-size: 14px; }
+  .shared-admin-nav__tabs :is(a,button) { min-width: 0; width: 100%; flex-direction: column; justify-content: center; line-height: 1.25; font-size: 16px; padding: 4px 2px; min-height: 58px; }
+  .shared-admin-nav__tabs .shared-admin-nav__count:not(:empty) { margin-left: 0; font-size: 16px; }
   .shared-admin-nav__tabs button { border: 0; }
 
   .shared-admin-nav .shared-admin-nav__panel {
