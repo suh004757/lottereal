@@ -184,7 +184,7 @@ export function bindFilters(complexes, render) {
     }
     for (const [min,max] of [['minPrice','maxPrice'],['minRent','maxRent']]) {
       if (params.get(min) && params.get(max) && +params.get(min) > +params.get(max)) {
-        error.textContent = `${control(min).getAttribute('aria-label')}: 최대 금액 이하로 적어 주세요.`;if (focus) control(min).focus();return;
+        error.textContent = `최소 ${min.endsWith('Rent') ? '월세가 최대 월세' : '금액이 최대 금액'}보다 커요. 다시 적어 주세요.`;if (focus) control(min).focus();return;
       }
     }
     apply(readFilters(params,complexes));if (dialog.open) dialog.close();

@@ -309,7 +309,7 @@ def run(args):
                     minimum.fill('abc');page.get_by_role('button',name='조건 적용').click()
                     assert minimum.evaluate('(n) => n.validity.patternMismatch')
                     minimum.fill('20');maximum.fill('10');page.get_by_role('button',name='조건 적용').click()
-                    expect(page.get_by_text('최소 금액이 최대 금액보다 큽니다.')).to_be_visible()
+                    expect(page.get_by_text('최소 금액이 최대 금액보다 커요. 다시 적어 주세요.')).to_be_visible()
                     minimum.fill('0');page.get_by_role('button',name='조건 적용').click()
                     expect(page.get_by_text('조건에 맞는 매물이 없습니다')).to_be_visible()
                     page.goto(root + 'index.html');expect(page.locator('#count')).to_have_text('28건')
@@ -333,7 +333,7 @@ def run(args):
 
                     minimum, maximum = (page.locator(f'[name={key}]') for key in ('minPrice','maxPrice'))
                     minimum.fill('20000');maximum.fill('10000');maximum.press('Enter')
-                    expect(page.locator('#filter-error')).to_contain_text('최소 금액이 최대 금액보다 큽니다.')
+                    expect(page.locator('#filter-error')).to_contain_text('최소 금액이 최대 금액보다 커요. 다시 적어 주세요.')
                     minimum.fill('10000');maximum.fill('20000');maximum.press('Enter');expect(page.locator('#count')).to_have_text('1건')
                     expect(page.get_by_role('button',name='보증금 1억원~2억원 지우기')).to_be_visible()
                     snap('rent-filters','#filters')
