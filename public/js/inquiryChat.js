@@ -1,4 +1,5 @@
-import { buildInquiryAnalyticsEvent, buildInquiryPayload, normalizePhone } from './inquiryMvp.js';
+import { buildInquiryAnalyticsEvent, buildInquiryPayload, checkInquiryText, normalizePhone } from './inquiryMvp.js';
+import { PHONE_EXAMPLE } from './utils/formInput.mjs';
 
 const STEP_ORDER = Object.freeze([
   'inquiryType',
@@ -74,11 +75,11 @@ const COPY = Object.freeze({
   ko: Object.freeze({
     introTitle: '문의 접수 도우미', introText: '몇 가지만 알려주시면 담당자가 확인 후 전화드립니다.',
     listingContext: '문의 매물', received: '접수되었습니다. 확인 후 연락드리겠습니다.',
-    invalidPhone: '연락처를 확인해 주세요.', listingRequired: '직방·다방 매물번호를 적어주세요.',
+    invalidPhone: `연락받을 국내 전화번호를 입력해 주세요. ${PHONE_EXAMPLE}`, listingRequired: '직방·다방 매물번호를 적어주세요.',
     consentRequired: '문의 접수를 위해 개인정보 수집 동의가 필요합니다.', consentAnswer: '동의함', skipped: '건너뜀',
     submitting: '문의 내용을 안전하게 접수하고 있습니다.', successStatus: '접수되었습니다. 담당자가 확인 후 희망 시간에 전화드립니다.',
     failure: '접수 중 문제가 생겼습니다. 잠시 후 다시 시도하거나 전화해 주세요.',
-    next: '다음', skip: '건너뛰기', optional: '선택 입력', phonePlaceholder: '010-1234-5678',
+    next: '다음', skip: '건너뛰기', optional: '선택 입력', phonePlaceholder: PHONE_EXAMPLE,
     listingPlaceholder: '매물번호가 있으면 적어주세요', listingRequiredPlaceholder: '예: 12345678',
     messageLabel: '추가 문의 내용', messagePlaceholder: '예산, 입주일, 필요 면적, 요청 자료 등 필요한 내용만 적어주세요.',
     consent: '문의 응대를 위한 개인정보 수집·이용에 동의합니다.', privacyLink: '개인정보처리방침 보기',
@@ -251,15 +252,17 @@ export function mountInquiryChat(container, { locale = 'ko' } = {}) {
 
     const field = form.dataset.field;
     const skipped = event.submitter?.classList.contains('is-secondary') === true;
-    const value = submittedChatValue(data.get(field), skipped);
-    if (field === 'phone') {
-      try {
-        normalizePhone(value, { international: activeLocale === 'en' });
-      } catch {
-        state.status = copy.invalidPhone;
-        render();
-        return;
-      }
+    const raw = data.get(field);
+    const value = submittedChatValue(raw, skipped);
+    try {
+      if (field === 'phone') normalizePhone(value, { international: activeLocale === 'en' });
+      else checkInquiryText(field,value,{locale:activeLocale});
+    } catch (error) {
+      state.status = field === 'phone' ? copy.invalidPhone : error.message;
+      render();
+      const input = container.querySelector('[data-chat-form] :is(input:not(.lr-inquiry-chat__honeypot),textarea)');
+      if (input) {input.value = raw ?? '';input.setAttribute('aria-invalid','true');}
+      return;
     }
     if (field === 'externalListingRef' && ['zigbang', 'dabang'].includes(state.values.sourceChannel) && !value) {
       state.status = copy.listingRequired;
@@ -390,7 +393,8 @@ function renderChoices(field, choices) {
 function renderTextForm(field, type, placeholder, allowSkip, inputMode = '', { fieldLabels, copy }) {
   return `
     <form data-chat-form data-field="${field}" class="lr-inquiry-chat__form">
-      <input name="${field}" type="${type}" maxlength="80" aria-label="${escapeHtml(fieldLabels[field])}" ${inputMode ? `inputmode="${inputMode}"` : ''} placeholder="${escapeHtml(placeholder)}" ${allowSkip ? '' : 'required'} autocomplete="${field === 'name' ? 'name' : field === 'phone' ? 'tel' : 'off'}">
+      <input name="${field}" type="${type}" aria-label="${escapeHtml(fieldLabels[field])}" aria-describedby="inquiry-chat-field-help" ${inputMode ? `inputmode="${inputMode}"` : ''} ${allowSkip ? '' : 'required'} autocomplete="${field === 'name' ? 'name' : field === 'phone' ? 'tel' : 'off'}">
+      <small id="inquiry-chat-field-help">${escapeHtml(placeholder)}</small>
       <div><button type="submit">${escapeHtml(copy.next)}</button>${allowSkip ? `<button type="submit" class="is-secondary" name="${field}" value="">${escapeHtml(copy.skip)}</button>` : ''}</div>
     </form>
   `;
@@ -399,7 +403,8 @@ function renderTextForm(field, type, placeholder, allowSkip, inputMode = '', { f
 function renderMessageForm(initialValue = '', { copy }) {
   return `
     <form data-chat-form data-field="message" class="lr-inquiry-chat__form">
-      <textarea name="message" maxlength="1000" rows="5" aria-label="${escapeHtml(copy.messageLabel)}" placeholder="${escapeHtml(copy.messagePlaceholder)}">${escapeHtml(initialValue)}</textarea>
+      <textarea name="message" rows="5" aria-label="${escapeHtml(copy.messageLabel)}" aria-describedby="inquiry-chat-field-help">${escapeHtml(initialValue)}</textarea>
+      <small id="inquiry-chat-field-help">${escapeHtml(copy.messagePlaceholder)}</small>
       <div><button type="submit">${escapeHtml(copy.next)}</button><button type="submit" class="is-secondary" name="message" value="">${escapeHtml(copy.skip)}</button></div>
     </form>
   `;

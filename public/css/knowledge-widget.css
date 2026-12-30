@@ -322,6 +322,7 @@
 .lr-inquiry-chat__history span {
   justify-self: end;
   max-width: 82%;
+  overflow-wrap: anywhere;
   padding: .5rem .7rem;
   border-radius: 13px 13px 4px 13px;
   color: #fff;
@@ -382,7 +383,9 @@
 .lr-inquiry-chat__form { display: grid; gap: .55rem; }
 .lr-inquiry-chat__form input,
 .lr-inquiry-chat__form textarea {
+  box-sizing: border-box;
   width: 100%;
+  min-height: 44px;
   padding: .72rem .78rem;
   border: 1px solid #cec5b9;
   border-radius: 10px;

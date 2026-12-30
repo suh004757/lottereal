@@ -28,6 +28,7 @@ class FormInputBrowserTest(unittest.TestCase):
                     self.failed_forms(page, expect)
                     self.visit_and_report(page, expect)
                     self.inquiry(page, expect)
+                    self.inquiry_chat(page, expect)
                     self.assertEqual(errors, [])
 
     def fixture(self, context):
@@ -222,3 +223,32 @@ class FormInputBrowserTest(unittest.TestCase):
         expect(page.locator('[data-inquiry-status]')).to_contain_text('접수되었습니다')
         self.assertEqual(page.evaluate('window.inquiry.phone'), '01000000000')
         self.check_layout(page, phone)
+
+    def inquiry_chat(self, page, expect):
+        page.add_style_tag(url=ORIGIN + '/css/knowledge-widget.css')
+        page.evaluate('''async () => {
+          const {mountInquiryChat} = await import('/js/inquiryChat.js');
+          const root = Object.assign(document.createElement('div'),{id:'test-chat'});
+          document.querySelector('main').append(root);
+          mountInquiryChat(root);
+        }''')
+        chat = page.locator('#test-chat')
+        chat.locator('[data-chat-choice=consultation]').click()
+        chat.locator('[data-chat-choice=website]').click()
+        name = chat.locator('input[name=name]')
+        name.fill('🙂'*81)
+        chat.get_by_role('button', name='다음').click()
+        expect(chat.get_by_role('alert')).to_contain_text('80자를 초과')
+        expect(name).to_have_value('🙂'*81)
+        name.fill('🙂'*80)
+        chat.get_by_role('button', name='다음').click()
+        phone = chat.locator('input[name=phone]')
+        phone.fill('123456789')
+        chat.get_by_role('button', name='다음').click()
+        expect(phone).to_have_value('123456789')
+        expect(chat.get_by_role('alert')).to_contain_text('국내 전화번호')
+        phone.fill(PHONE)
+        expect(chat.locator('#inquiry-chat-field-help')).to_be_visible()
+        self.check_layout(page, phone)
+        chat.get_by_role('button', name='다음').click()
+        expect(chat.locator('[data-chat-choice=anytime]')).to_be_visible()

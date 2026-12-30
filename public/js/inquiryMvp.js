@@ -52,12 +52,20 @@ const EVENT_BY_TYPE = Object.freeze({
   consultation: 'general_inquiry_complete'
 });
 
-function cleanText(value, maxLength, field, label, isEnglish) {
+const TEXT_FIELDS = {
+  externalListingRef: [80,'매물번호','the listing reference'],
+  name: [80,'이름','your name'],
+  message: [1000,'문의 내용','your message']
+};
+
+export function checkInquiryText(field, value, {locale = 'ko'} = {}) {
   const text = String(value || '').trim();
+  if (!Object.hasOwn(TEXT_FIELDS,field)) return text;
+  const [maxLength,ko,en] = TEXT_FIELDS[field];
   if (textLength(text) > maxLength) {
-    throw Object.assign(new Error(isEnglish ? `Use ${maxLength} characters or fewer for ${label}.` : `${label}: ${maxLength}자를 초과했습니다. ${maxLength}자 이내로 입력해 주세요.`),{field});
+    throw Object.assign(new Error(locale === 'en' ? `Use ${maxLength} characters or fewer for ${en}.` : `${ko}: ${maxLength}자를 초과했습니다. ${maxLength}자 이내로 입력해 주세요.`),{field});
   }
-  return text.replace(/\s+/g, ' ');
+  return text;
 }
 
 export function normalizeInquiryIntent(value) {
@@ -92,10 +100,11 @@ export function buildInquiryPayload(values = {}, { locale = 'ko' } = {}) {
   const inquiryType = TYPE_LABELS[values.inquiryType] ? values.inquiryType : 'consultation';
   const sourceChannel = SOURCE_LABELS[values.sourceChannel] ? values.sourceChannel : 'other';
   const callbackTime = CALLBACK_LABELS[values.callbackTime] ? values.callbackTime : 'anytime';
-  const externalListingRef = cleanText(values.externalListingRef, 80,'externalListingRef',isEnglish ? 'the listing reference' : '매물번호',isEnglish);
-  const name = cleanText(values.name, 80,'name',isEnglish ? 'your name' : '이름',isEnglish);
+  const cleanText = field => checkInquiryText(field,values[field],{locale}).replace(/\s+/g,' ');
+  const externalListingRef = cleanText('externalListingRef');
+  const name = cleanText('name');
   const phone = normalizePhone(values.phone, { international: isEnglish });
-  const message = cleanText(values.message, 1000,'message',isEnglish ? 'your message' : '문의 내용',isEnglish);
+  const message = cleanText('message');
 
   const typeLabel = typeLabels[inquiryType];
   const sourceLabel = sourceLabels[sourceChannel];
