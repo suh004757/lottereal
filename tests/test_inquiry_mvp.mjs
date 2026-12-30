@@ -20,6 +20,7 @@ const formValues = {
 
 assert.equal(normalizePhone(formValues.phone), '01012345678');
 assert.throws(() => normalizePhone('02-123'), /국내 전화번호/);
+assert.throws(() => normalizePhone('0507-0000-0000'), /12자리/);
 assert.equal(normalizePhone('＋８２ (０)２—００００—００００'), '0200000000');
 assert.throws(() => normalizePhone('123456789'), /국내 전화번호/);
 for (const [field,n] of [['name',80],['externalListingRef',80],['message',1000]]) {

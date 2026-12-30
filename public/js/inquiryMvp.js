@@ -1,4 +1,4 @@
-import {koreanPhone,PHONE_EXAMPLE,textLength} from './utils/formInput.mjs';
+import {koreanPhone,phoneError,textLength} from './utils/formInput.mjs';
 
 const TYPE_LABELS = Object.freeze({
   callback: '전화 요청',
@@ -74,8 +74,9 @@ export function normalizeInquiryIntent(value) {
 }
 
 export function normalizePhone(value, { international = false } = {}) {
-  const digits = koreanPhone(value);
-  if (!digits) throw Object.assign(new Error(international ? 'Please enter a Korean phone number.' : `연락받을 국내 전화번호를 입력해 주세요. ${PHONE_EXAMPLE}`),{field:'phone'});
+  // The inquiry table stores 9 to 11 digits; a 12-digit 050 number would be refused on send.
+  const digits = koreanPhone(value,{maxLength:11});
+  if (!digits) throw Object.assign(new Error(international ? 'Please enter a Korean phone number.' : phoneError(value,11)),{field:'phone'});
   return digits;
 }
 

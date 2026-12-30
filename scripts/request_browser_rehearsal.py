@@ -157,9 +157,9 @@ def run_guest_matrix(browser, public: Path, admin_sdk: str, out: Path) -> list[d
 def run_submission_states(browser, public: Path, admin_sdk: str) -> dict:
     observed = {}
     for mode, expected in [
-        ("failure", "잠시 접수할 수 없습니다"),
+        ("failure", "잠시 접수할 수 없어요"),
         ("duplicate", "이미 접수되어 있습니다"),
-        ("daily", "3회를 모두 사용했습니다"),
+        ("daily", "3회를 모두 사용했어요"),
         ("invalid", "접수 기준에 맞지 않습니다"),
     ]:
         page, blocked, errors = open_page(browser, public, admin_sdk, 390)
