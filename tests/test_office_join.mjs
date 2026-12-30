@@ -29,12 +29,12 @@ test('validates required fields, formats, control characters and length boundari
 
 test('registration number accepts every certificate format and explains what is wrong',() => {
   const check = registration_no => validateOfficeJoin({...sample,registration_no});
-  for (const [typed,saved] of [['00000200000000','00000-2000-00000'],['제 00000–2000–00000 호','00000-2000-00000'],['123123123123','123123123123'],['가0000-0000','가0000-0000']]) {
+  for (const [typed,saved] of [['00000200000000','00000-2000-00000'],['제 00000–2000–00000 호','00000-2000-00000'],['등록번호： 제 ０００００—２０００—０００００ 호','00000-2000-00000'],['123123123123','123123123123'],['가0000-0000','가0000-0000']]) {
     assert.deepEqual(check(typed).errors,{},typed);
     assert.equal(check(typed).value.p_registration_no,saved);
   }
   for (const typed of ['','1234','abcd-1234','가나다라마','0000--0000','0'.repeat(31)]) assert.ok(check(typed).errors.registration_no,typed);
-  for (const [typed,reason] of [['',/적어 주세요/],['1234',/너무 짧아요/],['abcd-1234',/숫자와 한글/],['0000--0000',/줄표/],['0'.repeat(31),/너무 길어요/]]) assert.match(check(typed).errors.registration_no,reason,typed);
+  for (const [typed,reason] of [['',/적어 주세요/],['1234',/너무 짧아요/],['abcd-1234',/번호만 적어 주세요/],['0000--0000',/줄표/],['0'.repeat(31),/너무 길어요/]]) assert.match(check(typed).errors.registration_no,reason,typed);
 });
 
 test('the example stays visible while typing',async () => {

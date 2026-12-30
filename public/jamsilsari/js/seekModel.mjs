@@ -1,3 +1,6 @@
+import {readManwon,moneyError,MONEY_MAX} from '../../js/utils/manwonInput.mjs';
+import {koreanPhone,phoneError,textLength} from '../../js/utils/formInput.mjs';
+
 export const SEEK_TYPES = ['전세','월세','매매','단기임대'];
 export const SEEK_ROOMS = ['상관없어요','1개','2개','3개','4개 이상'];
 export const SEEK_MOVE_INS = ['빨리','3개월 안','6개월 안','아직 몰라요'];
@@ -5,14 +8,13 @@ export const SEEK_NEEDS = ['주차','엘리베이터','반려동물','초등학�
 export const SEEK_NEIGHBORHOODS = ['잠실동','신천동','삼전동','석촌동','송파동','방이동','가락동','문정동'];
 export const PUBLIC_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const digits = value => String(value ?? '').replace(/\D/g,'');
+export const SEEK_BUDGET = {min:1n,max:MONEY_MAX.budget};
+export const SEEK_MONTHLY = {min:1n,max:MONEY_MAX.monthly};
 const oneOf = (value, values) => values.includes(value) ? value : '';
 const uniqueFixed = (values, allowed, max) => [...new Set((values ?? []).filter(value => allowed.includes(value)))].slice(0,max);
 export function formatManwon(value) {
-  const amount = Number(digits(value));
-  if (!Number.isSafeInteger(amount) || amount <= 0) return '';
-  const uk = Math.floor(amount / 10000), man = amount % 10000;
-  return `${uk ? `${uk.toLocaleString('ko-KR')}억` : ''}${man ? `${uk ? ' ' : ''}${man.toLocaleString('ko-KR')}만원` : ''} 이하`;
+  const result = readManwon(value,SEEK_BUDGET);
+  return result.error ? '' : `${result.text} 이하`;
 }
 export function normalizeSeek(raw) {
   const type = oneOf(raw.transaction_type,SEEK_TYPES);
@@ -21,13 +23,13 @@ export function normalizeSeek(raw) {
   return {
     transaction_type:type,
     places,
-    budget_manwon:digits(raw.budget_manwon),
-    monthly_rent_manwon:digits(raw.monthly_rent_manwon),
+    budget_manwon:readManwon(raw.budget_manwon,SEEK_BUDGET).value?.toString() ?? '',
+    monthly_rent_manwon:readManwon(raw.monthly_rent_manwon,SEEK_MONTHLY).value?.toString() ?? '',
     rooms:oneOf(raw.rooms,SEEK_ROOMS),
     move_in:oneOf(raw.move_in,SEEK_MOVE_INS),
     needs,
-    phone:digits(raw.phone),
-    name:String(raw.name ?? '').trim().slice(0,30),
+    phone:koreanPhone(raw.phone,{maxLength:11}) ?? '',
+    name:String(raw.name ?? '').trim(),
     publish_preview:Boolean(raw.publish_preview),
     privacy_consent:Boolean(raw.privacy_consent),
   };
@@ -35,19 +37,20 @@ export function normalizeSeek(raw) {
 export function validateSeek(raw) {
   const value = normalizeSeek(raw), errors = {};
   if (!value.transaction_type) errors.transaction_type = '거래 유형을 골라 주세요.';
-  if (!value.places.length) errors.places = '단지나 동네를 한 곳 이상 골라 주세요.';
+  if (!value.places.length) errors.places = '검색 결과에서 단지나 동네를 눌러 선택해 주세요.';
   if ((raw.places ?? []).length > 3) errors.places = '단지나 동네는 3곳까지 고를 수 있어요.';
-  if (!/^\d{1,9}$/.test(value.budget_manwon) || Number(value.budget_manwon) < 1) errors.budget = '최대 금액을 만원 단위 숫자로 적어 주세요.';
-  if (['월세','단기임대'].includes(value.transaction_type) && (!/^\d{1,7}$/.test(value.monthly_rent_manwon) || Number(value.monthly_rent_manwon) < 1)) errors.monthly = '월세 최대 금액을 만원 단위 숫자로 적어 주세요.';
+  if (!value.budget_manwon) errors.budget = moneyError(readManwon(raw.budget_manwon,SEEK_BUDGET).error,'최대 금액',SEEK_BUDGET);
+  if (['월세','단기임대'].includes(value.transaction_type) && !value.monthly_rent_manwon) errors.monthly = moneyError(readManwon(raw.monthly_rent_manwon,SEEK_MONTHLY).error,'월세 최대 금액',SEEK_MONTHLY);
   if (!value.rooms) errors.rooms = '방 수를 골라 주세요.';
   if (!value.move_in) errors.move_in = '입주 시기를 골라 주세요.';
   if ((raw.needs ?? []).length > 3) errors.needs = '꼭 필요한 것은 3개까지 고를 수 있어요.';
-  if (!/^0\d{8,10}$/.test(value.phone)) errors.phone = '연락받을 전화번호를 숫자 9~11자리로 적어 주세요.';
+  if (!value.phone) errors.phone = phoneError(raw.phone,11);
+  if (textLength(value.name) > 30) errors.name = '이름이 너무 길어요. 30자 이내로 적어 주세요.';
   if (!value.privacy_consent) errors.privacy_consent = '개인정보 수집·이용에 동의해 주세요.';
   return {value,errors};
 }
 export function seekSummary(value) {
-  const monthly = ['월세','단기임대'].includes(value.transaction_type) ? ` / 월세 ${Number(value.monthly_rent_manwon).toLocaleString('ko-KR')}만원 이하` : '';
+  const monthly = ['월세','단기임대'].includes(value.transaction_type) ? ` / 월세 ${formatManwon(value.monthly_rent_manwon)}` : '';
   const details = [value.rooms === '상관없어요' ? '' : `방 ${value.rooms}`,value.move_in === '아직 몰라요' ? '' : `${value.move_in} 입주`,...value.needs].filter(Boolean);
   return {type:value.transaction_type,places:value.places.join(', '),price:`${formatManwon(value.budget_manwon)}${monthly}`,details:details.join(', ')};
 }

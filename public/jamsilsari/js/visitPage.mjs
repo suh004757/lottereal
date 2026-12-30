@@ -1,4 +1,5 @@
-import {$,el,requireResult} from './shared.mjs';
+import {$,el,requireResult,failureCallAfter} from './shared.mjs';
+import {koreanPhone,phoneError} from '../../js/utils/formInput.mjs';
 import {callPublicRpc} from './privateLink.mjs';
 import {browseRepository,loadDetail,listingPrice,transactionType} from './platformListings.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
@@ -8,6 +9,7 @@ import {VISIT_VERSION} from './visitModel.mjs';
 import {visitChoices} from './visitChoices.mjs';
 
 const form = $('#visit-form'), notice = $('[data-visit-message]');
+const failureCall = failureCallAfter(notice);
 form.addEventListener('submit',event => event.preventDefault());
 const id = new URLSearchParams(location.search).get('id');
 start().catch(() => {$('#visit-unavailable').hidden = false;}).finally(() => {$('#visit-loading').hidden = true;});
@@ -31,10 +33,10 @@ async function start() {
   const submit = form.querySelector('[type=submit]');
   form.addEventListener('submit',async event => {
     event.preventDefault(); if (submit.disabled) return;
-    notice.textContent = '';
+    notice.textContent = '';failureCall.hidden = true;
     const dates = choices(notice); if (!dates) return;
-    const phone = form.elements.phone.value.replace(/[\s()-]/g,'');
-    if (!/^0[0-9]{8,10}$/.test(phone)) {notice.textContent = '전화번호를 확인해 주세요.';form.elements.phone.focus();return;}
+    const phone = koreanPhone(form.elements.phone.value,{maxLength:11});
+    if (!phone) {notice.textContent = phoneError(form.elements.phone.value,11);form.elements.phone.focus();return;}
     submit.disabled = true;
     try {
       const result = await requireResult(client.rpc('pf_submit_visit_with_status',{
@@ -45,7 +47,10 @@ async function start() {
       receipt.append(el('h2','남겨 주셔서 고마워요'),el('p',token ? '중개사가 확인하고 연락드려요.' : '앞서 받은 진행 상황 링크가 있다면 그 링크에서 확인해 주세요.'));
       appendStatusReceipt(receipt,token);form.replaceWith(receipt);receipt.focus();
     } catch (error) {
-      notice.textContent = error?.code === '55000' ? '지금은 이 매물에 요청을 남길 수 없어요. 전화로 문의해 주세요.' : '요청을 보내지 못했어요. 고른 날짜를 확인하고 다시 시도하거나 전화해 주세요.';
+      notice.textContent = error?.code === '55000' ? '지금은 이 매물에 요청을 남길 수 없어요. 전화로 문의해 주세요.'
+        : error?.code === '22023' && error.message === 'invalid visit choices' ? '고른 날짜나 시간대를 보낼 수 없어요. 날짜와 시간대를 다시 골라 주세요.'
+        : '요청을 보내지 못했어요. 잠시 후 다시 시도하거나 전화해 주세요.';
+      failureCall.hidden = false;
       notice.focus();
     } finally {submit.disabled = false;}
   });

@@ -4,8 +4,12 @@ import {wonFromManwon} from './displayMoney.mjs';
 import {TYPES,transactionType} from './platformListings.mjs';
 import {SERVICE_DONGS} from './legalListing.mjs';
 import {complexHref,factsOf,matchComplex,searchComplexes} from './complexData.mjs';
+import {readManwon,moneyError,MONEY_MAX} from '../../js/utils/manwonInput.mjs';
 
 const amountKeys = ['minPrice','maxPrice','minRent','maxRent'];
+const moneyRules = key => ({max:key.endsWith('Rent') ? MONEY_MAX.monthly : MONEY_MAX.budget});
+const priceKind = kind => ['전세','월세'].includes(kind) ? '보증금' : kind || '';
+const changedAmount = (key,before,after) => key.endsWith('Rent') ? (before === '월세') !== (after === '월세') : priceKind(before) !== priceKind(after);
 const choices = {type:TYPES,district:SERVICE_DONGS,area:['small','medium','large'],rooms:['0','1','2','3','4+'],ready:['1'],sort:['price','area']};
 export function readFilters(params, complexes) {
   const out = {};
@@ -14,7 +18,8 @@ export function readFilters(params, complexes) {
   }
   for (const key of amountKeys) {
     if (!out.type || (key.endsWith('Rent') && out.type !== '월세')) continue;
-    if (/^\d{1,9}(\.\d{1,4})?$/.test(params.get(key) ?? '')) out[key] = String(Number(params.get(key)));
+    const result = readManwon(params.get(key),moneyRules(key));
+    if (!result.error) out[key] = result.value.toString();
   }
   for (const [min,max] of [['minPrice','maxPrice'],['minRent','maxRent']]) {
     if (out[min] != null && out[max] != null && +out[min] > +out[max]) {delete out[min];delete out[max];}
@@ -86,7 +91,7 @@ export function bindFilters(complexes, render) {
   const ready = $('#ready-toggle');
   const amountStatus = new Map(amountKeys.map(key => {
     const input = control(key), status = el('span',null,{id:`${key}-help`,class:'fine amount-help','aria-live':'polite'});
-    input.setAttribute('aria-describedby',status.id);input.after(status);
+    input.setAttribute('aria-describedby',`${status.id} ${key.endsWith('Rent') ? 'rent' : 'price'}-example filter-error`);input.after(status);
     return [key,status];
   }));
   for (const c of complexes) control('complex').append(el('option',c.name,{value:c.slug}));
@@ -109,7 +114,7 @@ export function bindFilters(complexes, render) {
       const rent = key.endsWith('Rent'), input = control(key);
       input.disabled = !kind || (rent && kind !== '월세');
       input.setAttribute('aria-label',`${key.startsWith('min') ? '최소' : '최대'} ${rent ? '월세' : priceLabel}(만원)`);
-      amountStatus.get(key).textContent = !mobile.matches ? '' : !kind ? (key === 'minPrice' ? '거래 유형을 먼저 고르세요' : '') : input.value && input.validity.valid && !input.disabled ? wonFromManwon(Number(input.value)) : '';
+      amountStatus.get(key).textContent = !kind ? (key === 'minPrice' ? '거래 유형을 먼저 골라 주세요' : '') : input.disabled ? '' : readManwon(input.value,moneyRules(key)).text ?? '';
     }
   };
   function syncControls(opts) {
@@ -146,9 +151,12 @@ export function bindFilters(complexes, render) {
     if (search !== location.search) history.pushState(null,'',`${location.pathname}${search}${location.hash}`);
     paint(opts);
   }
-  trigger.addEventListener('click',() => {syncControls(fromURL());$('#filter-error').textContent = '';dialog.showModal();});
+  let sheetKind = '';
+  trigger.addEventListener('click',() => {syncControls(fromURL());sheetKind = sheetType.value;error.textContent = '';dialog.showModal();});
   sheetType.addEventListener('change',() => {
-    for (const key of amountKeys) control(key).value = '';
+    for (const key of amountKeys) if (changedAmount(key,sheetKind,sheetType.value)) control(key).value = '';
+    sheetKind = sheetType.value;
+    error.textContent = '';
     syncMoney(sheetType.value);
   });
   for (const key of amountKeys) control(key).addEventListener('input',() => syncMoney(dialog.open ? sheetType.value : type.value));
@@ -159,20 +167,24 @@ export function bindFilters(complexes, render) {
     if (dialog.open) dialog.close();else (mobile.matches ? trigger : control('complex')).focus();
   });
   type.forEach(radio => radio.addEventListener('change',() => {
-    const opts = fromURL();for (const key of amountKeys) delete opts[key];
+    const opts = fromURL();for (const key of amountKeys) if (changedAmount(key,opts.type,type.value)) delete opts[key];
     delete opts.type;
     if (type.value) opts.type = type.value;
     apply(opts);
   }));
   control('sort').addEventListener('change',() => apply(readFilters(new URLSearchParams({...fromURL(),sort:control('sort').value}),complexes)));
   function commit(focus = false) {
-    const invalid = amountKeys.map(control).find(input => !input.disabled && !input.validity.valid);
-    if (invalid) {error.textContent = '금액은 만원 단위 숫자로 입력해 주세요.';if (focus) invalid.focus();return;}
     const params = new URLSearchParams(new FormData(form));
     if (dialog.open) params.set('type',sheetType.value);
+    for (const key of amountKeys) {
+      const input = control(key), result = readManwon(input.value,moneyRules(key));
+      if (input.disabled || result.error === 'empty') {params.delete(key);continue;}
+      if (result.error) {error.textContent = moneyError(result.error,input.getAttribute('aria-label'),moneyRules(key));if (focus) input.focus();return;}
+      params.set(key,result.value.toString());
+    }
     for (const [min,max] of [['minPrice','maxPrice'],['minRent','maxRent']]) {
       if (params.get(min) && params.get(max) && +params.get(min) > +params.get(max)) {
-        error.textContent = '최소 금액이 최대 금액보다 큽니다.';if (focus) control(min).focus();return;
+        error.textContent = `${control(min).getAttribute('aria-label')}: 최대 금액 이하로 적어 주세요.`;if (focus) control(min).focus();return;
       }
     }
     apply(readFilters(params,complexes));if (dialog.open) dialog.close();

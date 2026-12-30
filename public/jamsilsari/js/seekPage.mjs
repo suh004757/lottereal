@@ -1,7 +1,8 @@
-import {$,el,requireResult} from './shared.mjs';
+import {$,el,requireResult,failureCallAfter} from './shared.mjs';
 import {loadComplexes} from './complexData.mjs';
 import {formComplex} from './formComplex.mjs';
-import {SEEK_NEIGHBORHOODS,formatManwon,seekPayload,seekSummary,validateSeek} from './seekModel.mjs';
+import {SEEK_NEIGHBORHOODS,SEEK_BUDGET,SEEK_MONTHLY,seekPayload,seekSummary,validateSeek} from './seekModel.mjs';
+import {readManwon} from '../../js/utils/manwonInput.mjs';
 import {appendStatusReceipt,countSeekSource,requestStatusEnabled,seekSource,submitSeek} from './requestStatusIntegration.mjs';
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 
@@ -14,6 +15,7 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
   // Block native navigation before any catalog or client request can settle.
   form.addEventListener('submit',event => event.preventDefault());
   const notice = $('#seek-unavailable');
+  const status = $('#seek-status'), failureCall = failureCallAfter(status);
   let client, statusEnabled;
   try {
     client = await getAnonymousClient();
@@ -34,10 +36,10 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
   const type = params.get('type');
   const typeControl = form.elements.transaction_type;
   if ([...typeControl].some(input => input.value === type)) typeControl.value = type;
-  const amount = value => /^\d{1,9}$/.test(value ?? '') ? value : '';
+
   if (SEEK_NEIGHBORHOODS.includes(params.get('place'))) selectedPlaces.push(params.get('place'));
-  form.elements.budget_manwon.value = amount(params.get('maxPrice'));
-  form.elements.monthly_rent_manwon.value = amount(params.get('maxRent'));
+  form.elements.budget_manwon.value = readManwon(params.get('maxPrice'),SEEK_BUDGET).value?.toString() ?? '';
+  form.elements.monthly_rent_manwon.value = readManwon(params.get('maxRent'),SEEK_MONTHLY).value?.toString() ?? '';
 
   function closeSuggestions() {placeList.hidden = true;placeInput.setAttribute('aria-expanded','false');placeInput.removeAttribute('aria-activedescendant');}
   function paintPlaces() {
@@ -55,7 +57,7 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
       label.append(input,el('span',name));return label;
     }));
     placeInput.disabled = selectedPlaces.length >= 3;
-    placeInput.placeholder = selectedPlaces.length >= 3 ? '3곳을 모두 골랐어요' : '예: 엘스, 파크리오, 삼전동';
+    placeInput.placeholder = selectedPlaces.length >= 3 ? '3곳을 모두 골랐어요' : '';
   }
   function addPlace(name) {
     if (!name || selectedPlaces.includes(name) || selectedPlaces.length >= 3) return;
@@ -103,8 +105,8 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
     $('#budget-label').textContent = transaction === '매매' ? '가격은 얼마까지 괜찮으세요?' : '보증금은 얼마까지 괜찮으세요?';
     $('#monthly-row').hidden = !monthly;form.elements.monthly_rent_manwon.disabled = !monthly;
     if (!monthly) paintError('monthly','');
-    $('#budget-output').textContent = formatManwon(form.elements.budget_manwon.value);
-    $('#monthly-output').textContent = form.elements.monthly_rent_manwon.value ? `월세 ${Number(form.elements.monthly_rent_manwon.value.replace(/\D/g,'')).toLocaleString('ko-KR')}만원 이하` : '';
+    $('#budget-output').textContent = readManwon(form.elements.budget_manwon.value,SEEK_BUDGET).text ?? '';
+    $('#monthly-output').textContent = readManwon(form.elements.monthly_rent_manwon.value,SEEK_MONTHLY).text ?? '';
   }
   function wantCard(value) {
     const summary = seekSummary(value), item = el('li',null,{class:'want'});
@@ -119,7 +121,7 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
     else target.replaceChildren(wantCard(value));
   }
   form.addEventListener('input',event => {
-    $('#seek-status').hidden = true;
+    if (!submit.disabled) status.hidden = failureCall.hidden = true;
     if (event.target.name === 'needs') limitNeeds();
     if (['transaction_type','budget_manwon','monthly_rent_manwon'].includes(event.target.name)) updateMoney();
     const map = {budget_manwon:'budget',monthly_rent_manwon:'monthly'};
@@ -132,17 +134,17 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
   let pending = false;
   form.querySelector('[type=submit]').before(accountNotice());
   form.addEventListener('submit',async event => {
-    event.preventDefault();if (!check() || pending) return;
+    event.preventDefault();if (!check() || pending || submit.disabled) return;
     placesTouched = true;
     const {value,errors} = validateSeek(rawValues());
-    for (const key of ['places','budget','monthly','needs','phone','privacy_consent']) paintError(key,errors[key] || '');
+    for (const key of ['places','budget','monthly','needs','phone','name','privacy_consent']) paintError(key,errors[key] || '');
     const first = Object.keys(errors)[0];
     if (first) {
-      const status = $('#seek-status');status.hidden = false;status.textContent = `${Object.keys(errors).length}개 항목을 확인해 주세요.`;
+      failureCall.hidden = true;status.hidden = false;status.textContent = `${Object.keys(errors).length}개 항목을 확인해 주세요.`;
       const focus = first === 'places' ? placeInput : first === 'budget' ? form.elements.budget_manwon : first === 'monthly' ? form.elements.monthly_rent_manwon : form.elements[first];focus?.focus();return;
     }
     const original = submit.textContent;
-    $('#seek-status').hidden = true;pending = true;submit.setAttribute('aria-disabled','true');submit.textContent = '보내는 중…';
+    status.hidden = failureCall.hidden = true;pending = true;submit.setAttribute('aria-disabled','true');submit.textContent = '보내는 중…';
     try {
       const token = await submitSeek(client,seekPayload(value),statusEnabled);
       countSeekSource(client,token,source);
@@ -154,8 +156,10 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
       void appendAccountReceipt(receipt,token,owner);
     } catch (error) {
       if (!check()) return;
-      if (error?.code === '55000') {form.hidden = true;notice.hidden = false;notice.focus();return;}
-      const status = $('#seek-status');status.hidden = false;status.textContent = '조건을 보내지 못했습니다. 잠시 후 다시 시도하거나 전화해 주세요.';status.focus();
+      if (error?.code === '55000') {submit.disabled = true;notice.hidden = false;}
+      status.hidden = failureCall.hidden = false;
+      status.textContent = submit.disabled ? '지금은 조건을 보낼 수 없어요. 적은 내용은 아래에서 확인하거나 복사할 수 있어요.' : '조건을 보내지 못했어요. 잠시 후 다시 시도하거나 전화해 주세요.';
+      status.focus();
     } finally {pending = false;submit.removeAttribute('aria-disabled');submit.textContent = original;}
   });
   submit.disabled = false;

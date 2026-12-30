@@ -37,13 +37,13 @@
 <form class="panel form-stack seek-form join-form" id="join-form" method="post" autocomplete="off" novalidate hidden>
 <h2>이용 신청서</h2>
 <p id="join-status" class="seek-status" role="status" tabindex="-1" hidden></p>
-<div><label for="office_name">사무소 이름</label><input id="office_name" name="office_name" maxlength="80" aria-describedby="error-office_name" required><span class="field-error" id="error-office_name"></span></div>
-<div><label for="registration_no">중개사무소 등록번호</label><p id="registration-help" class="fine">사무소에 걸린 중개사무소 등록증에 적혀 있어요.<br>예: 11710-2018-00000<br>줄표(-)는 빼도 되고, 예시와 모양이 달라도 등록증에 적힌 그대로 적으면 돼요.</p><input id="registration_no" name="registration_no" maxlength="30" aria-describedby="registration-help error-registration_no" required><span class="field-error" id="error-registration_no"></span></div>
+<div><label for="office_name">사무소 이름</label><input id="office_name" name="office_name" aria-describedby="error-office_name" required><span class="field-error" id="error-office_name"></span></div>
+<div><label for="registration_no">중개사무소 등록번호</label><p id="registration-help" class="fine">사무소에 걸린 중개사무소 등록증에 적혀 있어요.<br>예: 11710-2018-00000<br>줄표(-)는 빼도 되고, 예시와 모양이 달라도 등록증에 적힌 그대로 적으면 돼요.</p><input id="registration_no" name="registration_no" aria-describedby="registration-help error-registration_no" required><span class="field-error" id="error-registration_no"></span></div>
 
-<div><label for="applicant_name">신청하는 분 이름</label><input id="applicant_name" name="applicant_name" maxlength="30" aria-describedby="error-applicant_name" required><span class="field-error" id="error-applicant_name"></span></div>
+<div><label for="applicant_name">신청하는 분 이름</label><input id="applicant_name" name="applicant_name" aria-describedby="error-applicant_name" required><span class="field-error" id="error-applicant_name"></span></div>
 <div><label for="role">역할</label><select id="role" name="role" aria-describedby="error-role" required><option value="">골라 주세요</option></select><span class="field-error" id="error-role"></span></div>
-<div><label for="phone">연락받을 번호</label><input id="phone" name="phone" type="tel" inputmode="tel" maxlength="20" aria-describedby="error-phone" required><span class="field-error" id="error-phone"></span></div>
-<div><label for="join-message">전할 말 (선택, 300자까지)</label><textarea id="join-message" name="message" maxlength="300" rows="3" aria-describedby="error-message"></textarea><span class="field-error" id="error-message"></span></div>
+<div><label for="phone">연락받을 번호</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="join-phone-help error-phone" required><small id="join-phone-help" class="fine">예: 010-0000-0000 또는 02-0000-0000</small><span class="field-error" id="error-phone"></span></div>
+<div><label for="join-message">전할 말 (선택, 300자까지)</label><textarea id="join-message" name="message" rows="3" aria-describedby="error-message"></textarea><span class="field-error" id="error-message"></span></div>
 <p class="fine">서류는 지금 보내지 않으셔도 돼요. 등록 정보가 다를 때만 등록증을 부탁드려요.</p>
 <section class="seek-show" aria-label="개인정보 안내">
 <div class="fine join-privacy" id="join-privacy">

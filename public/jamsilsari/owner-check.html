@@ -32,9 +32,9 @@
 </div>
 </div>
 <form id="price-form" class="price-form" method="post" hidden novalidate>
-<h2>바뀐 금액을 적어주세요</h2><p>숫자만, 만원 단위로 입력해 주세요.</p>
-<div id="amount-field"><label for="amount">금액 <span>만원</span></label><input id="amount" name="amount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="9"></div>
-<div id="monthly-field" hidden><label for="monthly">월 금액 <span>만원</span></label><input id="monthly" name="monthly" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="7"></div>
+<h2>바뀐 금액을 적어 주세요</h2><p>만원 단위로 딱 떨어지는 금액을 적어 주세요. 금액이 없으면 0을 적어 주세요.</p>
+<div id="amount-field"><label for="amount">금액 <span>만원</span></label><input id="amount" name="amount" inputmode="decimal" autocomplete="off" aria-describedby="amount-help price-error"><small id="amount-help" class="fine">예: 35000 또는 3억 5천만원</small><output id="amount-output" for="amount"></output></div>
+<div id="monthly-field" hidden><label for="monthly">월 금액 <span>만원</span></label><input id="monthly" name="monthly" inputmode="decimal" autocomplete="off" aria-describedby="monthly-help price-error"><small id="monthly-help" class="fine">예: 100 또는 100만원</small><output id="monthly-output" for="monthly"></output></div>
 <p id="price-error" class="form-error" role="alert"></p>
 <button type="submit" class="continue-button" disabled>입력한 내용 확인</button><button type="button" class="text-button" data-back>다른 답 고르기</button>
 </form>

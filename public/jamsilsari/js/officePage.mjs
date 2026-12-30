@@ -204,9 +204,8 @@ async function init() {
       const visit = el('form',null,{class:'panel form-stack'});
       for (const [name,label,type,limit] of [['visited_on','방문일','date'],['visitor','확인자','text',30],['scope','확인 범위 (손님에게 공개, 이름·호수 제외)','text',300]]) {
         const input = el('input',null,{name,type,required:''});
-        if (limit) input.maxLength = limit;
         if (type === 'date') input.max = todayInSeoul();
-        const wrapper = el('label',label); wrapper.append(input); visit.append(wrapper);
+        const wrapper = el('label',limit ? `${label} · ${limit}자까지` : label); wrapper.append(input); visit.append(wrapper);
       }
       const submit = el('button','방문 기록 저장',{type:'submit',class:'button'});
       const feedback = el('p',null,{role:'status'});
@@ -216,7 +215,7 @@ async function init() {
         if (running || unknown || !active || !section.isConnected) return;
         const input = Object.fromEntries([...new FormData(visit)].map(([k,v]) => [k,String(v).trim()]));
         const command = listingCommand(context,row,'visit',input,todayInSeoul());
-        if (!command) {feedback.textContent = '방문일·확인자·확인 범위를 확인해 주세요.';return;}
+        if (!command) {feedback.textContent = '방문일은 오늘까지, 확인자는 30자, 확인 범위는 300자 이내로 적어 주세요.';return;}
         run(command,feedback,() => {feedback.textContent = '사무소 방문 기록을 저장했습니다.';});
       });
       item.addEventListener('office-closed',() => section.remove(),{once:true});

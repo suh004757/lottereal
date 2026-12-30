@@ -66,11 +66,11 @@
 <label class="field wide"><span>단지</span><select name="complex"><option value="">전체</option></select></label>
 <label class="field"><span>동</span><select name="district"><option value="">전체</option></select></label>
 <div class="amount-range" id="price-range" role="group" aria-labelledby="price-label"><span id="price-label">가격(만원)</span><div class="range-pair">
-<label><input type="text" name="minPrice" aria-label="최소 가격(만원)" placeholder="최소" inputmode="decimal" maxlength="14" pattern="[0-9]{1,9}(\.[0-9]{1,4})?"></label><span aria-hidden="true">~</span>
-<label><input type="text" name="maxPrice" aria-label="최대 가격(만원)" placeholder="최대" inputmode="decimal" maxlength="14" pattern="[0-9]{1,9}(\.[0-9]{1,4})?"></label></div></div>
+<label><input type="text" name="minPrice" aria-label="최소 가격(만원)" placeholder="최소" inputmode="decimal"></label><span aria-hidden="true">~</span>
+<label><input type="text" name="maxPrice" aria-label="최대 가격(만원)" placeholder="최대" inputmode="decimal"></label></div><small id="price-example" class="fine">예: 35000 또는 3억 5천만원</small></div>
 <div class="amount-range" id="rent-range" role="group" aria-labelledby="rent-label" hidden><span id="rent-label">월세(만원)</span><div class="range-pair">
-<label><input type="text" name="minRent" aria-label="최소 월세(만원)" placeholder="최소" inputmode="decimal" maxlength="14" pattern="[0-9]{1,9}(\.[0-9]{1,4})?"></label><span aria-hidden="true">~</span>
-<label><input type="text" name="maxRent" aria-label="최대 월세(만원)" placeholder="최대" inputmode="decimal" maxlength="14" pattern="[0-9]{1,9}(\.[0-9]{1,4})?"></label></div></div>
+<label><input type="text" name="minRent" aria-label="최소 월세(만원)" placeholder="최소" inputmode="decimal"></label><span aria-hidden="true">~</span>
+<label><input type="text" name="maxRent" aria-label="최대 월세(만원)" placeholder="최대" inputmode="decimal"></label></div><small id="rent-example" class="fine">예: 100 또는 100만원</small></div>
 <label class="field"><span>전용면적</span><select name="area"><option value="">전체</option><option value="small">60㎡ 미만</option><option value="medium">60~85㎡ 미만</option><option value="large">85㎡ 이상</option></select></label>
 <label class="field"><span>방 수</span><select name="rooms"><option value="">전체</option><option>0</option><option>1</option><option>2</option><option>3</option><option value="4+">4개 이상</option></select></label>
 <label class="toggle" id="ready-toggle"><input name="ready" type="checkbox" value="1">즉시 입주</label>

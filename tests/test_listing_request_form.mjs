@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {COMPLEX_ADDRESSES,formatManwon,submissionErrorMessage,validateRequest} from '../public/jamsilsari/js/listingRequestForm.mjs';
-const base = {property_type:'아파트',address_text:'서울 송파구 잠실동',district:'잠실동',owner_role:'소유자', owner_name:'테스트',owner_phone:'010-0000-0000',privacy_consent:true,brokerage_consent:true};
+const base = {property_type:'아파트',address_text:'시험시 합성동 0',district:'잠실동',owner_role:'소유자', owner_name:'테스트',owner_phone:'010-0000-0000',privacy_consent:true,brokerage_consent:true};
 test('matches M1 transaction-type requirements, including zero and optional short stay', () => {
   for (const [transaction_type, required] of [['매매',['price_manwon']],['전세',['deposit_manwon']],['월세',['deposit_manwon','monthly_rent_manwon']],['단기임대',[]]]) {
     const entry = {...base, transaction_type};
@@ -17,9 +17,9 @@ test('requires both consents and rejects invalid types, amounts, and date', () =
   assert.ok(!('status' in payload));
 });
 test('formats Korean manwon amounts and keeps reviewed complex suggestions', () => {
-  assert.equal(formatManwon('334000'),'33억 4,000만');
+  assert.equal(formatManwon('334000'),'33억 4,000만원');
   assert.equal(formatManwon('10000'),'1억');
-  assert.equal(formatManwon('500'),'500만');
+  assert.equal(formatManwon('500'),'500만원');
   assert.equal(COMPLEX_ADDRESSES.리센츠,'서울특별시 송파구 올림픽로 135');
 });
 test('distinguishes duplicate, daily limit, policy, and uncertain submission errors', () => {

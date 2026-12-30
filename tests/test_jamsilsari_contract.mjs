@@ -85,11 +85,11 @@ test('repair controls and writes follow the participant matrix', async () => {
   await assert.rejects(setRepairStatus({},tenant,row,{id:repair,tenancy_id:id,status:'open'},'acknowledged'));
 });
 
-const relist = {transaction_type:'전세',property_type:'아파트',address_text:'송파구 합성동',district:'송파구',deposit_manwon:'6000',area_m2:'84.95',owner_phone:'010-0000-0000',privacy_consent:true,brokerage_consent:true,owner_name:'ignored',owner_role:'ignored'};
+const relist = {transaction_type:'전세',property_type:'아파트',address_text:'시험시 합성동 0',district:'송파구',deposit_manwon:'6000',area_m2:'84.95',owner_phone:'010-0000-0000',privacy_consent:true,brokerage_consent:true,owner_name:'ignored',owner_role:'ignored'};
 test('relist sends an allowlisted JSON body, requires both consents, handles a duplicate distinctly', async () => {
   const {payload,errors} = validateRelist(relist);
   assert.deepEqual(errors,{});
-  assert.deepEqual(payload,{transaction_type:'전세',property_type:'아파트',address_text:'송파구 합성동',district:'송파구',deposit_manwon:6000,area_m2:84.95,owner_phone:'01000000000',privacy_consent:true,brokerage_consent:true});
+  assert.deepEqual(payload,{transaction_type:'전세',property_type:'아파트',address_text:'시험시 합성동 0',district:'송파구',deposit_manwon:6000,area_m2:84.95,owner_phone:'01000000000',privacy_consent:true,brokerage_consent:true});
   assert.ok(validateRelist({...relist,privacy_consent:false,brokerage_consent:false,deposit_manwon:'9007199254740993'}).errors.deposit_manwon);
   assert.deepEqual(Object.keys(validateRelist({...relist,privacy_consent:false,brokerage_consent:false}).errors),['privacy_consent','brokerage_consent']);
   await assert.rejects(submitRelist({},tenant,row,relist));

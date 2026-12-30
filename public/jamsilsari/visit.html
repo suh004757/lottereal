@@ -25,7 +25,7 @@
 <div id="visit-summary" class="visit-summary" hidden></div>
 <form id="visit-form" class="visit-form" hidden>
 <div data-visit-choices></div>
-<label>전화번호 (필수)<input name="phone" type="tel" autocomplete="tel-national" required maxlength="20"></label>
+<label>전화번호 (필수)<input name="phone" type="tel" autocomplete="tel" aria-describedby="visit-phone-help" required><small id="visit-phone-help" class="fine">예: 010-0000-0000 또는 02-0000-0000</small></label>
 <label class="check visit-consent"><input name="privacy" type="checkbox" required><span>집 보기 약속 잡기를 위한 개인정보 수집·이용에 동의해요. (필수)</span></label>
 <details><summary>개인정보 수집·이용 자세히</summary><p>롯데공인중개사사무소는 집 보기 일정 조율, 전화 안내, 진행 상황 확인을 위해 개인정보를 받아 이용해요. 받는 정보는 매물 식별 정보(매물번호 등), 희망 날짜와 시간대, 전화번호, 동의한 문구 버전이에요. 마지막으로 바뀐 날부터 30일 보관하고, 그 뒤 관리자가 확인해 전화번호를 지워요. 먼저 지우고 싶으면 대표전화로 말씀해 주세요. 동의를 거부할 수 있고, 거부하면 온라인 신청은 어렵지만 대표전화로 문의할 수 있어요. <a href="../privacy.html#visit-privacy">개인정보 처리방침 보기</a></p></details>
 <p data-visit-message role="alert" tabindex="-1"></p>

@@ -103,7 +103,7 @@ async function submitInquiry(event) {
     payload = buildInquiryPayload(inquiryValuesFromFormData(data));
   } catch (error) {
     showStatus(error.message || '입력 내용을 확인해 주세요.', 'error');
-    form.elements.phone?.focus();
+    form.elements[error.field || 'phone']?.focus();
     return;
   }
 

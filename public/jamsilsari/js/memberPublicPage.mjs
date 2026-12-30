@@ -89,7 +89,8 @@ export function memberPublicDetail(target,row,reportListing,extra = {}) {
   const info = el('section',null,{class:'legal-info'}); info.append(el('h2','매물 정보'),facts);
   const report = el('details'); report.append(el('summary','매물 신고'));
   const form = el('form',null,{class:'form-stack'});
-  const select = el('select');
+  const select = el('select',null,{required:''});
+  select.append(el('option','신고 사유를 골라 주세요',{value:'',disabled:'',selected:''}));
   for (const value of ['거래완료','허위·과장','연락 안 됨','기타']) select.append(el('option',value,{value}));
   const label = el('label','신고 사유'); label.append(select);
   const submit = el('button','신고 접수',{type:'submit',class:'button'});
@@ -98,11 +99,17 @@ export function memberPublicDetail(target,row,reportListing,extra = {}) {
   form.append(label,submit,result); report.append(form);
   form.addEventListener('submit',async event => {
     event.preventDefault();
-    if (sent) return;
+    if (sent || !select.value) return;
     sent = true; submit.disabled = true;
     result.textContent = '접수 중입니다.';
     try { await reportListing(row.id,select.value); result.textContent = '신고를 접수했습니다. 직원이 확인하겠습니다.'; }
-    catch { result.textContent = '접수 여부를 확인하지 못했습니다. 다시 제출하기 전에 신고 전화로 확인해 주세요.'; }
+    catch (error) {
+      const rejected = ['22023','P0001','42501','55000','PGRST202','42883'].includes(error?.code);
+      if (rejected) {
+        sent = false;submit.disabled = false;
+        result.textContent = error.code === 'P0001' ? '지금은 신고 횟수 한도에 도달했어요. 나중에 다시 보내거나 전화해 주세요.' : '신고가 접수되지 않았어요. 사유를 확인하고 다시 보내거나 전화해 주세요.';
+      } else result.textContent = '접수 여부를 확인하지 못했습니다. 다시 제출하기 전에 신고 전화로 확인해 주세요.';
+    }
   });
   const visits = el('section',null,{class:'legal-info visits'}), visitList = el('dl');
   for (const [who,when,scope] of [['롯데부동산 현장방문',visited,row.operator_visit_scope],['회원 사무소 방문 확인',memberVisit,row.member_visit_scope]]) {

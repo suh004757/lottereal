@@ -42,6 +42,9 @@ class InquiryMvpPageTest(unittest.TestCase):
         self.assertIn('href="privacy.html"', html)
         self.assertIn('js/contactInquiry.js', html)
         self.assertIn('css/inquiry-mvp.css', html)
+        for name in ('externalListingRef', 'name', 'phone', 'message'):
+            self.assertNotRegex(html, rf'<(?:input|textarea)[^>]*name="{name}"[^>]*maxlength')
+        self.assertIn('id="inquiry-phone-help"', html)
 
     def test_public_inquiry_insert_does_not_request_customer_row_back(self):
         adapter = (PUBLIC / 'js/services/backendAdapter.js').read_text(encoding='utf-8')

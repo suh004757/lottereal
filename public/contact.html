@@ -157,18 +157,19 @@
 
                         <label data-external-listing-field hidden>
                             <span class="lr-inquiry-label">매물번호</span>
-                            <input class="lr-inquiry-input" name="externalListingRef" type="text" maxlength="80" placeholder="예: 직방 12345678">
-                            <small class="lr-inquiry-help">직방·다방 화면에 표시된 번호를 적어주세요.</small>
+                            <input class="lr-inquiry-input" name="externalListingRef" type="text">
+                            <small class="lr-inquiry-help">직방·다방 화면에 표시된 번호를 입력해 주세요. 예: 직방 12345678</small>
                         </label>
 
                         <label>
                             <span class="lr-inquiry-label">이름 <small>(선택)</small></span>
-                            <input class="lr-inquiry-input" name="name" type="text" maxlength="80" autocomplete="name">
+                            <input class="lr-inquiry-input" name="name" type="text" autocomplete="name">
                         </label>
 
                         <label>
                             <span class="lr-inquiry-label">연락받을 번호</span>
-                            <input class="lr-inquiry-input" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="010-0000-0000" required>
+                            <input class="lr-inquiry-input" name="phone" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="inquiry-phone-help" required>
+                            <small id="inquiry-phone-help" class="lr-inquiry-help">예: 010-0000-0000 또는 02-0000-0000</small>
                         </label>
 
                         <label>
@@ -184,7 +185,8 @@
 
                         <label class="lr-inquiry-field--wide">
                             <span class="lr-inquiry-label">궁금한 내용 <small>(선택)</small></span>
-                            <textarea class="lr-inquiry-input" name="message" maxlength="1000" placeholder="예: 입주 가능일과 관리비가 궁금합니다."></textarea>
+                            <textarea class="lr-inquiry-input" name="message"></textarea>
+                            <small class="lr-inquiry-help">예: 입주 가능일과 관리비가 궁금합니다.</small>
                         </label>
                     </div>
 

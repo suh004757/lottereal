@@ -167,6 +167,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .sheet-head {display:flex; align-items:center; justify-content:space-between; margin-bottom:.6rem}
 .sheet-type {display:block; margin-bottom:.75rem}
 .amount-help {display:block; margin-top:.2rem}
+.amount-help {overflow-wrap:anywhere}
 .amount-help:empty {display:none}
 .toggle {position:relative; display:inline-flex; align-items:center; justify-content:center; height:46px; min-width:44px; padding:0 .95rem; border:1px solid #8d97a6; border-radius:.5rem; white-space:nowrap; cursor:pointer}
 .toggle:has(:checked) {background:var(--navy); border-color:var(--navy); color:#fff}

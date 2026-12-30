@@ -1,3 +1,5 @@
+import {koreanPhone,PHONE_EXAMPLE,textLength} from './utils/formInput.mjs';
+
 const TYPE_LABELS = Object.freeze({
   callback: '전화 요청',
   listing: '매물 문의',
@@ -50,8 +52,12 @@ const EVENT_BY_TYPE = Object.freeze({
   consultation: 'general_inquiry_complete'
 });
 
-function cleanText(value, maxLength) {
-  return String(value || '').trim().replace(/\s+/g, ' ').slice(0, maxLength);
+function cleanText(value, maxLength, field, label, isEnglish) {
+  const text = String(value || '').trim();
+  if (textLength(text) > maxLength) {
+    throw Object.assign(new Error(isEnglish ? `Use ${maxLength} characters or fewer for ${label}.` : `${label}: ${maxLength}자를 초과했습니다. ${maxLength}자 이내로 입력해 주세요.`),{field});
+  }
+  return text.replace(/\s+/g, ' ');
 }
 
 export function normalizeInquiryIntent(value) {
@@ -60,17 +66,8 @@ export function normalizeInquiryIntent(value) {
 }
 
 export function normalizePhone(value, { international = false } = {}) {
-  const rawValue = String(value || '').trim();
-  let digits = rawValue.replace(/\D/g, '');
-  if (international && (digits.startsWith('00') || (!digits.startsWith('0') && !digits.startsWith('82')))) {
-    throw new Error('Please enter a Korean phone number.');
-  }
-  if (international && digits.startsWith('82')) {
-    digits = `0${digits.slice(2)}`;
-  }
-  if (digits.length < 9 || digits.length > 11) {
-    throw new Error(international ? 'Please enter a Korean phone number.' : '연락처를 확인해 주세요.');
-  }
+  const digits = koreanPhone(value);
+  if (!digits) throw Object.assign(new Error(international ? 'Please enter a Korean phone number.' : `연락받을 국내 전화번호를 입력해 주세요. ${PHONE_EXAMPLE}`),{field:'phone'});
   return digits;
 }
 
@@ -95,10 +92,10 @@ export function buildInquiryPayload(values = {}, { locale = 'ko' } = {}) {
   const inquiryType = TYPE_LABELS[values.inquiryType] ? values.inquiryType : 'consultation';
   const sourceChannel = SOURCE_LABELS[values.sourceChannel] ? values.sourceChannel : 'other';
   const callbackTime = CALLBACK_LABELS[values.callbackTime] ? values.callbackTime : 'anytime';
-  const externalListingRef = cleanText(values.externalListingRef, 80);
-  const name = cleanText(values.name, 80);
+  const externalListingRef = cleanText(values.externalListingRef, 80,'externalListingRef',isEnglish ? 'the listing reference' : '매물번호',isEnglish);
+  const name = cleanText(values.name, 80,'name',isEnglish ? 'your name' : '이름',isEnglish);
   const phone = normalizePhone(values.phone, { international: isEnglish });
-  const message = cleanText(values.message, 1000);
+  const message = cleanText(values.message, 1000,'message',isEnglish ? 'your message' : '문의 내용',isEnglish);
 
   const typeLabel = typeLabels[inquiryType];
   const sourceLabel = sourceLabels[sourceChannel];

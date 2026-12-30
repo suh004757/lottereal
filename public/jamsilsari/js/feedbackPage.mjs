@@ -9,7 +9,7 @@ const source = new URLSearchParams(location.search).get('from');
 const messages = {
   kind:'어떤 의견인지 골라 주세요.',
   length:'내용을 5자부터 500자까지 적어 주세요.',
-  phone:'전화번호처럼 보이는 숫자가 있어요. 지우고 다시 보내 주세요.',
+  phone:'전화번호처럼 보이는 숫자가 있어요. 지우고 다시 보내 주세요. 매물번호라면 마지막 몇 자리만 적거나 해당 매물 화면에서 신고해 주세요.',
 };
 function clearError() {
   error.textContent = '';

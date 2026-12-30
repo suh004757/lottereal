@@ -1,4 +1,6 @@
-import {$,el} from './shared.mjs';
+import {$,el,failureCallAfter} from './shared.mjs';
+import {MONEY_EXAMPLE} from '../../js/utils/manwonInput.mjs';
+import {PHONE_EXAMPLE} from '../../js/utils/formInput.mjs';
 import {ENABLE_REQUESTS} from './config.mjs';
 import {PUBLIC_UUID} from './seekModel.mjs';
 import {AMOUNTS,COMPLEX_ADDRESSES,PROPERTY_TYPES,OWNER_ROLES,REQUIRED_AMOUNTS,complexAutofill,formatManwon,submissionErrorMessage,validateRequest} from './listingRequestForm.mjs';
@@ -20,7 +22,10 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
     if (attrs.type === 'checkbox') {wrap.className = 'check';wrap.prepend(input);} else wrap.append(input);
     const box = el('div',null,{class:['address_text','description','owner_role'].includes(name) ? 'request-wide-field' : 'request-field'});
     const error = el('span',null,{class:'field-error',id:`error-${name}`});
-    box.append(wrap,error); input.setAttribute('aria-describedby',error.id);
+    box.append(wrap);
+    const hint = {district:'예: 잠실동',address_text:'도로명과 건물번호 또는 번지를 적어 주세요.',area_m2:'예: 84.5 또는 84㎡',owner_phone:PHONE_EXAMPLE}[name] ?? (Object.hasOwn(AMOUNTS,name) ? MONEY_EXAMPLE : '');
+    if (hint) box.append(el('small',hint,{class:'fine',id:`help-${name}`}));
+    box.append(error); input.setAttribute('aria-describedby',`${hint ? `help-${name} ` : ''}${error.id}`);
     controls.set(name,{label:wrap,input,error,box});
     return box;
   };
@@ -38,15 +43,15 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
     group(1,'어떤 집인가요?','선택 칸은 비워도 접수돼요. 면적과 입주 희망일까지 적어 주시면 다시 여쭤볼 일이 줄고, 매물도 더 빨리 준비할 수 있어요.',fields('transaction_type','거래 유형 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
       fields('property_type','매물 종류 (필수)',PROPERTY_TYPES,required),
       fields('complex_name','아파트 단지 (선택)',complexNames),
-      fields('district','동 이름 (필수)','input',{...required,maxlength:'30',placeholder:'예: 잠실동'}),
-      fields('address_text','매물 주소 (필수)','input',{...required,maxlength:'200'}),
+      fields('district','동 이름 (필수)','input',required),
+      fields('address_text','매물 주소 (필수)','input',required),
       fields('area_m2','면적 (㎡, 선택)','input',{inputmode:'decimal'}),fields('available_from','입주 희망일 (선택)','input',{type:'date'})),
-    group(2,'가격을 알려 주세요','만원 단위 숫자로 적으면 읽기 쉽게 바로 보여 드립니다.',
-      ...Object.entries(AMOUNTS).map(([key,label]) => fields(key,`${label} (만원)`,'input',{inputmode:'numeric',maxlength:'19',placeholder:'예: 334000'})),
-      fields('description','전할 내용 (선택)','textarea',{maxlength:'1000',rows:'4',placeholder:'예: 세입자 계약이 내년 3월에 끝나요. 평일 저녁에 집을 볼 수 있어요. 관리비는 월 20만원쯤이고 작년에 욕실을 고쳤어요.'})),
+    group(2,'가격을 알려 주세요','입력한 금액을 칸 옆에 보여 드려요.',
+      ...Object.entries(AMOUNTS).map(([key,label]) => fields(key,`${label} (만원)`,'input',{inputmode:'decimal'})),
+      fields('description','전할 내용 (선택, 1,000자까지)','textarea',{rows:'4'})),
     group(3,'연락받을 분','접수 확인을 위해 전화드립니다.',fields('owner_role','의뢰인 구분 (필수)',OWNER_ROLES,required),
-      fields('owner_name','이름 (필수)','input',{...required,autocomplete:'name',maxlength:'30'}),
-      fields('owner_phone','전화번호 (필수)','input',{...required,type:'tel',autocomplete:'tel',inputmode:'tel',maxlength:'20'}),
+      fields('owner_name','이름 (필수)','input',{...required,autocomplete:'name'}),
+      fields('owner_phone','전화번호 (필수)','input',{...required,type:'tel',autocomplete:'tel',inputmode:'tel'}),
       agentNote),
     group(4,'동의해 주세요','롯데공인중개사사무소가 요청을 접수하고, 의뢰 내용과 거래 가능 여부를 확인하고, 연락드리는 데 씁니다.',
       privacy,
@@ -54,6 +59,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
       fields('optional_consent','선택 정보의 수집·이용에 동의합니다 (선택).','input',{type:'checkbox'}),
       fields('brokerage_consent','롯데공인중개사사무소에 이 매물의 중개를 의뢰하고, 거래 조건과 광고 권한을 확인해 달라고 요청합니다. 확인이 끝난 뒤 매물 정보를 광고하는 데 동의합니다. 이름과 전화번호는 광고에 공개하지 않습니다 (필수).','input',{...required,type:'checkbox'})));
   const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary',disabled:''});
+  const failureCall = failureCallAfter(summary);
   const address = controls.get('address_text');
   const buildingLink = el('a','건물 정보 불러오기',{class:'button',href:'building.html'});
   buildingLink.addEventListener('click',event => {
@@ -126,7 +132,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
     for (const [key,entry] of controls) paintField(entry,errors[key] || '');
     const invalid = [...controls].filter(([key]) => errors[key]);
     if (invalid.length) {tell(`${invalid.length}개 항목을 확인해 주세요.`,false);invalid[0][1].input.focus();return;}
-    summary.hidden = true;
+    summary.hidden = failureCall.hidden = true;
     pending = true; submit.setAttribute('aria-disabled','true'); submit.textContent = '보내는 중…';
     let submissionStarted = false;
     try {
@@ -146,6 +152,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
       void appendAccountReceipt(receipt,token,owner);
     } catch (error) {
       if (!check()) return;
+      failureCall.hidden = false;
       const known = submissionErrorMessage(error);
       if (known) tell(known);
       else if (submissionStarted) {

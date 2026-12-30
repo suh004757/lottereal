@@ -19,7 +19,13 @@ const formValues = {
 };
 
 assert.equal(normalizePhone(formValues.phone), '01012345678');
-assert.throws(() => normalizePhone('02-123'), /연락처/);
+assert.throws(() => normalizePhone('02-123'), /국내 전화번호/);
+assert.equal(normalizePhone('＋８２ (０)２—００００—００００'), '0200000000');
+assert.throws(() => normalizePhone('123456789'), /국내 전화번호/);
+for (const [field,n] of [['name',80],['externalListingRef',80],['message',1000]]) {
+  assert.doesNotThrow(() => buildInquiryPayload({...formValues,[field]:'🙂'.repeat(n)}));
+  assert.throws(() => buildInquiryPayload({...formValues,[field]:'🙂'.repeat(n+1)}), {field});
+}
 assert.equal(normalizePhone('+82 10 1234 5678', { international: true }), '01012345678');
 assert.equal(normalizePhone('+82 2 123 4567', { international: true }), '021234567');
 assert.throws(() => normalizePhone('+33 6 12 10 39 89', { international: true }), /Korean phone number/i);

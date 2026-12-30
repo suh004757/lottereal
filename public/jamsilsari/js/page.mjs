@@ -41,7 +41,7 @@ async function init() {
     repo.fetchMember = async id => fetchPublicMemberListing((await getClient())(),id,memberOptions);
     repo.reportMember = async (id,kind) => {
       const {error} = await (await getClient())(ENABLE_SIGN_IN && hasSession()).rpc('report_member_listing',{listing_id:id,kind});
-      if (error) throw new Error('Report status unknown');
+      if (error) throw error;
     };
   }
   let memberClient, account, accountUnavailable = false;

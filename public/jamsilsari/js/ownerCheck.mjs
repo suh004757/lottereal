@@ -1,4 +1,5 @@
 import {formatManwonAmount} from '../../js/utils/propertyPrice.mjs';
+import {readManwon,moneyError,MONEY_MAX} from '../../js/utils/manwonInput.mjs';
 import {callPublicRpc,takeTokenFromFragment} from './privateLink.mjs';
 
 const SEND_FAILED = '보내지 못했어요. 잠시 뒤 다시 눌러 주세요.';
@@ -11,6 +12,10 @@ const elements = Object.fromEntries([
 let token = takeTokenFromFragment();
 let listing = null;
 let draft = null;
+const amountRules = {amount:{max:MONEY_MAX.budget},monthly:{max:MONEY_MAX.monthly}};
+function updateAmounts() {
+  for (const [key,rules] of Object.entries(amountRules)) document.getElementById(`${key}-output`).textContent = readManwon(elements[key].value,rules).text ?? '';
+}
 
 start();
 
@@ -61,6 +66,7 @@ function configurePriceFields() {
   elements.monthly.value = rental ? integerOrBlank(listing.suggested_monthly ?? listing.monthly) : '';
   const amountName = rental ? '보증금' : '금액';
   elements['amount-field'].querySelector('label').firstChild.textContent = `${amountName} `;
+  updateAmounts();
 }
 
 document.querySelectorAll('[data-answer]').forEach((button) => button.addEventListener('click', () => {
@@ -74,16 +80,21 @@ document.querySelectorAll('[data-answer]').forEach((button) => button.addEventLi
   openReview({answer, amount: null, monthly: null});
 }));
 
+elements['price-form'].addEventListener('input', () => {updateAmounts();elements['price-error'].textContent = '';});
 elements['price-form'].addEventListener('submit', (event) => {
   event.preventDefault();
-  const amount = parseAmount(elements.amount.value);
-  const monthly = isMonthlyType(listing.transaction_type) ? parseAmount(elements.monthly.value) : null;
-  if (amount === null || (isMonthlyType(listing.transaction_type) && monthly === null)) {
-    elements['price-error'].textContent = '금액을 숫자로 입력해 주세요. 0원도 0으로 적을 수 있어요.';
-    return;
+  const rental = isMonthlyType(listing.transaction_type), values = {monthly:null};
+  for (const key of rental ? ['amount','monthly'] : ['amount']) {
+    const result = readManwon(elements[key].value,amountRules[key]);
+    if (result.error) {
+      const label = key === 'monthly' ? `${rentalPeriod(listing.transaction_type)} 금액` : rental ? '보증금' : '금액';
+      elements['price-error'].textContent = moneyError(result.error,label,amountRules[key]);
+      elements[key].focus();return;
+    }
+    values[key] = Number(result.value);
   }
   elements['price-error'].textContent = '';
-  openReview({answer: 'price', amount, monthly});
+  openReview({answer:'price',...values});
 });
 elements['price-form'].querySelector('[type=submit]').disabled = false;
 
@@ -162,12 +173,7 @@ function showUnavailable() {
   elements.unavailable.focus();
 }
 
-function parseAmount(value) {
-  const normalized = String(value).trim();
-  if (!/^\d{1,9}$/.test(normalized)) return null;
-  const number = Number(normalized);
-  return Number.isSafeInteger(number) ? number : null;
-}
+
 function integerOrBlank(value) { return Number.isInteger(value) && value >= 0 ? String(value) : ''; }
 function isMonthlyType(type) { return ['monthly','monthly_rent','월세','short_term','short-term','단기임대'].includes(type); }
 function typeLabel(type) { return ({sale:'매매',jeonse:'전세',monthly:'월세',monthly_rent:'월세',short_term:'단기임대','short-term':'단기임대'})[type] || type; }

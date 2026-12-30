@@ -12,6 +12,12 @@ export function el(tag, text, attrs = {}) {
 }
 export const link = (text,href,classes = '') => el('a',text,{href,class:classes});
 export function callLink(label = '전화 문의') { return link(getPhoneButtonLabel(label), SAFE_CONTACT_TEL, 'button primary'); }
+export function failureCallAfter(message) {
+  const wrapper = el('div',null,{hidden:''});
+  wrapper.append(callLink());
+  message.after(wrapper);
+  return wrapper;
+}
 export function listingLink(id) { return `listing.html?id=${encodeURIComponent(id)}`; }
 // Which screens to offer is a display hint only; the database decides what each account can do.
 const OFFICE_HINT = 'jamsilsari:office';

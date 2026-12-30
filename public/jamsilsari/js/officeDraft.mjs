@@ -1,6 +1,8 @@
 import {el} from './shared.mjs';
 import {markBuildingRegisterFields,mountBuildingRegister} from '../../js/buildingRegister.mjs';
-import {hiddenFloorKnown, memberDisplayComplete, listingDraftFromForm, validListingEvidence} from './memberListingForm.mjs';
+import {hiddenFloorKnown,memberDisplayComplete,listingDraftFromForm,validListingEvidence,validMemberTitle,validMemberDescription,memberMoneyField,memberMoneyRules,readMemberNumber} from './memberListingForm.mjs';
+import {readManwon,moneyError,MONEY_EXAMPLE} from '../../js/utils/manwonInput.mjs';
+import {textLength} from '../../js/utils/formInput.mjs';
 
 const seoulDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 export function todayInSeoul() {
@@ -18,9 +20,10 @@ const facts = [
   ['fee_unitemized','관리비 내역을 알 수 없음','checkbox'],
 ];
 const HINTS = {
-  title:'손님 목록에 보이는 이름이에요. 예: 잠실엘스 전세 84㎡ 남향',
+  title:'손님 목록에 보이는 이름이에요. 4~60자로 적어 주세요. 예: 잠실엘스 전세 84㎡ 남향',
   location:'번지와 건물 동까지 적고 호수는 빼 주세요. 한 동뿐이면 단일동. 예: 서울 송파구 잠실동 40, 101동',
-  area:'건축물대장의 전용면적이에요. 공급면적이 아니에요.',
+  area:'건축물대장의 전용면적이에요. 공급면적이 아니에요. 예: 84.5 또는 84㎡',
+  parking:'예: 세대당 0.5 또는 건물 전체 10',
   use:'건축물대장에 적힌 그대로. 예: 아파트, 다세대주택',
   floor:'실제 층을 숫자로 적어요. 지하 1층은 -1.',
   floor_band:FLOOR_HINT,
@@ -32,7 +35,7 @@ const HINTS = {
   parking_basis:'한 집에 몇 대인지, 건물 전체에 몇 대인지 고르세요.',
   fee:'한 달 금액이에요. 없으면 0을 적어요.',
   fee_unitemized:'이유를 맨 아래 덧붙일 말에 적어 주세요.',
-  price:'8억 5,000만원이면 85000', deposit:'8억 5,000만원이면 85000. 없으면 0',
+  price:MONEY_EXAMPLE, deposit:`${MONEY_EXAMPLE}. 보증금이 없는 월세는 0`, rent:'예: 100 또는 100만원',
   requested_on:'전화나 문자로 허락받은 날이에요.',
   scope:'집주인이 말한 대로 고르세요.',
   co_broker_office:'그 사무소에서 광고해도 된다고 확인받은 매물만 올려 주세요.',
@@ -48,17 +51,23 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
   const form = el('form',null,{class:'panel','aria-labelledby':'office-draft-heading'});
   const fields = new Map();
   function field(group,name,label,type='text',options) {
+    const flexibleNumber = memberMoneyField(name) || ['area','parking'].includes(name);
+    if (flexibleNumber) type = 'text';
     const input = options ? el('select',null,{name}) : el('input',null,{name,type});
     if (options) for (const option of options === FLOOR_CHOICES ? options : ['',...options]) {
       const [value,text] = Array.isArray(option) ? option : [option,option || '골라 주세요'];
       input.append(el('option',text,{value}));
     }
     if (type === 'number') input.step = 'any';
-    if (type === 'text' && !options) input.maxLength = name === 'title' ? 60 : 300;
+    if (flexibleNumber) input.inputMode = 'decimal';
     const wrap = el('label',label,type === 'checkbox' ? {class:'check-line'} : {});
     if (type === 'checkbox') wrap.prepend(input); else wrap.append(input);
-    if (HINTS[name]) wrap.append(el('small',HINTS[name])); group.append(wrap);
-    fields.set(name,{input,wrap});
+    const hint = HINTS[name] ?? (name.startsWith('fee_item_') ? '예: 10 또는 10만원' : '');
+    if (hint) wrap.append(el('small',hint));
+    const output = memberMoneyField(name) ? el('output',null,{class:'fine'}) : null;
+    if (output) wrap.append(output);
+    group.append(wrap);
+    fields.set(name,{input,wrap,output,label});
     return input;
   }
   function group(label,hint) {
@@ -80,12 +89,16 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
     return [...fields].flatMap(([name,{input}]) => {
       if (input.disabled) return [];
       if (metered && input === feeInputs[0] && !feeInputs.some(box => box.checked)) return [input];
-      if (flat && input === feeItems[0] && Number(fee.value) >= 10 && !noBreakdown && !feeItems.some(item => item.value !== '')) return [input];
+      if (flat && input === feeItems[0] && readMemberNumber('fee',fee.value) >= 10 && !noBreakdown && !feeItems.some(item => item.value !== '')) return [input];
       if (name === 'price_note' && !(otherPrice || noBreakdown) || name === 'floor_band' || name === 'co_brokerage' || name.startsWith('fee_item_') || input.type === 'checkbox') return [];
       return input.value.trim() ? [] : [input];
     });
   }
   function updateCount() {
+    for (const [name,{input,output}] of fields) if (output) {
+      const text = input.disabled ? '' : readManwon(input.value,memberMoneyRules(name,fields.get('transaction_type').input.value)).text ?? '';
+      if (output.textContent !== text) output.textContent = text;
+    }
     const n = firstMissing().length;
     const text = n ? `남은 필수 칸 ${n}개` : '필수 칸을 모두 채웠어요';
     if (count.textContent !== text) count.textContent = text;
@@ -172,7 +185,7 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
     sync();
     heading.textContent = '매물 내용 고치기';
     submit.textContent = '수정 내용 확인';
-    result.textContent = '기존 사진과 설명은 유지합니다.';
+    result.textContent = validMemberDescription(draft.description) ? '기존 사진과 설명은 유지합니다.' : '기존 설명이 1,000자를 넘어서 이 화면에서는 저장할 수 없어요. 사무소에 설명 수정을 요청해 주세요.';
     heading.focus();
   }
   form.addEventListener('submit',event => {
@@ -180,7 +193,27 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
     const draft = listingDraftFromForm(new FormData(form));
     const d = draft.legal_display;
     const today = todayInSeoul();
-    if (!draft.title || !dongOf(d.location) || /\d\s*호(?![가-힣])/.test(d.location) || !memberLegalFacts(d,draft.transaction_type)) {
+    const invalid = (name,message) => {
+      const {input,wrap} = fields.get(name);
+      const details = wrap.closest('details');if (details) details.open = true;
+      result.textContent = message;input.focus();
+    };
+    if (!validMemberTitle(draft.title)) return invalid('title','제목을 4~60자로 적어 주세요.');
+    if (!validMemberDescription(existing?.description)) {
+      result.textContent = '기존 설명이 1,000자를 넘어서 이 화면에서는 저장할 수 없어요. 사무소에 설명 수정을 요청해 주세요.';return;
+    }
+    const limits = {location:160,use:160,direction:160,direction_basis:160,scope:300,price_note:300,co_broker_office:80};
+    for (const [name,{input,label}] of fields) {
+      if (input.disabled) continue;
+      if (limits[name] && textLength(input.value.trim()) > limits[name]) return invalid(name,`${label}: ${limits[name]}자를 넘었어요. 한도 안에서 적어 주세요.`);
+      if (memberMoneyField(name) && !(name.startsWith('fee_item_') && !input.value.trim())) {
+        const rules = memberMoneyRules(name,draft.transaction_type), parsed = readManwon(input.value,rules);
+        if (parsed.error) return invalid(name,moneyError(parsed.error,label,rules));
+      }
+    }
+    if (d.area === null) return invalid('area','전용면적을 0.01㎡ 이상, 소수 6자리까지 적어 주세요. 예: 84.5');
+    if (d.parking === null || (d.parking_basis === '세대당' ? d.parking > 100 : !Number.isInteger(d.parking))) return invalid('parking','주차대수는 건물 전체면 정수, 세대당이면 100 이하의 숫자로 적어 주세요. 예: 10 또는 0.5');
+    if (!dongOf(d.location) || /\d\s*호(?![가-힣])/.test(d.location) || !memberLegalFacts(d,draft.transaction_type)) {
       result.textContent = '빠졌거나 잘못 적은 칸이 있어요. 주소, 거래형태, 가격부터 다시 봐 주세요.'; return;
     }
     if (!hiddenFloorKnown(draft)) {

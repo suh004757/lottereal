@@ -1,3 +1,6 @@
+import {readManwon,moneyError} from '../../js/utils/manwonInput.mjs';
+import {koreanPhone,phoneError,readDecimal,textLength as characters} from '../../js/utils/formInput.mjs';
+
 export const PROPERTY_TYPES = ['아파트','빌라','오피스텔','주택','사무실','상가','기타'];
 export const OWNER_ROLES = ['소유자','소유자 가족','거주 임차인'];
 export const REQUIRED_AMOUNTS = {매매:['price_manwon'], 전세:['deposit_manwon'], 월세:['deposit_manwon','monthly_rent_manwon'], 단기임대:[]};
@@ -23,19 +26,15 @@ export function complexAutofill(name,current,previous = {},preset = null) {
   }
   return {values,autofilled};
 }
-const characters = text => [...text].length;
 export function formatManwon(value) {
-  const digits = String(value ?? '').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
-  if (!digits) return '';
-  const amount = BigInt(digits), eok = amount / 10000n, man = amount % 10000n;
-  return `${eok ? `${eok.toLocaleString('ko-KR')}억` : ''}${eok && man ? ' ' : ''}${man ? `${man.toLocaleString('ko-KR')}만` : ''}` || '0만';
+  return readManwon(value).text ?? '';
 }
 export function submissionErrorMessage(error) {
   const detail = `${error?.code || ''} ${error?.message || ''} ${error?.details || ''}`;
   if (/duplicate|already|중복/i.test(detail)) return '같은 내용이 이미 접수되어 있습니다. 중복으로 보내지 않아도 됩니다.';
-  if (/(하루|일일|daily|day).*(3|three|회|limit)|3.*(하루|daily|day|회)|too many/i.test(detail)) return '오늘 온라인 접수 3회를 모두 사용했습니다. 급하면 전화해 주세요.';
-  if (error?.code === 'P0001') return '잠시 접수할 수 없습니다. 나중에 다시 시도하거나 전화해 주세요.';
-  if (/^(22|23)/.test(error?.code || '')) return '보낸 조건이 접수 기준에 맞지 않습니다. 입력을 확인하거나 전화해 주세요.';
+  if (/(하루|일일|daily|day).*(3|three|회|limit)|3.*(하루|daily|day|회)|too many/i.test(detail)) return '오늘 온라인 접수 3회를 모두 사용했어요. 급하면 전화해 주세요.';
+  if (error?.code === 'P0001') return '잠시 접수할 수 없어요. 나중에 다시 시도하거나 전화해 주세요.';
+  if (/^(22|23)/.test(error?.code || '')) return '보낸 조건이 접수 기준에 맞지 않아요. 입력을 확인하거나 전화해 주세요.';
   return '';
 }
 export function validateRequest(fields) {
@@ -46,25 +45,27 @@ export function validateRequest(fields) {
   }
   for (const [key,min,max] of [['address_text',5,200],['district',1,30],['owner_name',1,30],['description',0,1000]]) {
     const value = String(fields[key] ?? '').trim();
-    if (characters(value) < min || characters(value) > max) errors[key] = `${min ? `${min}~` : '최대 '}${max}자로 입력해 주세요.`;
+    if (characters(value) > max) errors[key] = `${max}자를 넘었어요. ${max}자 이내로 적어 주세요.`;
+    else if (key === 'address_text' && (characters(value) < min || !/[0-9０-９]/.test(value))) errors[key] = '동 이름만으로는 부족해요. 도로명과 건물번호 또는 번지를 적어 주세요.';
+    else if (characters(value) < min) errors[key] = key === 'owner_name' ? '연락받을 분 이름을 적어 주세요.' : '매물이 있는 동 이름을 적어 주세요.';
     else if (value) payload[key] = value;
   }
   const complex = String(fields.complex_name ?? '').trim();
   if (characters(complex) > 100) errors.complex_name = '단지 이름은 최대 100자로 입력해 주세요.';
   else if (complex) payload.complex_name = complex;
-  const phone = String(fields.owner_phone ?? '').replace(/[ -]/g,'');
-  if (!/^[0-9]{9,11}$/.test(phone)) errors.owner_phone = '연락 가능한 전화번호를 숫자 9~11자리로 입력해 주세요.';
+  const phone = koreanPhone(fields.owner_phone,{maxLength:11});
+  if (!phone) errors.owner_phone = phoneError(fields.owner_phone,11);
   else payload.owner_phone = phone;
   for (const [key,label] of Object.entries(AMOUNTS)) {
-    const value = String(fields[key] ?? '').trim();
-    if (!value) {
-      if (REQUIRED_AMOUNTS[payload.transaction_type]?.includes(key)) errors[key] = `${label}을(를) 입력해 주세요.`;
-    } else if (!/^\d+$/.test(value) || BigInt(value) > 9223372036854775807n) errors[key] = '0 이상인 정수를 만원 단위로 입력해 주세요.';
-    else payload[key] = BigInt(value).toString();
+    const result = readManwon(fields[key]);
+    if (result.error) {
+      if (result.error !== 'empty' || REQUIRED_AMOUNTS[payload.transaction_type]?.includes(key)) errors[key] = moneyError(result.error,label);
+    } else payload[key] = result.value.toString();
   }
-  if (fields.area_m2 != null && fields.area_m2 !== '') {
-    if (!/^\d{1,5}(\.\d{1,6})?$/.test(fields.area_m2) || Number(fields.area_m2) <= 0) errors.area_m2 = '0보다 큰 면적을 소수 여섯째 자리까지 입력해 주세요.';
-    else payload.area_m2 = Number(fields.area_m2);
+  if (String(fields.area_m2 ?? '').trim()) {
+    const area = readDecimal(fields.area_m2,{area:true,min:0.000001});
+    if (area === null) errors.area_m2 = '면적은 0보다 큰 수를 적어 주세요. 정수 5자리, 소수 6자리까지 돼요. 예: 84.5';
+    else payload.area_m2 = area;
   }
   if (fields.available_from) {
     const value = fields.available_from;

@@ -1,10 +1,26 @@
 import {FEE_ITEMS, dongOf, floorValid, hasBuilding, memberLegalFacts} from './legalListing.mjs';
+import {readManwon,MONEY_MAX} from '../../js/utils/manwonInput.mjs';
+import {foldDigits,readDecimal,textLength} from '../../js/utils/formInput.mjs';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const common = 'location area use floor total_floors move_in rooms baths approved_on parking parking_basis fee fee_basis direction direction_basis'.split(' ');
 const prices = {매매:['price'], 전세:['deposit'], 월세:['deposit','rent']};
 const numeric = new Set('area floor total_floors rooms baths parking fee price deposit rent'.split(' '));
-const typedText = (value, limit) => typeof value === 'string' && value === value.trim() && value.length > 0 && value.length <= limit;
+const typedText = (value, limit, min = 1) => typeof value === 'string' && value === value.trim() && textLength(value) >= min && textLength(value) <= limit;
+export const validMemberTitle = value => typedText(value,60,4);
+export const validMemberDescription = value => value == null || (typeof value === 'string' && textLength(value) <= 1000);
+export const memberMoneyField = key => ['price','deposit','rent','fee'].includes(key) || key.startsWith('fee_item_');
+export const memberMoneyRules = (key,tx) => ({max:MONEY_MAX.member,min:key === 'price' || key === 'rent' || (key === 'deposit' && tx === '전세') ? 1n : 0n});
+export function readMemberNumber(key,value,tx) {
+  if (memberMoneyField(key)) {
+    const result = readManwon(value,memberMoneyRules(key,tx));
+    return result.error ? null : Number(result.value);
+  }
+  if (key === 'area') return readDecimal(value,{area:true,digits:12,min:0.01,max:Number(MONEY_MAX.member)});
+  if (key === 'parking') return readDecimal(value,{digits:6,max:100000});
+  const normalized = foldDigits(value);
+  return /^-?\d+(?:\.\d+)?$/.test(normalized) ? Number(normalized) : null;
+}
 const isDate = value => typeof value === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 const optional = ['floor_band','fee_items','fee_unitemized','fee_includes'];
 // Extra member-only rules on top of the shared disclosure check.
@@ -22,13 +38,13 @@ export function listingDraftFromForm(form) {
   const priceKeys = Object.hasOwn(prices,transaction_type) ? prices[transaction_type] : [];
   const legal_display = Object.fromEntries([...common,...priceKeys].map(key => {
     const value = text(key);
-    return [key,numeric.has(key) ? (value && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : null) : value];
+    return [key,numeric.has(key) ? readMemberNumber(key,value,transaction_type) : value];
   }));
   const floor_actual = legal_display.floor;
   if (text('floor_band')) { delete legal_display.floor; legal_display.floor_band = text('floor_band'); }
   if (legal_display.fee_basis === '정액 관리비') {
     const items = FEE_ITEMS.map(key => [key,text(`fee_item_${key}`)]).filter(([,value]) => value)
-      .map(([key,value]) => [key,/^\d+(?:\.\d+)?$/.test(value) ? Number(value) : null]);
+      .map(([key,value]) => [key,readMemberNumber(`fee_item_${key}`,value,transaction_type)]);
     if (items.length) legal_display.fee_items = Object.fromEntries(items);
     if (form.get('fee_unitemized') === 'on') legal_display.fee_unitemized = true;
   }
@@ -67,13 +83,13 @@ export function memberListingPayload(input, {officeId, today}) {
   if (!input || typeof officeId !== 'string' || !uuid.test(officeId) || !isDate(today)) return null;
   const {title, transaction_type, legal_display, mandate_basis, price_basis, co_brokerage, photo_paths, description} = input;
   const priceKeys = Object.hasOwn(prices,transaction_type) ? prices[transaction_type] : null;
-  if (!priceKeys || !typedText(title,60) || !memberLegalFacts(legal_display,transaction_type) || !memberDisplayComplete(legal_display) || !dongOf(legal_display.location) || /\d\s*호(?![가-힣])/.test(legal_display.location)) return null;
+  if (!priceKeys || !validMemberTitle(title) || !memberLegalFacts(legal_display,transaction_type) || !memberDisplayComplete(legal_display) || !dongOf(legal_display.location) || /\d\s*호(?![가-힣])/.test(legal_display.location)) return null;
   if (!validListingEvidence(mandate_basis, price_basis, today) || !hiddenFloorKnown(input)) return null;
   if (legal_display.fee_unitemized && !typedText(price_basis.note,300)) return null; // The reason stays in the private evidence.
   const mandate = mandate_basis;
   const price = price_basis;
   const shared = mandate.client_role === '공동중개사무소';
-  if (typeof co_brokerage !== 'boolean' || !Array.isArray(photo_paths) || (description != null && typeof description !== 'string')) return null;
+  if (typeof co_brokerage !== 'boolean' || !Array.isArray(photo_paths) || !validMemberDescription(description)) return null;
   const prefix = `member/${officeId}/`;
   if (photo_paths.some(path => typeof path !== 'string' || !path.startsWith(prefix) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:jpg|jpeg|png|webp)$/.test(path.slice(prefix.length)))) return null;
   return {title,transaction_type,legal_display:pick(legal_display,[...common,...priceKeys,...optional].filter(key => legal_display[key] != null)),
