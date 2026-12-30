@@ -2,6 +2,7 @@
 // computed from listing_unavailable_periods and draw the availability calendar.
 // If the request fails the static text stays and the calendar stays hidden.
 import { formatAvailability, nextAvailableDate, seoulToday } from './utils/shortStayAvailability.mjs';
+import { LEASE_TERMS } from './utils/leaseQuote.mjs';
 import { renderCalendarMonths } from './shortStayCalendarView.mjs';
 import { LISTING_UUID as UUID, fetchPeriods } from './shortStayPeriods.js';
 
@@ -27,7 +28,7 @@ async function initShortStayAvailability() {
   labels.forEach((el) => {
     const id = el.dataset.shortstayAvailability;
     if (!UUID.test(id || '')) return;
-    el.textContent = formatAvailability(nextAvailableDate(periodsFor(id), today), today, locale, el.dataset.variant || 'long');
+    el.textContent = formatAvailability(nextAvailableDate(periodsFor(id), today, LEASE_TERMS.minDays), today, locale, el.dataset.variant || 'long');
   });
   calendars.forEach((el) => {
     // A calendar inside a lease request form is drawn by leaseRequest.js, which

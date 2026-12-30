@@ -1,5 +1,5 @@
 """Exercise actual Lotte and Jamsilsari pages with isolated, synthetic REST data."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import mimetypes
 import os
 from pathlib import Path
@@ -21,6 +21,7 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
     def test_both_sites(self):
         from playwright.sync_api import expect
         stamp = datetime.now(timezone.utc).isoformat()
+        advertised = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat()  # old enough for the recheck label
         item = dict(id=ID,title=TITLE,address='가상동 9999-1234',price=52,deposit=1200,monthly_rent=52,
                     property_type='월세',created_at=stamp,images=[])
         display = dict(location=item['address'],use='다세대주택',area=41.25,floor=3,total_floors=6,
@@ -45,7 +46,7 @@ class LotteOpenAdBrowserTest(unittest.TestCase):
                                         return route.fulfill(status=503,json={'code':'fixture_outage'})
                                     data = [] if state=='expired' else [dict(listing_id=ID,tier='owner_listed' if state=='confirmed' else 'ad_unconfirmed',
                                         publication_stage='owner_confirmed' if state=='confirmed' else 'ad_unconfirmed',
-                                        verified_at=stamp,transaction_type='월세',legal_display=display,
+                                        verified_at=advertised,transaction_type='월세',legal_display=display,
                                         imported_field_provenance={'total_floors':{'source':'국토교통부 건축물대장','observed_on':stamp[:10]}})]
                                 else:
                                     data = [item] if table=='property_listings' and state!='expired' else []

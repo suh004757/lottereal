@@ -13,7 +13,8 @@ import {
   isExtensionStart,
   quoteExtension,
   quoteLease,
-  rangeIsOpen
+  rangeIsOpen,
+  weeksEnd
 } from './utils/leaseQuote.mjs';
 import { renderCalendarMonths } from './shortStayCalendarView.mjs';
 import { LISTING_UUID, fetchPeriods } from './shortStayPeriods.js';
@@ -27,6 +28,7 @@ const statusEl = section?.querySelector('[data-lease-status]');
 
 const extensionHint = section?.querySelector('[data-lease-extension-hint]');
 const startLabel = section?.querySelector('[data-lease-start-label]');
+const weeksField = section?.querySelector('[data-lease-weeks]');
 const endLabel = section?.querySelector('[data-lease-end-label]');
 
 let periods = [];
@@ -50,7 +52,7 @@ function updateQuote() {
     return;
   }
   if (!startsOn.value || !endsOn.value) {
-    quoteEl.textContent = startsOn.value ? '퇴거일을 선택해 주세요.' : '입주일과 퇴거일을 선택해 주세요.';
+    quoteEl.textContent = '입주일을 선택해 주세요.';
     return;
   }
   const quote = quoteLease(startsOn.value, endsOn.value);
@@ -97,6 +99,8 @@ function updateExtensionQuote(startsOn, endsOn) {
 function syncKind() {
   const extension = isExtension();
   extensionHint.hidden = !extension;
+  weeksField.hidden = extension;
+  form.elements.endsOn.readOnly = !extension;
   startLabel.textContent = extension ? '연장 시작일' : '입주일';
   endLabel.textContent = extension ? '연장 마지막 날' : '퇴거일';
   form.elements.startsOn.value = '';
@@ -115,6 +119,7 @@ function selectedDays(startsOn, endsOn) {
 
 function render() {
   const { startsOn, endsOn } = form.elements;
+  if (!isExtension()) endsOn.value = weeksEnd(startsOn.value, Number(form.elements.weeks.value));
   renderCalendarMonths(grid, {
     periods,
     today,
@@ -130,6 +135,12 @@ function onDayClick(date) {
   const { startsOn, endsOn } = form.elements;
   if (isExtension() && (!startsOn.value || endsOn.value) && !isExtensionStart(periods, date)) {
     showStatus('연장은 현재 계약이 끝나는 다음 날부터 선택할 수 있습니다.', 'error');
+    return;
+  }
+  if (!isExtension()) {
+    startsOn.value = date;
+    showStatus('', 'info');
+    render();
     return;
   }
   // First click (or one before the chosen start) sets 입주일; the next sets 퇴거일.
@@ -201,14 +212,22 @@ async function init() {
   form.elements.startsOn.min = today;
   form.elements.endsOn.min = today;
   form.addEventListener('change', (event) => {
-    if (event.target.name === 'startsOn' || event.target.name === 'endsOn') render();
+    if (['startsOn', 'endsOn', 'weeks'].includes(event.target.name)) render();
   });
   form.addEventListener('submit', submit);
   form.querySelectorAll('input[name="kind"]').forEach((radio) => radio.addEventListener('change', syncKind));
+  syncKind();
+  // Dates already picked on the 잠실살이 listing carry over.
+  const params = new URLSearchParams(window.location.search);
+  const start = params.get('start');
+  if (toDayNumber(start) !== null && start >= today) form.elements.startsOn.value = start;
+  if (/^[1-8]$/.test(params.get('weeks') || '')) form.elements.weeks.value = params.get('weeks');
   render();
   calendar.hidden = false;
   section.hidden = false;
   document.querySelectorAll('[data-lease-request-link]').forEach((link) => { link.hidden = false; });
+  // The section was hidden when the browser looked for the anchor.
+  if (window.location.hash === '#apply') section.scrollIntoView();
 }
 
 init();

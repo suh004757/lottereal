@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ownLegalFacts} from '../public/jamsilsari/js/legalListing.mjs';
 import {isJamsilsariPublicVerification} from '../public/jamsilsari/js/publicVerification.mjs';
-import {listingPrice,monthlyCosts,periodCosts,selectListings} from '../public/jamsilsari/js/platformListings.mjs';
+import {listingPrice,monthlyCosts,selectListings} from '../public/jamsilsari/js/platformListings.mjs';
 import {filterRows,readFilters} from '../public/jamsilsari/js/browseFilters.mjs';
-import {shortStayMoveIn} from '../public/jamsilsari/js/shortStayDisplay.mjs';
+import {attachLeasedPeriods,closedPeriods,stayCost,stayMoveIn,shortStayMoveIn} from '../public/jamsilsari/js/shortStayDisplay.mjs';
 import {listingShare} from '../public/jamsilsari/js/publicShare.mjs';
 import {visitSeekHref,visitWeeklyPrice} from '../public/jamsilsari/js/visitModel.mjs';
-import {LEASE_TERMS,SHORTSTAY_LISTING_ID,quoteLease} from '../public/js/utils/leaseQuote.mjs';
+import {rangeIsOpen,LEASE_TERMS,SHORTSTAY_LISTING_ID,quoteLease,weeksEnd} from '../public/js/utils/leaseQuote.mjs';
 
 const type = '단기임대';
 const snapshot = {location:'가상동 1',use:'다세대주택',area:42,floor:2,total_floors:4,move_in:'2026-11-08',rooms:2,baths:1,
@@ -50,10 +50,29 @@ test('weekly rent is used in filters, sharing and visit, never monthly', () => {
   assert.match(JSON.stringify(share),/주 59만원/);
 });
 
-test('period quote uses original daily terms only while the weekly snapshot agrees', () => {
-  const start='2030-01-01', end='2030-01-08';
-  const original = quoteLease(start,end);
-  assert.deepEqual(periodCosts(row,start,end),{rentAndMaintenance:original.rent + original.maintenance,
-    known:original.rent + original.maintenance + original.cleaning,cleaning:original.cleaning,fixed:null,days:8,total:null});
-  assert.equal(periodCosts({...row,legalDisplay:{...snapshot,weekly_rent:60}},start,end),null);
+test('move-in follows leased dates and falls back when they cannot be read', async () => {
+  const today = '2026-12-30', client = result => ({from:() => ({select:() => ({in:() => ({gte:async () => result})})})});
+  const listing = {...row,property_type:type}, period = {listing_id:row.id,starts_on:'2027-01-01',ends_on:'2027-02-04'};
+  const [leased] = await attachLeasedPeriods(client({data:[period]}),[listing],today);
+  assert.equal(stayMoveIn(leased,today),'2027년 2월 5일부터 입주 가능');
+  const [free] = await attachLeasedPeriods(client({data:[]}),[listing],today);
+  assert.equal(stayMoveIn(free,today),'즉시입주');
+  const [failed] = await attachLeasedPeriods(client({error:{}}),[listing],today);
+  assert.equal(stayMoveIn(failed,today),'입주일 확인 필요');
+});
+
+test('days before a future move-in date cannot be picked', () => {
+  const today = '2026-12-30', home = {legalDisplay:{move_in:'2027-01-20',minimum_weeks:1},leasedPeriods:[]};
+  assert.equal(stayMoveIn(home,today),'2027년 1월 20일부터 입주 가능');
+  assert.equal(rangeIsOpen(closedPeriods(home,today),'2027-01-19','2027-01-25'),false);
+  assert.equal(rangeIsOpen(closedPeriods(home,today),'2027-01-20','2027-01-26'),true);
+});
+
+test('any weekly home is priced from its own terms, and the application page agrees', () => {
+  assert.deepEqual(stayCost({weekly_rent:40,weekly_fee:5,cleaning_fee:10},3),{lease:135,cleaning:10,total:145});
+  for (const weeks of [1,2,3,4,8]) {
+    const page = quoteLease('2030-01-01',weeksEnd('2030-01-01',weeks));
+    const ad = stayCost({weekly_rent:LEASE_TERMS.weeklyRent / 10000,weekly_fee:LEASE_TERMS.weeklyMaintenance / 10000,cleaning_fee:LEASE_TERMS.cleaning / 10000},weeks);
+    assert.equal(ad.lease * 10000,page.total);
+  }
 });

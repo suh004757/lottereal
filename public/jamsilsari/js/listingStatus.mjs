@@ -1,5 +1,7 @@
 import {getListingFreshness} from '../../js/utils/listingFreshness.mjs';
 export const SHOW_COMPLETED = false;
+// A fresh ad says what it is; the recheck label is only for ads past the review age.
+const AD_CURRENT = ['광고 중', '우리 사무소가 지금 광고하고 있는 매물이에요. 보러 가시기 전에 중개사가 가격과 입주일을 확인해 드려요.'];
 export const TIERS = Object.freeze({
   site_visit: ['중개사무소 방문 확인', '중개사무소가 현장에서 매물과 거주 상태를 직접 확인했습니다.'],
   owner_listed: ['소유자 직접 의뢰', '소유자 또는 가족이 방문·전화로 중개를 의뢰했습니다. 중개사무소가 아직 방문하지 않았습니다.'],
@@ -14,10 +16,10 @@ export function listingStatus(row, {now = new Date(), showCompleted = SHOW_COMPL
     return showCompleted && ageMs >= 0 && Math.floor(ageMs / day) <= 60 ? {label:'거래완료', completed:true} : null;
   }
   const {needsReview, ageDays, verifiedAt} = getListingFreshness({last_verified_at:row.verified_at}, {now, reviewAfterDays:31});
-  const [tierLabel, explanation] = TIERS[row.tier];
   const adUnconfirmed = row.tier === 'ad_unconfirmed';
+  const [tierLabel, explanation] = adUnconfirmed && !needsReview ? AD_CURRENT : TIERS[row.tier];
   const scope = row.listing_scope;
-  return {tier:row.tier, tierLabel, explanation, ageDays, verifiedAt, needsReview:adUnconfirmed ? false : needsReview,
+  return {tier:row.tier, tierLabel, explanation, ageDays, verifiedAt, needsReview,
     confirmed:!adUnconfirmed, dateLabel:adUnconfirmed ? '올린 날' : '마지막 확인',
     label:adUnconfirmed ? tierLabel : needsReview ? '재확인 필요' : '확인됨',
     scopeLabel:scope === 'shared' ? '중복 게재' : scope === 'exclusive' ? '잠실살이 단독' : '',

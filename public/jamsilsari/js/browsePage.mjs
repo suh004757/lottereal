@@ -1,6 +1,6 @@
 import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing.mjs';
 import {$,el,link,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
-import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,periodCosts,costNote,costManwon,transactionType,mapEnabled,isConfirmedListing} from './platformListings.mjs';
+import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,costNote,costManwon,transactionType,mapEnabled,isConfirmedListing} from './platformListings.mjs';
 import {loadComplexes,factLine,matchComplex,complexHref} from './complexData.mjs';
 import {gallery,tradePanel,detailActions,onPhoneLayout,photoFirst,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
 import {listingShare,shareButton} from './publicShare.mjs';
@@ -11,7 +11,10 @@ import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 import {TIERS} from './listingStatus.mjs';
 import {sunPanel} from './sunHours.mjs';
 import {listingNumberElement,listingNumberLabel} from '../../js/utils/listingNumber.mjs';
-import {formatWon,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
+import {rangeIsOpen,weeksEnd,SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
+import {fromDayNumber,seoulToday,toDayNumber} from '../../js/utils/shortStayAvailability.mjs';
+import {renderCalendarMonths} from '../../js/shortStayCalendarView.mjs';
+import {closedPeriods,stayCost,stayMoveIn} from './shortStayDisplay.mjs';
 import {memberPublicCard,memberPublicDetail,publicMemberRow} from './memberPublicPage.mjs';
 import {fieldEvidenceBadge,separateVerifiedTotalFloors} from './officialListingEvidence.mjs';
 const formatter = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'});
@@ -21,21 +24,22 @@ const STAMP_LABEL = {site_visit:'방문 확인',owner_listed:'소유자 의뢰',
 export const stampDate = iso => shortDate.formatToParts(new Date(iso)).filter(part => part.type === 'month' || part.type === 'day').map(part => part.value).join('.');
 // The stamp is decorative; tags and the date line carry the same facts as text.
 function stamp(status) {
-  const kind = status.tier === 'ad_unconfirmed' ? 'stamp ad-unconfirmed' : status.needsReview ? 'stamp old' : status.tier === 'site_visit' ? 'stamp' : 'stamp pen';
-  const node = el('p',STAMP_LABEL[status.tier] || '확인',{class:kind,'aria-hidden':'true'});
+  const ad = status.tier === 'ad_unconfirmed';
+  const kind = ad ? `stamp ${status.needsReview ? 'ad-unconfirmed' : 'pen'}` : status.needsReview ? 'stamp old' : status.tier === 'site_visit' ? 'stamp' : 'stamp pen';
+  const node = el('p',ad && !status.needsReview ? '광고 중' : STAMP_LABEL[status.tier] || '확인',{class:kind,'aria-hidden':'true'});
   node.append(el('b',`${status.tier === 'ad_unconfirmed' ? '올린 날 ' : ''}${stampDate(status.verifiedAt)}`));
   return node;
 }
 function tags(status, method) {
   const list = el('ul',null,{class:'tags'});
-  list.append(el('li',status.tierLabel,{class:status.tier === 'ad_unconfirmed' ? 'tag ad-unconfirmed' : 'tag'}));
+  list.append(el('li',status.tierLabel,{class:status.tier === 'ad_unconfirmed' && status.needsReview ? 'tag ad-unconfirmed' : 'tag'}));
   if (status.tier === 'tenant_listed') for (const label of tenantLabel(method) || []) list.append(el('li',label,{class:'tag'}));
-  if (status.needsReview) list.append(el('li',status.label,{class:'tag warn'}));
+  if (status.needsReview && status.tier !== 'ad_unconfirmed') list.append(el('li',status.label,{class:'tag warn'}));
   if (status.scopeLabel) list.append(el('li',status.scopeLabel,{class:status.scopeLabel === '중복 게재' ? 'tag warn' : 'tag only'}));
   return list;
 }
 function checkedAt(status) {
-  const wrap = el('p',`${status.dateLabel} `,{class:status.tier === 'ad_unconfirmed' ? 'checked ad-unconfirmed-date' : 'checked'});
+  const wrap = el('p',`${status.dateLabel} `,{class:status.tier === 'ad_unconfirmed' && status.needsReview ? 'checked ad-unconfirmed-date' : 'checked'});
   wrap.append(el('time',formatter.format(new Date(status.verifiedAt)),{datetime:status.verifiedAt}));
   if (status.tier !== 'ad_unconfirmed') wrap.append(`, ${status.ageDays === 0 ? '오늘' : `${status.ageDays}일 전`}`);
   return wrap;
@@ -73,7 +77,7 @@ export function favorite(row, account) {
 }
 const imageUrls = row => (Array.isArray(row.images) ? row.images : []).map(safeImageUrl).filter(Boolean);
 export function card(row, account, level = 'h2') {
-  const wrap = el('article',null,{class:row.status?.tier === 'ad_unconfirmed' ? 'card card-ad-unconfirmed' : 'card'});
+  const wrap = el('article',null,{class:row.status?.tier === 'ad_unconfirmed' && row.status.needsReview ? 'card card-ad-unconfirmed' : 'card'});
   const photo = el('figure',null,{class:'card-photo'});
   const [url] = imageUrls(row);
   if (url) photo.append(el('img',null,{src:url,alt:'',loading:'lazy',decoding:'async',referrerpolicy:'no-referrer'}));
@@ -146,7 +150,7 @@ export async function showIndex(repo, account) {
     }
   }
   if (active.some(isConfirmedListing)) form.after(el('p',STAMP_NOTE,{class:'fine list-note stamp-note'}));
-  if (active.some(row => row.status?.tier === 'ad_unconfirmed')) {
+  if (active.some(row => row.status?.tier === 'ad_unconfirmed' && row.status.needsReview)) {
     const note = el('p',`‘${TIERS.ad_unconfirmed[0]}’는 광고를 올린 뒤 달라진 것이 있는지 다시 살펴본다는 뜻이에요. 시간이 지나면 가격이나 입주일이 바뀌거나 거래가 끝났을 수 있어서, 보러 가시기 전에 중개사가 한 번 더 확인해 드려요.`,{class:'fine list-note ad-unconfirmed-note'});
     onPhoneLayout(phone => (phone ? results : form).after(note));
   }
@@ -194,15 +198,61 @@ function neighborhood(row) {
     link('잠실 아파트 관리비 비교','../reports/2026-10-11-jamsil-apartment-management-fee-comparison.html','button'));
   return section;
 }
+const APPLY_PAGES = {[SHORTSTAY_LISTING_ID]:'../songpa-short-term-rental.html'};
+// Weekly homes: pick a move-in day and a number of weeks, see the cost, apply.
+function stayPanel(row) {
+  const d = row.legalDisplay, least = d.minimum_weeks;
+  const panel = el('section',null,{class:'panel stay-panel',id:'stay-dates'});
+  const list = el('dl');
+  for (const [label,value] of [['1주 임대료',costManwon(d.weekly_rent)],['1주 관리비',costManwon(d.weekly_fee)],
+    ['청소비',`${costManwon(d.cleaning_fee)} (한 번)`],['보증금',`${costManwon(d.deposit)} (돌려받아요)`]]) {
+    const line = el('div'); line.append(el('dt',label),el('dd',value)); list.append(line);
+  }
+  if (!row.leasedPeriods) {
+    panel.append(el('h2','비용'),list);
+    return panel;
+  }
+  const today = seoulToday(), closed = closedPeriods(row,today), calendar = el('div',null,{class:'stay-calendar'}), result = el('p',null,{role:'status',class:'stay-result'});
+  const choices = el('div',null,{class:'stay-weeks',role:'group','aria-label':'머물 기간'}), apply = link('이 날짜로 입주 신청','#','button primary');
+  const inquiry = `../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`;
+  let start = '', weeks = least;
+  const buttons = [0,1,2,3].map(more => least + more).map(count => {
+    const button = el('button',`${count}주`,{type:'button'});
+    button.addEventListener('click',() => {weeks = count;update();});
+    return button;
+  });
+  choices.append(...buttons);
+  const day = value => formatter.format(new Date(`${value}T00:00:00+09:00`));
+  function update() {
+    const end = weeksEnd(start,weeks), days = end ? Array.from({length:weeks * 7},(_,i) => fromDayNumber(toDayNumber(start) + i)) : [];
+    renderCalendarMonths(calendar,{periods:closed,today,months:3,onDayClick:pick,selected:days});
+    buttons.forEach((button,i) => button.setAttribute('aria-pressed',String(least + i === weeks)));
+    const open = end && rangeIsOpen(closed,start,end), cost = stayCost(d,weeks);
+    apply.hidden = !open;
+    // Only a home with its own page has the application form; others use the written inquiry.
+    apply.href = APPLY_PAGES[row.id] ? `${APPLY_PAGES[row.id]}?start=${start}&weeks=${weeks}#apply` : inquiry;
+    result.textContent = !start ? '달력에서 들어오는 날을 눌러 주세요.' : !open ? '이미 계약된 날짜가 들어 있어요. 다른 날을 누르거나 기간을 줄여 주세요.' :
+      `${day(start)}부터 ${day(end)}까지 ${weeks}주예요. 임대료와 관리비 ${costManwon(cost.lease)}, 청소비 ${costManwon(cost.cleaning)}, 합해서 ${costManwon(cost.total)}이에요. 보증금과 공과금은 따로예요.`;
+  }
+  function pick(date) {
+    start = date;update();
+    calendar.querySelector(`[data-date="${date}"] button`)?.focus();
+  }
+  update();
+  panel.append(el('h2','날짜 고르고 입주 신청'),el('p',stayMoveIn(row),{class:'stay-from'}),choices,calendar,result,apply,
+    link('다른 기간 문의하기',inquiry,'button'),
+    el('p','신청은 1주 단위로 받아요. 10일이나 더 긴 기간은 문의해 주세요.',{class:'fine'}),list);
+  return panel;
+}
 function costsPanel(row) {
   const type = transactionType(row);
-  if (type !== '월세' && type !== '단기임대') return null;
+  if (type === '단기임대') return stayPanel(row);
+  if (type !== '월세') return null;
   const panel = el('section',null,{class:'panel'});
-  const short = type === '단기임대';
-  panel.append(el('h2',short ? '4주 임대료와 관리비' : '월 실부담 비용'));
+  panel.append(el('h2','월 실부담 비용'));
   const costs = monthlyCosts(row);
   const list = el('dl');
-  for (const [label,value] of [[short ? '임대료' : '월세',costs.rent],['관리비',costs.maintenance],['기타 고정비',costs.fixed],
+  for (const [label,value] of [['월세',costs.rent],['관리비',costs.maintenance],['기타 고정비',costs.fixed],
     [costs.monthly === null ? '확인된 금액' : '합계',costs.known]]) {
     const line = el('div');
     line.append(el('dt',label),el('dd',costManwon(value)));
@@ -210,7 +260,6 @@ function costsPanel(row) {
   }
   panel.append(list);
   if (costs.missing.length) panel.append(el('p',costNote(costs.missing),{class:'fine'}));
-  if (short) panel.append(el('p','청소비는 계약할 때 한 번만 따로 내요.',{class:'fine'}));
   panel.append(el('p','돌려받는 보증금은 비용에 넣지 않아요.',{class:'fine'}));
   if (type === '월세') {
     const label = el('label','계약 기간 (개월)');
@@ -224,21 +273,6 @@ function costsPanel(row) {
           `${costs.monthly === null ? '기간 중 확인된 금액' : '기간 합계'}: ${costManwon(costs.known * months.valueAsNumber)}`;
     };
     label.append(months); months.addEventListener('input', update); update(); panel.append(label,hint,result);
-  }
-  if (type === '단기임대') {
-    const result = el('p','기간 비용: 확인 필요',{role:'status'});
-    if (row.id === SHORTSTAY_LISTING_ID) {
-      const start = el('input',null,{type:'date'}), end = el('input',null,{type:'date'});
-      const a = el('label','계약 시작일'), b = el('label','계약 종료일');
-      a.append(start); b.append(end);
-      const update = () => {
-        const quote = periodCosts(row,start.value,end.value);
-        result.textContent = quote ? `${quote.days}일 임대료·관리비 ${formatWon(quote.rentAndMaintenance)} · 청소비 ${formatWon(quote.cleaning)} · ${quote.total === null ? `기간 중 확인된 금액 ${formatWon(quote.known)}. ${costNote(['기타 고정비'])}` : `기간 합계 ${formatWon(quote.total)}`}` :
-          '기간 비용을 계산할 수 없어요. 시작일과 종료일을 최소 7일이 되도록 골라 주세요.';
-      };
-      start.addEventListener('change',update); end.addEventListener('change',update); update(); panel.append(a,b);
-    }
-    panel.append(result);
   }
   return panel;
 }
@@ -267,7 +301,8 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
     showRemoved(row);
     return;
   }
-  const display = ownLegalFacts(row.legalDisplay,transactionType(row));
+  const display = ownLegalFacts(row.legalDisplay,transactionType(row))?.map(([label,value]) =>
+    [label,label === '입주가능일' && row.leasedPeriods ? stayMoveIn(row) : value]);
   const office = $('.disclosure');
   const phone = office && $('a[href^="tel:"]',office);
   if (!display || !office || office.children.length !== 5 || !phone || !/^tel:[0-9]{9,12}$/.test(phone.getAttribute('href')) || (row.status.tier === 'tenant_listed' && !tenantLabel(row.tenantMethod))) { target.append(unavailable()); return; }
@@ -337,7 +372,8 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
     const call = actions.querySelector('a');
     call.classList.remove('primary');
     actions.classList.add('visit-detail-actions');
-    actions.prepend(link('이 집 보고 싶어요',`visit.html?id=${encodeURIComponent(id)}`,'button primary'));
+    actions.prepend($('#stay-dates .stay-calendar') ? link('입주 신청','#stay-dates','button primary') :
+      link('이 집 보고 싶어요',`visit.html?id=${encodeURIComponent(id)}`,'button primary'));
     contactTitle.after(actions);
     sharing.classList.add('visit-share-control');
     if (fav.parentNode === actions) actions.append(fav);

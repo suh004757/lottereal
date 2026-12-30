@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {browseRepository, selectListings, loadDetail, listingPrice, monthlyCosts, periodCosts, costNote, mapEnabled} from '../public/jamsilsari/js/platformListings.mjs';
+import {browseRepository, selectListings, loadDetail, listingPrice, monthlyCosts, costNote, mapEnabled} from '../public/jamsilsari/js/platformListings.mjs';
 import {SHORTSTAY_LISTING_ID} from '../public/js/utils/leaseQuote.mjs';
 import {safeReturn, syncFavorites} from '../public/jamsilsari/js/platformAuth.mjs';
 const id = '00000000-0000-0000-0000-000000000001';
@@ -49,17 +49,11 @@ test('only verified amounts contribute to rental costs; explicit zero is known',
   assert.equal(monthlyCosts({transaction_type:'월세',maintenance_fee:false}).known,null);
   assert.equal(monthlyCosts({transaction_type:'월세',legal_display:{rent:20,fee:5}}).known,25);
 });
-test('short stays preserve a known one-time cleaning fee, excluding returnable deposit', () => {
+test('short stays count four weeks of rent and fees, excluding returnable deposit', () => {
   const row = {id:SHORTSTAY_LISTING_ID,transaction_type:'단기임대',
     legalDisplay:{weekly_rent:59,weekly_fee:10,deposit:33,cleaning_fee:20,minimum_weeks:1}};
   assert.equal(monthlyCosts(row).known,276);
   assert.equal(monthlyCosts(row).monthly,null);
-  assert.equal(periodCosts(row,'2026-01-01','2026-01-06'),null);
-  assert.equal(periodCosts(row,'2026-01-07','2026-01-01'),null);
-  assert.deepEqual(periodCosts(row,'2026-01-01','2026-01-07'),{
-    rentAndMaintenance:690000,known:890000,cleaning:200000,fixed:null,days:7,total:null
-  });
-  assert.equal(periodCosts({...row,fixed_fees:0},'2026-01-01','2026-01-07').total,890000);
 });
 test('missing verification view is empty without any legacy query; permission errors still surface', async () => {
   let error;

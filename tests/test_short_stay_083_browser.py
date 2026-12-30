@@ -1,5 +1,6 @@
 """Public short-stay journey in real Chromium; every backend request is intercepted."""
 import mimetypes
+import re
 import os
 from pathlib import Path
 import unittest
@@ -82,11 +83,18 @@ class ShortStay083Browser(unittest.TestCase):
                     page.goto(BASE + f'/listing-detail.html?id={SHORTSTAY}')
                     page.wait_for_url(f'**/jamsilsari/listing.html?id={SHORTSTAY}')
                     expect(page.locator('#detail .price').first).to_have_text('주 59만원')
-                    for value in ('입주일 확인 필요', '20만원 (계약당 1회)', '33만원', '1주', '1대 (기준 확인 필요)'):
+                    for value in ('20만원 (계약당 1회)', '33만원', '1주', '1대 (기준 확인 필요)'):
                         expect(page.get_by_text(value, exact=True).first).to_be_visible()
-                    expect(page.get_by_text('276만원', exact=True)).to_be_visible()
+                    expect(page.locator('.stay-from')).to_have_text('즉시입주')
+                    page.locator('.stay-calendar__day--open button').last.click()
+                    page.get_by_role('button', name='2주', exact=True).click()
+                    expect(page.locator('.stay-result')).to_contain_text('임대료와 관리비 138만원, 청소비 20만원, 합해서 158만원')
+                    expect(page.get_by_role('link', name='이 날짜로 입주 신청')).to_have_attribute('href', re.compile(r'songpa-short-term-rental\.html\?start=\d{4}-\d\d-\d\d&weeks=2#apply'))
                     shot('detail', '#detail')
-                    page.get_by_role('link', name='이 집 보고 싶어요').click()
+                    expect(page.locator('.visit-detail-actions').get_by_role('link', name='입주 신청')).to_have_attribute('href', '#stay-dates')
+                    page.get_by_role('link', name='이 날짜로 입주 신청').click()
+                    expect(page.locator('[data-lease-quote]')).to_contain_text('14일(2주)')
+                    page.goto(BASE + f'/jamsilsari/visit.html?id={SHORTSTAY}')
                     expect(page.locator('#visit-summary strong')).to_have_text('단기임대 주 59만원')
                     shot('visit')
                     page.goto(BASE + '/jamsilsari/?type=단기임대&sort=price#listings')

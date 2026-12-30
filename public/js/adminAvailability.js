@@ -9,7 +9,7 @@ import {
 import { refreshAdminSession } from './services/authService.js';
 import { formatAvailability, nextAvailableDate, seoulToday, toDayNumber } from './utils/shortStayAvailability.mjs';
 import { renderCalendarMonths } from './shortStayCalendarView.mjs';
-import { describeQuote, quoteLease } from './utils/leaseQuote.mjs';
+import { LEASE_TERMS, describeQuote, quoteLease } from './utils/leaseQuote.mjs';
 
 const panel = document.getElementById('availabilityPanel');
 const title = document.getElementById('availabilityTitle');
@@ -54,7 +54,7 @@ function render() {
   if (!listEl) return;
   listEl.replaceChildren();
   const summary = document.createElement('li');
-  summary.textContent = `매물 페이지 표시: ${formatAvailability(nextAvailableDate(periods, today), today, 'ko', 'long')}`;
+  summary.textContent = `매물 페이지 표시: ${formatAvailability(nextAvailableDate(periods, today, LEASE_TERMS.minDays), today, 'ko', 'long')}`;
   listEl.appendChild(summary);
   const [startsOn, endsOn] = selectedDates();
   // Extensions can be shorter than a week, so the admin quote has no minimum.

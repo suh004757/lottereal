@@ -12,8 +12,7 @@ import {getPublicListingFromSupabase} from '../../js/services/publicListingRepos
 import {attachListingNumbers} from '../../js/utils/listingNumber.mjs';
 import {formatListingDisplayPrice} from '../../js/utils/propertyPrice.mjs';
 import {money} from './complexData.mjs';
-import {quoteLease, leaseDays, LEASE_TERMS, SHORTSTAY_LISTING_ID} from '../../js/utils/leaseQuote.mjs';
-import {weeklyAmount} from './shortStayDisplay.mjs';
+import {attachLeasedPeriods,weeklyAmount} from './shortStayDisplay.mjs';
 
 export const TYPES = ['매매','전세','월세','단기임대'];
 export const isListingId = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -52,31 +51,18 @@ export function monthlyCosts(row) {
 }
 export const costNote = missing => missing.length ? `${missing.join('·')}는 별도로 확인해 주세요.` : '';
 export const costManwon = value => value === null ? '확인 필요' : `${value.toLocaleString('ko-KR',{maximumFractionDigits:4})}만원`;
-export function periodCosts(row, start, end) {
-  if (transactionType(row) !== '단기임대' || row.id !== SHORTSTAY_LISTING_ID || !leaseDays(start,end)) return null;
-  const terms = row.legalDisplay;
-  // Never quote stale hardcoded daily terms against a different ad snapshot.
-  if (!terms || terms.weekly_rent * 10000 !== LEASE_TERMS.weeklyRent || terms.weekly_fee * 10000 !== LEASE_TERMS.weeklyMaintenance ||
-      terms.deposit * 10000 !== LEASE_TERMS.deposit || terms.cleaning_fee * 10000 !== LEASE_TERMS.cleaning ||
-      terms.minimum_weeks * 7 !== LEASE_TERMS.minDays) return null;
-  const quote = quoteLease(start,end);
-  if (!quote.ok) return null;
-  const fixed = amount(row.fixed_fees), known = quote.rent + quote.maintenance + quote.cleaning;
-  return {rentAndMaintenance:quote.rent + quote.maintenance, known, cleaning:quote.cleaning, fixed, days:quote.days,
-    total:fixed === null ? null : known + fixed * 10000};
-}
 export function mapEnabled({key, cspApproved} = {}) {
   return cspApproved === true && typeof key === 'string' && /^[a-f0-9]{32}$/i.test(key);
 }
 const publishable = isJamsilsariPublicVerification;
 // An imported ad is as old as the ad itself, not as the day we copied it here.
-const adDated = (row,status) => {
+const adDated = (row,v,status,options) => {
   const day = status.tier === 'ad_unconfirmed' ? Date.parse(`${row.ad_registered_on}T00:00:00+09:00`) : NaN;
-  return Number.isFinite(day) ? {...status,verifiedAt:new Date(day).toISOString()} : status;
+  return Number.isFinite(day) ? listingStatus({...v,closed_at:null,verified_at:new Date(day).toISOString()},options) : status;
 };
-const withDisplay = (row,v,status) => {
+const withDisplay = (row,v,status,options) => {
   const d=v.legal_display;
-  return {...row,transaction_type:v.transaction_type,status:adDated(row,status),legalDisplay:d,tenantMethod:v.tenant_method,dong:dongOf(d?.location),
+  return {...row,transaction_type:v.transaction_type,status:adDated(row,v,status,options),legalDisplay:d,tenantMethod:v.tenant_method,dong:dongOf(d?.location),
     officialFieldEvidence:v.official_field_evidence,
     publicationStage:v.publication_stage,
     importedFieldProvenance:v.imported_field_provenance,
@@ -97,7 +83,7 @@ export function selectListings(listings, verifications, options = {}) {
     if (v?.transaction_type === '단기임대' && !publishable(v)) return [];
     const status = listingStatus(v && {...v, closed_at:row.closed_at ?? v.closed_at},options);
     if (!status || status.completed) return [];
-    const joined = withDisplay(row,v,status);
+    const joined = withDisplay(row,v,status,options);
     const price = comparablePrice(joined);
     if ((options.type && transactionType(joined) !== options.type) || (options.district && joined.dong !== options.district) ||
         (options.tier && status.tier !== options.tier) || (options.confirmedOnly && !status.confirmed) ||
@@ -121,7 +107,7 @@ export async function loadDetail({fetchVerification, fetchListing}, id, options)
   if (!status) return null;
   if (status.completed) return {id,status};
   const row = await fetchListing(id);
-  return row && row.closed_at == null ? withDisplay(row,verification,status) : null;
+  return row && row.closed_at == null ? withDisplay(row,verification,status,options) : null;
 }
 async function dataOf(request) {
   const {data,error} = await request;
@@ -168,7 +154,7 @@ export function browseRepository(client) {
         const ids = eligible.map(v => v.listing_id);
         if (ids.length) listings.push(...((await dataOf(client.from('property_listings').select(safeFields).in('id',ids))) || []));
       }
-      return {listings:await attachListingNumbers(client,listings),verifications};
+      return {listings:await attachLeasedPeriods(client,await attachListingNumbers(client,listings)),verifications};
     },
     async fetchVerification(id) {
       const row = await verificationReader()(fields => client.from(source).select(fields).eq('listing_id',id).maybeSingle());
@@ -176,7 +162,7 @@ export function browseRepository(client) {
     },
     async fetchListing(id) {
       const row = await getPublicListingFromSupabase(client,safeFields,id);
-      return row ? (await attachListingNumbers(client,[row]))[0] : null;
+      return row ? (await attachLeasedPeriods(client,await attachListingNumbers(client,[row])))[0] : null;
     },
   };
 }

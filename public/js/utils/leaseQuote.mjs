@@ -2,7 +2,8 @@
 // public request form, the admin panel and the tests all share one calculation.
 // Dates are inclusive: 입주일 and 퇴거일 are both leased days, matching
 // listing_unavailable_periods (the next tenant can move in the day after 퇴거일).
-import { isDayBlocked, toDayNumber } from './shortStayAvailability.mjs';
+import { fromDayNumber, isDayBlocked, toDayNumber } from './shortStayAvailability.mjs';
+import { koreanPhone } from './formInput.mjs';
 
 export const SHORTSTAY_LISTING_ID = '3c04f5dd-dcb3-46ca-9332-e7cde6f9b421';
 // What visitors and the office say on the phone; the UUID stays internal.
@@ -22,6 +23,12 @@ export const LEASE_TERMS = Object.freeze({
 // An extension adds days right after a lease that is already booked, so it is
 // capped below a full week; anything longer is a new request.
 export const EXTENSION_MAX_DAYS = LEASE_TERMS.minDays - 1;
+
+// New leases run in whole weeks; any other length goes through the office.
+export function weeksEnd(startsOn, weeks) {
+  const start = toDayNumber(startsOn);
+  return start === null || !Number.isInteger(weeks) || weeks < 1 ? '' : fromDayNumber(start + weeks * 7 - 1);
+}
 
 export function leaseDays(startsOn, endsOn) {
   const start = toDayNumber(startsOn);
@@ -103,12 +110,13 @@ export function buildLeaseRequestPayload({ startsOn, endsOn, name, phone, messag
     if (extension && quote.reason === 'too_long') throw new Error(`연장은 ${EXTENSION_MAX_DAYS}일까지 신청할 수 있습니다. 더 길면 새 입주 신청을 이용해 주세요.`);
     throw new Error(quote.reason === 'too_short' ? '최소 7일부터 신청할 수 있습니다.' : '입주일과 퇴거일을 확인해 주세요.');
   }
+  if (!extension && quote.extraDays) throw new Error('신청은 1주 단위로 받습니다. 다른 기간은 문의해 주세요.');
   if (extension && !isExtensionStart(periods, startsOn)) {
     throw new Error('연장은 현재 계약이 끝나는 다음 날부터 신청할 수 있습니다.');
   }
   if (!rangeIsOpen(periods, startsOn, endsOn)) throw new Error('선택한 기간에 이미 계약된 날짜가 있습니다.');
-  const digits = String(phone || '').replace(/\D/g, '');
-  if (digits.length < 9 || digits.length > 11) throw new Error('연락처를 확인해 주세요.');
+  const digits = koreanPhone(phone, { maxLength: 11 });
+  if (!digits) throw new Error('연락처를 확인해 주세요.');
   const note = cleanText(message, 800);
 
   return {

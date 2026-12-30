@@ -1,6 +1,6 @@
 import {dongOf} from './legalListing.mjs';
 import {wonFromManwon} from './displayMoney.mjs';
-import {shortStayMoveIn,weeklyAmount} from './shortStayDisplay.mjs';
+import {stayMoveIn,weeklyAmount} from './shortStayDisplay.mjs';
 
 export const complexHref = slug => `complex.html?id=${encodeURIComponent(slug)}`;
 export const factsOf = row => row.legalDisplay ?? row.legal_display ?? {};
@@ -45,7 +45,7 @@ export function listingFacts(row) {
     '층':d.floor_band || (n(d.floor) ? d.floor < 0 ? `지하 ${-d.floor}층` : `${d.floor}층` : ''),
     '방·욕실':[n(d.rooms) && `방 ${d.rooms}개`,n(d.baths) && `욕실 ${d.baths}개`].filter(Boolean).join(' / '),
     '관리비':short && n(d.weekly_fee) ? weeklyAmount(d.weekly_fee) : n(d.fee) ? wonFromManwon(d.fee) : '',
-    '입주일':short && d.move_in ? shortStayMoveIn(d.move_in) : d.move_in === '즉시' ? '즉시 입주' : /^\d{4}-\d{2}-\d{2}$/.test(d.move_in ?? '') ? `${d.move_in} 입주` : ''
+    '입주일':short && d.move_in ? stayMoveIn(row) : d.move_in === '즉시' ? '즉시 입주' : /^\d{4}-\d{2}-\d{2}$/.test(d.move_in ?? '') ? `${d.move_in} 입주` : ''
   };
 }
 // One line for cards and detail tops; a bare amount beside the price needs its name.

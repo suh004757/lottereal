@@ -1,5 +1,5 @@
 """First-viewport measurements using the real pages and an isolated, fictional inventory."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import mimetypes
 import os
@@ -36,8 +36,9 @@ class FixviewBrowserTest(unittest.TestCase):
         display = dict(location=self.rows[0]['address'], use='다세대주택', area=41.25, floor=3, total_floors=6,
                        move_in='즉시', rooms=2, baths=1, approved_on='2015-03-10', parking=0, parking_basis='세대당',
                        fee=5, fee_basis='정액 관리비', direction='남향', direction_basis='거실', deposit=1000, rent=20)
+        advertised = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat()  # old enough for the recheck label
         self.verifications = [dict(listing_id=id, tier='ad_unconfirmed', publication_stage='ad_unconfirmed',
-                                   verified_at=stamp, transaction_type='월세', legal_display=display) for id in IDS]
+                                   verified_at=advertised, transaction_type='월세', legal_display=display) for id in IDS]
 
     def baseline(self, revision, path):
         self.assets['/' + path] = subprocess.check_output(['git', 'show', f'{revision}:public/{path}'], cwd=PUBLIC.parent)

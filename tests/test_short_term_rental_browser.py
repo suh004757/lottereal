@@ -148,8 +148,8 @@ class ShortTermRentalBrowserTests(unittest.TestCase):
                                     return date.toISOString().slice(0, 10);
                                 }""", start)
                                 starts.fill(start)
-                                ends.fill(end)
-                                ends.dispatch_event("change")
+                                starts.dispatch_event("change")
+                                self.assertEqual(ends.input_value(), end)
                                 quote = page.locator("[data-lease-quote]").inner_text()
                                 self.assertIn("7일", quote)
                                 self.assertIn("690,000원", quote)

@@ -31,13 +31,14 @@ export function isDayBlocked(day, periods) {
   return normalizePeriods(periods).some((period) => day >= period.start && day <= period.end);
 }
 
-export function nextAvailableDate(periods, today) {
+// A gap shorter than the minimum lease is not a move-in date: nobody can sign for it.
+export function nextAvailableDate(periods, today, minDays = 1) {
   const ranges = normalizePeriods(periods);
   let day = toDayNumber(today);
   if (day === null) return null;
   // Ranges are sorted by start, so one pass skips back-to-back and overlapping leases.
   for (const range of ranges) {
-    if (range.start <= day && range.end >= day) day = range.end + 1;
+    if (range.end >= day && range.start - day < minDays) day = range.end + 1;
   }
   return fromDayNumber(day);
 }

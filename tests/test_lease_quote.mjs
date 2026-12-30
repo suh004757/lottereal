@@ -16,7 +16,7 @@ import {
 const LEASED = [{ starts_on: '2026-10-30', ends_on: '2026-11-07' }];
 const REQUEST = {
   startsOn: '2026-11-10',
-  endsOn: '2026-11-19',
+  endsOn: '2026-11-23',
   name: ' 홍길동 ',
   phone: '010-1234-5678',
   message: '2명, 주차 필요',
@@ -70,13 +70,14 @@ test('the request payload satisfies the public inquiry insert policy', () => {
   assert.equal(meta.privacy_consent, true);
   assert.ok(Buffer.byteLength(JSON.stringify(meta)) <= 4000);
   assert.ok(Buffer.byteLength(payload.message) <= 4000);
-  assert.deepEqual(meta.lease_request, { kind: 'new', starts_on: '2026-11-10', ends_on: '2026-11-19', days: 10, quoted_total: 984000 });
+  assert.deepEqual(meta.lease_request, { kind: 'new', starts_on: '2026-11-10', ends_on: '2026-11-23', days: 14, quoted_total: 1380000 });
 });
 
 test('the payload is refused without consent, under seven days, or over leased days', () => {
   assert.throws(() => buildLeaseRequestPayload({ ...REQUEST, privacyConsent: false }, LEASED), /동의/);
   assert.throws(() => buildLeaseRequestPayload({ ...REQUEST, endsOn: '2026-11-12' }, LEASED), /최소 7일/);
-  assert.throws(() => buildLeaseRequestPayload({ ...REQUEST, startsOn: '2026-11-05' }, LEASED), /이미 계약/);
+  assert.throws(() => buildLeaseRequestPayload({ ...REQUEST, endsOn: '2026-11-19' }, LEASED), /1주 단위/);
+  assert.throws(() => buildLeaseRequestPayload({ ...REQUEST, startsOn: '2026-11-03' }, LEASED), /이미 계약/);
   assert.throws(() => buildLeaseRequestPayload({ ...REQUEST, phone: '12' }, LEASED), /연락처/);
 });
 

@@ -28,6 +28,13 @@ test('back-to-back and overlapping leases are skipped in one pass, in any input 
   assert.equal(nextAvailableDate(periods, '2026-10-31'), '2026-11-13');
 });
 
+test('a gap shorter than the minimum lease is not offered as a move-in date', () => {
+  const periods = [{ starts_on: '2027-01-01', ends_on: '2027-02-04' }];
+  assert.equal(nextAvailableDate(periods, '2026-12-30', 7), '2027-02-05');
+  assert.equal(nextAvailableDate(periods, '2026-12-25', 7), '2026-12-25');
+  assert.equal(nextAvailableDate([...periods, { starts_on: '2027-02-08', ends_on: '2027-02-14' }], '2026-12-30', 7), '2027-02-15');
+});
+
 test('malformed or reversed ranges never block a day', () => {
   const periods = [{ starts_on: '2026-11-10', ends_on: '2026-11-01' }, { starts_on: 'soon', ends_on: null }];
   assert.equal(nextAvailableDate(periods, '2026-11-05'), '2026-11-05');

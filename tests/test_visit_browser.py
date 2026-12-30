@@ -143,7 +143,7 @@ class VisitBrowserTest(unittest.TestCase):
         start.click()
         form = page.locator('#visit-form')
         expect(form).to_be_visible()
-        expect(page.get_by_text('중개사 재확인 필요', exact=True)).to_be_visible()
+        expect(page.get_by_text('광고 중', exact=True)).to_be_visible()
         date = form.locator('.visit-chips').first.locator('label')
         expect(date).to_have_count(14)
         grid = form.locator('.visit-chips').first

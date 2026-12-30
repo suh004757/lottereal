@@ -42,7 +42,10 @@ test('ad_unconfirmed is a fourth public stage without changing the existing thre
     '우리 사무소가 지금 광고하고 있는 매물이에요. 시간이 지나면 가격이나 입주일이 바뀌거나 거래가 끝났을 수 있어서, 보러 가시기 전에 중개사가 한 번 더 확인해 드려요.',
   ]);
   const status = listingStatus(verification,{now});
-  assert.equal(status.tierLabel,'중개사 재확인 필요');
+  assert.equal(status.tierLabel,'광고 중');
+  const stale = listingStatus(verification,{now:new Date(Date.parse(verification.verified_at) + 31 * 86400000)});
+  assert.equal(stale.tierLabel,'중개사 재확인 필요');
+  assert.equal(stale.needsReview,true);
   assert.equal(status.dateLabel,'올린 날');
   assert.equal(status.confirmed,false);
   assert.equal(status.needsReview,false);
@@ -52,6 +55,13 @@ test('ad_unconfirmed is a fourth public stage without changing the existing thre
     assert.equal(old.confirmed,true);
     assert.equal(old.dateLabel,'마지막 확인');
   }
+});
+
+test('an imported ad ages from the day it was advertised, not the day it was copied', () => {
+  const pick = day => selectListings([{...listing,ad_registered_on:day}],[verification],{now})[0].status;
+  const day = offset => new Date(+now - offset * 86400000).toISOString().slice(0,10);
+  assert.equal(pick(day(5)).needsReview,false);
+  assert.equal(pick(day(40)).tierLabel,'중개사 재확인 필요');
 });
 
 test('public projection carries only bounded imported provenance', () => {

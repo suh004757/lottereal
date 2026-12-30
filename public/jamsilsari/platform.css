@@ -615,3 +615,21 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .my-request ul {margin:.2rem 0; padding-left:1.1rem}
 #account > details {margin-top:1rem}
 #account > h2 {margin-top:0}
+
+/* Short-stay dates */
+.stay-calendar {display:grid; gap:1.1rem; margin:.5rem 0 1rem}
+.stay-calendar__month {width:100%; border-collapse:collapse; table-layout:fixed; text-align:center}
+.stay-calendar__month caption {font-weight:700; margin-bottom:.35rem; text-align:left}
+.stay-calendar__month th {font-size:.875rem; font-weight:500; color:var(--muted)}
+.stay-calendar__month :is(th,td) {padding:0; border:0}
+.stay-calendar__day button {width:100%; min-width:0; min-height:44px; padding:0; border:0; border-radius:.4rem; background:none; color:var(--ink); font-weight:600}
+.stay-calendar__day--blocked button {background:var(--line); color:var(--muted); font-weight:400; text-decoration:line-through}
+.stay-calendar__day--past {color:var(--muted)}
+.stay-calendar__day--selected button {background:var(--navy); color:#fff; text-decoration:none}
+.stay-calendar__legend {display:flex; gap:1rem; margin:0; font-size:.875rem; color:var(--muted)}
+.stay-calendar__key--blocked {text-decoration:line-through}
+.stay-from {font-weight:700; margin:.25rem 0 .75rem}
+.stay-weeks {display:grid; grid-template-columns:repeat(4,1fr); gap:.4rem; margin-bottom:1rem}
+.stay-weeks button {min-height:44px; padding:0}
+.stay-weeks button[aria-pressed=true] {background:var(--navy); color:#fff; border-color:var(--navy)}
+.stay-panel {scroll-margin-top:7rem}
