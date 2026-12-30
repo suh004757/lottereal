@@ -91,7 +91,7 @@ class VisitBrowserTest(unittest.TestCase):
         start = bar.get_by_role('link', name='이 집 보고 싶어요')
         expect(start).to_be_visible()
         expect(bar.get_by_role('link')).to_have_count(2)
-        expect(page.locator('.detail-top' if width < 700 else '.contact-slip').get_by_role('button', name='찜하기')).to_be_visible()
+        expect(page.locator('.detail-quick' if width < 704 else '.contact-slip').get_by_role('button', name='찜하기')).to_be_visible()
         call = bar.get_by_role('link', name='전화 문의')
         if width < 700:
             self.assertAlmostEqual(start.bounding_box()['y'], call.bounding_box()['y'], delta=2)
@@ -109,7 +109,10 @@ class VisitBrowserTest(unittest.TestCase):
             self.assertGreaterEqual(description['y'] - whole['y'] - whole['height'], 16)
         share = page.locator('.share-control').bounding_box()
         tags = page.locator('.detail-top .tags').bounding_box()
-        self.assertGreaterEqual(share['y'] - tags['y'] - tags['height'], 12)
+        if width < 704:
+            self.assertLessEqual(share['y'] + share['height'], tags['y'])
+        else:
+            self.assertGreaterEqual(share['y'] - tags['y'] - tags['height'], 12)
         for selector in ('.contact-disclosure', 'footer .disclosure'):
             expect(page.locator(selector).get_by_text(TEST_ADDRESS)).to_be_visible()
         notice = page.locator('.lr-analytics-notice')
@@ -217,7 +220,8 @@ class VisitBrowserTest(unittest.TestCase):
                 flag[0] = value
                 with page.expect_response('**/pf_visit_enabled'):
                     page.goto(listing)
-                expect(page.locator('.detail-actions').get_by_role('button', name='찜하기')).to_be_visible()
+                expect(page.locator('.detail-quick').get_by_role('button', name='찜하기')).to_be_visible()
+                expect(page.locator('.detail-actions').get_by_role('link', name='전화 문의')).to_be_visible()
                 expect(page.get_by_role('link', name='이 집 보고 싶어요')).to_have_count(0)
                 page.goto(ORIGIN + '/jamsilsari/visit.html?id=' + AD)
                 expect(page.locator('#visit-unavailable')).to_be_visible()
