@@ -12,17 +12,25 @@ export const OFFICE_JOIN_PRIVACY = Object.freeze({
 });
 export const OFFICE_JOIN_INTRO = '아직 초대받지 않으셨다면 신청서를 남겨 주세요. 사무소를 확인하고 초대 링크를 보내드려요.';
 
+// 등록증마다 번호 모양이 달라 줄표 위치는 따지지 않는다. 진짜 번호인지는 사람이 공공 기록에서 확인한다.
+export function tidyRegistrationNo(input) {
+  const value = input.normalize('NFC').replace(/[\s\u200b]/g,'').replace(/[‐‑‒–—―−－]/g,'-').replace(/^제(?=[0-9])/,'').replace(/호$/,'');
+  return value.replace(/^([0-9]{5})([0-9]{4})([0-9]{5})$/,'$1-$2-$3');
+}
+
 export function validateOfficeJoin(raw) {
   const text = key => typeof raw[key] === 'string' ? raw[key].replace(/^[ \t\r\n]+|[ \t\r\n]+$/g,'') : '';
   const length = value => [...value].length;
   const errors = {}, value = {};
-  for (const [key,label,max] of [['office_name','사무소 이름',80],['registration_no','중개사무소 등록번호',16],['applicant_name','신청하는 분 이름',30],['role','역할',10],['phone','연락받을 번호',20],['message','전할 말',300]]) {
+  for (const [key,label,max] of [['office_name','사무소 이름',80],['registration_no','중개사무소 등록번호',30],['applicant_name','신청하는 분 이름',30],['role','역할',10],['phone','연락받을 번호',20],['message','전할 말',300]]) {
     const input = text(key);
-    value[`p_${key}`] = key === 'phone' ? input.replace(/[ ()-]/g,'') : input || null;
+    value[`p_${key}`] = key === 'phone' ? input.replace(/[ ()-]/g,'') : (key === 'registration_no' ? tidyRegistrationNo(input) : input) || null;
     if (!input && key !== 'message') errors[key] = `${label} 항목을 확인해 주세요.`;
     else if ((raw[key] != null && typeof raw[key] !== 'string') || length(typeof raw[key] === 'string' ? raw[key] : '') > max || (key === 'message' ? /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/ : /[\x00-\x1f\x7f]/).test(input)) errors[key] = `${label} 항목은 ${max}자까지 적을 수 있어요. 입력 내용을 확인해 주세요.`;
   }
-  if (!/^[0-9]{5}-[0-9]{4}-[0-9]{5}$/.test(value.p_registration_no ?? '')) errors.registration_no = '등록증에 적힌 번호를 예시처럼 적어 주세요.';
+  const number = value.p_registration_no ?? '';
+  if (!number) errors.registration_no = '중개사무소 등록번호를 적어 주세요.';
+  else if (number.length < 5 || number.length > 30 || !/^[0-9가-힣]+(?:-[0-9가-힣]+)*$/.test(number) || number.replace(/[^0-9]/g,'').length < 4) errors.registration_no = '번호를 다시 확인해 주세요. 숫자가 4개 이상 있어야 하고, 숫자와 한글, 줄표(-)만 적을 수 있어요.';
   if (!OFFICE_JOIN_ROLES.includes(value.p_role)) errors.role = '역할을 골라 주세요.';
   if (!/^0[0-9]{8,10}$/.test(value.p_phone)) errors.phone = '연락받을 번호를 확인해 주세요.';
   if (raw.privacy_consent !== true) errors.privacy_consent = '개인정보 안내를 읽고 동의해 주세요.';

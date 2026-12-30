@@ -17,7 +17,7 @@ test('accepts and normalizes only submitted fields with explicit, versioned cons
 });
 
 test('validates required fields, formats, control characters and length boundaries',() => {
-  for (const [key,value] of Object.entries({office_name:'가'.repeat(81),registration_no:'123-4-5',applicant_name:'가\n가',role:'운영자',phone:'01000000000x',message:'가'.repeat(301),privacy_consent:'true'})) {
+  for (const [key,value] of Object.entries({office_name:'가'.repeat(81),registration_no:'12-3',applicant_name:'가\n가',role:'운영자',phone:'01000000000x',message:'가'.repeat(301),privacy_consent:'true'})) {
     assert.ok(validateOfficeJoin({...sample,[key]:value}).errors[key],key);
   }
   assert.deepEqual(validateOfficeJoin({...sample,message:'🌿'.repeat(300)}).errors,{});
@@ -25,6 +25,22 @@ test('validates required fields, formats, control characters and length boundari
   assert.equal(officeJoinFailure({code:'PGRST202'}),'unavailable');
   assert.equal(officeJoinFailure({code:'P0001'}),'failed');
   assert.equal(officeJoinFailure(new TypeError('network')),'unknown');
+});
+
+test('registration number accepts every certificate format and explains what is wrong',() => {
+  const check = registration_no => validateOfficeJoin({...sample,registration_no});
+  for (const [typed,saved] of [['00000200000000','00000-2000-00000'],['제 00000–2000–00000 호','00000-2000-00000'],['123123123123','123123123123'],['가0000-0000','가0000-0000']]) {
+    assert.deepEqual(check(typed).errors,{},typed);
+    assert.equal(check(typed).value.p_registration_no,saved);
+  }
+  for (const typed of ['','1234','abcd-1234','가나다라마','0000--0000','0'.repeat(31)]) assert.ok(check(typed).errors.registration_no,typed);
+  assert.doesNotMatch(check('1234').errors.registration_no,/예시처럼/);
+});
+
+test('the example stays visible while typing',async () => {
+  const page = await load('public/jamsilsari/office-join.html');
+  assert.match(page,/id="registration-help"[^>]*>[^\n]*예: 11710-2018-00000/);
+  assert.doesNotMatch(page,/name="registration_no"[^>]*placeholder/);
 });
 
 test('applicant copy, safe public markup, consent version and admin verification stay in sync',async () => {
