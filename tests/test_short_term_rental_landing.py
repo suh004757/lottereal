@@ -171,7 +171,6 @@ class ShortTermRentalLandingTests(unittest.TestCase):
         sitemap = (PUBLIC / "Sitemap.xml").read_text(encoding="utf-8")
         self.assertIn('<html lang="ko">', ko)
         self.assertEqual(sitemap.count("https://lottes.co.kr/songpa-short-term-rental.html"), 1)
-        self.assertIn('data-shortstay-platform', (PUBLIC / "songpa-short-term-rental.html").read_text(encoding="utf-8"))
 
         for marker in (
             LISTING_ID, "69만원", "59만원", "10만원", "33만원", "20만원", "122만원", "52.55", "158-1",

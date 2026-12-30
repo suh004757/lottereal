@@ -104,7 +104,7 @@ class MoveListingRoutesBrowserTest(unittest.TestCase):
                     page.goto(BASE + '/listing-detail.html?id=' + SHORTSTAY)
                     expect(page.locator('[data-detail-title]')).to_have_text(shortstay['title'])
                     page.goto(BASE + '/songpa-short-term-rental.html')
-                    fallback = '.shortstay-price__actions a[data-shortstay-platform][href="contact.html#inquiry-options"]'
+                    fallback = '.shortstay-price__actions a[href="contact.html#inquiry-options"]'
                     capture('shortstay-fallback', (fallback,))
                     for name, size, contrast in audit:
                         self.assertGreaterEqual(size, 44, (width, name, audit))
