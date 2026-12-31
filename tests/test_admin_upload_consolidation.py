@@ -30,7 +30,7 @@ class AdminUploadConsolidationTest(unittest.TestCase):
         for retired in ('intake.html', 'family-listings.html'):
             self.assertNotIn(retired, nav)
             self.assertNotIn(f'href="{retired}"', dashboard)
-        self.assertIn("['properties','우리 매물']", nav)
+        self.assertIn("['properties','우리 매물',", nav)
         self.assertIn('id="addPropertyBtn"', dashboard)
 
     def test_only_retired_ui_assets_are_removed(self):

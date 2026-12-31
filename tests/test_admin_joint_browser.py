@@ -71,14 +71,10 @@ class JointBrowserTests(unittest.TestCase):
         page.on('pageerror', lambda error: page_errors.append(str(error)))
         page.goto(base + '/admin/dashboard.html')
 
-        if width == 390:
-            page.get_by_role('button', name='더보기').wait_for()
+        page.locator('.shared-admin-nav__tabs').wait_for()
         page.keyboard.press('Escape')
-        if width == 390:
-            page.get_by_role('button', name='더보기').click()
-        expect(page.get_by_role('link', name='공동중개 매물', exact=True)).to_be_hidden()
-        page.locator('.shared-admin-nav__more > summary').click()
-        page.get_by_role('link', name='공동중개 매물', exact=True).click()
+        page.locator('.shared-admin-nav__area[data-area="%s"]' % ('all' if width == 390 else 'tools')).click()
+        page.locator('.admin-cards__item:visible').filter(has_text='공동중개 매물').click()
         section = page.locator('#joint-listings-section')
         expect(section.get_by_role('heading', name='공동중개 매물')).to_be_visible()
         section.get_by_text('받은 매물 기록하기', exact=True).click()

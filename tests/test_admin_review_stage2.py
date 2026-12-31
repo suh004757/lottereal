@@ -37,7 +37,9 @@ class AdminReviewStage2Tests(unittest.TestCase):
         self.assertIn("setPendingCount", self.nav)
         self.assertIn("shared-admin-nav__tabs", self.nav)
         self.assertIn("Number.isSafeInteger(value)", self.nav)
-        self.assertIn("aria-expanded", self.nav)
+        for area in ("매물", "손님", "업무 도구", "사이트 운영", "사무소와 회원"):
+            self.assertIn(f"'{area}'", self.nav)
+        self.assertIn("aria-current", self.nav)
         self.assertNotIn("pf-intake", self.nav)
         self.assertNotIn("pf-contracts", self.nav)
 

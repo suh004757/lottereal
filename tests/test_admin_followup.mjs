@@ -46,6 +46,6 @@ test('today surface keeps the urgent categories in required order and separates 
   assert.match(dashboard,/onInquiryFilter\(status\)\s*\{\s*inquiryBoard\.activate\('',status\)/);
   assert.match(html,/급한 일이 없습니다/);
   assert.match(html,/해 보면 좋은 일/);
-  assert.match(today,/잠실살이로 옮길 수 있는 매물/);
+  assert.match(today,/손님에게 안 보이는 매물/);
   assert.doesNotMatch(html,/data-stat-listings|data-stat-inquiries/);
 });

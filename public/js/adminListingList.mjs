@@ -1,11 +1,17 @@
 import {formatManwonAmount} from './utils/propertyPrice.mjs';
+import {getListingDetailUrl, isCorporateListing} from './utils/listingRoutes.mjs';
 const DAY = 86400000;
 
+// Every listing sits in exactly one tab: the place where a customer can see it now.
+// Homes are shown only on 잠실살이. The main site shows only buildings with their own page,
+// so any other main-site listing is reachable by link but appears in no list.
 export const LISTING_TABS = Object.freeze([
-  {key:'public', label:'공개 중'},
-  {key:'due', label:'확인할 때 됐어요'},
-  {key:'closed', label:'거래 완료'},
-  {key:'deleted', label:'삭제함'},
+  {key:'jamsilsari', label:'잠실살이', pill:'잠실살이에 공개 중', tone:'on', help:'잠실살이 매물 목록과 지도에 보이는 집입니다.', href:'../jamsilsari/'},
+  {key:'building', label:'롯데부동산 사옥', pill:'롯데부동산에 공개 중', tone:'on', help:'롯데부동산의 기업 사옥 화면에 보이는 건물입니다.', href:'../corporate-buildings.html'},
+  {key:'hidden', label:'손님에게 안 보임', pill:'손님 목록에 안 보임', tone:'due', help:'어느 매물 목록에도 나오지 않습니다. 잠실살이에 올리거나, 거래가 끝났으면 거래 완료를 눌러 주세요.', optional:true},
+  {key:'unknown', label:'확인 못 함', pill:'보이는 곳 확인 못 함', tone:'due', help:'어디에 보이는지 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.', optional:true},
+  {key:'closed', label:'거래 완료', pill:'거래 완료', tone:'off', help:'사이트에서 내린 매물입니다. 기록은 그대로 남아 있고 다시 공개할 수 있습니다.'},
+  {key:'deleted', label:'삭제함', pill:'삭제함', tone:'off', help:'목록에서 숨긴 매물입니다. 언제든 복구할 수 있습니다.'},
 ]);
 
 export function verificationAgeDays(listing, now = Date.now()) {
@@ -13,21 +19,33 @@ export function verificationAgeDays(listing, now = Date.now()) {
   return Number.isFinite(timestamp) ? Math.max(0, Math.floor((now - timestamp) / DAY)) : null;
 }
 
-export function listingTab(listing, now = Date.now()) {
+export function listingTab(listing) {
   if (listing?.admin_deleted_at) return 'deleted';
   if (listing?.closed_at) return 'closed';
+  if (listing?.visibility === '잠실살이') return 'jamsilsari';
+  if (listing?.visibility !== '롯데부동산') return 'unknown';
+  const ownPage = !getListingDetailUrl(listing).startsWith('listing-detail.html');
+  return ownPage || isCorporateListing(listing) ? 'building' : 'hidden';
+}
+
+export function listingDue(listing, now = Date.now()) {
+  if (listing?.admin_deleted_at || listing?.closed_at) return false;
   const age = verificationAgeDays(listing, now);
-  return age === null || age >= 30 ? 'due' : 'public';
+  return age === null || age >= 30;
 }
 
 export function listingTabCounts(rows, now = Date.now()) {
-  const counts = {public:0,due:0,closed:0,deleted:0};
-  for (const row of rows || []) counts[listingTab(row, now)] += 1;
+  const counts = Object.fromEntries(LISTING_TABS.map(({key}) => [key,0]));
+  counts.due = 0;
+  for (const row of rows || []) {
+    counts[listingTab(row)] += 1;
+    if (listingDue(row, now)) counts.due += 1;
+  }
   return counts;
 }
 
-export function filterListingTab(rows, tab = 'public', now = Date.now()) {
-  return (rows || []).filter(row => listingTab(row, now) === tab);
+export function filterListingTab(rows, tab = 'jamsilsari', now = Date.now()) {
+  return (rows || []).filter(row => tab === 'due' ? listingDue(row, now) : listingTab(row) === tab);
 }
 
 export function listingSearchText(listing = {}) {
@@ -132,7 +150,12 @@ export function openPriceDialog(listing, {document:doc = document, onContinue, o
     const input = doc.createElement('input');
     input.type = 'number'; input.min = field.name === 'deposit' ? '0' : '1'; input.step = 'any'; input.required = true; input.inputMode = 'decimal'; input.name = field.name; input.value = field.value;
     const unit = doc.createElement('span'); unit.textContent = '만원';
-    label.append(input, unit); form.append(label);
+    // Reading "8억 → 8억 5,000만원" catches a wrong digit before it is saved.
+    const change = doc.createElement('output'); change.className = 'admin-listing-price-dialog__change'; change.htmlFor = field.name;
+    const before = field.value === '' ? '미입력' : formatManwonAmount(field.value) || '0원';
+    const showChange = () => { change.textContent = input.value !== '' && Number(input.value) !== Number(field.value) ? `${before} → ${formatManwonAmount(input.value) || '0원'}` : ''; };
+    input.addEventListener('input', showChange);
+    label.append(input, unit, change); form.append(label);
   }
   const note = doc.createElement('p');
   note.className = 'admin-meta';

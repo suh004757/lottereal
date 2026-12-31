@@ -1,102 +1,185 @@
 import './adminTextSize.mjs';
 
-const groups = [
-  ['', [['dashboard','오늘 할 일']]],
-  ['매물', [['properties','우리 매물'],['imported-listings','가져온 매물'],['pf-requests','집 내놓기 요청'],['../jamsilsari/building.html?view=admin','건축물대장 조회']]],
-  ['손님', [['inquiries','손님 문의'],['seek-requests','집 구하는 손님'],['match-intros','소개할 손님']]],
+const BUILDING = '../jamsilsari/building.html?view=admin';
+// Work is sorted by what it is about, and every place says in one line what it is for.
+// [key, name, what it is for, icon, screens]; a screen is [key, name, what it does].
+const areas = [
+  ['dashboard','오늘 할 일','지금 처리할 것만','M4 5h16v15H4zM4 10h16M8 3v4M16 3v4',[]],
+  ['properties','매물','올리기, 고치기, 내리기','M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6',[
+    ['properties','우리 매물','지금 손님에게 보이는 매물을 관리해요.'],
+    ['pf-requests','집 내놓기 요청','집주인이 팔거나 세놓고 싶다고 보낸 집이에요.'],
+    ['imported-listings','직방에서 가져온 매물','광고 내용을 확인하고 잠실살이에 올려요.'],
+  ]],
+  ['inquiries','손님','문의 답하기, 집 소개','M4 5h16v11H9l-5 4z',[
+    ['inquiries','손님 문의','손님이 남긴 문의를 읽고 답해요.'],
+    ['seek-requests','집 구하는 손님','원하는 조건을 남긴 손님과 집 보기 약속이에요.'],
+    ['match-intros','소개할 손님','조건이 맞는 매물이 있는 손님이에요.'],
+  ]],
+  ['tools','업무 도구','건축물대장, 계약서 확인','M5 4h14v16H5zM9 8h6M9 12h6M9 16h3',[
+    [BUILDING,'건축물대장 조회','주소로 면적, 층, 사용승인일을 찾아요.'],
+    ['contract-check.html','계약서 확인','숫자가 맞는지, 특약에 다시 볼 말이 있는지 찾아요.'],
+    ['joint-listings','공동중개 매물','다른 사무소와 같이 중개하는 집을 적어 둬요.'],
+  ]],
+  ['site','사이트 운영','방문자, 시장 글, 의견','M4 19h16M7 16v-5M12 16V6M17 16v-8',[
+    ['pf-metrics','성과','방문자, 광고비, 계약 수를 봐요.'],
+    ['reports','시장 글','올라간 글과 초안을 봐요.'],
+    ['site-feedback','사이트 의견','손님이 남긴 의견을 읽어요.'],
+    ['deals','광고했던 매물','지난 광고를 잠실살이에 보일지 정해요.'],
+  ]],
+  ['people','사무소와 회원','함께하는 사무소, 알림','M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-4 3-6 6-6s6 2 6 6M16 11a3 3 0 1 0-1-6M16 14c3 0 6 2 6 6',[
+    ['pf-offices','함께하는 중개사무소','사무소를 등록하고 직원을 초대해요.'],
+    ['alert-recipients.html','알림 받는 사람','새 문의를 카카오톡으로 받을 사람을 정해요.'],
+    ['member-withdrawals','회원 탈퇴 요청','탈퇴를 신청한 회원을 확인해요.'],
+  ]],
+  ['all','전체','','M4 7h16M4 12h16M4 17h16',[]],
 ];
-// Kept one click away so the everyday list stays short; it opens by itself when something inside needs an answer.
-const rare = [['joint-listings','공동중개 매물'],['deals','광고했던 매물'],['contract-check.html','계약서 확인'],['member-withdrawals','회원 탈퇴 요청'],['site-feedback','사이트 의견'],
-  ['pf-metrics','성과'],['reports','시장 글'],['alert-recipients.html','알림 받는 사람'],['pf-offices','함께하는 중개사무소']];
-const tabs = [['dashboard','오늘'],['properties','매물'],['pf-requests','내놓기'],['inquiries','문의']];
+const DAILY = ['dashboard','properties','inquiries'];
+const areaOf = new Map(areas.flatMap(([area,,,,screens]) => screens.map(([key]) => [key,area])));
+areaOf.set('report-editor.html','site');
+areaOf.set('pf-member-queue','properties');
 
-export function mountAdminNav(root, { dashboard = false, onLogout } = {}) {
-  const make = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
-  const panel = make('nav','shared-admin-nav__panel');
-  panel.id = 'admin-navigation-panel';
-  panel.setAttribute('aria-label','관리자 메뉴');
-  const bottom = make('nav','shared-admin-nav__tabs');
-  bottom.setAttribute('aria-label','빠른 메뉴');
-  const links = new Map();
-  function addLink(root, key, label) {
-    const link = make('a','admin-nav__item');
-    link.append(make('span','',label), make('span','shared-admin-nav__count'));
+const make = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+function icon(path) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const line = document.createElementNS('http://www.w3.org/2000/svg','path');
+  line.setAttribute('d',path);
+  svg.append(line);
+  return svg;
+}
+
+export function mountAdminNav(root, { dashboard = false, onLogout, onAddListing } = {}) {
+  const main = document.querySelector('.admin-main,.alert-admin-main');
+  const counts = new Map();
+  const badges = new Map();
+  const areaLinks = new Map();
+
+  function screenLink(key, cls) {
+    const link = make('a',`admin-nav__item ${cls}`);
     if (key.includes('.html')) link.href = key;
     else if (dashboard) { link.href = `#${key}`; link.dataset.section = key; }
     else link.href = `dashboard.html#${key}`;
-    if (!links.has(key)) links.set(key, []);
-    links.get(key).push(link);
-    root.append(link);
+    return link;
   }
-  for (const [label, entries] of groups) {
-    const group = make('div','shared-admin-nav__group');
-    if (label) group.append(make('p','shared-admin-nav__label',label));
-    for (const [key,text] of entries) addLink(group,key,text);
-    panel.append(group);
+  function badge(keys) {
+    const node = make('span','shared-admin-nav__count');
+    for (const key of keys) badges.set(key,[...(badges.get(key) || []),{node,keys}]);
+    return node;
   }
-  const more = make('details','shared-admin-nav__more');
-  const moreCount = make('span','shared-admin-nav__count');
-  const summary = make('summary','','가끔 쓰는 메뉴');
-  summary.append(moreCount);
-  more.append(summary);
-  for (const [key,text] of rare) addLink(more,key,text);
-  panel.append(more);
-  const pending = new Map();
-  for (const [key,text] of tabs) addLink(bottom,key,text);
-  const toggle = make('button','shared-admin-nav__toggle','더보기');
-  toggle.type = 'button';
-  toggle.setAttribute('aria-controls',panel.id);
-  toggle.setAttribute('aria-expanded','false');
-  bottom.append(toggle);
-  const logout = make('button','shared-admin-nav__logout','로그아웃');
-  logout.type = 'button';
-  logout.addEventListener('click',async () => {
-    logout.disabled = true;
-    try { await onLogout(); }
-    catch { logout.textContent = '로그아웃 다시 시도'; }
-    finally { logout.disabled = false; }
-  });
-  panel.append(logout);
-  root.replaceChildren(panel,bottom);
-  function open(value, restore = false) {
-    toggle.setAttribute('aria-expanded',String(value));
-    panel.classList.toggle('is-open',value);
-    if (restore) toggle.focus();
+
+  const bar = make('nav','shared-admin-nav__tabs');
+  bar.setAttribute('aria-label','관리자 메뉴');
+  for (const [area,label,help,path,screens] of areas) {
+    if (area === 'site') bar.append(make('p','shared-admin-nav__label','롯데부동산 관리자'));
+    const link = screenLink(area,'shared-admin-nav__area');
+    link.dataset.area = area;
+    // Phones have room for the daily work and one door to everything else.
+    if (!DAILY.includes(area)) link.classList.add(area === 'all' ? 'is-phone-only' : 'is-wide-only');
+    const keys = area === 'all' ? areas.filter(([id]) => !DAILY.includes(id)).flatMap(([,,,,list]) => list.map(([key]) => key)) : screens.map(([key]) => key);
+    const text = make('span','shared-admin-nav__text');
+    const name = make('span','shared-admin-nav__name');
+    // The phone bar is narrow: "오늘 할 일" is written "오늘" there.
+    const [short,...rest] = area === 'dashboard' ? label.split(' ') : [label];
+    name.append(short);
+    if (rest.length) name.append(make('span','shared-admin-nav__rest',` ${rest.join(' ')}`));
+    name.append(badge(keys));
+    text.append(name);
+    if (help) text.append(make('span','shared-admin-nav__help',help));
+    link.append(icon(path),text);
+    areaLinks.set(area,link);
+    bar.append(link);
   }
-  toggle.addEventListener('click',() => {
-    const next = toggle.getAttribute('aria-expanded') !== 'true';
-    open(next);
-    if (next) (panel.querySelector('[aria-current]') || panel.querySelector('a')).focus();
-  });
-  root.addEventListener('keydown',event => {
-    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
-      event.preventDefault(); open(false,true);
+  const add = make(dashboard ? 'button' : 'a','shared-admin-nav__add');
+  add.append(icon('M12 5v14M5 12h14'),make('span','','매물 올리기'));
+  if (dashboard) { add.type = 'button'; add.addEventListener('click',() => onAddListing?.()); }
+  else add.href = 'dashboard.html#properties';
+  areaLinks.get('properties').after(add);
+  root.replaceChildren(bar);
+
+  function logoutButton() {
+    const logout = make('button','shared-admin-nav__logout','로그아웃');
+    logout.type = 'button';
+    logout.addEventListener('click',async () => {
+      logout.disabled = true;
+      try { await onLogout(); }
+      catch { logout.textContent = '로그아웃 다시 시도'; }
+      finally { logout.disabled = false; }
+    });
+    return logout;
+  }
+  root.append(logoutButton());
+
+  const tabs = make('nav','admin-area-tabs');
+  tabs.hidden = true;
+  if (main) {
+    main.prepend(tabs);
+    // Built once so the page router can listen to every link from the start.
+    for (const [area,label,,,screens] of areas) for (const [key,text] of screens) {
+      const link = screenLink(key,'admin-area-tabs__item');
+      link.dataset.area = area;
+      link.dataset.areaLabel = label;
+      link.dataset.screen = key;
+      link.append(make('span','',text),badge([key]));
+      tabs.append(link);
     }
-  });
-  panel.addEventListener('click',event => {
-    if (event.target.closest('a') && toggle.getAttribute('aria-expanded') === 'true') open(false,true);
-  });
+  }
+  function cards(screens) {
+    const list = make('ul','admin-cards');
+    for (const [key,text,help] of screens) {
+      const link = screenLink(key,'admin-cards__item');
+      const name = make('strong','',text);
+      name.append(badge([key]));
+      link.append(name,make('span','admin-cards__help',help));
+      const item = make('li','');
+      item.append(link);
+      list.append(item);
+    }
+    return list;
+  }
+  for (const box of document.querySelectorAll('[data-admin-cards]')) {
+    const wanted = box.dataset.adminCards;
+    if (wanted !== 'all') { box.append(cards(areas.find(([id]) => id === wanted)[4])); continue; }
+    for (const [area,label,,,screens] of areas) if (screens.length && !DAILY.includes(area)) {
+      const group = make('section','admin-cards__group');
+      group.dataset.area = area;
+      group.append(make('h2','',label),cards(screens));
+      box.append(group);
+    }
+    const out = logoutButton();
+    out.classList.add('admin-cards__logout');
+    box.append(out);
+  }
+
   function select(key) {
-    const current = key === 'report-editor.html' ? 'reports' : key;
-    for (const [id,items] of links) for (const link of items) {
-      if (id === current) link.setAttribute('aria-current',key === 'report-editor.html' ? 'location' : 'page');
+    const area = areaOf.get(key) || (areaLinks.has(key) ? key : 'dashboard');
+    for (const [id,link] of areaLinks) {
+      const current = id === area || (id === 'all' && !DAILY.includes(area));
+      if (current) link.setAttribute('aria-current',id === key ? 'page' : 'location');
       else link.removeAttribute('aria-current');
     }
-    if (rare.some(([id]) => id === current)) more.open = true;
-    toggle.classList.toggle('is-current',!tabs.some(([id]) => id === key));
-    if (!tabs.some(([id]) => id === key)) toggle.setAttribute('aria-current','location');
-    else toggle.removeAttribute('aria-current');
+    let shown = 0;
+    for (const link of tabs.children) {
+      link.hidden = link.dataset.area !== area || areaOf.get(key) !== area;
+      if (link.hidden) continue;
+      shown += 1;
+      tabs.setAttribute('aria-label',`${link.dataset.areaLabel} 화면`);
+      if (link.dataset.screen === key) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    }
+    tabs.hidden = !shown;
   }
   select(dashboard ? 'dashboard' : location.pathname.split('/').pop());
   return {
     select,
     setPendingCount(key,value) {
-      const text = Number.isSafeInteger(value) && value > 0 ? String(value) : '';
-      for (const link of links.get(key) || []) link.lastElementChild.textContent = text;
-      if (!rare.some(([id]) => id === key)) return;
-      if (text && !pending.get(key)) more.open = true;
-      pending.set(key,Number(text));
-      moreCount.textContent = String([...pending.values()].reduce((sum,count) => sum + count,0) || '');
+      counts.set(key,Number.isSafeInteger(value) && value > 0 ? value : 0);
+      for (const {node,keys} of badges.get(key) || []) {
+        const sum = keys.reduce((total,id) => total + (counts.get(id) || 0),0);
+        node.textContent = sum ? String(sum) : '';
+        if (sum) node.setAttribute('aria-label',`확인할 것 ${sum}건`);
+        else node.removeAttribute('aria-label');
+      }
     },
   };
 }

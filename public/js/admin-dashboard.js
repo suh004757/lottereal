@@ -66,7 +66,7 @@ import {lookupBuildingRegister,markBuildingRegisterFields} from './buildingRegis
 import { renderListingImages } from './adminListingImages.mjs';
 import { matchComplex } from '../jamsilsari/js/complexData.mjs';
 import { advertisingTermsValue, confirmationValues, inferAdvertisingChoice, inferConfirmationSource, localDateValue, SUCCESS_ACTION_LABELS } from './adminListingConfirmation.mjs';
-import { LISTING_TABS, bindListingMenus, filterListingTab, listingCopyDraft, listingFacts, listingPhoto, listingPriceIssue, listingTabCounts, openPriceDialog, verificationAgeDays } from './adminListingList.mjs';
+import { LISTING_TABS, listingTab, bindListingMenus, filterListingTab, listingCopyDraft, listingFacts, listingPhoto, listingPriceIssue, listingTabCounts, openPriceDialog, verificationAgeDays } from './adminListingList.mjs';
 import { fetchPublicMemberListings } from '../jamsilsari/js/publicMemberListings.mjs';
 import { mountAdminDeals } from './adminDeals.mjs';
 
@@ -151,7 +151,7 @@ let publicationRetry = null;
 let unlistRetry = null;
 
 let targetWithdrawalId = '';
-let activeListingTab = 'public';
+let activeListingTab = 'jamsilsari';
 let listingMenusCleanup = null;
 
 // ============================================
@@ -209,7 +209,7 @@ async function initAdminDashboard() {
         listingVisibilityFilter.value = '';
         listingAgeFilter.value = '';
         eligibleListingFilter = false;
-        activeListingTab = 'public';
+        activeListingTab = 'jamsilsari';
         await loadListingsAdmin();
         listingSearch.focus();
       },
@@ -230,7 +230,7 @@ async function initAdminDashboard() {
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin, onJoinChanged:() => {
       refreshToday?.('officeJoins');refreshToday?.('officeJoinsForget');
     } });
-    navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout});
+    navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout,onAddListing:startNewListing});
     dealsReview = mountAdminDeals(document.getElementById('deals-section'),platformApi);
     jointLedger = mountAdminJointLedger({
       root: document.getElementById('joint-listings-section'), client: getSupabaseClient(),
@@ -301,7 +301,7 @@ async function initAdminDashboard() {
         eligibleListingFilter = filter.eligibleOnly === true;
         listingVisibilityFilter.value = filter.visibility || '';
         listingAgeFilter.value = filter.ageDays ? String(filter.ageDays) : '';
-        activeListingTab = filter.visibility === DELETED_LISTINGS ? 'deleted' : filter.visibility === '거래 완료' ? 'closed' : filter.ageDays ? 'due' : 'public';
+        activeListingTab = filter.tab || (filter.ageDays ? 'due' : 'jamsilsari');
         loadListingsAdmin();
       },
       onInquiryFilter(status) {
@@ -515,7 +515,15 @@ function bindListingTabs() {
     activeListingTab = button.dataset.listingTab;
     eligibleListingFilter = false;
     listingVisibilityFilter.value = activeListingTab === 'deleted' ? DELETED_LISTINGS : activeListingTab === 'closed' ? '거래 완료' : '';
-    listingAgeFilter.value = activeListingTab === 'due' ? '30' : '';
+    listingAgeFilter.value = '';
+    loadListingsAdmin();
+  });
+  document.querySelector('[data-listing-due]').addEventListener('click', () => {
+    activeListingTab = activeListingTab === 'due' ? 'jamsilsari' : 'due';
+    eligibleListingFilter = false;
+    listingVisibilityFilter.value = '';
+    listingAgeFilter.value = '';
+    listingSearch.value = '';
     loadListingsAdmin();
   });
   tabs.addEventListener('keydown', event => {
@@ -535,7 +543,8 @@ function renderListingTabs(rows) {
   const tabs = document.querySelector('[data-listing-tabs]');
   if (!tabs) return;
   const counts = listingTabCounts(rows);
-  tabs.replaceChildren(...LISTING_TABS.map(tab => {
+  // A tab that only matters when something is wrong stays out of the way until then.
+  tabs.replaceChildren(...LISTING_TABS.filter(tab => !tab.optional || counts[tab.key] || activeListingTab === tab.key).map(tab => {
     const button = createAdminButton(`${tab.label} ${counts[tab.key]}`, '');
     button.dataset.listingTab = tab.key;
     button.setAttribute('role','tab');
@@ -543,6 +552,14 @@ function renderListingTabs(rows) {
     button.tabIndex = activeListingTab === tab.key ? 0 : -1;
     return button;
   }));
+  const current = LISTING_TABS.find(tab => tab.key === activeListingTab);
+  const help = document.querySelector('[data-listing-place-help]');
+  help.replaceChildren(current ? current.help : '확인한 지 30일이 지난 매물입니다. 집주인에게 물어보고 아직 있으면 [아직 있음]을 눌러 주세요.');
+  if (current?.href) help.append(' ',Object.assign(document.createElement('a'),{href:current.href,target:'_blank',rel:'noopener',textContent:'손님 화면 열기'}));
+  const due = document.querySelector('[data-listing-due]');
+  due.hidden = !counts.due && activeListingTab !== 'due';
+  due.textContent = activeListingTab === 'due' ? '전체 매물로 돌아가기' : `확인할 때 된 매물 ${counts.due}건 보기`;
+  due.setAttribute('aria-pressed',String(activeListingTab === 'due'));
 }
 
 function syncListingVisibilityFilter(canDelete = false) {
@@ -608,7 +625,7 @@ async function loadTodaySiteCounts() {
   const [own, partners] = await Promise.allSettled([getAdminListings(),fetchPublicMemberListings(getSupabaseClient())]);
   if (own.status !== 'fulfilled' || own.value.some(row => row.visibility === '불러오지 못함')) return {};
   return {
-    lotte: own.value.filter(row => row.visibility === '롯데부동산').length,
+    lotte: own.value.filter(row => listingTab(row) === 'building').length,
     jamsilsari: partners.status === 'fulfilled' ? own.value.filter(row => row.visibility === '잠실살이').length + partners.value.length : null,
   };
 }
@@ -677,14 +694,15 @@ async function loadListingsAdmin(force = false) {
       return true;
     }
     const filtered = filterAdminListings(decorated, {query:listingSearch?.value,visibility:listingVisibilityFilter?.value,ageDays:listingAgeFilter?.value,eligibleOnly:eligibleListingFilter});
-    const customDashboardFilter = eligibleListingFilter || ['롯데부동산','잠실살이','불러오지 못함'].includes(listingVisibilityFilter.value);
-    const shown = customDashboardFilter ? filtered : filterListingTab(filtered, activeListingTab);
+    // A search looks everywhere; the label on each result says where it is shown.
+    const searching = Boolean(listingSearch?.value.trim()) && activeListingTab !== 'deleted';
+    const shown = searching ? filtered : filterListingTab(filtered, activeListingTab);
     if (!shown.length) {
       listingsTbody.replaceChildren();
-      status.textContent = listingVisibilityFilter.value === DELETED_LISTINGS && !listingSearch.value ? '삭제한 매물이 없습니다.' : '검색 결과가 없습니다.';
+      status.textContent = listingSearch.value ? '검색 결과가 없습니다.' : '여기에 해당하는 매물이 없습니다.';
       return true;
     }
-    status.textContent = `${shown.length}건`;
+    status.textContent = searching ? `모든 매물에서 ${shown.length}건 찾았습니다.` : `${shown.length}건`;
     listingsTbody.replaceChildren();
     const stale = new Set(filterAdminListings(shown,{ageDays:30}));
     shown.forEach((item) => {
@@ -704,9 +722,11 @@ async function loadListingsAdmin(force = false) {
         photo.append(image);
       } else photo.textContent = photoData.label;
       const age = verificationAgeDays(item);
-      const state = item.admin_deleted_at ? '삭제함' : item.closed_at ? '거래 완료' : ['롯데부동산','잠실살이'].includes(item.visibility) ? `${item.visibility}에 공개 중, ${age === null ? '아직 확인 안 함' : age === 0 ? '오늘 확인' : `${age}일 전 확인`}` : '공개 상태를 불러오지 못했어요.';
+      const state = item.admin_deleted_at ? '삭제함' : item.closed_at ? '거래 완료' : ['롯데부동산','잠실살이'].includes(item.visibility) ? `${age === null ? '아직 확인 안 함' : age === 0 ? '오늘 확인' : `${age}일 전 확인`}` : '공개 상태를 불러오지 못했어요.';
       const issue = listingPriceIssue(item);
+      const place = LISTING_TABS.find(tab => tab.key === listingTab(item));
       detail.append(
+        text('span',place.pill,`admin-listing-pill admin-listing-pill--${place.tone}`),
         text('strong',formatAdminListingPrice(item),'admin-listing-price'),
         ...(listingNumberLabel(item) ? [text('p',listingNumberLabel(item),'listing-number')] : []),
         text('h2',[item.title || '이름 없는 매물',listingFacts(item)].filter(Boolean).join(', ')),
@@ -729,11 +749,13 @@ async function loadListingsAdmin(force = false) {
       menu.className = 'admin-listing-menu';
       more.append(text('summary','더보기'),menu);
       const price = createAdminButton('가격 바꾸기','admin-btn admin-btn--ghost',{price:item.id});
+      if (place.key === 'hidden') actions.append(createAdminButton('잠실살이에 올리기','admin-primary',{publishListing:item.id}));
       if (stale.has(item)) {
         actions.append(createAdminButton('아직 있음','admin-primary',{confirm:item.id}));
         menu.append(price);
       } else if (!item.closed_at) actions.append(price);
-      menu.append(edit);
+      if (stale.has(item)) menu.prepend(edit);
+      else actions.append(edit);
       const publicLink = document.createElement('a');
       publicLink.className = 'admin-btn admin-btn--ghost';
       publicLink.textContent = '손님 화면 보기';
@@ -808,7 +830,7 @@ async function loadListingsAdmin(force = false) {
       btn.addEventListener('click', async () => {
         const item = shown.find(row => String(row.id) === btn.getAttribute('data-close'));
         const closing = btn.dataset.closed !== 'true';
-        if (closing && !window.confirm(`「${item?.title || '이 매물'}」을 거래 완료로 바꾸면 롯데부동산과 잠실살이에서 모두 내립니다. 거래 완료로 바꿀까요?`)) return;
+        if (closing && !window.confirm(`「${item?.title || '이 매물'}」을 거래 완료로 바꿀까요? 사이트에서 바로 내려갑니다. 기록은 [거래 완료]에 남고, 잘못 눌렀으면 거기서 다시 공개할 수 있습니다.`)) return;
         btn.disabled = true;
         try {
           await refreshAdminSession();
@@ -920,6 +942,14 @@ async function loadMemberWithdrawals() {
 // 매물 모달 관련
 // ============================================
 
+function startNewListing() {
+  // Pressing the button while already writing a listing must not start over.
+  if (propertyModal?.classList.contains('active')) return;
+  window.history.replaceState(null, '', '#properties');
+  activateSection('properties');
+  openModal();
+}
+
 /**
  * 매물 모달 관련 이벤트를 바인딩합니다.
  * - 모달 열기/닫기
@@ -928,11 +958,6 @@ async function loadMemberWithdrawals() {
  */
 function bindModal() {
   if (addPropertyBtn) addPropertyBtn.addEventListener('click', () => openModal());
-  document.querySelector('[data-today-add-listing]')?.addEventListener('click', () => {
-    window.history.replaceState(null, '', '#properties');
-    activateSection('properties');
-    openModal();
-  });
   if (closeModalBtn) closeModalBtn.addEventListener('click', () => closeModal());
   if (cancelModalBtn) cancelModalBtn.addEventListener('click', () => closeModal());
   if (modalOverlay) modalOverlay.addEventListener('click', () => closeModal());
@@ -1429,7 +1454,7 @@ function bindEditorRecordActions(item) {
   schedule.onclick = () => { closeModal(true); openAvailabilityPanel(item); };
   close.onclick = async () => {
     const closing = !item.closed_at;
-    if (closing && !window.confirm(`「${item.title || '이 매물'}」을 거래 완료로 바꾸면 롯데부동산과 잠실살이에서 모두 내립니다. 거래 완료로 바꿀까요?`)) return;
+    if (closing && !window.confirm(`「${item.title || '이 매물'}」을 거래 완료로 바꿀까요? 사이트에서 바로 내려갑니다. 기록은 [거래 완료]에 남고, 잘못 눌렀으면 거기서 다시 공개할 수 있습니다.`)) return;
     close.disabled = true;
     try { await refreshAdminSession(); await setListingClosed(item.id, closing); closeModal(true); await loadListingsAdmin(true); }
     catch { close.disabled = false; setPropertyFormMessage('거래 상태를 바꾸지 못했습니다. 다시 시도해 주세요.','error'); }

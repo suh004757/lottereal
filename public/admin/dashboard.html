@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="../css/building-register.css">
   <link rel="stylesheet" href="../css/admin-board.css">
   <link rel="stylesheet" href="../css/admin-deals.css">
+  <link rel="stylesheet" href="../css/admin-shell.css">
 </head>
 
 <body class="admin-dashboard-shell">
@@ -38,7 +39,7 @@
         <div class="admin-user-avatar">관</div>
         <div>
           <div class="admin-user-name" id="userName">관리자</div>
-          <div class="admin-user-role">관리자 계정</div>
+          <div class="admin-user-role">롯데부동산 관리자</div>
         </div>
       </div>
     </div>
@@ -49,8 +50,13 @@
     <section id="dashboard-section" class="admin-section active">
       <div class="admin-hero"><h1>오늘 할 일</h1></div>
       <p role="status" data-legacy-section-notice hidden>이 주소의 화면은 지금 열리지 않습니다. 관리자 메뉴에서 사용할 화면을 골라 주세요.</p>
+      <p data-today-loading role="status">할 일을 확인하는 중입니다.</p>
       <ul class="admin-today" data-admin-today aria-label="우선 처리 목록"></ul>
-      <p class="admin-today-empty" hidden>급한 일이 없습니다. <button type="button" class="admin-primary" data-today-add-listing>매물 올리기</button></p>
+      <p class="admin-today-empty" hidden>급한 일이 없습니다.</p>
+      <details class="admin-today-tidy" data-admin-today-tidy hidden>
+        <summary>정리할 것</summary>
+        <ul class="admin-today" aria-label="정리할 것"></ul>
+      </details>
       <div class="admin-today-suggestions" data-admin-today-suggestions hidden>
         <h2>해 보면 좋은 일</h2>
         <ul class="admin-today" aria-label="해 보면 좋은 일"></ul>
@@ -69,19 +75,35 @@
         <button type="button" data-checkpoint-reload class="admin-btn admin-btn--ghost">목록 새로 불러오기</button>
         <p role="status"></p>
       </section>
-      <h2 class="admin-sites-heading">지금 보이는 매물</h2>
+      <h2 class="admin-sites-heading">지금 손님에게 보이는 매물</h2>
       <div class="admin-sites">
-        <article><h3>롯데부동산</h3><p data-site-count="lotte" role="status"></p><a class="admin-btn admin-btn--ghost" href="../listings.html">사이트 열기<span class="admin-visually-hidden"> (롯데부동산)</span></a></article>
-        <article><h3>잠실살이</h3><p data-site-count="jamsilsari" role="status"></p><a class="admin-btn admin-btn--ghost" href="../jamsilsari/">사이트 열기<span class="admin-visually-hidden"> (잠실살이)</span></a></article>
+        <article><h3>잠실살이 (집, 단기임대)</h3><p data-site-count="jamsilsari" role="status"></p><a class="admin-btn admin-btn--ghost" href="../jamsilsari/">손님 화면 열기<span class="admin-visually-hidden"> (잠실살이)</span></a></article>
+        <article><h3>롯데부동산 (사옥)</h3><p data-site-count="lotte" role="status"></p><a class="admin-btn admin-btn--ghost" href="../corporate-buildings.html">손님 화면 열기<span class="admin-visually-hidden"> (롯데부동산)</span></a></article>
       </div>
       <p role="status" data-service-status></p>
+    </section>
+
+    <section id="all-section" class="admin-section" aria-labelledby="all-title">
+      <div class="admin-section__header"><h1 id="all-title">전체 메뉴</h1></div>
+      <div class="admin-cards__groups" data-admin-cards="all"></div>
+    </section>
+    <section id="tools-section" class="admin-section" aria-labelledby="tools-title">
+      <div class="admin-section__header"><h1 id="tools-title">업무 도구</h1></div>
+      <div data-admin-cards="tools"></div>
+    </section>
+    <section id="site-section" class="admin-section" aria-labelledby="site-title">
+      <div class="admin-section__header"><h1 id="site-title">사이트 운영</h1></div>
+      <div data-admin-cards="site"></div>
+    </section>
+    <section id="people-section" class="admin-section" aria-labelledby="people-title">
+      <div class="admin-section__header"><h1 id="people-title">사무소와 회원</h1></div>
+      <div data-admin-cards="people"></div>
     </section>
 
     <section id="properties-section" class="admin-section">
       <div class="admin-section__header">
         <div>
           <h1>우리 매물</h1>
-          <p class="admin-sub">아직 있는지 확인하고, 매물 정보와 보이는 곳을 바꿀 수 있습니다.</p>
 
         </div>
         <button class="admin-primary" id="addPropertyBtn">
@@ -92,7 +114,9 @@
           매물 올리기
         </button>
       </div>
-      <div class="admin-listing-tabs" role="tablist" aria-label="매물 상태" data-listing-tabs></div>
+      <div class="admin-listing-tabs" role="tablist" aria-label="매물이 보이는 곳" data-listing-tabs></div>
+      <p class="admin-listing-place" data-listing-place-help></p>
+      <button type="button" class="admin-btn admin-listing-due" data-listing-due hidden></button>
       <label class="admin-listing-search" for="listingSearch">매물 찾기
         <input id="listingSearch" type="search" autocomplete="off" placeholder="단지, 주소, 매물 이름 또는 번호">
       </label>
@@ -130,7 +154,7 @@
     </section>
 
     <section id="imported-listings-section" class="admin-section" aria-labelledby="imported-listings-title">
-      <div class="admin-section__header"><div><h1 id="imported-listings-title" tabindex="-1">가져온 매물</h1></div></div>
+      <div class="admin-section__header"><div><h1 id="imported-listings-title" tabindex="-1">직방에서 가져온 매물</h1></div></div>
       <div data-imported-panel>
         <form class="admin-board board-bar" data-imported-file-form>
           <label for="imported-listings-file">파일에서 불러오기</label>
@@ -291,8 +315,8 @@
         <div class="admin-listing-form-sections">
           <fieldset data-step="4"><legend>어디에 보일까요?</legend>
             <div class="admin-channel-options" role="radiogroup" aria-label="게시할 곳">
-              <label><input type="radio" name="listingChannel" value="lotte"> <strong>롯데부동산</strong><span>롯데부동산 매물 목록과 상세 화면에 보입니다.</span></label>
-              <label><input type="radio" name="listingChannel" value="jamsilsari"> <strong>잠실살이</strong><span>잠실살이 매물 목록에 보이고 롯데부동산 목록에서는 빠집니다.</span></label>
+              <label><input type="radio" name="listingChannel" value="lotte"> <strong>롯데부동산</strong><span>사무실, 상가, 사옥에만 씁니다. 매물 목록에는 나오지 않고 링크를 받은 손님만 볼 수 있습니다.</span></label>
+              <label><input type="radio" name="listingChannel" value="jamsilsari"> <strong>잠실살이</strong><span>집은 여기에 올립니다. 매물 목록과 지도에 보입니다.</span></label>
             </div>
             <small class="admin-field-error" data-field-error="listingChannel"></small>
             <p class="admin-channel-reason" data-channel-reason role="status"></p>

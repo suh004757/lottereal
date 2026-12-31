@@ -1,0 +1,150 @@
+/* Admin shell: four places to go, tabs inside a place, and large targets for every age. */
+.admin-dashboard-shell .admin-main { padding: 28px clamp(20px, 3vw, 44px) 64px; }
+.admin-dashboard-shell .admin-main > :is(.admin-section, .admin-area-tabs) { max-width: 1120px; margin-inline: auto; }
+body:is(.admin-dashboard-shell, .alert-admin-shell) { --admin-sidebar-width: 264px; }
+.alert-admin-shell { grid-template-columns: var(--admin-sidebar-width) minmax(0, 1fr); }
+.admin-dashboard-shell .admin-sidebar__header { border: 0; }
+.admin-dashboard-shell .admin-user-info { padding: 0; border: 0; background: none; }
+
+.shared-admin-nav__tabs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.shared-admin-nav .shared-admin-nav__area,
+.shared-admin-nav .shared-admin-nav__add {
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--admin-control-radius);
+  font-size: var(--admin-font-size-section);
+  font-weight: 600;
+  text-decoration: none;
+}
+.shared-admin-nav .shared-admin-nav__add {
+  order: -1;
+  justify-self: stretch;
+  justify-content: center;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  background: var(--admin-accent);
+  color: var(--admin-card);
+}
+.shared-admin-nav__text { display: grid; min-width: 0; line-height: 1.35; }
+.shared-admin-nav__help { color: var(--admin-muted); font-size: 16px; font-weight: 400; }
+.shared-admin-nav .shared-admin-nav__label { margin: 14px 0 0; padding: 14px 14px 0; border-top: 1px solid var(--admin-border); color: var(--admin-muted); font-size: 16px; font-weight: 600; }
+.shared-admin-nav__area.is-phone-only { display: none; }
+.shared-admin-nav svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.shared-admin-nav .shared-admin-nav__logout { margin-top: 20px; }
+:is(.shared-admin-nav, .admin-area-tabs, .admin-cards) .shared-admin-nav__count:not(:empty) {
+  min-width: 26px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: var(--admin-control-radius);
+  background: var(--admin-danger);
+  color: var(--admin-card);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+.shared-admin-nav__area .shared-admin-nav__count:not(:empty) { display: inline-block; }
+
+.admin-area-tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+.admin-area-tabs[hidden], .admin-area-tabs__item[hidden] { display: none; }
+.admin-area-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-control-radius);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.admin-area-tabs__item[aria-current] { border-color: var(--admin-text); background: var(--admin-text); color: var(--admin-card); }
+
+.admin-cards__groups { display: grid; gap: 28px; }
+.admin-cards__group > h2 { margin: 0 0 10px; }
+.admin-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.admin-cards__item {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  height: 100%;
+  min-height: 92px;
+  padding: 16px 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-modal-radius);
+  background: var(--admin-card);
+  color: var(--admin-text);
+  text-decoration: none;
+}
+.admin-cards__item:is(:hover, :focus-visible) { border-color: var(--admin-accent); }
+.admin-cards__item strong { font-size: var(--admin-font-size-section); }
+.admin-cards__help { color: var(--admin-muted); }
+.admin-cards__logout { justify-self: start; min-height: 48px; padding: 8px 20px; border: 1px solid var(--admin-input-border); border-radius: var(--admin-control-radius); background: var(--admin-card); }
+
+/* Today: the number comes first, and the whole row opens the work. */
+.admin-dashboard-shell .admin-today { margin: 0 0 20px; padding: 0; list-style: none; }
+.admin-dashboard-shell .admin-today > li:not([hidden]) {
+  position: relative;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  margin-block: 10px;
+  padding: 16px 18px;
+  border-radius: var(--admin-modal-radius);
+}
+.admin-dashboard-shell .admin-today > li > div { grid-column: 2; grid-row: 1; }
+.admin-dashboard-shell .admin-today > li > [role=status] { grid-column: 1; grid-row: 1; color: var(--admin-accent); font-size: var(--admin-font-size-title); font-weight: 700; line-height: 1.2; }
+.admin-dashboard-shell .admin-today > li:has(> button:not([hidden])) > [role=status] { color: var(--admin-warning); font-size: 16px; }
+.admin-dashboard-shell .admin-today > li strong { font-size: var(--admin-font-size-section); }
+.admin-dashboard-shell .admin-today > li > a { min-width: 96px; }
+.admin-dashboard-shell .admin-today > li > a::after { position: absolute; inset: 0; content: ""; }
+.admin-dashboard-shell .admin-today > li:has(> a:hover) { border-color: var(--admin-accent); }
+.admin-today-tidy { margin-block: 0 20px; }
+.admin-today-tidy > summary { min-height: 48px; padding-block: 10px; color: var(--admin-muted); font-weight: 600; cursor: pointer; }
+
+.admin-today li > div[data-area]::before { content: attr(data-area); display: inline-block; margin-right: 10px; padding: 0 10px; border-radius: var(--admin-control-radius); background: var(--admin-selected); color: var(--admin-accent); font-size: 16px; font-weight: 600; line-height: 24px; }
+
+/* Listing list: what state it is in, how much, where, then the three things staff do most. */
+.admin-listing-place { margin: 0 0 12px; }
+.admin-listing-due { margin-bottom: 14px; }
+.admin-dashboard-shell .admin-listing-due { border-color: var(--admin-warning); background: var(--admin-warning-bg); color: var(--admin-warning); }
+.admin-listing-price-dialog__change { grid-column: 1 / -1; color: var(--admin-accent); font-weight: 700; }
+.admin-listing-price-dialog__change:empty { display: none; }
+.admin-listing-pill { justify-self: start; display: inline-block; margin-bottom: 4px; padding: 2px 12px; border-radius: var(--admin-control-radius); font-size: 16px; font-weight: 700; }
+.admin-listing-pill--on { background: var(--admin-success-bg); color: var(--admin-success); }
+.admin-listing-pill--due { background: var(--admin-warning-bg); color: var(--admin-warning); }
+.admin-listing-pill--off { background: var(--admin-bg); color: var(--admin-muted); }
+.admin-dashboard-shell .admin-listing-cards > .admin-listing-card { grid-template-columns: 168px minmax(0, 1fr) !important; gap: 10px 20px !important; padding: 18px; border-radius: var(--admin-modal-radius); }
+.admin-dashboard-shell .admin-listing-photo { grid-row: 1 / 3; width: 168px; height: 126px; }
+.admin-dashboard-shell .admin-listing-price { font-size: 22px; }
+.admin-dashboard-shell .admin-listing-detail h2 { font-size: var(--admin-font-size-body); font-weight: 600; }
+.admin-dashboard-shell .admin-listing-actions { grid-column: 2; flex-wrap: wrap; }
+.admin-dashboard-shell .admin-listing-actions > button { padding-inline: 16px; }
+
+@media (max-width: 1024px) {
+  .admin-dashboard-shell .admin-main { padding: 20px 16px 40px; }
+  .alert-admin-shell .alert-admin-nav { padding: 0; border: 0; }
+  .shared-admin-nav__tabs :is(.is-wide-only, .shared-admin-nav__rest, .shared-admin-nav__label, .shared-admin-nav__help) { display: none; }
+  .shared-admin-nav__tabs .shared-admin-nav__area.is-phone-only { display: flex; }
+  .shared-admin-nav > .shared-admin-nav__logout { display: none; }
+  .shared-admin-nav__tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+  .shared-admin-nav__tabs :is(.shared-admin-nav__area, .shared-admin-nav__add) { position: relative; gap: 2px; min-height: 62px; padding: 6px 2px; border-radius: 0; }
+  .shared-admin-nav__tabs .shared-admin-nav__add { order: 0; margin: 0; background: none; color: var(--admin-accent); }
+  .shared-admin-nav__tabs .shared-admin-nav__count:not(:empty) { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; }
+  body:has(.shared-admin-nav__tabs) { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 720px) {
+  .admin-area-tabs { gap: 6px; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; }
+  .admin-area-tabs__item { flex: none; padding-inline: 14px; }
+  .admin-dashboard-shell .admin-today > li:not([hidden]) { grid-template-columns: 60px minmax(0, 1fr); padding: 16px; }
+  .admin-dashboard-shell .admin-today > li > :is(a, button) { grid-column: 2; justify-self: start; }
+  .admin-dashboard-shell .admin-listing-cards > .admin-listing-card { grid-template-columns: 104px minmax(0, 1fr) !important; gap: 10px 14px !important; }
+  .admin-dashboard-shell .admin-listing-photo { grid-row: auto; width: 104px; height: 104px; }
+  .admin-dashboard-shell .admin-listing-price { font-size: 18px; }
+  .admin-dashboard-shell .admin-listing-actions { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

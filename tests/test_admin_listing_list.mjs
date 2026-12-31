@@ -2,22 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  applicablePriceFields, filterListingTab, listingCopyDraft, listingFacts, listingPhoto,
+  applicablePriceFields, filterListingTab, listingTab, listingCopyDraft, listingFacts, listingPhoto,
   listingPriceIssue, listingSearchText, listingTabCounts, verificationAgeDays,
 } from '../public/js/adminListingList.mjs';
 import {filterAdminListings} from '../public/js/adminListingPresentation.mjs';
 
 const now = Date.parse('2026-12-28T00:00:00Z');
 const rows = [
-  {id:'fresh',title:'잠실엘스',last_verified_at:'2026-12-20T00:00:00Z'},
-  {id:'due',title:'삼전동 투룸',last_verified_at:'2026-11-01T00:00:00Z'},
+  {id:'fresh',title:'잠실엘스',visibility:'잠실살이',last_verified_at:'2026-12-20T00:00:00Z'},
+  {id:'due',title:'삼전동 투룸',visibility:'롯데부동산',last_verified_at:'2026-11-01T00:00:00Z'},
   {id:'never',title:'미확인'},
   {id:'closed',closed_at:'2026-12-10T00:00:00Z'},
   {id:'deleted',admin_deleted_at:'2026-12-11T00:00:00Z'},
 ];
 
-test('list tabs are exclusive and counts match visible states', () => {
-  assert.deepEqual(listingTabCounts(rows,now),{public:1,due:2,closed:1,deleted:1});
+test('each listing sits in the one place a customer can see it', () => {
+  assert.deepEqual(listingTabCounts(rows,now),{jamsilsari:1,building:0,hidden:1,unknown:1,closed:1,deleted:1,due:2});
+  assert.equal(listingTab({visibility:'롯데부동산',property_type:'사옥 매매'}),'building');
+  assert.equal(listingTab({visibility:'롯데부동산',property_type:'매매'}),'hidden');
+  assert.equal(listingTab({visibility:'불러오지 못함'}),'unknown');
+  assert.equal(listingTab({visibility:'잠실살이',closed_at:'2026-12-10'}),'closed');
   assert.deepEqual(filterListingTab(rows,'due',now).map(row => row.id),['due','never']);
   assert.equal(verificationAgeDays(rows[0],now),8);
 });

@@ -1,5 +1,5 @@
 import {registryReviewReasons} from './adminMemberOffices.mjs';
-import {publicationEligibility} from './adminListingPresentation.mjs';
+import {listingTab} from './adminListingList.mjs';
 
 const HOUR = 3600000;
 const MISSING = ['PGRST202', '42883', '42P01'];
@@ -32,14 +32,14 @@ export function queueTasks(rows, now = Date.now()) {
 
 export function listingTasks(rows, now = Date.now()) {
   if (!Array.isArray(rows)) throw new Error('Unknown listings');
-  let stale = 0, lotteEligible = 0;
+  let stale = 0, hidden = 0;
   for (const row of rows) {
     if (row.closed_at) continue;
     const verified = Date.parse(row.last_verified_at || '');
     if (!Number.isFinite(verified) || now - verified >= 30 * 24 * HOUR) stale++;
-    if (row.visibility === '롯데부동산' && publicationEligibility(row).eligible) lotteEligible++;
+    if (listingTab(row) === 'hidden') hidden++;
   }
-  return {stale, lotteEligible};
+  return {stale, hidden};
 }
 
 export async function loadAllListingPages(loadPage, pageSize = 50) {
@@ -96,9 +96,15 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
   const suggestionBox = root.parentElement?.querySelector('[data-admin-today-suggestions]');
   const suggestionRoot = suggestionBox?.querySelector('ul');
   const suggestions = listings && suggestionRoot ? [
-    ['잠실살이로 옮길 수 있는 매물','properties','listings',listings,row => [listingTasks(row).lotteEligible],'살펴보기',{visibility:'롯데부동산',eligibleOnly:true}],
+    ['손님에게 안 보이는 매물','properties','listings',listings,row => [listingTasks(row).hidden],'살펴보기',{tab:'hidden'}],
   ] : [];
+  const tidyBox = root.parentElement?.querySelector('[data-admin-today-tidy]');
+  const tidyRoot = tidyBox?.querySelector('ul');
+  const loading = root.parentElement?.querySelector('[data-today-loading]');
   const bySource = new Map();
+  // The same words as the menu, so a row tells where the work lives.
+  const AREA = {inquiries:'손님',seeks:'손님',visits:'손님',requests:'매물',imported:'매물',importedDue:'매물',listings:'매물',owners:'매물',queue:'매물',joint:'매물',portal:'매물',
+    offices:'사무소',officeJoins:'사무소',officeJoinsForget:'사무소',feedback:'사이트',siteMarks:'사이트'};
   const reasons = {
     inquiries:'아직 읽지 않은 문의를 확인하고 답해 주세요.',
     feedback:'잠실살이를 쓰면서 남긴 의견을 읽어 주세요.',
@@ -116,6 +122,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
   function addTask(target, task, suggested = false) {
     const [label,section,key,load,result,actionLabel,actionFilter,inlineCount] = task;
     const li = document.createElement('li');
+    li.hidden = true;
     const what = document.createElement('div');
     const title = document.createElement('strong');
     const reason = document.createElement('p');
@@ -123,8 +130,9 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     const action = document.createElement('a');
     const retry = document.createElement('button');
     title.textContent = label;
-    reason.textContent = suggested ? '잠실살이에 올릴 수 있는지 살펴보세요.' : reasons[key];
+    reason.textContent = suggested ? '어느 매물 목록에도 나오지 않아요. 잠실살이에 올리거나 거래 완료로 바꿔 주세요.' : reasons[key];
     what.append(title);
+    if (AREA[key]) what.setAttribute('data-area',AREA[key]);
     if (!inlineCount && key !== 'visits') what.append(reason);
     status.setAttribute('role','status');
     action.href = `#${section}`;
@@ -148,10 +156,15 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     const badge = ['inquiries','requests','feedback','imported'].includes(key) ? section : null;
     bySource.get(key).items.push({li,status,action,retry,result,badge,title,label,inlineCount});
   }
-  urgent.forEach(task => addTask(root,task));
+  // Clearing old contact details and visit marks is housekeeping, so it stays folded below the day's work.
+  const housekeeping = ['officeJoinsForget','siteMarks'];
+  urgent.forEach(task => addTask(tidyRoot && (housekeeping.includes(task[2]) || task[7] === true) ? tidyRoot : root,task));
   suggestions.forEach(task => addTask(suggestionRoot,task,true));
   function updateEmptyStates() {
-    root.nextElementSibling.hidden = [...root.children].some(row => !row.hidden);
+    const waiting = [...bySource.values()].some(source => source.pending);
+    root.nextElementSibling.hidden = waiting || [...root.children].some(row => !row.hidden);
+    if (loading) loading.hidden = !waiting || [...root.children].some(row => !row.hidden);
+    if (tidyBox) tidyBox.hidden = ![...tidyRoot.children].some(row => !row.hidden);
     if (suggestionBox) suggestionBox.hidden = ![...suggestionRoot.children].some(row => !row.hidden);
   }
   async function refresh(key) {
@@ -160,7 +173,6 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     source.pending = true;
     for (const {li,status,action,retry,badge,inlineCount,title,label} of source.items) {
       if (badge) onTaskCount?.(badge,null);
-      li.hidden = Boolean(inlineCount);
       action.hidden = true;
       retry.hidden = true;
       title.textContent = label;

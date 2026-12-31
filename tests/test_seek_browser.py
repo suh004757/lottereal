@@ -298,7 +298,7 @@ class SeekBrowserTests(unittest.TestCase):
         expect(task).to_be_hidden()
 
         page.goto(base + '/admin/dashboard.html#properties')
-        page.get_by_role('tab', name='확인할 때 됐어요').click()
+        page.locator('[data-listing-due]').click()
         card = page.locator('[data-admin-listings] > li').filter(has_text='시험 매물: 채광 좋은 집')
         card.get_by_text('더보기', exact=True).click()
         show = card.get_by_role('button', name='맞는 손님 보기')
