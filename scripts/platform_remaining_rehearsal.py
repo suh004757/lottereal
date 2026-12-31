@@ -325,6 +325,7 @@ try:
         request_page.goto(origin + '/jamsilsari/request.html')
         request_page.locator('[name=transaction_type]').select_option('월세')
         request_page.locator('[name=property_type]').select_option(label='아파트')
+        request_page.locator('.request-extras > summary').click()
         fields = {
             'district': '잠실동', 'address_text': '서울 송파구 잠실동 합성 주소', 'deposit_manwon': '0',
             'monthly_rent_manwon': '91', 'area_m2': '39', 'description': '합성 등록 요청',

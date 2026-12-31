@@ -19,3 +19,7 @@
   .request-form legend {font-size:1.16rem}
 }
 .consent-facts {display:grid; gap:.35rem; margin:0; padding-left:1.1rem; color:var(--muted); font-size:var(--small); line-height:1.6}
+.request-extras {grid-column:1/-1}
+.request-extras > summary {display:list-item; min-height:44px; padding:.6rem 0; color:var(--pen); font-weight:600; cursor:pointer}
+.request-extras[open] {display:grid; gap:.9rem}
+.request-lookup {display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:.25em}

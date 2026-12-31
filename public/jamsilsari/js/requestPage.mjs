@@ -41,16 +41,20 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
     '접수 확인을 위해 사장님이 지정한 관리자에게 카카오톡으로 거래 유형·매물 종류·동 단위 지역·금액, 면적·대략적인 입주 시기(입력한 경우), 정해진 요청 유형 또는 확인 안내, 관리자 화면 링크를 보낼 수 있습니다. 이름·연락처·상세주소·전할 내용 원문은 보내지 않습니다. 알림 보관은 카카오 정책과 관리자 채팅 설정에 따릅니다.',
     '동의를 거부할 수 있습니다. 필수 정보에 동의하지 않으면 온라인 접수가 어렵지만, 선택 정보는 적지 않아도 접수됩니다.',
     '열람·정정·삭제와 동의 철회는 0507-1402-5055로 요청해 주세요.'].map(text => el('li',text)));
+  // Everything the office can also ask by phone waits behind one line.
+  const extras = el('details',null,{class:'request-extras'});
+  extras.append(el('summary','면적, 입주일, 전할 내용도 적기 (선택)'),
+    fields('area_m2','면적 (㎡, 선택)','input',{inputmode:'decimal'}),fields('available_from','입주 희망일 (선택)','input',{type:'date'}),
+    fields('description','전할 내용 (선택, 1,000자까지)','textarea',{rows:'4'}));
   form.append(summary,
-    group(1,'어떤 집인가요?','선택 칸은 비워도 접수돼요. 면적과 입주 희망일까지 적어 주시면 다시 여쭤볼 일이 줄고, 매물도 더 빨리 준비할 수 있어요.',fields('transaction_type','거래 유형 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
+    group(1,'어떤 집인가요?','자세한 내용은 전화로 여쭤볼게요.',fields('transaction_type','거래 유형 (필수)',Object.keys(REQUIRED_AMOUNTS),required),
       fields('property_type','매물 종류 (필수)',PROPERTY_TYPES,required),
       fields('complex_name','아파트 단지 (선택)',complexNames),
       fields('district','동 이름 (필수)','input',required),
-      fields('address_text','매물 주소 (필수)','input',required),
-      fields('area_m2','면적 (㎡, 선택)','input',{inputmode:'decimal'}),fields('available_from','입주 희망일 (선택)','input',{type:'date'})),
+      fields('address_text','매물 주소 (필수)','input',required)),
     group(2,'가격을 알려 주세요',PRICE_HELP.waiting,
       ...Object.entries(AMOUNTS).map(([key,label]) => fields(key,`${label} (만원)`,'input',{inputmode:'decimal'})),
-      fields('description','전할 내용 (선택, 1,000자까지)','textarea',{rows:'4'})),
+      extras),
     group(3,'연락받을 분','접수 확인을 위해 전화드립니다.',fields('owner_role','의뢰인 구분 (필수)',OWNER_ROLES,required),
       fields('owner_name','이름 (필수)','input',{...required,autocomplete:'name'}),
       fields('owner_phone','전화번호 (필수)','input',{...required,type:'tel',autocomplete:'tel',inputmode:'tel'}),
@@ -63,7 +67,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
   const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary',disabled:''});
   const failureCall = failureCallAfter(summary);
   const address = controls.get('address_text');
-  const buildingLink = el('a','건물 정보 불러오기',{class:'button',href:'building.html'});
+  const buildingLink = el('a','건물 정보 불러오기',{class:'request-lookup',href:'building.html'});
   buildingLink.addEventListener('click',event => {
     if (!check()) {event.preventDefault();return;}
     saveBuildingTransfer('lookup',{address:address.input.value},owner);
@@ -73,7 +77,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
   if (transfer) {
     address.input.value = transfer.address;
     controls.get('district').input.value = /^서울 송파구 ([가-힣]+동) /.exec(transfer.address)?.[1] ?? '';
-    if (Number.isFinite(transfer.unit?.area)) controls.get('area_m2').input.value = String(transfer.unit.area);
+    if (Number.isFinite(transfer.unit?.area)) {controls.get('area_m2').input.value = String(transfer.unit.area);extras.open = true;}
   }
   form.append(accountNotice(),submit);
   const submitCopy = submit.textContent;
@@ -86,9 +90,19 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
     district.value = next.values.district;
     address.input.value = next.values.address_text;
     complexAutofilled = next.autofilled;
+    // The complex already tells us the 동, so there is nothing to type.
+    controls.get('district').box.hidden = Boolean(complexAutofilled.district);
   }
+  const property = controls.get('property_type').input;
+  function changeProperty() {
+    const apartment = property.value === '아파트';
+    controls.get('complex_name').box.hidden = complex.disabled = !apartment;
+    if (!apartment && complex.value) {complex.value = '';fillComplex();}
+  }
+  property.addEventListener('change',changeProperty);
   complex.addEventListener('change',fillComplex);
-  if (preset && !transfer) {complex.value = preset.name;fillComplex();}
+  if (preset && !transfer) {property.value = '아파트';complex.value = preset.name;fillComplex();}
+  changeProperty();
   for (const key of Object.keys(AMOUNTS)) {
     const entry = controls.get(key), live = el('output',null,{class:'amount-live','aria-live':'polite',for:entry.input.name});
     entry.box.append(live);
@@ -107,6 +121,15 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
       if (entry.box.hidden) paintField(entry,'');
     }
   }
+  // Optional consent is only a question once something optional is written.
+  function syncOptionalConsent() {
+    const keys = ['area_m2','available_from','description',...(type.value === '단기임대' ? Object.keys(AMOUNTS) : [])];
+    const consent = controls.get('optional_consent');
+    consent.box.hidden = !keys.some(key => controls.get(key).input.value.trim());
+    if (consent.box.hidden) {consent.input.checked = false;paintField(consent,'');}
+  }
+  form.addEventListener('input',syncOptionalConsent);
+  form.addEventListener('change',syncOptionalConsent);
   function values() {
     const raw = Object.fromEntries(new FormData(form));
     raw.privacy_consent = controls.get('privacy_consent').input.checked;
@@ -123,6 +146,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
   const role = controls.get('owner_role').input;
   role.addEventListener('change',() => {agentNote.hidden = !role.value || role.value === '소유자';});
   changeType();
+  syncOptionalConsent();
   form.addEventListener('input',event => {
     const entry = controls.get(event.target.name);
     if (entry?.error.textContent) paintField(entry,validateRequest(values()).errors[event.target.name] || '');
@@ -134,6 +158,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
     const {payload,errors} = validateRequest(values());
     for (const [key,entry] of controls) paintField(entry,errors[key] || '');
     const invalid = [...controls].filter(([key]) => errors[key]);
+    if (invalid.some(([,entry]) => extras.contains(entry.input))) extras.open = true;
     if (invalid.length) {tell(`${invalid.length}개 항목을 확인해 주세요.`,false);invalid[0][1].input.focus();return;}
     summary.hidden = failureCall.hidden = true;
     pending = true; submit.setAttribute('aria-disabled','true'); submit.textContent = '보내는 중…';

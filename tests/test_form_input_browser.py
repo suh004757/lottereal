@@ -147,6 +147,8 @@ class FormInputBrowserTest(unittest.TestCase):
         form = page.locator('#request-form')
         for key, value in {'transaction_type':'매매','property_type':'빌라','owner_role':'소유자'}.items():
             form.locator(f'[name={key}]').select_option(value)
+        expect(form.locator('[name=complex_name]')).to_be_hidden()
+        form.locator('.request-extras > summary').click()
         for key, value in {'district':'합성동','address_text':'시험시 합성동 0','owner_name':'합성 신청','owner_phone':PHONE,'price_manwon':'3.5억','area_m2':' ８４㎡ '}.items():
             form.locator(f'[name={key}]').fill(value)
         for key in ('privacy_consent','optional_consent','brokerage_consent'):
