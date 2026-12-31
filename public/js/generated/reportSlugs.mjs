@@ -82,6 +82,5 @@ export const EXPORTED_REPORT_SLUGS = new Set([
   "2026-12-16-songpa-jamsil-comparable-sales",
   "2026-12-18-songpa-land-permit-extension",
   "2026-12-28-jamsilsari-open",
-  "2026-12-31-jamsil-jugong-5-reconstruction-check",
   "2026-12-31-pungnap-kukdong-redevelopment-public-review"
 ]);
