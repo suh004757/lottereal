@@ -1,0 +1,44 @@
+@font-face {
+  font-family:Contract Korean;
+  src:local('Apple SD Gothic Neo'), local('Malgun Gothic'), local('Noto Sans KR'), url('../fonts/pretendard-register.woff2') format('woff2');
+  font-display:swap;
+  unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7AF;
+}
+.contract-check-page {--display:var(--text); --text:'IBM Plex Sans KR','Contract Korean',system-ui,sans-serif; background:#f5f7fa; font-family:var(--text)}
+.contract-main {max-width:54rem; padding-block:clamp(1.75rem,5vw,3.5rem) 3.5rem}
+.contract-intro {margin-bottom:1.5rem}
+.contract-intro h1 {font-size:clamp(1.9rem,5vw,3rem); text-wrap:balance}
+.contract-intro p {max-width:39rem; color:var(--muted); font-size:1.0625rem}
+.contract-section {padding:clamp(1rem,3.5vw,1.75rem); margin-block:0 1rem}
+.contract-section h2 {margin-bottom:.7rem}
+.contract-section > p:not(#contract-summary) {color:var(--muted)}
+.contract-check-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem 1.25rem}
+.contract-section label {display:block; font-size:1rem}
+.contract-section :is(input,select) {width:100%; margin-top:.25rem; scroll-margin:8rem 0 2rem}
+#contract-type {max-width:16rem}
+.amount-preview {min-height:1.65em; margin:.25rem 0 0; color:var(--pen); font-variant-numeric:tabular-nums}
+.lease-dates {padding-top:1rem; margin-top:1rem; border-top:1px solid var(--line)}
+.contract-actions {gap:.65rem}
+.contract-actions .primary {flex:1; max-width:16rem}
+.contract-results {margin-top:1rem}
+#contract-result-title {scroll-margin-top:8rem}
+#contract-summary {font-weight:600}
+.contract-results > section {margin-top:1.25rem}
+.contract-findings {list-style:none; margin:0; padding:0; display:grid; gap:.6rem}
+.contract-findings li {border:1px solid var(--line); border-radius:.55rem; padding:.8rem; background:#fff9f1}
+#check-results li {background:var(--lake)}
+.contract-jumps {display:flex; gap:.45rem; flex-wrap:wrap}
+.contract-jumps button {text-align:left; padding-inline:.65rem}
+.contract-next {border-top:1px solid var(--line); padding-top:1.25rem}
+.contract-next ul {margin:.5rem 0; padding-left:1.3rem}
+.contract-next .button {text-align:center}
+.contract-phone {display:inline-flex; align-items:center; min-height:44px; padding-inline:.25rem}
+.contract-check-page footer .disclosure {font-size:1rem}
+.contract-check-page footer a {display:inline-flex; align-items:center; min-height:44px}
+.contract-check-page .site-head nav a {font-size:1rem}
+@media (max-width:38rem) {
+  .contract-check-page .site-head {position:static}
+  .contract-check-grid {grid-template-columns:minmax(0,1fr); gap:.65rem}
+  .amount-preview:empty {min-height:0; margin:0}
+  .contract-actions .primary {max-width:none}
+}

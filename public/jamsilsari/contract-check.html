@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index,follow">
+<meta name="referrer" content="no-referrer">
+<title>계약서 숫자, 서명 전에 맞춰 보세요 | 잠실살이</title>
+<meta name="description" content="전세, 월세, 매매 계약서에 적힌 금액과 날짜가 서로 맞는지 봐 드려요. 입력은 기기 밖으로 나가지 않아요.">
+<link rel="canonical" href="https://lottes.co.kr/jamsilsari/contract-check.html">
+<link rel="icon" href="../img/core-img/favicon.ico">
+<link rel="stylesheet" href="platform.css">
+<link rel="stylesheet" href="contract-check.css">
+<script type="module" src="js/contractCheckPage.mjs"></script>
+</head>
+<body class="contract-check-page">
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="site-head"><div class="wrap head-row">
+<a href="index.html" class="brand" data-brand>잠실살이</a>
+<nav aria-label="잠실살이 메뉴"><a href="index.html">매물 찾기</a><a href="seek.html">집 구해요</a><a href="request.html">집 내놓기</a><a href="me.html">찜한 매물</a><a href="login.html" data-auth-link>로그인</a></nav>
+</div></header>
+<main class="wrap contract-main" id="main" tabindex="-1">
+<header class="intro contract-intro">
+  <h1>계약서 숫자, 서명 전에 맞춰 보세요</h1>
+  <p>계약서에 적힌 금액과 날짜를 옮겨 적으면 서로 맞는지 봐 드려요. 적은 내용은 이 기기 밖으로 나가지 않아요.</p>
+</header>
+<noscript><p>이 화면에서 숫자를 맞춰 보려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
+<div id="contract-entry" hidden>
+  <section class="panel contract-section" aria-labelledby="type-heading">
+    <h2 id="type-heading">1. 계약 종류</h2>
+    <label for="contract-type">어떤 계약인가요?</label>
+    <select id="contract-type" autocomplete="off"><option value="lease">전세</option><option value="rent">월세</option><option value="sale">매매</option></select>
+  </section>
+  <section class="panel contract-section" aria-labelledby="amount-heading">
+    <h2 id="amount-heading">2. 금액</h2>
+    <p id="amount-help">원 단위로 적어 주세요. 350,000,000이나 3억 5천만원처럼 적어도 돼요.</p>
+    <div class="contract-check-grid">
+      <div>
+        <label for="total">보증금</label>
+        <input type="text" inputmode="decimal" maxlength="64" autocomplete="off" spellcheck="false" id="total" aria-describedby="amount-help total-preview">
+        <p class="amount-preview" id="total-preview"></p>
+      </div>
+      <div>
+        <label for="totalWords">한글로 적힌 금액 (선택)</label>
+        <input type="text" inputmode="text" maxlength="64" autocomplete="off" spellcheck="false" id="totalWords" aria-describedby="amount-help totalWords-preview">
+        <p class="amount-preview" id="totalWords-preview"></p>
+      </div>
+      <div>
+        <label for="down">계약금</label>
+        <input type="text" inputmode="decimal" maxlength="64" autocomplete="off" spellcheck="false" id="down" aria-describedby="amount-help down-preview">
+        <p class="amount-preview" id="down-preview"></p>
+      </div>
+      <div>
+        <label for="middle">중도금 (선택)</label>
+        <input type="text" inputmode="decimal" maxlength="64" autocomplete="off" spellcheck="false" id="middle" aria-describedby="amount-help middle-preview">
+        <p class="amount-preview" id="middle-preview"></p>
+      </div>
+      <div>
+        <label for="balance">잔금</label>
+        <input type="text" inputmode="decimal" maxlength="64" autocomplete="off" spellcheck="false" id="balance" aria-describedby="amount-help balance-preview">
+        <p class="amount-preview" id="balance-preview"></p>
+      </div>
+      <div id="rent-field" hidden>
+        <label for="rent">월세</label>
+        <input type="text" inputmode="decimal" maxlength="64" autocomplete="off" spellcheck="false" id="rent" aria-describedby="amount-help rent-preview">
+        <p class="amount-preview" id="rent-preview"></p>
+      </div>
+    </div>
+  </section>
+  <section class="panel contract-section" aria-labelledby="date-heading">
+    <h2 id="date-heading">3. 날짜</h2>
+    <p id="date-help">2026-12-31이나 20261231처럼 적어 주세요.</p>
+    <div class="contract-check-grid">
+      <div>
+        <label for="signed">계약일</label>
+        <input type="text" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" id="signed" aria-describedby="date-help">
+      </div>
+      <div>
+        <label for="middleDate">중도금일 (선택)</label>
+        <input type="text" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" id="middleDate" aria-describedby="date-help">
+      </div>
+      <div>
+        <label for="balanceDate">잔금일</label>
+        <input type="text" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" id="balanceDate" aria-describedby="date-help">
+      </div>
+    </div>
+    <div class="contract-check-grid lease-dates" id="lease-fields">
+      <div>
+        <label for="start">임대 시작일</label>
+        <input type="text" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" id="start" aria-describedby="date-help">
+      </div>
+      <div>
+        <label for="end">임대 종료일</label>
+        <input type="text" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" id="end" aria-describedby="date-help">
+      </div>
+      <div>
+        <label for="period-choice">계약 기간 (선택)</label>
+        <select id="period-choice" autocomplete="off"><option value="">선택하지 않아요</option><option value="12">1년</option><option value="24">2년</option><option value="custom">직접 적기</option></select>
+      </div>
+      <div id="custom-period" hidden>
+        <label for="period">직접 적는 기간 (개월)</label>
+        <input type="text" inputmode="numeric" maxlength="6" autocomplete="off" id="period">
+      </div>
+    </div>
+  </section>
+  <div class="actions contract-actions">
+    <button type="button" class="primary" id="contract-check">맞는지 보기</button>
+    <button type="button" id="contract-clear">모두 지우기</button>
+  </div>
+</div>
+<section class="panel contract-section contract-results" id="contract-results" aria-labelledby="contract-result-title" hidden>
+  <h2 id="contract-result-title" tabindex="-1" aria-describedby="contract-summary">확인 결과</h2>
+  <p id="contract-summary"></p>
+  <p id="contract-reminder">옮겨 적다가 생긴 실수일 수 있어요. 계약서에 적힌 숫자를 다시 봐 주세요.</p>
+  <section id="fix-group" aria-labelledby="fix-title" hidden>
+    <h3 id="fix-title">다시 보세요</h3>
+    <ul id="fix-results" class="contract-findings"></ul>
+  </section>
+  <section id="check-group" aria-labelledby="check-title" hidden>
+    <h3 id="check-title">한번 확인하세요</h3>
+    <ul id="check-results" class="contract-findings"></ul>
+  </section>
+  <section class="contract-next" aria-labelledby="contract-next-title">
+    <h3 id="contract-next-title">계약할 때 이것도 확인해 주세요</h3>
+    <ul>
+      <li>등기부를 잔금 직전에 다시 보세요.</li>
+      <li>돈을 받는 계좌의 이름이 집주인과 같은지 보세요.</li>
+      <li>특약에 약속한 내용이 들어 있는지 보세요.</li>
+    </ul>
+    <div class="actions">
+      <a href="seek.html" class="button">집을 아직 찾고 계시면 조건 남기기</a>
+      <a href="tel:050714025055" class="contract-phone">전화 0507-1402-5055</a>
+    </div>
+  </section>
+</section>
+</main>
+<footer><div class="wrap disclosure"><strong>롯데공인중개사사무소</strong>
+<p>개업공인중개사 서봉현</p><p>중개사무소등록번호 11710-2018-00141</p>
+<p>서울특별시 송파구 백제고분로27길 27 101호</p><p>대표전화 <a href="tel:050714025055">0507-1402-5055</a></p>
+<p><a class="feedback-footer-link" href="feedback.html" rel="noreferrer" referrerpolicy="no-referrer">의견 보내기</a></p>
+</div></footer>
+</body>
+</html>

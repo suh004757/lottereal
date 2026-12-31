@@ -5,8 +5,13 @@ import unittest
 from tests.test_residual_security_hardening import OWNER_CHECK_CSP
 
 PUBLIC = Path(__file__).resolve().parents[1] / 'public'
-PAGES = {'index.html', 'listing.html', 'request.html', 'login.html', 'me.html'}
+PAGES = {'index.html', 'listing.html', 'request.html', 'login.html', 'me.html', 'contract-check.html'}
 CSP = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">')
+CONTRACT_CHECK_CSP = (
+    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; "
+    "script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self'; "
+    "img-src 'self'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests"
+)
 
 class PlatformPagesTest(unittest.TestCase):
     def test_pages_have_search_rules_csp_and_disclosures(self):
@@ -16,12 +21,17 @@ class PlatformPagesTest(unittest.TestCase):
         for name, path in files.items():
             with self.subTest(name=name):
                 text = path.read_text()
-                robots = {'index.html':'index,follow','seek.html':'index,follow','guide.html':'index,follow','request.html':'index,follow','office-join.html':'index,follow','building.html':'index,follow','complex.html':'noindex,follow','listing.html':'noindex,follow'}.get(name,'noindex,nofollow')
+                indexable = {'index.html', 'seek.html', 'guide.html', 'request.html', 'office-join.html', 'building.html', 'contract-check.html'}
+                robots = 'index,follow' if name in indexable else 'noindex,follow' if name in {'complex.html', 'listing.html'} else 'noindex,nofollow'
                 self.assertIn(f'<meta name="robots" content="{robots}">', text)
                 sitemap = (PUBLIC / 'Sitemap.xml').read_text(encoding='utf-8')
                 url = 'https://lottes.co.kr/jamsilsari/' + ('' if name == 'index.html' else name)
                 self.assertEqual(f'<loc>{url}</loc>' in sitemap, robots == 'index,follow')
                 expected = OWNER_CHECK_CSP if name in ('owner-check.html', 'status.html') else existing
+                if name == 'contract-check.html':
+                    expected = CONTRACT_CHECK_CSP
+                    self.assertIn(f'<link rel="canonical" href="{url}">', text)
+                    self.assertRegex(text, r'<meta name="description" content="[^"]+">')
                 if name in ('index.html', 'listing.html'):  # Kakao Map script hosts, map pages only.
                     expected = expected.replace('https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://dapi.kakao.com https://t1.kakaocdn.net;', 1).replace('.supabase.co ', '.supabase.co https://dapi.kakao.com ', 1)
                 if name in ('listing.html', 'complex.html'):  # KakaoTalk sharing.
@@ -32,6 +42,13 @@ class PlatformPagesTest(unittest.TestCase):
                 for field in ('롯데공인중개사사무소', '11710-2018-00141', '서봉현', '백제고분로27길 27', '0507-1402-5055'):
                     self.assertIn(field, text)
                 self.assertNotIn('보증', text.replace('보증금', ''))
+
+    def test_contract_check_is_linked_beside_seek_pdfs_only(self):
+        seek = (PUBLIC / 'jamsilsari/seek.html').read_text(encoding='utf-8')
+        self.assertEqual(seek.count('href="contract-check.html"'), 1)
+        self.assertRegex(seek, r'<p class="paper-link">[^\n]*lease-guide\.pdf[^\n]*href="contract-check\.html"')
+        checker = (PUBLIC / 'jamsilsari/contract-check.html').read_text(encoding='utf-8')
+        self.assertNotRegex(checker, r'<form\b')
 
     def test_offices_have_their_own_way_in(self):
         home = (PUBLIC / 'jamsilsari/index.html').read_text(encoding='utf-8')
