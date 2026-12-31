@@ -650,10 +650,23 @@ class SecondRoundRequirementsTests(unittest.TestCase):
         self.assertEqual(child_env["SAFE_VALUE"], "yes")
         self.assertFalse(any(key.startswith(("SUPABASE", "GITHUB")) for key in child_env))
 
+    def test_every_export_also_renders_the_complex_pages(self):
+        cms = SimpleNamespace(published_reports=lambda: [])
+        for code in (0, 1):
+            results = [SimpleNamespace(returncode=0), SimpleNamespace(returncode=code)]
+            with mock.patch.object(job.subprocess, "run", side_effect=results) as run:
+                if code:
+                    with self.assertRaisesRegex(job.PublicationBlocked, "renderer"):
+                        job.export_from_cms(Path("repo"), cms)
+                else:
+                    job.export_from_cms(Path("repo"), cms)
+            self.assertEqual(run.call_args.args[0][1:], [str(Path("repo") / "scripts" / "songpa_apt_prices.py"), "render"])
+
     def test_export_allowlist_covers_exporter_linked_pages(self):
         for path in (
             "public/index.html", "public/disputes.html", "public/songpa-market-report.html",
             "public/jamsil-market-report.html", "public/gangnam-office-report.html",
+            "public/apartments/jamsil-jugong-5.html",
         ):
             self.assertTrue(job.path_allowed(path, job.ALLOWED_EXPORT_PATHS), path)
         for path in ("../public/index.html", "/public/index.html", "public/../public/index.html"):

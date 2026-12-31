@@ -12,10 +12,10 @@ import tempfile
 from urllib.parse import urlencode, urlsplit
 
 try:
-    from scripts.daily_article_job import SupabaseCMS, _publication_lock, exporter_command
+    from scripts.daily_article_job import SupabaseCMS, _publication_lock, exporter_command, render_linked_pages
     from scripts.lottereal_supabase import load_env, supabase_request
 except ModuleNotFoundError:
-    from daily_article_job import SupabaseCMS, _publication_lock, exporter_command
+    from daily_article_job import SupabaseCMS, _publication_lock, exporter_command, render_linked_pages
     from lottereal_supabase import load_env, supabase_request
 
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*', re.ASCII)
@@ -84,6 +84,8 @@ def export(repo, rows, slug, *, check=False):
         output = json.loads(result.stdout)
         if output.get('ok') is not True:
             raise RuntimeError('local exporter did not confirm completion')
+        if not check:
+            render_linked_pages(repo)
         return output['affectedFiles']
 
 

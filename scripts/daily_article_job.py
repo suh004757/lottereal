@@ -82,7 +82,7 @@ ALLOWED_EXPORT_PATHS = (
     "public/reports/", "public/Sitemap.xml", "public/report.html", "public/rss.xml",
     "public/js/generated/reportSlugs.mjs", "public/index.html", "public/disputes.html",
     "public/songpa-market-report.html", "public/jamsil-market-report.html",
-    "public/gangnam-office-report.html",
+    "public/gangnam-office-report.html", "public/apartments/",
 )
 
 
@@ -662,6 +662,17 @@ def export_from_cms(repo: Path, cms: SupabaseCMS) -> None:
         input_path.unlink(missing_ok=True)
     if completed.returncode != 0:
         raise PublicationBlocked("static exporter failed")
+    render_linked_pages(repo)
+
+
+def render_linked_pages(repo: Path) -> None:
+    """Complex pages link the articles named after them, so they follow every article change."""
+    completed = subprocess.run(
+        [sys.executable, str(repo / "scripts" / "songpa_apt_prices.py"), "render"],
+        cwd=repo, capture_output=True, text=True, timeout=PUBLISH_STEP_TIMEOUTS["export"], check=False,
+    )
+    if completed.returncode != 0:
+        raise PublicationBlocked("complex page renderer failed")
 
 
 def file_hashes(root: Path) -> dict[str, str]:
