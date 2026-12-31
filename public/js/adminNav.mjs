@@ -91,7 +91,9 @@ export function mountAdminNav(root, { dashboard = false, onLogout, onAddListing 
     bar.append(link);
   }
   const add = make(dashboard ? 'button' : 'a','shared-admin-nav__add');
-  add.append(icon('M12 5v14M5 12h14'),make('span','','매물 올리기'));
+  const addName = make('span','');
+  addName.append(make('span','shared-admin-nav__rest','매물 '),'올리기');
+  add.append(icon('M12 5v14M5 12h14'),addName);
   if (dashboard) { add.type = 'button'; add.addEventListener('click',() => onAddListing?.()); }
   else add.href = 'dashboard.html#properties';
   areaLinks.get('properties').after(add);

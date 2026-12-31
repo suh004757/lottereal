@@ -148,3 +148,9 @@ body:is(.admin-dashboard-shell, .alert-admin-shell) { --admin-sidebar-width: 264
   .admin-dashboard-shell .admin-listing-price { font-size: 18px; }
   .admin-dashboard-shell .admin-listing-actions { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (min-width: 1025px) {
+  /* The article editor has no side column, so the same menu lies in one row on top. */
+  .shared-admin-nav--standalone .shared-admin-nav__tabs { grid-template-columns: repeat(7, auto); justify-content: start; }
+  .shared-admin-nav--standalone :is(.shared-admin-nav__help, .shared-admin-nav__label) { display: none; }
+  .shared-admin-nav--standalone .shared-admin-nav__add { margin: 0 12px 0 0; }
+}
