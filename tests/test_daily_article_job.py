@@ -685,6 +685,18 @@ class SecondRoundRequirementsTests(unittest.TestCase):
         self.assertEqual(payload["status"], "published")
         self.assertFalse(upsert.call_args.kwargs["overwrite"])
 
+    def test_a_cancelled_attempt_is_set_aside_so_the_article_can_be_retried(self):
+        cms = job.SupabaseCMS({"SUPABASE_URL": "https://fixture.invalid", "SUPABASE_ANON_KEY": "fixture"})
+        with mock.patch.object(job, "supabase_request", return_value=(204, None)) as request:
+            cms.draft("2026-12-22-jamsil-check")
+        change = request.call_args.args[3]
+        self.assertEqual(change["status"], "draft")
+        self.assertTrue(change["slug"].startswith("2026-12-22-jamsil-check-rolled-back-"))
+        rows = [{"slug": change["slug"], "status": "draft"}, {"slug": "someone-else", "status": "draft"},
+                {"slug": "live-rolled-back-1", "status": "published"}]
+        with mock.patch.object(job, "supabase_request", return_value=(200, rows)):
+            self.assertEqual([row["slug"] for row in cms.existing_articles("2026-12-22")], ["someone-else", "live-rolled-back-1"])
+
     def test_cms_insert_conflict_never_reconciles_as_our_write(self):
         cms = job.SupabaseCMS({"SUPABASE_URL": "https://fixture.invalid", "SUPABASE_ANON_KEY": "fixture"})
         with mock.patch.object(job, "upsert_report", side_effect=RuntimeError("HTTP 409 conflict")), \

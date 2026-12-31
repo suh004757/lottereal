@@ -45,6 +45,7 @@ APPROVED_SOURCE_DOMAINS = (
     "korea.kr", "realtyprice.kr", "kict.re.kr", "lh.or.kr", "i-sh.co.kr", "applyhome.co.kr",
 )
 OFFICIAL_DOMAINS = APPROVED_SOURCE_DOMAINS
+ROLLED_BACK = "-rolled-back-"
 DAILY_ARTICLE_LIMIT = 2  # a second article only when news breaks the same day
 ALLOWED_HTML_TAGS = {
     "a", "blockquote", "br", "em", "h2", "h3", "li", "ol", "p", "strong", "ul",
@@ -583,7 +584,9 @@ class SupabaseCMS:
     env: dict[str, str]
 
     def existing_articles(self, _day: str) -> list[dict]:
-        return self._read_all("slug,title,status,metadata", "CMS duplicate check failed")
+        rows = self._read_all("slug,title,status,metadata", "CMS duplicate check failed")
+        # Our own cancelled attempts must not block a corrected retry on the same day.
+        return [row for row in rows if not (row.get("status") == "draft" and ROLLED_BACK in str(row.get("slug") or ""))]
 
     def publish(self, article: dict) -> None:
         payload = json.loads(json.dumps(article, ensure_ascii=False))
@@ -620,7 +623,8 @@ class SupabaseCMS:
     def draft(self, slug: str) -> None:
         quoted = urllib.parse.quote(slug, safe="")
         status, _rows = supabase_request(
-            "PATCH", "market_reports", self.env, {"status": "draft"}, query=f"?slug=eq.{quoted}",
+            "PATCH", "market_reports", self.env,
+            {"status": "draft", "slug": f"{slug}{ROLLED_BACK}{int(time.time())}"}, query=f"?slug=eq.{quoted}",
         )
         if status not in (200, 204):
             raise PublicationBlocked("CMS draft rollback failed")
