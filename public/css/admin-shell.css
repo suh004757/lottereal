@@ -63,7 +63,7 @@ body:is(.admin-dashboard-shell, .alert-admin-shell) { --admin-sidebar-width: 264
   font-weight: 600;
   text-decoration: none;
 }
-.admin-area-tabs__item[aria-current] { border-color: var(--admin-text); background: var(--admin-text); color: var(--admin-card); }
+.admin-area-tabs__item[aria-current] { border-color: var(--admin-accent); background: var(--admin-selected); color: var(--admin-accent); font-weight: 700; }
 
 .admin-cards__groups { display: grid; gap: 28px; }
 .admin-cards__group > h2 { margin: 0 0 10px; }

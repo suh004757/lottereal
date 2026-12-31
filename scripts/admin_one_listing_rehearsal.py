@@ -195,7 +195,7 @@ def new_page(browser, public: Path, width: int):
 
 
 def open_new_editor(page) -> None:
-    page.locator("#addPropertyBtn").click()
+    page.locator(".shared-admin-nav__add").click()
     try:
         page.locator(EDITOR_SELECTOR).wait_for(state="visible", timeout=3_000)
         page.locator(FORM_SELECTOR).wait_for(state="visible", timeout=3_000)
@@ -592,6 +592,7 @@ def run_functional(browser, public: Path) -> dict:
     submit_button(page.locator(FORM_SELECTOR)).click()
     page.wait_for_function("() => __oneListingFixture.calls.filter(c => c.name==='admin_record_listing_verification').length >= 1")
     page.get_by_role("button", name="목록으로", exact=True).last.click(); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
+    row.locator('summary').click()
     row.locator('[data-close]').click()
     page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_set_listing_closed')")
     page.get_by_role("heading", name="우리 매물", exact=True).wait_for()

@@ -238,7 +238,7 @@ def run_help(browser, root: Path, out: Path, width: int) -> dict:
     page.locator('#dashboard-section [data-admin-help-open]').wait_for()
     assert not guide.is_visible()
     page.evaluate("location.hash='properties'")
-    page.locator('#addPropertyBtn').click()
+    page.locator('.shared-admin-nav__add').click()
     choose_step(page.locator('#unifiedListingForm'), 3)
     title=page.locator('#unifiedListingForm [name=title]')
     title.fill('도움말 작성 보존 시험')

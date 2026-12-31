@@ -385,7 +385,14 @@
 
   .lr-hero--night .lr-btn--text {
     color: #fff !important;
-    border-color: rgba(255, 255, 255, 0.22) !important;
+    border: 0 !important;
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+
+  /* The bar at the bottom already has "매물보기", so the first screen keeps one main button. */
+  .lr-hero--night .lr-actions .lr-btn--ghost {
+    display: none;
   }
 
   .lr-hero--night .lr-proof-strip span {

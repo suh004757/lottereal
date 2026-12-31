@@ -85,7 +85,7 @@ label :is(input:not([type=checkbox]),select,textarea) {display:block; width:100%
 .lake-hero .wrap {padding-block:2.5rem 2.75rem; position:relative}
 .lake-hero h1 {font-size:clamp(2rem,5.4vw,3.2rem); max-width:15em; text-wrap:balance; margin-bottom:.8rem; text-shadow:0 1px 18px rgba(0,0,0,.25)}
 .lake-hero p {max-width:31rem; font-size:1.05rem; color:#eef3f6}
-.lake-hero .actions .button:not(.primary) {background:transparent; color:#fff; border-color:rgba(255,255,255,.8)}
+.lake-hero .actions .button:not(.primary) {background:transparent; color:#fff; border-color:transparent; padding-inline:.5rem; text-decoration:underline; text-underline-offset:.3em}
 .lake-hero .actions .button:not(.primary):hover {background:rgba(255,255,255,.14)}
 .lake-hero .actions .primary {background:var(--yellow); color:var(--ink); border-color:var(--yellow)}
 .lake-hero .actions .primary:hover {background:#ffd43b}
@@ -366,7 +366,7 @@ body[data-page=complex] #main {padding-bottom:2rem}
 .detail-top .stamp {--size:5.6rem; flex:none}
 .listing-number {margin:.25rem 0 .5rem;font-size:var(--small);font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .comparison td {overflow-wrap:anywhere}
-.contact-slip .written-inquiry {margin-top:.75rem}
+.contact-slip .written-inquiry {margin-top:.25rem; border-color:transparent; background:none; color:inherit; text-decoration:underline; text-underline-offset:.3em}
 .visit-surface {padding:clamp(.85rem,4vw,2rem);overflow-wrap:anywhere}
 .visit-surface h1 {font-size:clamp(1.6rem,5vw,2.4rem)}
 .visit-summary {display:flex;gap:.8rem;align-items:center;padding:.65rem 0;border-block:1px solid var(--line)}
@@ -649,3 +649,9 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .stay-weeks button {min-height:44px; padding:0}
 .stay-weeks button[aria-pressed=true] {background:var(--navy); color:#fff; border-color:var(--navy)}
 .stay-panel {scroll-margin-top:7rem}
+@media (width < 560px) {
+  .filter-side {width:100%; gap:.5rem}
+  .filter-side .sort {flex:1; min-width:0; font-size:0; gap:0}
+  .filter-side .sort select {width:100%; font-size:1rem}
+  .filter-side button {white-space:nowrap}
+}

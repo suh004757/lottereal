@@ -126,3 +126,7 @@
   .admin-board .board-mobile-label { display: inline; font-weight: 700; }
   .admin-board .board-filters :is(select,input) { flex: 1 1 42%; }
 }
+.admin-board .board-control[hidden] { display: none; }
+.admin-board .board-quiet .board-control:not([aria-pressed="true"]) { padding-inline: 8px; border-color: transparent; background: none; color: var(--admin-accent); }
+/* Nothing to send until a file is picked. */
+[data-imported-file-form]:has(input:invalid) [type="submit"] { display: none; }

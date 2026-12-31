@@ -122,11 +122,20 @@ export function bindListingMenus(root, doc = document) {
     open.open = false;
     open.querySelector('summary')?.focus();
   };
+  // Before the item acts, so a dialog it opens hands focus back to the visible button.
+  const onPick = event => {
+    if (!event.target.closest?.('.admin-listing-menu :is(button,a)')) return;
+    const menu = event.target.closest('details[data-listing-menu]');
+    menu.querySelector('summary')?.focus();
+    menu.open = false;
+  };
   root.addEventListener('toggle', onToggle, true);
+  root.addEventListener('click', onPick, true);
   doc.addEventListener('pointerdown', onPointer);
   doc.addEventListener('keydown', onKey);
   return () => {
     root.removeEventListener('toggle', onToggle, true);
+    root.removeEventListener('click', onPick, true);
     doc.removeEventListener('pointerdown', onPointer);
     doc.removeEventListener('keydown', onKey);
   };

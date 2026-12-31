@@ -262,7 +262,7 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
     assert title.input_value() == offpage_title
     page.locator('#closeModal').click()
 
-    page.locator('#addPropertyBtn').click()
+    page.locator('.shared-admin-nav__add').click()
     fill_editor(page, '롯데부동산', '월세', title=NEW_TITLE)
     choose_step(form, 2)
     capture(page, out / f"{width}-02-add-listing.png")

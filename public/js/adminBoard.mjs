@@ -86,6 +86,7 @@ export function mountAdminBoard(root, config) {
   const header = el('div',null,'board-bar board-top');
   const tools = el('div',null,'board-bar');
   tools.append(button('다시 불러오기',refresh),sizeButton());
+  tools.classList.add('board-quiet');
   header.append(heading,tools);
   const form = el('form',null,'board-bar board-filters');
   form.setAttribute('aria-label',`${title} 검색`);
@@ -213,6 +214,7 @@ export function mountAdminBoard(root, config) {
       all.checked = picked.size === rows.length;
       all.indeterminate = picked.size > 0 && !all.checked;
       count.textContent = picked.size ? `${picked.size}건 고름` : '';
+      for (const [,control] of actions) control.hidden = !picked.size;
       for (const [value,control] of actions) control.disabled = !rows.some(row => picked.has(idOf(row)) && row.status !== value);
       for (const box of results.querySelectorAll('[data-board-pick]')) box.checked = picked.has(box.dataset.boardPick);
     };

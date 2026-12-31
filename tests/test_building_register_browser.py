@@ -69,7 +69,7 @@ class BuildingRegisterBrowserTest(unittest.TestCase):
                     page.goto(f'{BASE}/' + ('admin/dashboard.html#properties' if is_admin else 'jamsilsari/office.html'))
                     if is_admin:
                         page.keyboard.press('Escape')
-                        page.locator('#addPropertyBtn').click()
+                        page.locator('.shared-admin-nav__add').click()
                         form = page.locator('#unifiedListingEditor form')
                         form.get_by_role('button', name='글 없이 직접 적기').click()
                     else:

@@ -60,7 +60,7 @@
 <div class="filter-top"><fieldset class="types"><legend>거래 유형</legend>
 <label><input type="radio" name="type" value="" checked><span>전체</span></label><label><input type="radio" name="type" value="매매"><span>매매</span></label><label><input type="radio" name="type" value="전세"><span>전세</span></label><label><input type="radio" name="type" value="월세"><span>월세</span></label><label><input type="radio" name="type" value="단기임대"><span>단기임대</span></label>
 </fieldset>
-<div class="filter-side"><button type="button" id="open-conditions" aria-haspopup="dialog">필터</button><label class="sort">정렬 <select name="sort"><option value="">최신순</option><option value="price">가격 낮은순</option><option value="area">면적 넓은순</option></select></label></div>
+<div class="filter-side"><button type="button" id="open-conditions" aria-haspopup="dialog">필터</button><label class="sort">정렬 <select name="sort"><option value="">최신순</option><option value="price">가격 낮은순</option><option value="area">면적 넓은순</option></select></label><button id="map-button" type="button" aria-controls="map" aria-expanded="false" hidden>지도 보기</button></div>
 </div><div id="wide-fields"><div id="filter-fields">
 <div class="more-filters">
 <label class="field wide"><span>단지</span><select name="complex"><option value="">전체</option></select></label>
@@ -80,7 +80,6 @@
 <dialog id="filter-sheet" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">필터</h2><button type="button" id="close-conditions">닫기</button></div><label class="sheet-type">거래 유형<select id="sheet-type"><option value="">전체</option><option>매매</option><option>전세</option><option>월세</option><option>단기임대</option></select></label><div id="sheet-fields"></div></dialog>
 <p id="sort-note" class="fine" hidden>월세 가격순은 월 납부액 기준입니다.</p>
 <div class="applied"><div id="applied-filters" aria-label="적용된 조건"></div><button type="button" class="clear" id="clear-conditions" hidden>조건 모두 지우기</button></div></form>
-<button id="map-button" type="button" aria-controls="map" aria-expanded="false" hidden>지도 보기</button>
 <section id="map" class="map" aria-label="동별 매물 위치" aria-live="polite" hidden></section>
 <div id="results" class="cards"></div><section id="completed" hidden aria-label="거래완료"></section>
 <section id="past-ads" class="past-ads" aria-labelledby="past-ads-title" hidden>

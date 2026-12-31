@@ -101,7 +101,6 @@ let navigation;
 
 // Property modal / form
 const propertyModal = document.getElementById('unifiedListingEditor');
-const addPropertyBtn = document.getElementById('addPropertyBtn');
 const closeModalBtn = document.getElementById('closeModal');
 const cancelModalBtn = document.getElementById('cancelModal');
 const modalOverlay = propertyModal?.querySelector('.admin-modal__overlay');
@@ -756,13 +755,14 @@ async function loadListingsAdmin(force = false) {
       menu.className = 'admin-listing-menu';
       more.append(text('summary','더보기'),menu);
       const price = createAdminButton('가격 바꾸기','admin-btn admin-btn--ghost',{price:item.id});
-      if (place.key === 'hidden') actions.append(createAdminButton('잠실살이에 올리기','admin-primary',{publishListing:item.id}));
-      if (stale.has(item)) {
-        actions.append(createAdminButton('아직 있음','admin-primary',{confirm:item.id}));
-        menu.append(price);
-      } else if (!item.closed_at) actions.append(price);
-      if (stale.has(item)) menu.prepend(edit);
-      else actions.append(edit);
+      const close = createAdminButton(item.closed_at ? '다시 공개' : '거래 완료','admin-btn admin-btn--ghost',{close:item.id,closed:String(Boolean(item.closed_at))});
+      // One main action per card; a listing due for a check also needs its second answer.
+      const main = place.key === 'hidden' ? [createAdminButton('잠실살이에 올리기','admin-primary',{publishListing:item.id})]
+        : stale.has(item) ? [createAdminButton('아직 있음','admin-primary',{confirm:item.id}),close]
+        : item.closed_at ? [close] : [edit];
+      actions.append(...main);
+      menu.append(...[edit,...(item.closed_at ? [] : [price]),close].filter(control => !main.includes(control)));
+      menu.append(document.createElement('hr'));
       const publicLink = document.createElement('a');
       publicLink.className = 'admin-btn admin-btn--ghost';
       publicLink.textContent = '손님 화면 보기';
@@ -791,8 +791,6 @@ async function loadListingsAdmin(force = false) {
       if (item.ownerCheckState && ['롯데부동산','잠실살이'].includes(item.visibility)) menu.append(ownerCheck.linkButton(item,item.ownerCheckState));
       menu.append(createAdminButton('입주 일정','admin-btn admin-btn--ghost',{schedule:item.id}));
       menu.append(createAdminButton('복사해서 새 매물 만들기','admin-btn admin-btn--ghost',{copy:item.id}));
-      if (item.closed_at) actions.append(createAdminButton('다시 공개','admin-btn admin-btn--ghost',{close:item.id,closed:'true'}));
-      else actions.append(createAdminButton('거래 완료','admin-btn admin-btn--ghost',{close:item.id,closed:'false'}));
       if (item.visibility === '잠실살이' || Object.hasOwn(item,'admin_deleted_at')) menu.append(document.createElement('hr'));
       if (item.visibility === '잠실살이') {
         const unlist = createAdminButton('잠실살이에서 내리기','admin-btn admin-btn--ghost');
@@ -847,6 +845,9 @@ async function loadListingsAdmin(force = false) {
           console.error('거래 상태 변경 실패', err);
           btn.disabled = false;
           btn.textContent = '변경 실패 · 다시 시도';
+          // The menu closed when this was picked; show the failure where it was pressed.
+          const menu = btn.closest('details');
+          if (menu) menu.open = true;
         }
       });
     });
@@ -964,7 +965,6 @@ function startNewListing() {
  * - 이미지 선택 이벤트
  */
 function bindModal() {
-  if (addPropertyBtn) addPropertyBtn.addEventListener('click', () => openModal());
   if (closeModalBtn) closeModalBtn.addEventListener('click', () => closeModal());
   if (cancelModalBtn) cancelModalBtn.addEventListener('click', () => closeModal());
   if (modalOverlay) modalOverlay.addEventListener('click', () => closeModal());
