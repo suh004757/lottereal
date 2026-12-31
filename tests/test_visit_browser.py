@@ -331,9 +331,10 @@ class VisitBrowserTest(unittest.TestCase):
         self.assertEqual(page.evaluate('window.calls.map(([name,a])=>[name,a.p_revision,a.p_day,a.p_time,a.p_reason])'),
                          [['pf_admin_update_visit', 0, days[1], 'afternoon', None],
                           ['pf_admin_update_visit', 1, None, None, 'traded']])
-        review = page.locator('[data-admin-today]').get_by_text('전화번호를 지울지 확인할 집 보기 요청 1건', exact=True)
+        review = page.locator('[data-admin-today-tidy]').get_by_text('전화번호를 지울지 확인할 집 보기 요청 1건', exact=True)
         page.evaluate("location.hash = '#dashboard'")
         if modern:
+            page.locator('[data-admin-today-tidy] > summary').click()
             expect(review).to_be_visible()
         else:
             expect(page.locator('[data-admin-today]').get_by_text('집 보기', exact=True)).to_be_visible()

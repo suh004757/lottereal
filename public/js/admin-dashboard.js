@@ -152,6 +152,7 @@ let unlistRetry = null;
 
 let targetWithdrawalId = '';
 let activeListingTab = 'jamsilsari';
+let savedListingId = '';
 let listingMenusCleanup = null;
 
 // ============================================
@@ -683,6 +684,9 @@ async function loadListingsAdmin(force = false) {
     const decorated = await request;
     if (generation !== listingsLoadGeneration) return;
     const items = decorated;
+    // Going back to the list opens the tab that holds the listing just saved.
+    const saved = savedListingId && items.find(item => item.id === savedListingId);
+    if (saved) { activeListingTab = listingTab(saved); savedListingId = ''; listingSearch.value = ''; }
     syncListingVisibilityFilter(items.some(item => Object.hasOwn(item,'admin_deleted_at')));
     listingAgeFilter.disabled = listingVisibilityFilter.value === DELETED_LISTINGS;
     renderListingTabs(items);
@@ -2076,7 +2080,7 @@ function showUnifiedCompletion(listingId, channel, edited) {
     openModal();
   });
   const list = createAdminButton(listLabel,'admin-btn admin-btn--ghost');
-  list.addEventListener('click', () => closeModal(true));
+  list.addEventListener('click', () => { closeModal(true); savedListingId = listingId; loadListingsAdmin(); });
   actions.append(view,portal,another,list);
   propertyFormMessage.append(' ',actions);
   propertyForm.classList.add('has-save-receipt');
