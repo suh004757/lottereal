@@ -27,3 +27,9 @@ test('published articles never show our internal working language', () => {
     assert.doesNotMatch(readFileSync(new URL(file, folder), 'utf8'), /운영 기준|예측 검색어|API 키|\bMCP\b/, file);
   }
 });
+
+test('table cells carry their column name for phone layouts', () => {
+  const html = readFileSync(new URL('../public/reports/2026-12-31-jamsil-jugong-5-reconstruction-check.html', import.meta.url), 'utf8');
+  const cells = html.match(/<td[^>]*>/g) || [];
+  assert.ok(cells.length > 0 && cells.every(cell => cell.includes('data-label="') && !cell.includes('\\')));
+});

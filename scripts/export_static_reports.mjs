@@ -88,6 +88,19 @@ function markdownRenderer() {
     if (!src) return '';
     return `<img src="${escapeHtml(src)}" alt="${escapeHtml(token.text || '')}" loading="lazy">`;
   };
+  // Each cell carries its column name so phones can show a row as a labelled block.
+  renderer.table = function table(token) {
+    const names = token.header.map((item) => this.parser.parseInline(item.tokens).replace(/<[^>]*>/g, '').replaceAll('"', '&quot;'));
+    const cell = (item, column) => {
+      const align = item.align ? ` class="is-${item.align}"` : '';
+      const body = this.parser.parseInline(item.tokens);
+      return column === undefined ? `<th scope="col"${align}>${body}</th>`
+        : `<td data-label="${names[column]}"${align}>${body}</td>`;
+    };
+    const head = token.header.map((item) => cell(item)).join('');
+    const rows = token.rows.map((row) => `<tr>${row.map(cell).join('')}</tr>`).join('\n');
+    return `<table>\n<thead>\n<tr>${head}</tr>\n</thead>\n<tbody>${rows}</tbody>\n</table>\n`;
+  };
   renderer.html = function html(token) {
     return escapeHtml(token.text || '');
   };

@@ -719,8 +719,48 @@
 .lr-report-body td {
     padding: 0.85rem 1rem;
     border: 1px solid #e5e7eb;
-    white-space: nowrap;
     text-align: left;
+    vertical-align: top;
+    line-height: 1.65;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.lr-report-body th { white-space: nowrap; }
+.lr-report-body .is-right { text-align: right; font-variant-numeric: tabular-nums; }
+.lr-report-body .is-center { text-align: center; }
+
+/* 휴대폰에서는 표를 옆으로 밀지 않고 한 줄씩 펼쳐 읽는다. */
+@media (max-width: 640px) {
+    .lr-report-body table,
+    .lr-report-body tbody,
+    .lr-report-body tbody tr,
+    .lr-report-body td { display: block; }
+    .lr-report-body thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .lr-report-body table { overflow: visible; }
+    .lr-report-body tbody tr {
+        margin-bottom: 0.75rem;
+        padding: 1rem;
+        border: 1px solid #d5dbe5;
+        border-radius: 10px;
+        background: #fff;
+    }
+    .lr-report-body td,
+    .lr-report-body td.is-right,
+    .lr-report-body td.is-center { padding: 0.35rem 0; border: 0; text-align: left; }
+    .lr-report-body td:first-child { padding-top: 0; font-weight: 700; color: #1f3a60; }
+    .lr-report-body td:not(:first-child)[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.875rem;
+        color: #4b5563;
+    }
 }
 
 .lr-report-body a,
