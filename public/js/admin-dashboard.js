@@ -59,7 +59,7 @@ import { canonicalListingValues, channelEligibility, latestPublication, publicat
 import { mountAdminHelp } from './adminHelp.mjs';
 import { parseAdminDeepLink, rememberAdminDeepLink } from './adminDeepLinks.mjs';
 import { mountListingSteps } from './adminListingSteps.mjs';
-import { mountWizardChoices, mountWizardBuildingRegister, mountComplexPicker, suggestedChannel } from './adminListingWizard.mjs';
+import { mountMoneyButtons, mountWizardChoices, mountWizardBuildingRegister, mountComplexPicker, suggestedChannel } from './adminListingWizard.mjs';
 import { mountListingDraft } from './adminListingDraft.mjs';
 import {buildingListingValues,takeBuildingTransfer} from './buildingTransfer.mjs';
 import {lookupBuildingRegister,markBuildingRegisterFields} from './buildingRegister.mjs';
@@ -1006,6 +1006,7 @@ function bindUnifiedListingEditor() {
   if (!propertyForm) return;
   listingSteps = mountListingSteps(propertyForm);
   wizardChoices = mountWizardChoices(propertyForm);
+  mountMoneyButtons(propertyForm);
   mountWizardBuildingRegister(propertyForm, async () => {
     await requirePlatformAdmin();
     return getSupabaseClient();
@@ -1605,7 +1606,7 @@ function clearPropertyFormMessage() {
 
 /**
  * 이미지 파일이 선택되었을 때 호출됩니다.
- * 최대 10개까지 허용하며, 5MB 초과 파일은 거부합니다.
+ * 최대 10개까지 허용하며, 줄인 뒤에도 5MB를 넘는 파일은 거부합니다.
  * 모든 이미지는 자동으로 리사이징됩니다.
  *
  * @async
@@ -1625,13 +1626,15 @@ async function onImagesSelected(e) {
     imagePreviewContainer.innerHTML = '<div style="color: var(--admin-muted); padding: 12px;">이미지 처리 중...</div>';
   }
   setPropertyFormMessage('이미지를 처리하고 있습니다...', 'info');
+  const refused = [];
   try {
     for (const file of files) {
-      if (file.size > 5 * 1024 * 1024) {
-        setPropertyFormMessage(`${file.name} (이)가 5MB 용량 제한을 초과했습니다.`, 'error');
+      // Phone photos are often over 5MB, so the limit applies to the reduced file.
+      const resizedFile = await resizeImage(file).catch(() => null);
+      if (!resizedFile || resizedFile.size > 5 * 1024 * 1024) {
+        refused.push(file.name);
         continue;
       }
-      const resizedFile = await resizeImage(file);
       const preview = await readFileAsDataUrl(resizedFile);
       if (generation !== propertyImageGeneration || !propertyModal?.classList.contains('active')) return;
       uploadedImages.push({
@@ -1642,7 +1645,10 @@ async function onImagesSelected(e) {
       });
       renderImagePreviews();
     }
-    if (generation === propertyImageGeneration) setPropertyFormMessage('이미지가 준비되었습니다.', 'success');
+    if (generation === propertyImageGeneration) {
+      if (refused.length) setPropertyFormMessage(`넣지 못한 사진이 있습니다: ${refused.join(', ')}. 다른 사진을 골라 주세요.`, 'error');
+      else setPropertyFormMessage('사진을 넣었습니다.', 'success');
+    }
   } catch (error) {
     if (generation === propertyImageGeneration) setPropertyFormMessage(error?.message || '이미지를 처리하지 못했습니다.', 'error');
   } finally {
@@ -2242,10 +2248,12 @@ function fillForm(item) {
  * @returns {Promise<File>} 리사이징된 이미지 파일
  */
 async function resizeImage(file, maxWidth = 1920, maxHeight = 1080, quality = 0.85) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
     reader.onload = (e) => {
       const img = new Image();
+      img.onerror = () => reject(new Error('unreadable image'));
       img.onload = () => {
         const canvas = document.createElement('canvas');
         let width = img.width;
@@ -2260,6 +2268,7 @@ async function resizeImage(file, maxWidth = 1920, maxHeight = 1080, quality = 0.
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
         canvas.toBlob((blob) => {
+          if (!blob) { reject(new Error('unreadable image')); return; }
           resolve(new File([blob], file.name, { type: 'image/jpeg', lastModified: Date.now() }));
         }, 'image/jpeg', quality);
       };

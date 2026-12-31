@@ -76,10 +76,38 @@ export function mountWizardChoices(form) {
         const match = radios.find(radio => radio.value === control.value || (name === 'direction' && radio.value === `${control.value}향`));
         const custom = !select && !match && (state.custom || Boolean(control.value));
         for (const radio of radios) radio.checked = radio === match || (custom && radio.value === '__custom');
-        wrapper.hidden = select || !custom;
+        // With nothing to choose from, show the field itself instead of a lone '직접 적기'.
+        const noChoice = !select && radios.length === 1;
+        group.hidden = noChoice;
+        wrapper.hidden = select || (!custom && !noChoice);
       }
     },
   };
+}
+
+const moneySteps = {price:[[10000,'+1억'],[1000,'+1천만'],[100,'+1백만']],deposit:[[10000,'+1억'],[1000,'+1천만'],[100,'+1백만']],monthlyRent:[[100,'+1백만'],[10,'+10만'],[1,'+1만']]};
+
+// Prices are typed in 만원, where a missing zero is easy to overlook on a phone.
+export function mountMoneyButtons(form) {
+  for (const [name,steps] of Object.entries(moneySteps)) {
+    const control = form.elements.namedItem(name);
+    const row = document.createElement('div');
+    row.className = 'listing-money-steps';
+    const add = (text,change) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.addEventListener('click',() => {
+        control.value = change(Number(control.value) || 0);
+        control.dispatchEvent(new Event('input',{bubbles:true}));
+        control.dispatchEvent(new Event('change',{bubbles:true}));
+      });
+      row.append(button);
+    };
+    for (const [amount,text] of steps) add(text,value => String(value + amount));
+    add('지우기',() => '');
+    control.closest('.admin-money-field').append(row);
+  }
 }
 
 export function mountComplexPicker(form, {changed, loadFacts, setAreas}) {

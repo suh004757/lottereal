@@ -25,6 +25,7 @@ export function mountListingSteps(form) {
   });
   function show(index, focus = false) {
     active = index;
+    form.dataset.currentStep = String(index);
     for (const panel of panels) panel.toggleAttribute('data-other-step', Number(panel.dataset.step) !== active);
     buttons.forEach((button,i) => {
       if (i === active) button.setAttribute('aria-current','step');
@@ -34,7 +35,10 @@ export function mountListingSteps(form) {
     next.hidden = active === 0 || active === labels.length - 1;
     submit.toggleAttribute('data-other-step', active !== labels.length - 1);
     if (!next.hidden) next.textContent = `다음: ${labels[active + 1]}`;
-    if (focus) buttons[active].focus();
+    // Each step starts at its first field, not where the last one was left.
+    const scroller = form.querySelector('.admin-listing-scroll');
+    if (scroller) scroller.scrollTop = 0;
+    if (focus) buttons[active].focus({preventScroll:true});
     form.dispatchEvent(new Event('listingstep'));
   }
   prev.addEventListener('click',() => show(active - 1,true));

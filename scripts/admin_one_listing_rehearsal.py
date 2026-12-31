@@ -250,6 +250,8 @@ def pick(form, group: str, choice: str, value: str | None = None) -> None:
         form.get_by_role("radiogroup", name=group, exact=True).get_by_role("radio", name=choice, exact=True).check()
         if value is not None:
             set_if_visible(form, rf"^{group}", value)
+    elif value is not None:  # Without preset sizes the field is shown directly.
+        set_if_visible(form, rf"^{group}", value)
 
 
 def pick_all(form, step: int) -> None:

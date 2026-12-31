@@ -2,6 +2,7 @@
 from pathlib import Path
 from urllib.parse import urlsplit
 import os
+import struct
 import unittest
 
 from tests.test_admin_listing_paste_browser import BASE, PUBLIC
@@ -69,7 +70,27 @@ class ListingWorkflowBrowserTests(unittest.TestCase):
         field('address').fill('서울 송파구 삼전동 1')
         step('3. 가격')
         form.get_by_role('radio',name='매매',exact=True).check()
+        form.get_by_role('button',name='+1억',exact=True).first.click()
+        form.get_by_role('button',name='+1천만',exact=True).first.click()
+        expect(field('price')).to_have_value('11000')
         field('price').fill('50000')
+        # A long step left halfway down must not hide the first field of the next one.
+        step('5. 확인')
+        scroller = form.locator('.admin-listing-scroll')
+        scroller.evaluate('node => { node.scrollTop = 400; }')
+        step('4. 사진')
+        self.assertEqual(scroller.evaluate('node => node.scrollTop'),0)
+        # Phone photos over 5MB are reduced and kept; unreadable files are named, not left pending.
+        width, height = 1600, 1200
+        large = (b'BM' + struct.pack('<IHHI',54 + width * height * 3,0,0,54)
+                 + struct.pack('<IiiHHIIiiII',40,width,height,1,24,0,0,0,0,0,0) + bytes(width * height * 3))
+        self.assertGreater(len(large),5 * 1024 * 1024)
+        photos = form.locator('#propertyImages')
+        photos.set_input_files([{'name':'large.bmp','mimeType':'image/bmp','buffer':large},
+                                {'name':'broken.jpg','mimeType':'image/jpeg','buffer':b'not an image'}])
+        expect(form.locator('#imagePreview img')).to_have_count(1)
+        expect(editor.locator('#propertyFormMessage')).to_contain_text('넣지 못한 사진이 있습니다: broken.jpg')
+        expect(form.locator('[data-listing-image-picker]')).to_be_enabled()
         editor.get_by_role('button',name='목록으로',exact=True).click()
         page.locator('#addPropertyBtn').click()
         step('이어서 쓰기')
