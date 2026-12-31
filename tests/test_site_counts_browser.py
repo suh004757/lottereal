@@ -75,6 +75,7 @@ class SiteCountsBrowser(unittest.TestCase):
                         panel.get_by_text(text, exact=False).wait_for()
                         page.get_by_text('이번 달 광고비',exact=True).wait_for()
                     page.goto(f'{fixture.ORIGIN}/admin/dashboard.html?marks=1#dashboard')
+                    page.locator('[data-admin-today-tidy] > summary').click()
                     page.get_by_text('어제 방문자 구분값 지우기 1건').wait_for()
                     page.goto(f'{fixture.ORIGIN}/admin/dashboard.html?marks=1#pf-metrics')
                     page.reload()
