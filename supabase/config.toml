@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.building-register]
 verify_jwt = false
+
+[functions.telegram-bot]
+verify_jwt = false
