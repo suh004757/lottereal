@@ -46,6 +46,9 @@ export function mountListingSteps(form) {
   function focusError(errors) {
     const names = new Set(Object.keys(errors).map(key => aliases[key] || key));
     const candidates = [...form.elements].filter(control => (names.has(control.name) || names.has(control.name.replace(/^choice_/,''))) && control.type !== 'hidden' && control.closest('[data-step]') && !control.closest('[hidden]:not(.admin-listing-editor)'));
+    // The markup is not in step order; lead people to the earliest step first.
+    const stepOf = control => Number(control.closest('[data-step]').dataset.step);
+    candidates.sort((a,b) => stepOf(a) - stepOf(b));
     const first = candidates.find(control => control.checked) || candidates[0];
     if (!first) { buttons[active].focus(); return; }
     show(Number(first.closest('[data-step]').dataset.step));

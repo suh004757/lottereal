@@ -225,8 +225,11 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     capture = out / f"admin-request-link-error-{width}.png"
     title_input = form.locator('[name="title"]')
     steps.nth(4).click()
-    form.locator('[name="listingChannel"][value="lotte"]').check()
+    # Clicking confirms the suggested place, so the address no longer changes it.
+    form.locator('[name="listingChannel"][value="lotte"]').click()
     steps.nth(1).click()
+    form.locator('[name="address"]').fill("서울 송파구 올림픽로 135")
+    steps.nth(3).click()
     title_input.fill("")
     submit = form.locator('button[type="submit"]')
     before = page.evaluate("__adminFixture.listings.length")
@@ -237,9 +240,7 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     assert page.evaluate("__adminFixture.listings.length") == before
     assert "합성 의뢰인" not in form.inner_text()
     assert not form.locator('input').evaluate_all("nodes=>nodes.some(n=>/합성 의뢰인|010-?1234-?5678/.test(n.value))")
-    for name, value in (("title", "합성 접수 연결 매물"), ("address", "서울 송파구 올림픽로 135")):
-        form.locator(f'[name="{name}"]').fill(value)
-    steps.nth(3).click()
+    title_input.fill("합성 접수 연결 매물")
     form.locator('[name="description"]').fill('합성 시험 매물입니다.')
     steps.nth(4).click()
     page.evaluate("sessionStorage.setItem('link-fail','yes')")

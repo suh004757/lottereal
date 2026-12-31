@@ -356,7 +356,6 @@ class ImportedListingsBrowserTests(unittest.TestCase):
 
         field = lambda name: editor.locator(f'[name="{name}"]')
         button = lambda name: editor.get_by_role('button',name=name,exact=True)
-        field('title').fill('확인한 예시 집')
         field('approved_on').fill('2015-03-10')
         field('city').fill('서울')
         field('district').fill('송파구')
@@ -365,6 +364,8 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         expect(field('price')).to_have_value('19000')
         field('fee').fill('0')
         editor.get_by_role('radio',name='관리비 없음').check()
+        button('4. 사진').click()
+        field('title').fill('확인한 예시 집')
         button('5. 확인').click()
         expect(field('office_verified')).not_to_be_checked()
         expect(editor.get_by_role('radio',name='적은 가격 그대로 광고')).not_to_be_checked()
