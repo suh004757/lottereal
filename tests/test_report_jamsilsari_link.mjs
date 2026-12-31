@@ -23,4 +23,8 @@ test('home articles offer the request form at the top, office articles keep the 
   assert.match(top('송파 전세 계약 전 확인'), /jamsilsari\/seek\.html/);
   assert.match(top('잠실 사무실 관리비'), /contact\.html/);
   assert.doesNotMatch(top('잠실 사무실 관리비'), /seek\.html/);
+  // Phones hide the top buttons and show the fixed bar instead.
+  const bar = title => renderStaticReport(report(title)).match(/lr-mobile-actionbar"(.*?)<\/div>/s)[1];
+  assert.match(bar('송파 전세 계약 전 확인'), /jamsilsari\/seek\.html/);
+  assert.doesNotMatch(bar('잠실 사무실 관리비'), /seek\.html/);
 });
