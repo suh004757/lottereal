@@ -45,6 +45,7 @@ APPROVED_SOURCE_DOMAINS = (
     "korea.kr", "realtyprice.kr", "kict.re.kr", "lh.or.kr", "i-sh.co.kr", "applyhome.co.kr",
 )
 OFFICIAL_DOMAINS = APPROVED_SOURCE_DOMAINS
+DAILY_ARTICLE_LIMIT = 2  # a second article only when news breaks the same day
 ALLOWED_HTML_TAGS = {
     "a", "blockquote", "br", "em", "h2", "h3", "li", "ol", "p", "strong", "ul",
 }
@@ -289,14 +290,19 @@ def validate_article(
         if not official:
             errors.append("at least one official/public source is required")
 
+    existing_articles = list(existing_articles)
     for existing in existing_articles:
         if str(existing.get("slug") or "") == slug:
             errors.append("article URL/slug already exists")
         if str(existing.get("title") or "").strip() == title:
             errors.append("article title already exists")
-        old_meta = existing.get("metadata") if isinstance(existing.get("metadata"), dict) else {}
-        if publication_date and str(old_meta.get("published_at") or "") == publication_date:
-            errors.append("daily publication limit already reached")
+    same_day = sum(
+        1 for existing in existing_articles
+        if isinstance(existing.get("metadata"), dict)
+        and str(existing["metadata"].get("published_at") or "") == publication_date
+    )
+    if publication_date and same_day >= DAILY_ARTICLE_LIMIT:
+        errors.append("daily publication limit already reached")
     return errors
 
 

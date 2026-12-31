@@ -175,7 +175,9 @@ export async function showComplex(repo,account) {
     if (rows === null) return;
     const current = filterRows(rows,{type:kind},complexes);
     status.textContent = current.length ? `${current.length}건` : '지금 올라온 매물은 없습니다';
-    rowsBox.replaceChildren(...current.map(row => browseCard(row,account,'h3')));
+    if (current.length) {rowsBox.replaceChildren(...current.map(row => browseCard(row,account,'h3')));return;}
+    const wait = link('나오면 연락 받기',inquiryButton.href,'button primary');
+    rowsBox.replaceChildren(el('p',`${c.name} ${kind} 매물이 나오면 롯데부동산이 전화드려요. 가입하지 않아도 돼요.`),wait);
   }
   function choose(name) {
     if (kind !== name) {cap.value = '';rent.value = '';}

@@ -150,6 +150,16 @@
   white-space: nowrap;
 }
 
+.ap-wait {
+  max-width: 62ch;
+  margin: 1.4rem 0 0;
+  color: var(--lr-navy);
+}
+
+.ap-wait strong {
+  display: block;
+}
+
 .ap-links {
   margin-top: 1.2rem;
   color: var(--lr-muted);

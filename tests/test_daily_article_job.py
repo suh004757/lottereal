@@ -140,6 +140,13 @@ class DailyArticleValidationTests(unittest.TestCase):
         with self.assertRaises(job.PublicationBlocked):
             job.validate_receipt(receipt(value=unsafe), existing_articles=[], url_checker=lambda _url: False)
 
+    def test_a_second_article_is_allowed_on_one_day_but_not_a_third(self):
+        def published(name):
+            return article(slug=f"2026-12-22-{name}", title=f"다른 글 {name}")
+        for count, blocked in ((1, False), (2, True)):
+            errors = job.validate_article(article(), existing_articles=(published(str(i)) for i in range(count)), url_checker=lambda _: True)
+            self.assertEqual("daily publication limit already reached" in errors, blocked, errors)
+
     def test_nonapproved_source_is_not_contacted(self):
         value = article()
         value["evidence_json"][1]["url"] = "https://example.invalid/reference"
