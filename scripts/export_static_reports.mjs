@@ -269,13 +269,19 @@ export function jamsilsariForReport(report) {
   for (const text of [title, topics]) {
     if (/사무실|사옥|상가|음식점|오피스(?!텔)|강남|꼬마빌딩/.test(text)) break;
     if (/전세|월세|임대차|전입|확정일자|세입자|임차/.test(text)) {
-      return { lead: '전세나 월세를 찾고 계시면 예산과 입주 시기만 남겨 주세요. 맞는 집을 찾아 연락드립니다. 가입하지 않아도 됩니다.', links: [seek, prices] };
+      return { lead: '전세나 월세를 찾고 계시면 예산과 입주 시기만 남겨 주세요. 맞는 집을 찾아 연락드립니다. 가입하지 않아도 됩니다.', links: [seek, prices], top: seek };
     }
     if (/매매|매수|매도|집을 살|집을 팔|토지거래|토허|실거래|시세|취득세|양도/.test(text)) {
-      return { lead: '잠실 주요 단지가 최근 얼마에 거래됐는지 면적별로 보고, 사거나 팔 조건도 바로 남기실 수 있습니다.', links: [prices, seek, request] };
+      return { lead: '잠실 주요 단지가 최근 얼마에 거래됐는지 면적별로 보고, 사거나 팔 조건도 바로 남기실 수 있습니다.', links: [prices, seek, request], top: seek };
     }
   }
   return { lead: '단지별 실거래가를 보고, 원하는 집의 조건을 남기거나 집을 내놓으실 수 있습니다. 가입하지 않아도 됩니다.', links: [seek, request, prices] };
+}
+
+// Readers looking for a home should not have to finish the article to find the request form.
+function renderTopLink(report) {
+  const [href, label] = jamsilsariForReport(report)?.top || ['../contact.html', '위치·방문 안내'];
+  return `<a class="lr-btn lr-btn--ghost" href="${href}">${label}</a>`;
 }
 
 function renderJamsilsari(report) {
@@ -513,7 +519,7 @@ export function renderStaticReport(report, siteUrl = 'https://lottes.co.kr', opt
       <h1>${escapeHtml(title)}</h1><p class="lr-report-subtitle">${escapeHtml(summary)}</p>
       ${renderGlance(report, body)}
       <div class="lr-report-info"><div class="lr-report-info-item"><span class="lr-label">발행·수정</span><span class="lr-value">발행 ${escapeHtml(published || '확인 필요')} · 수정 ${escapeHtml(modified || '확인 필요')}</span></div></div>
-      <div class="lr-report-intent-actions"><a class="lr-btn lr-btn--primary" href="tel:050714025055">전화로 바로 물어보기</a><a class="lr-btn lr-btn--ghost" href="../jamsilsari/#listings">매물 보기</a><a class="lr-btn lr-btn--ghost" href="../contact.html">위치·방문 안내</a></div>
+      <div class="lr-report-intent-actions"><a class="lr-btn lr-btn--primary" href="tel:050714025055">전화로 바로 물어보기</a>${renderTopLink(report)}<a class="lr-btn lr-btn--ghost" href="../jamsilsari/#listings">매물 보기</a></div>
     </div></section>
     <section class="lr-section"><div class="lr-container"><article class="lr-report-body">${body}</article></div></section>
     <section class="lr-section lr-section--muted"><div class="lr-container"><div class="lr-disclaimer"><strong>자료 출처</strong><ul>${renderEvidence(report?.evidence_json)}</ul><p>공개 자료를 바탕으로 정리한 정보 제공용 자료이며, 특정 거래나 수익을 보장하지 않습니다. 실제 계약 전에는 최신 서류와 현장을 다시 확인해 주세요.</p></div></div></section>

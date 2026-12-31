@@ -17,3 +17,10 @@ test('every article has the ending once, except the 잠실살이 announcement', 
   assert.equal(html.split('id="report-jamsilsari-title"').length, 2);
   assert.doesNotMatch(renderStaticReport(report('잠실살이를 열었어요', {slug:'2026-12-28-jamsilsari-open'})), /lr-report-jamsilsari/);
 });
+
+test('home articles offer the request form at the top, office articles keep the visit guide', () => {
+  const top = title => renderStaticReport(report(title)).match(/lr-report-intent-actions">(.*?)<\/div>/s)[1];
+  assert.match(top('송파 전세 계약 전 확인'), /jamsilsari\/seek\.html/);
+  assert.match(top('잠실 사무실 관리비'), /contact\.html/);
+  assert.doesNotMatch(top('잠실 사무실 관리비'), /seek\.html/);
+});
