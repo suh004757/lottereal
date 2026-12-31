@@ -150,6 +150,20 @@ class AdminBoardBrowserTests(unittest.TestCase):
                     self.assertEqual(errors,[])
                     page.context.close()
 
+    def test_customer_tabs_appear_only_once_something_arrived(self):
+        from playwright.sync_api import expect
+        page,errors = self.open(390,'site-inquiries')
+        tabs = page.locator('.admin-area-tabs')
+        expect(tabs.locator('a:visible')).to_have_count(3)
+        page.evaluate("boardFixture.seeks.length = 0; boardFixture.requests.length = 0; location.hash = 'properties'")
+        expect(tabs.locator('a:visible')).to_have_count(2)
+        page.evaluate("location.hash = 'site-inquiries'")
+        expect(tabs).to_be_hidden()
+        # A link from an alert still opens the screen and shows where it is.
+        page.evaluate("location.hash = 'seek-requests'")
+        expect(tabs.locator('[aria-current=page]')).to_contain_text('집 구하는 손님')
+        self.assertEqual(errors,[])
+
     def test_inquiry_failures_empty_and_manual_save(self):
         from playwright.sync_api import expect
         page, errors = self.open(390,'dashboard')

@@ -32,6 +32,8 @@ const areas = [
   ]],
   ['all','전체','','M4 7h16M4 12h16M4 17h16',[]],
 ];
+// These stay out of the tabs until something has arrived; 오늘 할 일 and alerts lead to them too.
+const WHEN_USED = ['pf-requests','seek-requests','match-intros'];
 const DAILY = ['dashboard','properties','inquiries'];
 const areaOf = new Map(areas.flatMap(([area,,,,screens]) => screens.map(([key]) => [key,area])));
 areaOf.set('report-editor.html','site');
@@ -51,6 +53,8 @@ function icon(path) {
 export function mountAdminNav(root, { dashboard = false, onLogout, onAddListing } = {}) {
   const main = document.querySelector('.admin-main,.alert-admin-main');
   const counts = new Map();
+  const used = new Set();
+  let current = '';
   const badges = new Map();
   const areaLinks = new Map();
 
@@ -153,26 +157,35 @@ export function mountAdminNav(root, { dashboard = false, onLogout, onAddListing 
   }
 
   function select(key) {
+    current = key;
     const area = areaOf.get(key) || (areaLinks.has(key) ? key : 'dashboard');
     for (const [id,link] of areaLinks) {
-      const current = id === area || (id === 'all' && !DAILY.includes(area));
-      if (current) link.setAttribute('aria-current',id === key ? 'page' : 'location');
+      const active = id === area || (id === 'all' && !DAILY.includes(area));
+      if (active) link.setAttribute('aria-current',id === key ? 'page' : 'location');
       else link.removeAttribute('aria-current');
     }
     let shown = 0;
     for (const link of tabs.children) {
-      link.hidden = link.dataset.area !== area || areaOf.get(key) !== area;
-      if (link.hidden) continue;
+      const screen = link.dataset.screen;
+      link.hidden = link.dataset.area !== area || areaOf.get(key) !== area ||
+        (dashboard && WHEN_USED.includes(screen) && screen !== key && !used.has(screen));
+      if (link.hidden) { link.removeAttribute('aria-current'); continue; }
       shown += 1;
       tabs.setAttribute('aria-label',`${link.dataset.areaLabel} 화면`);
       if (link.dataset.screen === key) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
     }
-    tabs.hidden = !shown;
+    // One screen needs no tabs.
+    tabs.hidden = shown < 2;
   }
   select(dashboard ? 'dashboard' : location.pathname.split('/').pop());
   return {
     select,
+    setUsed(key,value) {
+      if (value === used.has(key)) return;
+      if (value) used.add(key); else used.delete(key);
+      select(current);
+    },
     setPendingCount(key,value) {
       counts.set(key,Number.isSafeInteger(value) && value > 0 ? value : 0);
       for (const {node,keys} of badges.get(key) || []) {

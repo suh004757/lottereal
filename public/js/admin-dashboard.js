@@ -413,6 +413,23 @@ function createStatusBadge(status, publishedLabels = false) {
  * 대시보드 네비게이션 탭을 바인딩합니다.
  * 탭 클릭 시 해당 섹션을 활성화합니다.
  */
+// Show a tab once it holds any record, handled or not. If that cannot be read, show it.
+async function refreshUsedScreens() {
+  const any = async (name,args) => {
+    // Only the id of one row: no names or phone numbers are needed here.
+    const rows = await platformApi.list(client => client.rpc(name,args).select('id').limit(1));
+    return !Array.isArray(rows) || rows.length > 0;
+  };
+  const mark = (keys,checks) => Promise.allSettled(checks).then(results => {
+    const value = results.some(result => result.status === 'rejected' || result.value);
+    for (const key of keys) navigation.setUsed(key,value);
+  });
+  await Promise.all([
+    mark(['pf-requests'],[any('admin_list_listing_requests',{status_filter:null})]),
+    mark(['seek-requests','match-intros'],[any('pf_admin_list_seeks',{p_status:null,p_offset:0,p_id:null}),platformApi.rpc('pf_admin_list_visits',{p_offset:0}).then(rows => !Array.isArray(rows) || rows.length > 0)]),
+  ]);
+}
+
 function activateSection(section) {
   const navItems = document.querySelectorAll('.admin-nav__item');
   const sections = document.querySelectorAll('.admin-section');
@@ -425,6 +442,7 @@ function activateSection(section) {
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') {refreshToday?.();refreshCheckpoints?.();}
+  if (['dashboard','properties','inquiries'].includes(section)) void refreshUsedScreens();
   if (section === 'properties') jointLedger?.load();
   if (section === 'deals') dealsReview?.activate();
   else dealsReview?.deactivate();
