@@ -216,6 +216,12 @@ def load_existing_articles(root: Path = REPO / "content" / "daily") -> list[dict
     return articles
 
 
+def is_revision(article: dict, today: str) -> bool:
+    """A rewrite of a live article keeps its URL and first date and carries today's modified_at."""
+    metadata = article.get("metadata")
+    return isinstance(metadata, dict) and metadata.get("modified_at") == today
+
+
 def validate_article(
     article: dict,
     *,
@@ -242,7 +248,8 @@ def validate_article(
     missing_metadata = sorted(required_metadata - set(metadata))
     if missing_metadata:
         errors.append("metadata fields missing: " + ", ".join(missing_metadata))
-    if metadata.get("as_of") != today or metadata.get("published_at") != today:
+    revising = is_revision(article, today)
+    if metadata.get("as_of") != today or (metadata.get("published_at") != today and not revising):
         errors.append("metadata.as_of and metadata.published_at must equal today in KST")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}-[a-z0-9-]+", slug):
         errors.append("slug must start with an ISO date and contain lowercase URL characters")
@@ -289,6 +296,10 @@ def validate_article(
             errors.append("at least one official/public source is required")
 
     existing_articles = list(existing_articles)
+    if revising:
+        if existing_articles and not any(row.get("slug") == slug for row in existing_articles):
+            errors.append("the article to revise does not exist")
+        existing_articles = [row for row in existing_articles if row.get("slug") != slug]
     for existing in existing_articles:
         if str(existing.get("slug") or "") == slug:
             errors.append("article URL/slug already exists")
@@ -299,7 +310,7 @@ def validate_article(
         if isinstance(existing.get("metadata"), dict)
         and str(existing["metadata"].get("published_at") or "") == publication_date
     )
-    if publication_date and same_day >= DAILY_ARTICLE_LIMIT:
+    if publication_date and not revising and same_day >= DAILY_ARTICLE_LIMIT:
         errors.append("daily publication limit already reached")
     return errors
 
@@ -646,6 +657,43 @@ class SupabaseCMS:
         raise PublicationBlocked(f"{error}: pagination safety limit reached")
 
 
+class RevisionCMS(SupabaseCMS):
+    """Replace the text of one live article, and put the old text back if publishing fails."""
+
+    FIELDS = ("title", "summary", "report_md", "evidence_json", "metadata")
+
+    def _replace(self, slug: str, values: dict, extra: str = "") -> bool:
+        status, rows = supabase_request(
+            "PATCH", "market_reports", self.env, {key: values[key] for key in self.FIELDS},
+            query=f"?slug=eq.{urllib.parse.quote(slug, safe='')}&status=eq.published{extra}",
+        )
+        return status == 200 and isinstance(rows, list) and len(rows) == 1
+
+    def publish(self, article: dict) -> None:
+        slug = str(article["slug"])
+        status, rows = supabase_request(
+            "GET", "market_reports", self.env,
+            query=(f"?select=slug,updated_at,{','.join(self.FIELDS)}"
+                   f"&slug=eq.{urllib.parse.quote(slug, safe='')}&status=eq.published&limit=2"),
+        )
+        if status != 200 or not isinstance(rows, list) or len(rows) != 1:
+            raise PublicationBlocked("the live article to revise was not found")
+        self.previous = rows[0]
+        unchanged = "&updated_at=eq." + urllib.parse.quote(str(rows[0]["updated_at"]), safe="")
+        try:
+            replaced = self._replace(slug, article, unchanged)
+        except Exception as error:
+            # The write may have landed even though the reply was lost.
+            self.draft(slug)
+            raise PublicationBlocked("CMS revision failed; the previous text was restored") from error
+        if not replaced:
+            raise PublicationBlocked("the live article changed meanwhile; nothing was revised")
+
+    def draft(self, slug: str) -> None:
+        if not self._replace(slug, self.previous):
+            raise PublicationBlocked("CMS revision rollback failed")
+
+
 def exporter_command(repo: Path, input_path: Path) -> list[str]:
     return ["node", str(repo / "scripts" / "export_static_reports.mjs"), "--input", str(input_path)]
 
@@ -898,6 +946,7 @@ def publish_article(
     repo = repo.resolve()
     today = today or datetime.datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
     slug = str(article.get("slug") or "")
+    state_before = PublicURLState.PRESENT if is_revision(article, today) else PublicURLState.ABSENT
     push = push_runner or (lambda: _default_push(repo))
     remote_state = remote_commit_checker or (lambda commit: _remote_commit_state(repo, commit))
     sync = sync_runner or (lambda: _sync_main(repo))
@@ -1029,7 +1078,7 @@ def publish_article(
                     rollback_ok = _run_git(repo, "revert", "--no-edit", commit).returncode == 0
                 rollback_ok = rollback_ok and push()
                 state = site_checker(public_report_url(slug)) if rollback_ok else PublicURLState.UNKNOWN
-                if not rollback_ok or state is not PublicURLState.ABSENT:
+                if not rollback_ok or state is not state_before:
                     error = PublicationBlocked(f"{error}; site rollback could not be confirmed")
                 else:
                     error = PublicationBlocked(f"{error}; site rollback confirmed")
@@ -1153,7 +1202,8 @@ def main(argv: list[str] | None = None) -> int:
         value = json.loads(args.article.read_text(encoding="utf-8"))
         if not isinstance(value, dict):
             raise PublicationBlocked("receipt must be a JSON object")
-        cms = SupabaseCMS(load_env())
+        today = datetime.datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
+        cms = (RevisionCMS if is_revision(value.get("article") or {}, today) else SupabaseCMS)(load_env())
         recovery_budget = PUBLISH_STEP_TIMEOUTS["rollback"]
         with _phase_limit(sum(PUBLISH_STEP_TIMEOUTS.values()) - recovery_budget, recovery_budget):
             result = publish_prepared(

@@ -694,6 +694,31 @@ class SecondRoundRequirementsTests(unittest.TestCase):
         value["report_md"] = value["report_md"].replace(SECTIONS[3], "## 끝")
         self.assertTrue(any("required section" in error for error in check(value)))
 
+    def test_a_revision_keeps_its_address_and_first_date(self):
+        value = article(slug="2026-08-23-jamsil-check")
+        value["metadata"].update(published_at="2026-08-23", as_of="2026-12-22")
+        check = lambda rows: job.validate_article(value, existing_articles=rows, url_checker=lambda _: True, today="2026-12-22")
+        live = {"slug": value["slug"], "title": value["title"], "metadata": {"published_at": "2026-08-23"}}
+        self.assertTrue(check([live]))
+        value["metadata"]["modified_at"] = "2026-12-22"
+        self.assertEqual(check([live]), [])
+        self.assertIn("the article to revise does not exist", check([{"slug": "other", "title": "다른 글"}]))
+
+    def test_a_failed_revision_puts_the_old_text_back(self):
+        cms = job.RevisionCMS({"SUPABASE_URL": "https://fixture.invalid", "SUPABASE_ANON_KEY": "fixture"})
+        old = {**article(), "title": "예전 제목", "updated_at": "2026-12-01T00:00:00+00:00"}
+        with mock.patch.object(job, "supabase_request", side_effect=[(200, [old]), (200, [{}]), (200, [{}])]) as request:
+            cms.publish(article())
+            cms.draft(article()["slug"])
+        change, undo = (call.args[3] for call in request.call_args_list[1:])
+        self.assertEqual(change["title"], article()["title"])
+        self.assertEqual(undo["title"], "예전 제목")
+        self.assertNotIn("status", change)
+        self.assertNotIn("slug", change)
+        with mock.patch.object(job, "supabase_request", side_effect=[(200, [old]), (200, [])]):
+            with self.assertRaisesRegex(job.PublicationBlocked, "changed meanwhile"):
+                cms.publish(article())
+
     def test_a_cancelled_attempt_is_set_aside_so_the_article_can_be_retried(self):
         cms = job.SupabaseCMS({"SUPABASE_URL": "https://fixture.invalid", "SUPABASE_ANON_KEY": "fixture"})
         with mock.patch.object(job, "supabase_request", return_value=(204, None)) as request:
