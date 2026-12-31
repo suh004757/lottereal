@@ -142,7 +142,7 @@ class SearchSnippetTest(unittest.TestCase):
                 "collected_at": "2026-12-19T15:00:00+00:00"}
         path = sap.PAGES / "jamsil-els.html"
         page = sap.build_site(data, config)[path]  # Dec 20 in Korea: exactly 90 days after Sep 21
-        sentence = "최근 실거래는 전용 84.8㎡ 32억원(2026.09.21 계약)입니다."
+        sentence = "전용 84.8㎡의 최근 매매는 32억원(2026.09.21 계약)입니다."
         self.assertIn(f'<meta name="description" content="{sentence} ', page)
         self.assertIn(f'<meta property="og:description" content="{sentence} ', page)
         self.assertIn(f'<p class="lr-lead">{sentence} ', page)
@@ -151,8 +151,20 @@ class SearchSnippetTest(unittest.TestCase):
         data["collected_at"] = "2026-12-20T15:00:00+00:00"
         page = sap.build_site(data, config)[path]  # day 91: the other band cannot replace it
         self.assertIn('<meta name="description" content="잠실엘스의 2025년 12월~2026년 12월 매매 3건과 전월세 0건', page)
-        self.assertNotRegex(page, r'<meta name="description" content="[^"]*최근 실거래는')
+        self.assertNotRegex(page, r'<meta name="description" content="[^"]*의 최근 매매는')
         self.assertNotIn(sentence, page)
+
+
+class ComplexReportsTest(unittest.TestCase):
+    def test_only_articles_named_after_the_complex_are_linked(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            for file, title in {"2026-01-01-a.html": "장미1 재건축 단계", "2026-01-02-b.html": "장미1 세금 &amp; 비용",
+                                "2026-01-03-c.html": "장미1 주차", "2026-01-04-d.html": "장미12 소식", "2026-01-05-e.html": "전세 계약"}.items():
+                (Path(folder) / file).write_text(f"<title>{title} | 롯데부동산</title>", encoding="utf-8")
+            self.assertEqual(sap.complex_reports("장미1", Path(folder)),
+                             [("2026-01-03-c.html", "장미1 주차"), ("2026-01-02-b.html", "장미1 세금 & 비용")])
+            self.assertEqual(sap.complex_reports("엘스", Path(folder)), [])
 
 
 class SitemapTest(unittest.TestCase):

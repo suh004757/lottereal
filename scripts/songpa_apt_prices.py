@@ -31,6 +31,7 @@ CONFIG = REPO / "data" / "songpa-apt-complexes.v1.json"
 DATA = REPO / "data" / "songpa-apt-trades.v1.json"
 PUBLIC = REPO / "public"
 PAGES = PUBLIC / "apartments"
+REPORTS = PUBLIC / "reports"
 HUB = PUBLIC / "songpa-apartment-prices.html"
 JAMSILSARI = PUBLIC / "jamsilsari" / "data" / "complexes.json"
 FORM_COMPLEXES = JAMSILSARI.with_name("form-complexes.json")
@@ -356,12 +357,23 @@ def _sources_note(months: list[str], as_of: str) -> str:
 """
 
 
+def complex_reports(name: str, folder: Path | None = None) -> list[tuple[str, str]]:
+    """Newest two published articles whose title names this complex, as (file name, title)."""
+    found = []
+    for path in sorted((folder or REPORTS).glob("*.html"), reverse=True):
+        match = re.search(r"<title>(.*?)</title>", path.read_text(encoding="utf-8"), re.S)
+        title = html.unescape(match[1]).split(" | ")[0].strip() if match else ""
+        if re.search(rf"{re.escape(name)}(?!\d)", title):
+            found.append((path.name, title))
+    return found[:2]
+
+
 def recent_top_band_sale(top: dict, snapshot_day: date) -> str:
     """Describe the latest valid sale in the most traded 13-month area band."""
     contract, area, _, amount, _ = top["latest"]  # collected rows exclude cancellations
     if not 0 <= (snapshot_day - date.fromisoformat(contract)).days <= 90:
         return ""
-    return f"최근 실거래는 전용 {area:g}㎡ {format_price(amount)}원({format_date(contract)} 계약)입니다."
+    return f"전용 {area:g}㎡의 최근 매매는 {format_price(amount)}원({format_date(contract)} 계약)입니다."
 
 
 def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: str,
@@ -452,6 +464,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
 
 """ if rents else ""
 
+    report_links = "".join(f'        <p class="ap-links"><a href="../reports/{e(file)}">{e(text)}</a></p>\n' for file, text in complex_reports(name))
     sibling_links = "".join(f'<li><a href="{e(s["slug"])}.html">{e(s["name"])}</a><span>{e(s["umd"])} · {s["count"]}건</span></li>' for s in siblings)
     body = f"""  <main>
     <div class="lr-breadcrumb"><div class="lr-container"><nav aria-label="현재 위치"><a href="../">홈</a> › <a href="../{HUB_NAME}">송파 아파트 실거래가</a> › <span>{e(name)}</span></nav></div></div>
@@ -461,7 +474,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
         <p class="lr-kicker">송파구 {e(umd)} 아파트 실거래가</p>
         <h1>{e(name)} 매매 실거래가</h1>
         <p class="lr-lead">{e(lead)}</p>
-        <div class="ap-stats">
+{report_links}        <div class="ap-stats">
           <div class="lr-stat-pill"><span>13개월 매매</span><strong>{summary['count']}건</strong></div>
           <div class="lr-stat-pill"><span>13개월 전월세</span><strong>{rent['count']}건</strong><small>전세 {rent['jeonse']} · 월세 {rent['wolse']}</small></div>
           <div class="lr-stat-pill"><span>최근 매매</span><strong>{e(format_date(latest[0]))}</strong><small>전용 {latest[1]:g}㎡ · {e(format_price(latest[3]))}</small></div>
