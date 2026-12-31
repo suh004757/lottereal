@@ -104,7 +104,8 @@ export function showImportedReviewNotes(form,notes = []) {
     const item = document.createElement('li');
     item.textContent = `${label}: ${text}`;
     list.append(item);
-    const control = name && form.elements.namedItem(name);
+    // Some notes (세대수, 설명) have no box in the form; they stay in the summary only.
+    const control = name ? form.elements.namedItem(name) : null;
     const container = control?.closest('.admin-field');
     if (!container) return;
     const marker = document.createElement('small');

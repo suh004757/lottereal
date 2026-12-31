@@ -107,28 +107,27 @@ function payload(raw) {
   return result;
 }
 function publication(row) {
-  if (row.hidden_at) return {allowed: false, reason: '숨긴 매물은 먼저 복원해야 합니다.'};
-  if (row.listing_id) return {allowed: false, reason: '이미 우리 매물에 연결되어 있습니다.'};
-  if (row.consent !== 'allowed') return {allowed: false, reason: '집주인의 공개 허락이 있어야 매물로 올릴 수 있습니다.'};
-  if (row.status !== 'available') return {allowed: false, reason: '상태가 소개 가능일 때만 매물로 올릴 수 있습니다.'};
-  return {allowed: true, reason: '공개 허락과 소개 가능 상태를 확인했습니다.'};
+  if (row.hidden_at) return {allowed: false, reason: '숨긴 매물입니다. 다시 쓰려면 복원해 주세요.'};
+  if (row.listing_id) return {allowed: false, reason: ''};
+  if (row.consent !== 'allowed') return {allowed: false, reason: '집주인이 공개를 허락하면 손님에게 보낼 화면을 만들 수 있습니다.'};
+  if (row.status !== 'available') return {allowed: false, reason: '상태를 소개 가능으로 바꾸면 손님에게 보낼 화면을 만들 수 있습니다.'};
+  return {allowed: true, reason: ''};
 }
 
-export function mountAdminJointLedger({root, client, onPrefill, onOpenListing} = {}) {
+export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, onLoad} = {}) {
   const host = root?.querySelector ? (root.matches?.('[data-admin-joint-ledger]') ? root : root.querySelector('[data-admin-joint-ledger]')) : null;
-  if (!host || !client?.rpc) return {load: async () => {}};
+  if (!host || !client?.rpc) return {load: async () => {}, search: () => 0, count: () => 0, openForm() {}, showReviews() {}};
   const status = el('p', '', {class: 'admin-message joint-ledger__message', role: 'status', 'aria-live': 'polite', tabindex: '-1', hidden: ''});
   const filters = el('div', '', {class: 'admin-listing-filters joint-ledger__filters', 'aria-label': '공동중개 매물 찾기'});
-  const search = input('joint_search', 'search', '', {autocomplete: 'off'});
   const statusFilter = select('joint_status', {all: '전체 상태', checking: '확인 중', available: '소개 가능', closed: '거래 끝', review: '공개 재확인 필요', hidden: '숨긴 매물'}, 'all');
-  filters.append(field('동네, 이름, 부동산 검색', search), field('상태', statusFilter));
+  filters.append(field('상태', statusFilter));
   const list = el('ul', '', {class: 'admin-listing-cards joint-ledger__list', 'aria-label': '공동중개 매물 목록'});
   const add = el('details', '', {class: 'joint-ledger__details'});
   const addToggle = el('summary', '받은 매물 기록하기');
   const addEditor = el('div');
   add.append(addToggle, addEditor);
   host.replaceChildren(add, filters, status, list);
-  let rows = [], loading = false, mutation = false;
+  let rows = [], loading = false, mutation = false, query = '', resultsOnly = false;
 
   async function call(name, args) {
     const {data, error} = await client.rpc(name, args);
@@ -227,23 +226,25 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing} =
   addEditor.append(editForm({}));
   function card(row) {
     const item = el('li', '', {class: `joint-ledger__card${row.hidden_at ? ' is-hidden' : ''}`});
-    const main = el('div', '', {class: 'joint-ledger__summary'});
+    const main = el('div', '', {class: 'admin-listing-detail joint-ledger__summary'});
     const flags = el('div', '', {class: 'joint-ledger__flags'});
-    flags.append(el('span', STATUSES[row.status] ?? row.status, {class: 'joint-ledger__badge'}));
-    if (row.hidden_at) flags.append(el('span', '숨김', {class: 'joint-ledger__badge joint-ledger__badge--muted'}));
-    if (row.needs_review) flags.append(el('span', '공개 허락 재확인 필요', {class: 'joint-ledger__badge joint-ledger__badge--warning'}));
-    main.append(flags, el('h2', `${row.neighborhood || '동네 미입력'} ${row.name || '이름 미입력'}`),
-      el('p', `${TRANSACTIONS[row.transaction_type] ?? row.transaction_type} ${priceLine(row)}`),
+    flags.append(el('span', `공동중개, ${STATUSES[row.status] ?? row.status}`, {class: `admin-listing-pill admin-listing-pill--${row.status === 'available' && !row.hidden_at ? 'on' : 'off'}`}));
+    if (row.hidden_at) flags.append(el('span', '숨김', {class: 'admin-listing-pill admin-listing-pill--off'}));
+    if (row.needs_review) flags.append(el('span', '공개 허락 재확인 필요', {class: 'admin-listing-pill admin-listing-pill--due'}));
+    main.append(flags, el('strong', `${TRANSACTIONS[row.transaction_type] ?? row.transaction_type} ${priceLine(row)}`, {class: 'admin-listing-price'}),
+      el('h2', `${row.neighborhood || '동네 미입력'} ${row.name || '이름 미입력'}`),
       el('p', `${row.source_office || '준 부동산 미입력'}, 받은 날 ${displayDate(row.received_on)}`),
       el('p', `공개 허락: ${CONSENTS[row.consent] ?? '아직 확인 안 함'}${row.consent === 'allowed' ? ` (${displayDate(row.consent_on)}, ${METHODS[row.consent_method] ?? ''})` : ''}, 사진 ${row.photo_allowed ? '허락함' : '허락 안 함'}`));
     const actions = el('div', '', {class: 'joint-ledger__actions'});
     const publish = publication(row);
-    const publishButton = el('button', '매물로 올리기', {type: 'button', class: 'admin-primary'});
-    publishButton.disabled = !publish.allowed;
-    publishButton.addEventListener('click', () => { if (publish.allowed) onPrefill?.(row); });
-    actions.append(publishButton, el('span', publish.reason, {class: 'joint-ledger__reason'}));
+    // Show the button only when it works; otherwise say what is still needed.
+    if (publish.allowed) {
+      const publishButton = el('button', '손님에게 보낼 화면 만들기', {type: 'button', class: 'admin-primary'});
+      publishButton.addEventListener('click', () => onPrefill?.(row));
+      actions.append(publishButton);
+    } else if (publish.reason) actions.append(el('span', publish.reason, {class: 'joint-ledger__reason'}));
     if (row.listing_id) {
-      const open = el('button', '연결된 매물 열기', {type: 'button', class: 'admin-btn admin-btn--ghost'});
+      const open = el('button', '만든 화면 고치기', {type: 'button', class: 'admin-primary'});
       open.addEventListener('click', () => onOpenListing?.(row.listing_id, row));
       actions.append(open);
     }
@@ -256,17 +257,17 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing} =
     return item;
   }
   function render() {
-    const query = search.value.trim().toLocaleLowerCase('ko-KR');
-    const chosen = statusFilter.value;
+    // The search box above the list looks through every kind of listing, whatever is chosen here.
+    const chosen = query ? 'all' : statusFilter.value;
     const shown = rows.filter(row => {
       const matchesText = !query || [row.neighborhood, row.name, row.source_office].some(value => text(value).toLocaleLowerCase('ko-KR').includes(query));
       const matchesStatus = chosen === 'review' ? row.needs_review : chosen === 'all' ? !row.hidden_at : chosen === 'hidden' ? Boolean(row.hidden_at) : !row.hidden_at && row.status === chosen;
       return matchesText && matchesStatus;
     });
     list.replaceChildren(...shown.map(card));
-    if (!shown.length) list.append(el('li', rows.length ? '조건에 맞는 공동중개 매물이 없습니다.' : '아직 받은 공동중개 매물이 없습니다.', {class: 'joint-ledger__empty'}));
+    if (!shown.length && !resultsOnly) list.append(el('li', rows.length ? '조건에 맞는 공동중개 매물이 없습니다.' : '아직 적어 둔 공동중개 매물이 없습니다.', {class: 'joint-ledger__empty'}));
+    return shown.length;
   }
-  search.addEventListener('input', render);
   statusFilter.addEventListener('change', render);
   async function load(keepMessage = false) {
     if (loading) return;
@@ -279,6 +280,7 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing} =
       rows = result;
       render();
       if (!keepMessage) message('');
+      onLoad?.();
     } catch (error) {
       message(error.message || '공동중개 매물을 불러오지 못했습니다.', 'error');
       list.replaceChildren();
@@ -287,5 +289,21 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing} =
       list.removeAttribute('aria-busy');
     }
   }
-  return {load, showReviews() { search.value = ''; statusFilter.value = 'review'; render(); }};
+  return {
+    load,
+    count: () => rows.filter(row => !row.hidden_at).length,
+    // While searching, only the matches are shown, next to the other listings.
+    search(value = '') {
+      const next = text(value).toLocaleLowerCase('ko-KR');
+      if (next !== query || resultsOnly !== Boolean(next)) { query = next; resultsOnly = Boolean(next); render(); }
+      add.hidden = resultsOnly;
+      filters.hidden = resultsOnly || !rows.length;
+      return list.querySelectorAll('.joint-ledger__card').length;
+    },
+    openForm() {
+      add.open = true;
+      addEditor.querySelector('[name=transaction_type]')?.focus();
+    },
+    showReviews() { query = ''; resultsOnly = false; statusFilter.value = 'review'; render(); },
+  };
 }

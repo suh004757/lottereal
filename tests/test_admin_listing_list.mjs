@@ -17,9 +17,10 @@ const rows = [
 ];
 
 test('each listing sits in the one place a customer can see it', () => {
-  assert.deepEqual(listingTabCounts(rows,now),{jamsilsari:1,building:0,hidden:1,unknown:1,closed:1,deleted:1,due:2});
+  assert.deepEqual(listingTabCounts(rows,now),{jamsilsari:1,building:0,joint:0,hidden:1,unknown:1,closed:1,deleted:1,due:2});
   assert.equal(listingTab({visibility:'롯데부동산',property_type:'사옥 매매'}),'building');
   assert.equal(listingTab({visibility:'롯데부동산',property_type:'매매'}),'hidden');
+  assert.equal(listingTab({visibility:'롯데부동산',property_type:'매매',joint:true}),'joint');
   assert.equal(listingTab({visibility:'불러오지 못함'}),'unknown');
   assert.equal(listingTab({visibility:'잠실살이',closed_at:'2026-12-10'}),'closed');
   assert.deepEqual(filterListingTab(rows,'due',now).map(row => row.id),['due','never']);

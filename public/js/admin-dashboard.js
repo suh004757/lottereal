@@ -185,7 +185,11 @@ async function initAdminDashboard() {
       onChanged:() => refreshToday?.('feedback'),
     });
     importedBoard = mountAdminImportedListings(document.getElementById('imported-listings-section'),platformApi,{
-      onOpen:row => openModal(null,'jamsilsari',null,null,null,false,row),
+      onOpen:row => openModal(null,'jamsilsari',null,null,null,false,row).catch(error => {
+        console.error('가져온 매물 열기 실패', error);
+        closeModal(true);
+        window.alert('매물 입력 화면을 열지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.');
+      }),
       async onOpenPosted(id) {
         try {
           const item = (await getAdminListings(true)).find(row => row.id === id);
@@ -233,13 +237,14 @@ async function initAdminDashboard() {
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout,onAddListing:startNewListing});
     dealsReview = mountAdminDeals(document.getElementById('deals-section'),platformApi);
     jointLedger = mountAdminJointLedger({
-      root: document.getElementById('joint-listings-section'), client: getSupabaseClient(),
+      root: document.getElementById('properties-section'), client: getSupabaseClient(),
+      onLoad: () => { if (cachedAdminListings) loadListingsAdmin(); },
       onPrefill: row => openModal(null, 'lotte', row),
       async onOpenListing(id, row) {
         try {
           const item = (await getAdminListings(true)).find(entry => entry.id === id);
           if (!item) throw new Error();
-          if (location.hash === '#joint-listings') await openModal(item, 'lotte', row);
+          if (document.getElementById('properties-section').classList.contains('active')) await openModal(item, 'lotte', row);
         } catch { window.alert('연결된 매물을 불러오지 못했습니다. 우리 매물 목록을 확인해 주세요.'); }
       },
     });
@@ -289,7 +294,7 @@ async function initAdminDashboard() {
       importedDue:importedBoard.countDue,
       onImportedDue:() => { importedBoard.activate('','open_ad_due'); void importedBoard.refresh('',false); },
       jointReviews: () => platformApi.rpc('pf_admin_joint_list'),
-      onJointReview: () => jointLedger.showReviews?.(),
+      onJointReview: () => { listingSearch.value = ''; jointLedger.showReviews(); },
       portalReminders: () => portalPosting.list(),
       onPortalReminder: state => portalPosting.openReminders(state),
       seekMatches: async () => {
@@ -420,7 +425,7 @@ function activateSection(section) {
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') {refreshToday?.();refreshCheckpoints?.();}
-  if (section === 'joint-listings') jointLedger?.load();
+  if (section === 'properties') jointLedger?.load();
   if (section === 'deals') dealsReview?.activate();
   else dealsReview?.deactivate();
   if (section === 'inquiries') inquiryBoard?.activate(parseAdminDeepLink(location.hash)?.id);
@@ -454,6 +459,13 @@ function activateSectionFromHash() {
   if (requestedHash === 'pf-listings') window.history.replaceState(null, '', '#properties');
   const notice = document.querySelector('[data-legacy-section-notice]');
   notice.hidden = true;
+  if (requestedHash === 'joint-listings') {
+    // 공동중개 is one of the lists inside 우리 매물.
+    window.history.replaceState(null, '', '#properties');
+    activateSection('properties');
+    openJointTab();
+    return;
+  }
   if (!activateSection(requested)) {
     activateSection('dashboard');
     notice.hidden = false;
@@ -506,6 +518,23 @@ async function loadStats() {
  * @async
  * @throws {Error} 매물 로드 실패 시
  */
+function openJointTab() {
+  activeListingTab = 'joint';
+  eligibleListingFilter = false;
+  listingSearch.value = listingVisibilityFilter.value = listingAgeFilter.value = '';
+  return loadListingsAdmin();
+}
+
+// Returns how many 공동중개 rows are on screen for the current tab and search.
+function syncJointList() {
+  const host = document.querySelector('[data-admin-joint-ledger]');
+  if (!host || !jointLedger) return 0;
+  const query = activeListingTab === 'deleted' ? '' : listingSearch?.value.trim();
+  const count = jointLedger.search(query);
+  host.hidden = query ? !count : activeListingTab !== 'joint';
+  return host.hidden ? 0 : count;
+}
+
 function bindListingTabs() {
   const tabs = document.querySelector('[data-listing-tabs]');
   if (!tabs) return;
@@ -542,7 +571,7 @@ function bindListingTabs() {
 function renderListingTabs(rows) {
   const tabs = document.querySelector('[data-listing-tabs]');
   if (!tabs) return;
-  const counts = listingTabCounts(rows);
+  const counts = {...listingTabCounts(rows),joint:jointLedger?.count() || 0};
   // A tab that only matters when something is wrong stays out of the way until then.
   tabs.replaceChildren(...LISTING_TABS.filter(tab => !tab.optional || counts[tab.key] || activeListingTab === tab.key).map(tab => {
     const button = createAdminButton(`${tab.label} ${counts[tab.key]}`, '');
@@ -557,7 +586,7 @@ function renderListingTabs(rows) {
   help.replaceChildren(current ? current.help : '확인한 지 30일이 지난 매물입니다. 집주인에게 물어보고 아직 있으면 [아직 있음]을 눌러 주세요.');
   if (current?.href) help.append(' ',Object.assign(document.createElement('a'),{href:current.href,target:'_blank',rel:'noopener',textContent:'손님 화면 열기'}));
   const due = document.querySelector('[data-listing-due]');
-  due.hidden = !counts.due && activeListingTab !== 'due';
+  due.hidden = activeListingTab === 'joint' || (!counts.due && activeListingTab !== 'due');
   due.textContent = activeListingTab === 'due' ? '전체 매물로 돌아가기' : `확인할 때 된 매물 ${counts.due}건 보기`;
   due.setAttribute('aria-pressed',String(activeListingTab === 'due'));
 }
@@ -578,11 +607,13 @@ async function getAdminListings(force = false) {
   if (force) cachedAdminListings = null;
   const generation = ++listingsLoadGeneration;
   const request = (async () => {
-    const [rows,ownerState] = await Promise.all([loadAllListingPages(listListingsAdmin, 1000),ownerCheck?.load().catch(() => null)]);
+    const [rows,ownerState,jointRows] = await Promise.all([loadAllListingPages(listListingsAdmin, 1000),ownerCheck?.load().catch(() => null),
+      platformApi?.rpc('pf_admin_joint_list').catch(() => [])]);
+    const jointIds = new Set((Array.isArray(jointRows) ? jointRows : []).map(row => row.listing_id).filter(Boolean));
     const client = getSupabaseClient();
     const [states,numbered] = await Promise.all([resolveLotteRealListingChannelStates(client,rows),attachListingNumbers(client,rows,{admin:true})]);
     const ownerRows = new Map(ownerState?.listings.map(row => [row.listing_id,row]));
-    const decorated = numbered.map((item,index) => ({...ownerFreshness(item,ownerRows.get(item.id)),visibility:listingVisibility(item,states[index]),ownerCheckState:ownerState ? ownerRows.get(item.id) || {} : null}));
+    const decorated = numbered.map((item,index) => ({...ownerFreshness(item,ownerRows.get(item.id)),visibility:listingVisibility(item,states[index]),joint:jointIds.has(item.id),ownerCheckState:ownerState ? ownerRows.get(item.id) || {} : null}));
     if (generation === listingsLoadGeneration) cachedAdminListings = decorated;
     return generation === listingsLoadGeneration ? decorated : (listingsLoadPromise || cachedAdminListings || decorated);
   })();
@@ -673,6 +704,7 @@ async function saveLotteQuickPrice(item, values) {
 async function loadListingsAdmin(force = false) {
   if (!listingsTbody) return;
   const status = document.querySelector('[data-listing-list-status]');
+  syncJointList();
   if (force || !cachedAdminListings) {
     listingsTbody.replaceChildren();
     status.textContent = '불러오는 중...';
@@ -692,9 +724,15 @@ async function loadListingsAdmin(force = false) {
     syncListingVisibilityFilter(items.some(item => Object.hasOwn(item,'admin_deleted_at')));
     listingAgeFilter.disabled = listingVisibilityFilter.value === DELETED_LISTINGS;
     renderListingTabs(items);
+    const jointShown = syncJointList();
     listingMenusCleanup?.();
     listingMenusCleanup = null;
-    if (items.length === 0) {
+    if (activeListingTab === 'joint' && !listingSearch.value.trim()) {
+      listingsTbody.replaceChildren();
+      status.textContent = '';
+      return true;
+    }
+    if (items.length === 0 && !jointShown) {
       listingsTbody.replaceChildren();
       status.textContent = '아직 올린 매물이 없습니다.';
       return true;
@@ -702,13 +740,14 @@ async function loadListingsAdmin(force = false) {
     const filtered = filterAdminListings(decorated, {query:listingSearch?.value,visibility:listingVisibilityFilter?.value,ageDays:listingAgeFilter?.value,eligibleOnly:eligibleListingFilter});
     // A search looks everywhere; the label on each result says where it is shown.
     const searching = Boolean(listingSearch?.value.trim()) && activeListingTab !== 'deleted';
-    const shown = searching ? filtered : filterListingTab(filtered, activeListingTab);
+    const shown = searching ? filtered.filter(item => listingTab(item) !== 'joint') : filterListingTab(filtered, activeListingTab);
     if (!shown.length) {
       listingsTbody.replaceChildren();
+      if (jointShown) { status.textContent = `모든 매물에서 ${jointShown}건 찾았습니다.`; return true; }
       status.textContent = listingSearch.value ? '검색 결과가 없습니다.' : '여기에 해당하는 매물이 없습니다.';
       return true;
     }
-    status.textContent = searching ? `모든 매물에서 ${shown.length}건 찾았습니다.` : `${shown.length}건`;
+    status.textContent = searching ? `모든 매물에서 ${shown.length + jointShown}건 찾았습니다.` : `${shown.length}건`;
     listingsTbody.replaceChildren();
     const stale = new Set(filterAdminListings(shown,{ageDays:30}));
     shown.forEach((item) => {
@@ -1035,6 +1074,11 @@ function bindUnifiedListingEditor() {
   propertyForm.elements.namedItem('title').addEventListener('input', () => { titleEdited = true; });
   propertyForm.querySelector('[data-listing-direct]').onclick = () => listingSteps.show(1,true);
   propertyForm.querySelector('[data-listing-copy]').onclick = openListingCopyPicker;
+  propertyForm.querySelector('[data-listing-joint]').onclick = async () => {
+    if (closeModal() === false) return;
+    await openJointTab();
+    jointLedger.openForm();
+  };
   propertyForm.elements.namedItem('tier')?.addEventListener('change', renderTierChecks);
   mountListingPaste(propertyForm, {
     focusField: name => listingSteps.focusError({[name]: true}),
@@ -1275,7 +1319,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
     platformRequest = null;
     setPlatformModalMode(false);
   }
-  document.getElementById(fromImport ? 'imported-listings-section' : fromJoint ? 'joint-listings-section' : 'properties-section')?.append(propertyModal);
+  document.getElementById(fromImport ? 'imported-listings-section' : 'properties-section')?.append(propertyModal);
   jointSource = fromJoint;
   importedSource = fromImport ? {id:fromImport.id,posted:false} : null;
   savedListingId = '';
@@ -1289,8 +1333,9 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   propertyImagesPending = false;
   togglePropertyFormDisabled(false);
   propertyModalReturnFocus = document.activeElement;
-  if (fromImport) document.querySelector('[data-imported-panel]').hidden = true;
   showImportedReviewNotes(propertyForm,importedDraft?.notes);
+  // Hide the list only once the form is ready, so a failure never leaves an empty screen.
+  if (fromImport) document.querySelector('[data-imported-panel]').hidden = true;
   editingId = item?.id || null;
   editingOwnerAnswer = ownerAnswer;
   const openContext = propertyFormContext.capture(editingId);
@@ -1798,7 +1843,7 @@ function bindPropertyForm() {
             if (!isCurrentPropertySubmit()) return;
             if (['23514','23505','P0002'].includes(error?.code)) {
               await jointLedger.load();
-              if (isCurrentPropertySubmit()) setPropertyFormMessage('공개 허락이나 연결 상태가 달라졌습니다. 공동중개 매물 목록을 다시 확인해 주세요.', 'error');
+              if (isCurrentPropertySubmit()) setPropertyFormMessage('공개 허락이나 연결 상태가 달라졌습니다. 우리 매물의 공동중개에서 다시 확인해 주세요.', 'error');
               return;
             }
             const rows = await platformApi.rpc('pf_admin_joint_list').catch(() => []);

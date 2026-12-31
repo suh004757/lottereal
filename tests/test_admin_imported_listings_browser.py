@@ -190,6 +190,39 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         context.add_init_script("localStorage.setItem('lr-admin-guide-seen-v2','1')")
         context.add_init_script('globalThis.sharedListingFixture = globalThis.opener?.listingFixture')
 
+    def test_every_check_opens_the_form_from_the_list_and_the_detail(self):
+        from playwright.sync_api import expect
+        # Real rows flag 세대수, 엘리베이터 and 설명, which have no box in the form.
+        checks = [{'field':field,'reason':'합성 확인'} for field in
+                  ('address','use','transaction_type','deposit','area','land_area','approved_on','move_in','floor','total_floors',
+                   'rooms','baths','parking','households','elevator','direction','direction_basis','fee','options','title','description')]
+        with tempfile.TemporaryDirectory(prefix='admin-import-checks-') as home, sync_playwright() as runtime:
+            with runtime.chromium.launch(executable_path=CHROME,
+                    args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-crash-reporter'],
+                    env={'HOME':home,'XDG_CONFIG_HOME':home,'XDG_CACHE_HOME':home}) as browser:
+                for start in ('list','detail'):
+                    with self.subTest(start=start), browser.new_context(viewport={'width':390,'height':900}) as context:
+                        self.bind_fixture(context)
+                        page = context.new_page()
+                        errors = []
+                        page.on('pageerror',lambda error: errors.append(str(error)))
+                        page.goto(BASE + '/admin/dashboard.html#imported-listings')
+                        page.wait_for_function('window.importFixture != null')
+                        page.evaluate('''checks => importFixture.imports.push({id:crypto.randomUUID(),status:'waiting',
+                            updated_at:'2026-12-29T01:00:00Z',unit_note:'703호',checks,
+                            facts:{address:'가상예시동 987-65',transaction_type:'전세',use:'다세대주택',deposit:23000,area:41.25,
+                            households:8,elevator:true,description:'합성 설명'}})''',checks)
+                        root = page.locator('#imported-listings-section')
+                        root.get_by_role('button',name='다시 불러오기',exact=True).click()
+                        if start == 'detail':
+                            root.get_by_role('button',name='가상예시동 987-65').click()
+                        root.get_by_role('button',name='지금도 있어요').click()
+                        expect(root.locator('#unifiedListingEditor')).to_be_visible()
+                        expect(root.locator('[data-import-review-summary]')).to_contain_text('세대수')
+                        root.locator('#closeModal').click()
+                        expect(root.locator('[data-imported-panel]')).to_be_visible()
+                        self.assertEqual(errors,[])
+
     def test_two_editors_publish_one_import_and_confirmed_insert_can_resume(self):
         self.two_editors(lost_answer=False)
 

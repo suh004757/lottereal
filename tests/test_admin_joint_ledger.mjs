@@ -77,12 +77,10 @@ test('loads through the joint-list RPC and only eligible rows prefill the parent
   await module.load();
   assert.deepEqual(calls[0], ['pf_admin_joint_list', undefined]);
   const publishButtons = [];
-  walk(host, node => { if (node.textContent === '매물로 올리기') publishButtons.push(node); });
-  assert.equal(publishButtons.length, 2);
-  assert.equal(publishButtons[0].disabled, false);
-  assert.equal(publishButtons[1].disabled, true);
+  walk(host, node => { if (node.textContent === '손님에게 보낼 화면 만들기') publishButtons.push(node); });
+  assert.equal(publishButtons.length, 1, 'a listing without consent offers no button, only what is missing');
+  assert.ok(find(host, node => node.textContent.startsWith('집주인이 공개를 허락하면')));
   publishButtons[0].listeners.click();
-  publishButtons[1].listeners.click();
   assert.deepEqual(prefilled, ['joint-1']);
 });
 
@@ -144,23 +142,23 @@ test('hide and restore use the dedicated RPC and hidden rows cannot prefill', as
   const statusFilter = find(host, node => node.name === 'joint_status');
   statusFilter.value = 'hidden';
   statusFilter.listeners.change();
-  const publish = find(host, node => node.textContent === '매물로 올리기');
+  const publish = find(host, node => node.textContent === '손님에게 보낼 화면 만들기');
   const restore = find(host, node => node.textContent === '복원');
-  assert.equal(publish.disabled, true);
+  assert.equal(publish, undefined);
   restore.listeners.click();
   await tick();
   assert.deepEqual(calls.find(([name]) => name === 'pf_admin_joint_set_hidden'),
     ['pf_admin_joint_set_hidden', {p_id: 'joint-1', p_hidden: false}]);
 });
 
-test('markup carries the joint-listings tab section and exact privacy help', async () => {
+test('our listings hold the joint list and exact privacy help', async () => {
   const {readFile} = await import('node:fs/promises');
   const [html, module] = await Promise.all([
     readFile(new URL('../public/admin/dashboard.html', import.meta.url), 'utf8'),
     readFile(new URL('../public/js/adminJointLedger.mjs', import.meta.url), 'utf8')
   ]);
-  assert.match(html, /id="joint-listings-section"/);
-  assert.match(html, /data-admin-joint-ledger/);
+  assert.match(html, /id="properties-section"[\s\S]*?data-admin-joint-ledger[\s\S]*?<\/section>/);
+  assert.doesNotMatch(html, /joint-listings-section/);
   assert.match(module, /집주인 이름, 전화번호, 상세 주소는 적지 마세요\./);
   assert.doesNotMatch(module, /name: ['"](?:owner|address|unit)/);
 });

@@ -117,6 +117,7 @@
       <select id="listingAgeFilter" hidden aria-hidden="true" tabindex="-1"><option value="">전체</option><option value="30">30일 경과</option></select>
       <div data-listing-list-status role="status" tabindex="-1">불러오는 중...</div>
       <ul class="admin-listing-cards" data-admin-listings aria-label="우리 매물 목록"></ul>
+      <div data-admin-joint-ledger hidden></div>
       <div class="admin-table-container admin-availability" id="availabilityPanel" hidden>
         <div class="admin-availability__header">
           <h2 id="availabilityTitle">입주 일정</h2>
@@ -181,16 +182,6 @@
         <p>나중에를 고른 후보는 7일 뒤 다시 보여요.</p>
       </details>
       <div data-admin-match-intro></div>
-    </section>
-
-    <section id="joint-listings-section" class="admin-section" aria-labelledby="joint-listings-title">
-      <div class="admin-section__header">
-        <div>
-          <h1 id="joint-listings-title">공동중개 매물</h1>
-          <p class="admin-sub">다른 부동산에서 받은 매물을 확인하고, 공개 허락을 받은 매물만 우리 매물로 옮깁니다.</p>
-        </div>
-      </div>
-      <div data-admin-joint-ledger></div>
     </section>
 
     <section id="deals-section" class="admin-section deal-review" aria-labelledby="deals-title">
@@ -310,6 +301,7 @@
             <div class="listing-start-actions"><button type="button" class="admin-primary" data-fill-listing-text>읽어서 채우기</button>
             <button type="button" class="admin-btn admin-btn--ghost" data-listing-direct>글 없이 직접 적기</button>
             <button type="button" class="admin-btn admin-btn--ghost" data-listing-copy>지난 매물 복사하기</button></div>
+            <button type="button" class="admin-btn admin-btn--ghost" data-listing-joint>다른 부동산에서 받은 매물이에요</button>
             <p data-paste-status role="status"></p>
           </fieldset>
           <div data-step="1"><p data-paste-summary role="status" hidden></p>

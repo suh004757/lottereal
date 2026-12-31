@@ -39,7 +39,9 @@ class JointBrowserTests(unittest.TestCase):
           if (key === 'then') return resolve => resolve({data:[], count:0});
           return () => query();
         }});
-        const client = {auth, from:query, async rpc(name, args) {
+        const client = {auth, from:query, rpc(name, args) {
+          return name === 'admin_list_property_listings' ? query() : this.answer(name, args);
+        }, async answer(name, args) {
           if (name === 'pf_admin_joint_list') return {data:structuredClone(rows)};
           if (name === 'pf_admin_joint_save') {
             const row = rows.find(r => r.id === args.p_id);
@@ -73,11 +75,17 @@ class JointBrowserTests(unittest.TestCase):
 
         page.locator('.shared-admin-nav__tabs').wait_for()
         page.keyboard.press('Escape')
-        page.locator('.shared-admin-nav__area[data-area="%s"]' % ('all' if width == 390 else 'tools')).click()
-        page.locator('.admin-cards__item:visible').filter(has_text='공동중개 매물').click()
-        section = page.locator('#joint-listings-section')
-        expect(section.get_by_role('heading', name='공동중개 매물')).to_be_visible()
-        section.get_by_text('받은 매물 기록하기', exact=True).click()
+        page.locator('.shared-admin-nav__area[data-area="properties"]').click()
+        section = page.locator('#properties-section')
+        ledger = section.locator('[data-admin-joint-ledger]')
+        tab = section.get_by_role('tab', name='공동중개')
+        expect(tab).to_have_text('공동중개 0')
+        expect(ledger).to_be_hidden()
+        # The one 매물 올리기 button also leads here.
+        page.locator('.shared-admin-nav__add').click()
+        section.get_by_role('button', name='다른 부동산에서 받은 매물이에요').click()
+        expect(tab).to_have_attribute('aria-selected', 'true')
+        expect(ledger).to_be_visible()
         form = section.get_by_role('form', name='받은 매물 기록하기')
         expect(form.get_by_text('집주인 이름, 전화번호, 상세 주소는 적지 마세요.')).to_be_visible()
         expect(form.locator('[name=sale_price]')).to_be_visible()
@@ -92,13 +100,21 @@ class JointBrowserTests(unittest.TestCase):
             form.locator(f'[name={name}]').fill(value)
         form.get_by_role('button', name='저장').click()
         card = section.locator('.joint-ledger__card')
-        publish = card.get_by_role('button', name='매물로 올리기')
-        expect(publish).to_be_disabled()
-        search = section.locator('[name=joint_search]')
+        publish = card.get_by_role('button', name='손님에게 보낼 화면 만들기')
+        expect(tab).to_have_text('공동중개 1')
+        expect(publish).to_have_count(0)
+        section.get_by_role('tab', name='잠실살이').click()
+        expect(ledger).to_be_hidden()
+        search = section.locator('#listingSearch')
         search.fill('없는 매물')
         expect(card).to_have_count(0)
         search.fill('시험 단지')
-        expect(card).to_have_count(1)
+        expect(card).to_be_visible()
+        expect(section.get_by_text('모든 매물에서 1건 찾았습니다.')).to_be_visible()
+        search.fill('')
+        expect(ledger).to_be_hidden()
+        tab.click()
+        expect(card).to_be_visible()
         card.get_by_text('내용 수정').click()
         edit = card.get_by_role('form')
         edit.locator('[name=status]').select_option('available')
