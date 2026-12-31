@@ -1,5 +1,5 @@
 import { getClient } from '../jamsilsari/js/client.mjs';
-import { formatListingDisplayPrice } from './utils/propertyPrice.mjs';
+import { formatListingDisplayPrice, isPriceOnRequest } from './utils/propertyPrice.mjs';
 import { getListingDetailUrl, isCorporateListing } from './utils/listingRoutes.mjs';
 import { getListingFreshness, getListingFreshnessCopy } from './utils/listingFreshness.mjs';
 
@@ -19,7 +19,7 @@ async function showPublishedYongsan() {
   const price = formatListingDisplayPrice(listing);
   const freshness = getListingFreshnessCopy(getListingFreshness(listing), 'ko');
   card.querySelector('h3').textContent = listing.title || '용산 사옥';
-  card.querySelector('[data-yongsan-price]').textContent = freshness && price ? `${freshness.pricePrefix} ${price}` : price;
+  card.querySelector('[data-yongsan-price]').textContent = freshness && price && !isPriceOnRequest(listing) ? `${freshness.pricePrefix} ${price}` : price;
   card.querySelector('[data-yongsan-status]').textContent = freshness?.message ?? '';
   card.querySelector('a').href = getListingDetailUrl(listing);
   card.hidden = false;

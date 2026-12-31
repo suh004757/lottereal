@@ -36,6 +36,8 @@ export function validateListingFields(source) {
   const errors = {};
   if (!String(values.title).trim()) errors.title = '매물 이름을 입력해 주세요.';
   if (!String(values.transactionType).trim()) errors.transactionType = '거래 종류를 선택해 주세요.';
+  // An online listing must show its real price, so a stand-in 1만원 is refused.
+  if (['매매','전세'].includes(values.transactionType) && Number(values.price) === 1) errors.price = '실제 가격을 적어 주세요. 가격을 숨기려는 집은 사이트에 올리지 않고 손님에게 따로 소개합니다.';
   const email = String(values.contactEmail).trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.contactEmail = '이메일 주소를 확인해 주세요.';
   return errors;

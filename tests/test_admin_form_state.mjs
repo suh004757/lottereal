@@ -24,3 +24,10 @@ test('validation returns messages beside the fields that need attention', () => 
   });
   assert.deepEqual(validateListingFields({title:'집',transactionType:'월세',deposit:'1000',monthlyRent:'80',address:'잠실동',contactEmail:'a@b.kr'}),{});
 });
+
+test('a stand-in price of 1만원 is refused for 매매 and 전세', () => {
+  const base = {title:'집',price:'1',deposit:'',monthlyRent:'',address:'잠실동 1',contactEmail:''};
+  assert.match(validateListingFields({...base,transactionType:'매매'}).price,/실제 가격/);
+  assert.match(validateListingFields({...base,transactionType:'전세'}).price,/실제 가격/);
+  assert.equal(validateListingFields({...base,transactionType:'매매',price:'35000'}).price,undefined);
+});

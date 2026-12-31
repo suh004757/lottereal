@@ -9,7 +9,7 @@ import { memberLegalFacts } from '../jamsilsari/js/legalListing.mjs';
 import { escapeHtml, safeImageUrl } from './publicRenderSecurity.mjs';
 import { buildAbsoluteUrl, renderJsonLd, updateSeoMeta } from './utils/seo.js';
 import { SAFE_CONTACT_TEL, getPhoneButtonLabel, getPublicContactPhone } from './utils/contactPhone.mjs';
-import { formatListingDisplayPrice } from './utils/propertyPrice.mjs';
+import { formatListingDisplayPrice, isPriceOnRequest } from './utils/propertyPrice.mjs';
 import { getListingDetailUrl, isCorporateListing } from './utils/listingRoutes.mjs';
 import { listingDescriptionPlainText, renderListingDescription } from './utils/listingDescription.mjs';
 import { listingNumberElement, listingNumberLabel } from './utils/listingNumber.mjs';
@@ -162,7 +162,7 @@ function renderDetail(listing) {
 
   const infoParts = [
     listing.address || listing.city || '',
-    freshnessCopy && formattedPrice ? `${freshnessCopy.pricePrefix} ${formattedPrice}` : formattedPrice,
+    freshnessCopy && formattedPrice && !isPriceOnRequest(listing) ? `${freshnessCopy.pricePrefix} ${formattedPrice}` : formattedPrice,
     // 가격에 이미 거래유형이 들어 있으면 다시 붙이지 않습니다
     listing.property_type && formattedPrice.includes(listing.property_type) ? '' : (listing.property_type || '')
   ].filter(Boolean);

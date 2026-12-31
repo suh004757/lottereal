@@ -33,3 +33,10 @@ test('sale and jeonse keep the type prefix; empty rows can ask for a call', () =
   assert.equal(formatListingDisplayPrice({ property_type: '전세', price: 0 }, { emptyLabel: true }), '전세가 문의');
   assert.equal(formatListingDisplayPrice({ property_type: '월세' }, { emptyLabel: true }), '월세 문의');
 });
+
+test('a private 매매 or 전세 price never shows as 1만원', () => {
+  assert.equal(formatListingDisplayPrice({ property_type: '매매', price: '1' }), '매매가 문의');
+  assert.equal(formatListingDisplayPrice({ property_type: '사옥 매매', price: 1 }), '매매가 문의');
+  assert.equal(formatListingDisplayPrice({ property_type: '전세', price: 1 }), '전세가 문의');
+  assert.equal(formatListingDisplayPrice({ property_type: '매매', price: 2 }), '매매 2만원');
+});

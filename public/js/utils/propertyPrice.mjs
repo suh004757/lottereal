@@ -29,6 +29,12 @@ function toAmount(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
+// The office records 1만원 when an owner asks to keep the 매매 or 전세 price private.
+export function isPriceOnRequest(listing = {}) {
+  const type = String(listing.property_type || listing.type || '');
+  return /매매|전세/.test(type) && toAmount(listing.price) === 1;
+}
+
 function hasExplicitAmount(value) {
   return value !== null && value !== undefined && value !== '';
 }
@@ -74,6 +80,7 @@ export function formatListingDisplayPrice(listing = {}, { emptyLabel = false } =
     return emptyLabel ? EMPTY_LABELS.월세 : '';
   }
 
+  if (isPriceOnRequest(listing)) return type.includes('전세') ? EMPTY_LABELS.전세 : EMPTY_LABELS.매매;
   if (price) return formatListingPrice(price, type);
   if (!emptyLabel) return '';
   if (type.includes('전세')) return EMPTY_LABELS.전세;
