@@ -115,7 +115,7 @@ test('admin list price reuses public display formatting including legacy monthly
 
 test('dashboard keeps one exact-id editor and performs search and filtering from its cache', () => {
   const source=readFileSync(new URL('../public/js/admin-dashboard.js',import.meta.url),'utf8');
-  assert.match(source,/매물은 저장됐고 지금은 롯데부동산에 보입니다\. 잠실살이에는 아직 올리지 못했습니다\./);
+  assert.match(source,/매물은 저장됐고 손님에게는 아직 보이지 않습니다\. 잠실살이에는 아직 올리지 못했습니다\./);
   assert.match(source,/자동으로 다시 저장하지 않습니다\. 목록을 확인해 주세요\./);
   assert.doesNotMatch(source,/await wait\(1000\)/);
   assert.match(source,/if \(!force && cachedAdminListings\) return cachedAdminListings/);

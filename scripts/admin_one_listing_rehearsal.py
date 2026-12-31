@@ -195,7 +195,7 @@ def new_page(browser, public: Path, width: int):
 
 
 def open_new_editor(page) -> None:
-    page.get_by_role("button", name="매물 올리기", exact=True).click()
+    page.locator("#addPropertyBtn").click()
     try:
         page.locator(EDITOR_SELECTOR).wait_for(state="visible", timeout=3_000)
         page.locator(FORM_SELECTOR).wait_for(state="visible", timeout=3_000)
@@ -510,7 +510,7 @@ def run_functional(browser, public: Path) -> dict:
 
     # Publication failure: property remains, retry publishes same ID without inserting again.
     page, blocked, errors, _ = save_scenario(browser, public, "전세", "잠실살이", {"rpc": "fail", "delay": 0})
-    wait_text(page, "매물은 저장됐고.*롯데부동산.*잠실살이에는 아직")
+    wait_text(page, "매물은 저장됐고.*보이지 않습니다.*잠실살이에는 아직")
     assert len(latest_insert_calls(page)) == 1
     listing_id = page.evaluate("__oneListingFixture.listings.at(-1).id")
     page.evaluate("__oneListingFixture.set({rpc:'ok'})")

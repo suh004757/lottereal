@@ -686,7 +686,10 @@ async function loadListingsAdmin(force = false) {
     const items = decorated;
     // Going back to the list opens the tab that holds the listing just saved.
     const saved = savedListingId && items.find(item => item.id === savedListingId);
-    if (saved) { activeListingTab = listingTab(saved); savedListingId = ''; listingSearch.value = ''; }
+    if (saved) {
+      activeListingTab = listingTab(saved); listingSearch.value = '';
+      if (propertyModal.hidden) savedListingId = '';
+    }
     syncListingVisibilityFilter(items.some(item => Object.hasOwn(item,'admin_deleted_at')));
     listingAgeFilter.disabled = listingVisibilityFilter.value === DELETED_LISTINGS;
     renderListingTabs(items);
@@ -1287,6 +1290,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   document.getElementById(fromImport ? 'imported-listings-section' : fromJoint ? 'joint-listings-section' : 'properties-section')?.append(propertyModal);
   jointSource = fromJoint;
   importedSource = fromImport ? {id:fromImport.id,posted:false} : null;
+  savedListingId = '';
   propertyForm.toggleAttribute('data-from-request',fromRequest);
   propertyForm.reset();
   propertyFormContext.invalidate();
@@ -1508,6 +1512,7 @@ function closeModal(force = false) {
   initialPropertyFormSnapshot = '';
   renderImagePreviews();
   clearPropertyFormMessage();
+  if (savedListingId) loadListingsAdmin();
   propertyModalReturnFocus?.focus?.();
   propertyModalReturnFocus = null;
   if (finishedImport) void importedBoard.refresh();
@@ -1793,10 +1798,12 @@ function bindPropertyForm() {
         payload.images = submittedImageOrder.map(image => typeof image === 'string' ? image : imageUrls[submittedImages.indexOf(image)]);
         await updateListing(submittedEditingId, payload);
         propertyForm.dataset.saved = 'true'; // Never resubmit stale edit values after the listing write.
+        savedListingId = submittedEditingId;
       } else {
         payload.images = submittedImageOrder.map(image => imageUrls[submittedImages.indexOf(image)]);
         propertyForm.dataset.saved = 'true'; // An unconfirmed insert must not be resubmitted.
         const id = submittedImport?.id ?? crypto.randomUUID();
+        savedListingId = id;
         if (submittedJoint) {
           try {
             const result = await platformApi.rpc('pf_admin_joint_create_listing', {
@@ -2002,7 +2009,7 @@ function showPublicationFailure(visible) {
   const context = propertyFormContext.capture(editingId);
   const message = visible === 'jamsilsari'
     ? '매물은 저장됐지만 잠실살이에는 이전 게시 내용이 그대로 보입니다.'
-    : '매물은 저장됐고 지금은 롯데부동산에 보입니다. 잠실살이에는 아직 올리지 못했습니다.';
+    : '매물은 저장됐고 손님에게는 아직 보이지 않습니다. 잠실살이에는 아직 올리지 못했습니다.';
   setPropertyFormMessage(message, 'error');
   const retry = createAdminButton('다시 올리기', 'admin-primary');
   retry.addEventListener('click', async () => {
@@ -2059,6 +2066,7 @@ async function finishImportedPublication(source,listingId) {
 
 function showUnifiedCompletion(listingId, channel, edited) {
   if (!edited && !jointSource && !importedSource && !propertyForm.hasAttribute('data-from-request')) listingDraft.clear();
+  savedListingId = listingId;
   const message = edited ? '수정한 내용을 저장했습니다.' : channel === 'jamsilsari' ? '잠실살이에 올렸습니다.' : '롯데부동산에 올렸습니다.';
   setPropertyFormMessage(message, 'success');
   const actions = document.createElement('span');
@@ -2080,7 +2088,7 @@ function showUnifiedCompletion(listingId, channel, edited) {
     openModal();
   });
   const list = createAdminButton(listLabel,'admin-btn admin-btn--ghost');
-  list.addEventListener('click', () => { closeModal(true); savedListingId = listingId; loadListingsAdmin(); });
+  list.addEventListener('click', () => closeModal(true));
   actions.append(view,portal,another,list);
   propertyFormMessage.append(' ',actions);
   propertyForm.classList.add('has-save-receipt');

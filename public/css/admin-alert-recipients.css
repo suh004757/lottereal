@@ -49,3 +49,6 @@
   .recipient-row__actions button { width: 100%; }
   .phone-recipient-row { grid-template-columns: 1fr auto; }
 }
+.messenger-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.messenger-actions:empty { display: none; }
+.messenger-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; text-decoration: none; }
