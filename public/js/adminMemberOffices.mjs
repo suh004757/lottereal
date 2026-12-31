@@ -1,6 +1,8 @@
 // Phase 2 admin tabs: 회원 사무소 (offices, registry, invites) and 중단 대기 (paused ads, reports, deal notices).
 // Every call goes through the P2-M1 RPCs; until those exist the tabs say the DB is pending.
 
+import {OFFICE_ROLES,roleTable} from './officeRoles.mjs';
+
 const MISSING = ['PGRST202', '42883', '42P01'];
 const FAILURE = '저장하지 못했습니다. 빨간 칸을 확인하세요. 그래도 안 되면 다시 로그인하세요.';
 const PHONE = /^0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}$/;
@@ -37,7 +39,7 @@ export const OFFICE_STATUS = { invited: '초대 중', active: '매물 올릴 수
 export const REGISTRY_STATUS = ['영업', '휴업', '폐업', '등록취소', '미확인'];
 export const REGISTRY_SOURCE = { land_seoul: '서울부동산정보광장 화면', registrar: '등록관청 확인', seoul_api: '서울 열린데이터' };
 export const ROLE_CHECK = { land_seoul: '서울부동산정보광장 직원 명단', registrar: '등록관청에 물어봄', certificate: '자격증 원본을 봄(사본은 받지 않음)' };
-export const ROLES = ['대표', '소속공인중개사', '중개보조원'];
+export const ROLES = OFFICE_ROLES;
 export const PAUSE_SOURCE = {
   report: '신고', mandate_withdrawn: '의뢰 철회', deal_completed: '거래완료 확인',
   authority_notice: '관청의 위반 의심·계약 체결 통보', registry: '사무소 등록 상태', admin: '운영자 판단'
@@ -390,7 +392,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       card.append(reasonForm(text,`${OFFICE_STATUS[next]} 상태로 바꾸는 이유`,reason =>
         act('pf-offices', () => call('admin_set_office_status',{office_id:office.id,new_status:next,reason}), '사무소 상태를 바꿨습니다.')));
     }
-    for (const [title, form] of [['등록 상태 기록', registryForm(office)], ['사람 초대', inviteForm(office)]]) {
+    for (const [title, form] of [['등록 상태 기록', registryForm(office)], ['사람 초대', inviteForm(office)], ['역할마다 할 수 있는 일', roleTable()]]) {
       const details = el('details');
       details.append(el('summary', title), form);
       card.append(details);

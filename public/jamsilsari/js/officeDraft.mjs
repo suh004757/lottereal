@@ -47,7 +47,7 @@ const SCOPES = ['잠실살이에만','인터넷 광고 모두','인터넷과 사
 const amounts = [['price','매매가(만원)'],['deposit','보증금(만원)'],['rent','월세(만원)']];
 const amountKeys = {매매:['price'],전세:['deposit'],월세:['deposit','rent']};
 
-export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
+export function officeDraft({save,allowPhotos = false,lookupRegister,asks = false} = {}) {
   const form = el('form',null,{class:'panel','aria-labelledby':'office-draft-heading'});
   const fields = new Map();
   function field(group,name,label,type='text',options) {
@@ -153,7 +153,7 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
   }
   form.addEventListener('change',sync); form.addEventListener('input',updateCount); sync();
   const result = el('p',null,{role:'status'});
-  const submit = el('button',save ? '게시 내용 확인' : '광고 표시 검토',{type:'submit',class:'button primary'});
+  const submit = el('button',save ? asks ? '승인 요청' : '매물 올리기' : '광고 표시 검토',{type:'submit',class:'button primary'});
   let photos;
   if (save && allowPhotos) {
     photos = el('input',null,{type:'file',accept:'image/jpeg,image/png,image/webp',multiple:''});
@@ -184,7 +184,7 @@ export function officeDraft({save,allowPhotos = false,lookupRegister} = {}) {
     fields.get('co_brokerage').input.checked = draft.co_brokerage;
     sync();
     heading.textContent = '매물 내용 고치기';
-    submit.textContent = '수정 내용 확인';
+    submit.textContent = asks ? '승인 요청' : '수정 내용 저장';
     result.textContent = validMemberDescription(draft.description) ? '기존 사진과 설명은 유지합니다.' : '기존 설명이 1,000자를 넘어서 이 화면에서는 저장할 수 없어요. 사무소에 설명 수정을 요청해 주세요.';
     heading.focus();
   }

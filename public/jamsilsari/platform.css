@@ -549,6 +549,21 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .office-title strong {font-family:var(--display); font-size:1.15rem}
 .office-due {justify-self:start; padding:.3rem .65rem; border-radius:.3rem; background:var(--warn-bg); color:var(--warn-ink); font-weight:600; font-size:var(--small)}
 .office-ledger .actions {margin:0}
+.office-role {margin:0 0 1rem}
+.office-writing {margin:1.5rem 0}
+.office-requests {margin:2rem 0}
+.office-facts {display:grid; grid-template-columns:minmax(7rem,auto) minmax(0,1fr); gap:.35rem 1rem; margin:0; max-width:36rem}
+.office-facts :is(dt,dd) {margin:0; text-align:left; overflow-wrap:anywhere}
+.office-people li > button {justify-self:start}
+.office-facts dt {color:var(--muted)}
+.office-facts strong {font-size:1.1rem}
+.office-ledger details .office-facts {padding:.5rem 0}
+:is(.office-requests,.office-people) > details > summary,.office-people > summary {min-height:44px; padding-top:.6rem; cursor:pointer; font-weight:600}
+.office-roles {overflow-x:auto}
+.office-roles table {table-layout:fixed; border-collapse:collapse; width:100%; max-width:46rem}
+.office-roles :is(th,td) {padding:.6rem .4rem; border-bottom:1px solid var(--line); text-align:left; overflow-wrap:anywhere}
+.office-roles tr > :first-child {width:37%}
+.office-roles th[scope=row] {font-weight:400}
 .office-ledger summary {min-height:44px; display:list-item; padding-top:.6rem; cursor:pointer}
 #office-list > .panel {margin-top:1.25rem}
 #office-list form.panel {display:grid; gap:1.6rem; max-width:none}

@@ -73,6 +73,7 @@ class BuildingRegisterBrowserTest(unittest.TestCase):
                         form = page.locator('#unifiedListingEditor form')
                         form.get_by_role('button', name='글 없이 직접 적기').click()
                     else:
+                        page.get_by_role('button', name='매물 올리기', exact=True).first.click()
                         form = page.locator('form[aria-labelledby="office-draft-heading"]')
                     field = lambda name: form.locator(f'[name="{name}"]')
                     field('address' if is_admin else 'location').fill('서울 송파구 잠실동 산 9999-9999')

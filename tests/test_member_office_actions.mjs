@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {officeContext, listingCommand, editDraftFromRow, reviewDue} from '../public/jamsilsari/js/memberOfficeActions.mjs';
+import {canPublish, officeContext, listingCommand, editDraftFromRow, reviewDue} from '../public/jamsilsari/js/memberOfficeActions.mjs';
+import {listingChanges} from '../public/jamsilsari/js/officeRequests.mjs';
+import {OFFICE_ROLES, ROLE_TASKS} from '../public/js/officeRoles.mjs';
 
 test('reconfirmation badge uses the exact 25-day boundary and only active listings',()=>{
   const end=Date.parse('2026-12-19T12:00:00Z');
@@ -40,9 +42,36 @@ test('only valid fixed RPC commands are built and parameters stay separate',()=>
   assert.deepEqual(listingCommand(agent,row,'visit',{visited_on:'2026-12-19',visitor:'합성',scope:'현장 확인'},'2026-12-19'),['member_record_visit',{listing_id:listing,visit:{visited_on:'2026-12-19',visitor:'합성',scope:'현장 확인'}}]);
 });
 
-test('no writes are built for assistant, unknown status/action, invalid data or another office',()=>{
+test('an assistant asks for approval instead of publishing, and may close a finished listing',()=>{
   const assistant=officeContext({office_id:office,role:'중개보조원'});
-  for(const action of ['confirm','complete','withdraw','visit','post','edit']) assert.equal(listingCommand(assistant,row,action),null);
+  const input={title:'합성 매물',transaction_type:'전세',legal_display:{location:'서울 송파구 잠실동 40, 101동',area:84.5,use:'아파트',floor:7,total_floors:20,rooms:3,baths:2,direction:'남향',direction_basis:'거실 창 기준',approved_on:'2008-09-30',move_in:'즉시',parking:1,parking_basis:'세대당',fee:0,fee_basis:'관리비 없음',deposit:50000},
+    mandate_basis:{client_role:'소유자',requested_on:'2026-12-01',scope:'잠실살이에만'},price_basis:{kind:'의뢰인 제시',checked_on:'2026-12-01'},co_brokerage:false,photo_paths:[]};
+  assert.equal(listingCommand(agent,null,'post',input,'2026-12-19')[0],'member_post_listing');
+  assert.equal(listingCommand(agent,row,'edit',input,'2026-12-19')[0],'member_update_listing');
+  const [name,args]=listingCommand(assistant,null,'post',input,'2026-12-19');
+  assert.equal(name,'member_request_listing'); assert.equal(args.listing_id,null);
+  assert.deepEqual(listingCommand(assistant,row,'edit',input,'2026-12-19'),['member_request_listing',{listing_id:listing,payload:args.payload}]);
+  assert.equal(listingCommand(assistant,row,'complete')[0],'member_close_listing');
+  for(const action of ['confirm','visit']) assert.equal(listingCommand(assistant,row,action,{visited_on:'2026-12-19',visitor:'합성',scope:'현장'},'2026-12-19'),null);
+});
+
+test('a request shows every change, including ones the screen has no name for',()=>{
+  const before={title:'합성',transaction_type:'월세',legal_display:{rent:200,fee:5,extra:1},photo_paths:['a.jpg'],co_brokerage:false,description:null};
+  assert.deepEqual(listingChanges(before,before),[]);
+  assert.deepEqual(listingChanges(before,{...before,legal_display:{rent:2200,extra:2},photo_paths:['b.jpg'],description:'새 설명'}),
+    [['월 차임(만원)','200','2,200'],['extra','1','2'],['설명','없음','새 설명'],['관리비(만원)','5','없음'],['사진','지금 사진','다른 사진']]);
+});
+
+test('the role table and the commands agree',()=>{
+  const context=role=>officeContext({office_id:office,role});
+  assert.deepEqual(OFFICE_ROLES.map(role=>canPublish(context(role))),[true,true,false]);
+  const rights=Object.fromEntries(ROLE_TASKS.map(([task,...right])=>[task,right]));
+  assert.deepEqual(rights['매물 올리기, 내용과 가격 고치기'],['바로','바로','승인 요청']);
+  assert.deepEqual(OFFICE_ROLES.map(role=>listingCommand(context(role),row,'confirm')?'됨':'안 됨'),rights['아직 거래할 수 있는지 재확인']);
+  assert.deepEqual(OFFICE_ROLES.map(role=>listingCommand(context(role),row,'complete')?'됨':'안 됨'),rights['거래 완료, 내리기']);
+});
+
+test('no writes are built for unknown status/action, invalid data or another office',()=>{
   for(const target of [null,{...row,office_id:other},{...row,id:'bogus'},{...row,status:'complete'},{...row,status:'completed'}]) assert.equal(listingCommand(agent,target,'confirm'),null);
   assert.equal(listingCommand(agent,{...row,status:'paused'},'confirm'),null);
   assert.equal(listingCommand(agent,row,'toString'),null);

@@ -67,7 +67,7 @@ async function init() {
       declaration.append(declared, document.createTextNode(` ${DECLARATION}`));
       const note = document.createElement('p');
       note.className = 'fine';
-      note.textContent = '매물은 대표와 소속공인중개사만 올릴 수 있어요. 사실과 다르면 사무소 이용이 멈출 수 있어요.';
+      note.textContent = '대표와 소속공인중개사는 매물을 바로 올리고, 중개보조원은 적어서 승인을 요청해요. 역할이 사실과 다르면 사무소 이용이 멈출 수 있어요.';
       const accept = button('이 계정으로 수락', async () => {
         if (!active || current !== generation || !token || !declared.checked) return;
         const invite = token;

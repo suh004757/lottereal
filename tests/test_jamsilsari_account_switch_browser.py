@@ -105,7 +105,7 @@ class AccountSwitchBrowserTest(unittest.TestCase):
                 self.assertIn('카카오로 로그인했어요', page.locator('#account').inner_text())
                 self.capture(page, f'me-{width}')
                 page.get_by_role('link', name='중개사무소 화면으로 가기').click()
-                page.get_by_text('아직 게시한 매물이 없습니다.').wait_for()
+                page.get_by_text('아직 올린 매물이 없어요.').wait_for()
                 self.capture(page, f'office-{width}')
                 switch = page.get_by_role('navigation', name='화면 바꾸기')
                 switch.get_by_role('link', name='손님 화면').click()

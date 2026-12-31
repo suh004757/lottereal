@@ -5,7 +5,8 @@ import {parseListingText} from '../../js/listingTextParser.mjs';
 import {officeDraft, todayInSeoul} from './officeDraft.mjs';
 import {lookupBuildingRegister} from '../../js/buildingRegister.mjs';
 import {buildingListingValues,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
-import {editDraftFromRow, listingCommand, officeContext, reviewDue} from './memberOfficeActions.mjs';
+import {canPublish, editDraftFromRow, listingCommand, officeContext, reviewDue} from './memberOfficeActions.mjs';
+import {LISTING_LABELS, officePeople, officeRequests, roleLine} from './officeRequests.mjs';
 
 import {MEMBER_PHOTO_LIMIT, prepareMemberPhotos, uploadMemberPhotos} from './memberPhotos.mjs';
 
@@ -24,8 +25,6 @@ function clear() { active = false; list.replaceChildren(); message.textContent =
 window.addEventListener('pagehide', clear, {once:true});
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
-const labels = {location:'소재지', area:'전용면적(㎡)', use:'용도', floor:'해당 층', total_floors:'총층수', rooms:'방 수', baths:'욕실 수', direction:'방향', direction_basis:'방향 기준', approved_on:'사용승인일', move_in:'입주가능일', parking:'주차대수', fee:'관리비(만원)', fee_basis:'관리비 기준', price:'매매가(만원)', deposit:'보증금(만원)', rent:'월 차임(만원)'};
-
 function pastePreview(fillBlanks) {
   const section = el('section',null,{class:'panel','aria-labelledby':'paste-heading'});
   const input = el('textarea',null,{id:'office-paste',rows:'7',maxlength:'16000'});
@@ -37,7 +36,7 @@ function pastePreview(fillBlanks) {
     const facts = el('dl');
     if (tx) facts.append(el('dt','거래형태'),el('dd',tx));
     for (const [key,value] of Object.entries(fields)) {
-      if (Object.hasOwn(labels,key)) facts.append(el('dt',labels[key]),el('dd',String(value)));
+      if (Object.hasOwn(LISTING_LABELS,key)) facts.append(el('dt',LISTING_LABELS[key]),el('dd',String(value)));
     }
     output.replaceChildren(facts.childElementCount ? facts : el('p','자동으로 채울 수 있는 항목이 없습니다.'));
   });
@@ -93,8 +92,17 @@ async function init() {
   } catch { /* Role lookup failure leaves the ledger read-only. */ }
   if (!active) return;
   const context = contextResult && !contextResult.error ? officeContext(contextResult.data) : null;
-  message.textContent = rows.length ? '최근 상태 변경 순입니다.' : '아직 게시한 매물이 없습니다.';
-  if (context?.role === '중개보조원') list.append(el('p','중개보조원 계정은 매물을 조회할 수 있습니다.'));
+  message.textContent = '';
+  // Requests and colleagues are extra. If either fails, the listings below still work.
+  const extra = async name => {
+    try {
+      const {data:found,error:broken} = await officeInviteClient(session.access_token).rpc(name);
+      return !broken && Array.isArray(found) ? found : null;
+    } catch { return null; }
+  };
+  const [requests,people] = context ? await Promise.all([extra('member_list_listing_requests'),extra('member_list_office_people')]) : [null,null];
+  if (!active) return;
+  if (context) list.append(roleLine(context.role,people?.find(person => person.me)?.display_name));
   if (!context) list.append(el('p','사무소 권한을 확인할 수 없어 조회만 가능합니다.'));
   let running = false;
   let unknown = false;
@@ -120,6 +128,8 @@ async function init() {
       const response = await scoped.rpc(...request);
       if (!active) return;
       if (!response.error) onSuccess();
+      else if (response.error.code === '55000') result.textContent = '그사이 매물이 바뀌었어요. 화면을 새로 불러와 주세요. 변경되지 않았어요.';
+      else if (response.error.code === 'P0001') result.textContent = '기다리는 요청이 30건이에요. 먼저 보낸 요청이 처리된 뒤에 보내 주세요.';
       else if (['42501','22023'].includes(response.error.code)) result.textContent = '권한 또는 매물 상태를 확인해 주세요. 변경되지 않았습니다.';
       else throw Error('Uncertain result');
     } catch {
@@ -133,22 +143,22 @@ async function init() {
   }
   let editTarget = null;
   let draftSaved = false;
-  const canPost = context && ['대표','소속공인중개사'].includes(context.role);
-  const draft = officeDraft({allowPhotos:MEMBER_PHOTOS_ENABLED,lookupRegister:canPost ? async payload => {
+  const canPost = canPublish(context);
+  const draft = officeDraft({asks:!canPost,allowPhotos:MEMBER_PHOTOS_ENABLED && canPost,lookupRegister:canPost ? async payload => {
     const {data,error} = await client.auth.getSession();
     if (!active || error || data?.session?.user?.id !== actor || !data.session.access_token) {
       return {error:'다시 로그인한 뒤 조회해 주세요.'};
     }
     return lookupBuildingRegister(officeInviteClient(data.session.access_token),payload);
-  } : undefined,save:canPost ? (input,today,result,files) => {
+  } : undefined,save:context ? (input,today,result,files) => {
     if (draftSaved || running || unknown || !active) return;
     const command = listingCommand(context,editTarget,editTarget ? 'edit' : 'post',input,today);
     if (!command) { result.textContent = '빠졌거나 잘못 적은 칸이 있는지 다시 봐 주세요.'; return; }
     if (files.length && input.photo_paths.length + files.length > MEMBER_PHOTO_LIMIT) { result.textContent = '기존 사진을 포함하여 최대 8장까지 가능합니다.'; return; }
-    if (!window.confirm(editTarget ? '이 매물의 수정 내용을 저장할까요?' : '확인한 내용으로 매물을 게시할까요?')) return;
+    if (!window.confirm(!canPost ? '이 내용으로 승인을 요청할까요?' : editTarget ? '이 매물의 수정 내용을 저장할까요?' : '확인한 내용으로 매물을 게시할까요?')) return;
     run(command,result,() => {
       draftSaved = true;
-      result.replaceChildren(editTarget ? '수정 내용을 저장했습니다. ' : '매물을 게시했습니다. ',el('a','매물 목록 새로 불러오기',{href:'office.html'}));
+      result.replaceChildren(!canPost ? '승인을 요청했습니다. 대표나 소속공인중개사가 승인하면 손님에게 보여요. ' : editTarget ? '수정 내용을 저장했습니다. ' : '매물을 게시했습니다. ',el('a','매물 목록 새로 불러오기',{href:'office.html'}));
     }, files.length ? async (getScopedClient) => {
       let prepared;
       try { prepared = await prepareMemberPhotos(files); }
@@ -158,7 +168,27 @@ async function init() {
       return listingCommand(context,editTarget,editTarget ? 'edit' : 'post',{...input,photo_paths:[...input.photo_paths,...paths]},today);
     } : undefined);
   } : undefined});
-  if (canPost) controls.push(draft.submit);
+  if (context) controls.push(draft.submit);
+  // The long form stays closed until someone wants to write a listing.
+  const writing = el('section',null,{class:'office-writing',hidden:''});
+  writing.append(pastePreview(draft.fillBlanks),draft.form);
+  const add = el('button',canPost ? '매물 올리기' : '매물 적어서 승인 요청하기',{type:'button',class:'button primary','aria-expanded':'false'});
+  function openWriting() {writing.hidden = false; add.setAttribute('aria-expanded','true');}
+  add.addEventListener('click',() => {openWriting(); writing.querySelector('h2').scrollIntoView({block:'start'}); writing.querySelector('textarea').focus({preventScroll:true});});
+  if (context) {
+    const start = el('div',null,{class:'actions'}); start.append(add); list.append(start,writing);
+    list.append(requests ? officeRequests({rows:requests,canApprove:canPost,controls,
+      decide:(row,approve,note,result,done) => run(['member_decide_listing_request',{request_id:row.id,approve,note}],result,done),
+      withdraw:(row,result,done) => run(['member_withdraw_listing_request',{request_id:row.id}],result,done),
+      resend:row => {
+        const target = row.listing_id ? rows.find(item => item.id === row.listing_id && ['active','paused'].includes(item.status)) : null;
+        if (row.listing_id && !target) {window.alert('이 매물은 이미 내려가서 고칠 수 없어요.'); return;}
+        if (running || unknown || draftSaved) return;
+        editTarget = target; openWriting();
+        draft.load({...row.payload,co_brokerage:row.payload.co_brokerage === true,photo_paths:row.payload.photo_paths ?? []});
+      }}) : el('p','승인 요청 목록을 불러오지 못했어요. 화면을 새로 불러와 주세요.'));
+    list.append(el('h2','올라가 있는 매물'));
+  }
   const ledger = el('ul',null,{class:'office-ledger'});
   for (const row of rows) {
     const item = el('li');
@@ -173,11 +203,11 @@ async function init() {
     const result = el('p',null,{role:'status',tabindex:'-1'});
     const existing = editDraftFromRow(context,row);
     if (existing) {
-      const edit = el('button','수정',{type:'button',class:'button'});
+      const edit = el('button',canPost ? '수정' : '고쳐서 승인 요청',{type:'button',class:'button'});
       edit.addEventListener('click',() => {
         if (!active || running || unknown || draftSaved) return;
         if (!window.confirm('현재 입력 중인 내용이 있으면 없어집니다. 이 매물을 수정할까요?')) return;
-        editTarget = row;
+        editTarget = row; openWriting();
         draft.load(existing);
       });
       controls.push(edit); buttons.append(edit);
@@ -220,7 +250,7 @@ async function init() {
       controls.push(button); buttons.append(button);
     }
     if (buttons.childElementCount) item.append(buttons,result);
-    if (existing) {
+    if (existing && canPost) {
       const section = el('details');
       section.append(el('summary','사무소 방문 기록'));
       const visit = el('form',null,{class:'panel form-stack'});
@@ -245,10 +275,13 @@ async function init() {
     ledger.append(item);
   }
   if (rows.length) list.append(ledger);
-  list.append(pastePreview(draft.fillBlanks),draft.form);
+  else list.append(el('p','아직 올린 매물이 없어요.'));
+  if (people) list.append(officePeople({rows:people,role:context.role,controls,
+    remove:(person,result,done) => run(['member_remove_colleague',{member_id:person.id}],result,done)}));
   if (canPost) {
     const transfer = takeBuildingTransfer('office',actor);
     if (transfer) {
+      openWriting();
       draft.fillBlanks({fields:buildingListingValues(transfer,'location')},{fromRegister:true});
       draft.form.querySelector('h2').focus();
     }
