@@ -30,3 +30,12 @@ test('labels band boundaries in 천만 and 억 units', () => {
   assert.equal(formatBandBoundary(900_000_000), '9억');
   assert.equal(formatBandBoundary(1_200_000_000), '12억');
 });
+
+test('the result links the typed budget to a home request', async () => {
+  const { seekHref } = await import('../public/js/brokerageFeePage.mjs');
+  const query = input => Object.fromEntries(new URL(seekHref(input), 'https://example.test').searchParams);
+  assert.deepEqual(query({ propertyType: 'housing', transactionType: 'sale', price: 800000000 }), { type: '매매', maxPrice: '80000' });
+  assert.deepEqual(query({ propertyType: 'housing', transactionType: 'rent', deposit: 300000000, monthlyRent: 0 }), { type: '전세', maxPrice: '30000' });
+  assert.deepEqual(query({ propertyType: 'officetel-standard', transactionType: 'rent', deposit: 0, monthlyRent: 700000 }), { type: '월세', maxRent: '70' });
+  assert.equal(seekHref({ propertyType: 'other', transactionType: 'sale', price: 1e8 }), null);
+});

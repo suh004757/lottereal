@@ -412,7 +412,8 @@ def render_area_page(area: dict, slot: dict, months: list[str], as_of: str, sibl
   </main>
 
 """
-    return apt._head(title, description, url, "../", ld, site_counts=True) + body + apt._foot("../")
+    return apt._head(title, description, url, "../", ld, site_counts=True) + body + apt._foot("../", seek=f"seek.html?type={quote('월세')}&amp;place={quote(umd)}&amp;from=villa",
+                                                                                          listings=f"?district={quote(umd)}")
 
 
 def render_hub(rows: list[dict], months: list[str], as_of: str, trades_available: bool = False) -> str:
@@ -463,13 +464,13 @@ def render_hub(rows: list[dict], months: list[str], as_of: str, trades_available
 {_sources_note(months, as_of, trades_available)}
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">{OFFICE_UMD} 현장 사무소</p><h2>송파 빌라, 현장에서 같이 확인하세요</h2><p class="lr-lead">실거래가에 없는 주차·엘리베이터·채광과 등기부 선순위는 현장과 서류로 확인해야 합니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="contact.html#inquiry-options">빌라 전월세 상담 문의</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/seek.html?type={quote('월세')}&amp;from=villa">원하는 조건 남기기</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/">잠실살이에서 매물 찾기</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>
+        <div><p class="lr-kicker">{OFFICE_UMD} 현장 사무소</p><h2>송파 빌라, 현장에서 같이 확인하세요</h2><p class="lr-lead">실거래가에 없는 주차·엘리베이터·채광과 등기부 선순위는 현장과 서류로 확인해야 합니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="jamsilsari/seek.html?type={quote('월세')}&amp;from=villa">원하는 조건으로 집 구하기</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/request.html">내 집 내놓기</a><a class="lr-btn lr-btn--ghost" href="contact.html#inquiry-options">빌라 전월세 상담 문의</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/">잠실살이에서 매물 찾기</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>
       </div>
     </section>
   </main>
 
 """
-    return apt._head(title, description, url, "", ld, site_counts=True) + body + apt._foot("")
+    return apt._head(title, description, url, "", ld, site_counts=True) + body + apt._foot("", seek=f"seek.html?type={quote('월세')}&amp;from=villa")
 
 
 def jamsilsari_data(data: dict, config: dict) -> dict:

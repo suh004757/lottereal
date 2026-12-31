@@ -641,6 +641,7 @@
   }
 
   .shortstay-page .shortstay-actionbar a {
+    color: #fff;
     font-weight: 700;
   }
 
@@ -648,6 +649,20 @@
     background: var(--lr-yellow, #f5b400);
     color: var(--lr-ink-on-yellow, #1a1a1a);
   }
+}
+
+.shortstay-page .shortstay-hero-price {
+  margin: 0.5rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.shortstay-page .shortstay-hero-price small {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 400;
 }
 
 /* Korean listing page ---------------------------------------------------- */
@@ -910,8 +925,8 @@
   }
 
   .shortstay-page .shortstay-actionbar a[data-lease-request-link]:not([hidden]) ~ a {
-    background: transparent;
-    color: inherit;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
   }
 }
 

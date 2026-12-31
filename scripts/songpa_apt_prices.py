@@ -314,7 +314,13 @@ def _head(title: str, description: str, canonical: str, prefix: str, ld: list[di
 """
 
 
-def _foot(prefix: str) -> str:
+def _icon(path: str) -> str:
+    return (f'<svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">'
+            f'<path d="{path}"/></svg>')
+
+
+def _foot(prefix: str, *, seek: str, request: str = "request.html", listings: str = "#listings") -> str:
+    """Links are written into href attributes, so pass them HTML-escaped."""
     return f"""  <footer class="lr-footer">
     <div class="lr-container lr-footer__content">
       <div><p class="lr-kicker">롯데공인중개사사무소</p><p class="lr-text">서울특별시 송파구 백제고분로27길 27 101호</p><p class="lr-text">개업공인중개사 서봉현 · 중개사무소등록번호 11710-2018-00141</p><p class="lr-text">사업자등록번호 183-01-01408 · 대표전화 0507-1402-5055</p></div>
@@ -324,11 +330,11 @@ def _foot(prefix: str) -> str:
   <script src="{prefix}js/analyticsEvents.js"></script>
   <script src="{prefix}js/mobileNav.js"></script>
   <script src="{prefix}js/phoneHandoff.js"></script>
-  <div class="lr-mobile-actionbar" aria-label="빠른 상담 메뉴">
-    <a href="tel:050714025055"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span><strong>전화상담</strong></a>
-    <a href="{prefix}contact.html#inquiry-options"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg></span><strong>문의하기</strong></a>
-    <a href="{prefix}jamsilsari/#listings"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></span><strong>매물보기</strong></a>
-    <a href="{prefix}contact.html"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span><strong>오시는 길</strong></a>
+  <div class="lr-mobile-actionbar" aria-label="빠른 신청 메뉴">
+    <a href="{prefix}jamsilsari/{seek}"><span>{_icon("M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13zM15.5 15.5L21 21")}</span><strong>집 구하기</strong></a>
+    <a href="{prefix}jamsilsari/{request}"><span>{_icon("M4 5h16v11H9l-5 4z")}</span><strong>집 내놓기</strong></a>
+    <a href="{prefix}jamsilsari/{listings}"><span>{_icon("M3 11l9-7 9 7M5 10v10h14V10")}</span><strong>매물보기</strong></a>
+    <a href="tel:050714025055"><span>{_icon("M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z")}</span><strong>전화상담</strong></a>
   </div>
 </body>
 </html>
@@ -523,7 +529,8 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
   </main>
 
 """
-    return _head(title, description, url, "../", ld, site_counts=True) + body + _foot("../")
+    return _head(title, description, url, "../", ld, site_counts=True) + body + _foot("../", seek=f"seek.html?complex={e(slug)}&amp;from=apt",
+                                                                                   request=f"request.html?complex={e(slug)}")
 
 
 def render_hub(rows: list[dict], months: list[str], as_of: str) -> str:
@@ -573,13 +580,13 @@ def render_hub(rows: list[dict], months: list[str], as_of: str) -> str:
 {_sources_note(months, as_of)}
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">다음 단계</p><h2>관심 단지의 지금 매물을 확인하세요</h2><p class="lr-lead">실거래가는 지난 계약입니다. 현재 호가와 동·향별 차이는 현장 상담으로 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="contact.html#inquiry-options">단지 상담 문의</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/">잠실살이에서 매물 찾기</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>
+        <div><p class="lr-kicker">다음 단계</p><h2>관심 단지의 지금 매물을 확인하세요</h2><p class="lr-lead">실거래가는 지난 계약입니다. 현재 호가와 동·향별 차이는 현장 상담으로 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="jamsilsari/seek.html?from=apt">원하는 단지에 집 구하기</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/request.html">내 집 내놓기</a><a class="lr-btn lr-btn--ghost" href="contact.html#inquiry-options">단지 상담 문의</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>
       </div>
     </section>
   </main>
 
 """
-    return _head(title, description, url, "", ld, site_counts=True) + body + _foot("")
+    return _head(title, description, url, "", ld, site_counts=True) + body + _foot("", seek="seek.html?from=apt")
 
 
 SITEMAP_PATTERN = rf"{re.escape(f'{SITE}/{HUB_NAME}')}|{re.escape(SITE)}/apartments/[^<]+\.html"

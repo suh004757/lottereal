@@ -229,3 +229,6 @@
     font-size: 0.65rem;
   }
 }
+
+.lr-breadcrumb { padding-top: 12px; font-size: .95rem; }
+.lr-breadcrumb a { color: var(--lr-navy, #1f3a5f); text-decoration: underline; text-underline-offset: 3px; }

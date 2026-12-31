@@ -142,6 +142,8 @@
 .fee-breakdown__total dd { color: #f0c57d; font-size: 1.15rem; }
 .fee-result__vat { display: flex; margin-top: 24px; padding: 16px; flex-direction: column; gap: 4px; color: var(--fee-ink); background: #e8d5b3; }
 .fee-result__vat span { font-size: .82rem; line-height: 1.5; }
+.fee-result__seek { display: grid; min-height: 52px; margin-top: 20px; padding: 0 12px; place-items: center; color: var(--fee-ink); background: var(--lr-yellow, #ffc20e); font: 700 1rem 'Noto Sans KR',sans-serif; text-decoration: none; text-align: center; }
+.fee-result__seek[hidden] { display: none; }
 .fee-result__actions { display: grid; grid-template-columns: .8fr 1.2fr; gap: 8px; margin-top: 20px; }
 .fee-result__actions button, .fee-result__actions a { display: grid; min-height: 50px; padding: 0 12px; place-items: center; border: 1px solid rgba(255,255,255,.25); font: 700 .88rem 'Noto Sans KR',sans-serif; text-decoration: none; cursor: pointer; }
 .fee-result__actions button { color: #fff; background: transparent; }
@@ -176,8 +178,15 @@
 }
 
 @media (max-width: 620px) {
-  .fee-hero h1 { font-size: clamp(2.55rem, 14vw, 4rem); }
+  /* People come here to calculate: keep the first input on the first phone screen. */
+  .fee-hero { padding: 80px 0 20px; }
+  .fee-hero__grid { gap: 12px; }
+  .fee-hero h1 { font-size: clamp(1.6rem, 7.4vw, 2.1rem); }
+  .fee-hero .lr-lead, .fee-hero__ledger strong + p { display: none; }
+  .fee-hero__ledger { display: flex; gap: 8px; align-items: baseline; padding: 0; border: 0; background: none; }
+  .fee-hero__ledger strong { margin: 0; font-size: .95rem; }
   .fee-privacy-note { align-items: flex-start; border-radius: 18px; }
+  .fee-workspace { padding: 20px 0 56px; }
   .fee-choice-grid--property { grid-template-columns: 1fr; }
   .fee-form { padding: 24px 18px; }
   .fee-result__empty, .fee-result__content { padding: 30px 20px; }
@@ -186,7 +195,7 @@
 }
 
 @media print {
-  .lr-header, .fee-hero, .fee-form, .fee-guide, .fee-sources, .lr-footer, .lr-fab, .fee-result__actions { display: none !important; }
+  .lr-header, .fee-hero, .fee-form, .fee-guide, .fee-sources, .lr-footer, .lr-fab, .fee-result__seek, .fee-result__actions { display: none !important; }
   .fee-workspace { padding: 0; background: #fff; }
   .fee-workspace__grid { display: block; }
   .fee-result { position: static; color: #000; border: 0; box-shadow: none; background: #fff; }

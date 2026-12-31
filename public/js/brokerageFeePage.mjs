@@ -95,6 +95,17 @@ function track(name) {
   window.gtag('event', name, { page_path: window.location.pathname, tool_name: 'brokerage_fee' });
 }
 
+// Carries the typed budget to the request form; only homes can be requested there.
+export function seekHref({ propertyType, transactionType, price = 0, deposit = 0, monthlyRent = 0 }) {
+  if (propertyType === 'other') return null;
+  const type = transactionType === 'sale' ? '매매' : monthlyRent > 0 ? '월세' : '전세';
+  const params = new URLSearchParams({ type });
+  const budget = Math.floor((type === '매매' ? price : deposit) / WON_PER_MANWON);
+  if (budget > 0) params.set('maxPrice', String(budget));
+  if (type === '월세') params.set('maxRent', String(Math.floor(monthlyRent / WON_PER_MANWON)));
+  return `jamsilsari/seek.html?${params}`;
+}
+
 function init() {
   const form = document.querySelector('#brokerage-fee-form');
   if (!form) return;
@@ -162,6 +173,10 @@ function init() {
         document.querySelector('[data-result-formula]').textContent = `보증금 + 월세 × ${result.monthlyMultiplier}`;
       }
       renderBands(result, transactionType, propertyType);
+      const seek = document.querySelector('[data-result-seek]');
+      const href = seekHref(input);
+      seek.hidden = !href;
+      if (href) seek.href = href;
       resultEmpty.hidden = true;
       resultContent.hidden = false;
       document.querySelector('#fee-result')?.focus();
