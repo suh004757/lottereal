@@ -342,6 +342,20 @@ def _foot(prefix: str, *, seek: str, request: str = "request.html", listings: st
 """
 
 
+def _open_homes(prefix: str, heading: str, *, place: str = "", complex_slug: str = "", more: str = "") -> str:
+    """Hidden until js/priceListings.mjs finds a home that is open now. All text is escaped here."""
+    return f"""    <section class="lr-section ap-homes" data-price-listings data-place="{e(place)}" data-complex="{e(complex_slug)}" hidden>
+      <div class="lr-container">
+        <div class="lr-section__head"><div><h2>{e(heading)} <span data-count></span></h2><p class="lr-lead">위 가격은 이미 끝난 계약이고, 아래는 지금 광고 중인 집입니다.</p></div></div>
+        <ul class="ap-homes__list"></ul>
+        <p data-all hidden><a class="lr-btn lr-btn--ghost" href="{prefix}jamsilsari/{e(more)}">나머지 매물도 보기</a></p>
+      </div>
+    </section>
+    <script type="module" src="{prefix}js/priceListings.mjs"></script>
+
+"""
+
+
 def _breadcrumb_ld(items: list[tuple[str, str]]) -> dict:
     return {"@context": "https://schema.org", "@type": "BreadcrumbList",
             "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": name, "item": url}
@@ -503,7 +517,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
       </div>
     </section>
 
-    <section class="lr-section lr-section--muted">
+{_open_homes("../", f"지금 나와 있는 {name} 매물", place=umd, complex_slug=slug, more="#listings")}    <section class="lr-section lr-section--muted">
       <div class="lr-container">
         <div class="lr-section__head"><div><p class="lr-kicker">월별 거래량</p><h2>월별 매매 신고 건수</h2><p class="lr-lead">가장 최근 달은 아직 신고 기한이 남아 있어 적게 보일 수 있습니다.</p></div></div>
         <ol class="ap-bars" aria-label="월별 매매 건수">

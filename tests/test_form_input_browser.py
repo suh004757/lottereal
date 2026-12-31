@@ -28,6 +28,8 @@ class FormInputBrowserTest(unittest.TestCase):
                     self.failed_forms(page, expect)
                     self.visit_and_report(page, expect)
                     self.inquiry(page, expect)
+                    self.listing_inquiry(page, expect)
+                    self.price_page_homes(page, expect)
                     self.inquiry_chat(page, expect)
                     self.assertEqual(errors, [])
 
@@ -58,7 +60,7 @@ class FormInputBrowserTest(unittest.TestCase):
                 script = (PUBLIC / 'js/contactInquiry.js').read_text().replace('./services/backendAdapter.js', './inquiry-test-adapter.js')
                 return r.fulfill(body=script, content_type='text/javascript')
             if url.path == '/js/inquiry-test-adapter.js':
-                return r.fulfill(body='export const getListingById=async()=>null; export async function createInquiry(payload){window.inquiry=payload;return {success:true,persisted:true}}', content_type='text/javascript')
+                return r.fulfill(body='export const getListingById=async id=>id==="3c04f5dd-dcb3-46ca-9332-e7cde6f9b421"?{id,title:"시험 단기임대",listing_number:"방이 1번",is_imported:false}:null; export async function createInquiry(payload){window.inquiry=payload;return {success:true,persisted:true}}', content_type='text/javascript')
             path = (PUBLIC / url.path.lstrip('/')).resolve()
             if path.is_relative_to(PUBLIC) and path.is_file():
                 return r.fulfill(path=path, content_type='text/javascript' if path.suffix in ('.js', '.mjs') else None)
@@ -223,6 +225,33 @@ class FormInputBrowserTest(unittest.TestCase):
         expect(page.locator('[data-inquiry-status]')).to_contain_text('접수되었습니다')
         self.assertEqual(page.evaluate('window.inquiry.phone'), '01000000000')
         self.check_layout(page, phone)
+
+    def listing_inquiry(self, page, expect):
+        """A visitor from a listing sees that listing and only the fields needed to be called back."""
+        page.goto(ORIGIN + '/contact.html?from=jamsilsari&listingId=3c04f5dd-dcb3-46ca-9332-e7cde6f9b421#inquiry-options')
+        form = page.locator('[data-inquiry-mvp-form]')
+        expect(page.locator('[data-asked-name]')).to_have_text('시험 단기임대, 매물번호 방이 1번')
+        for hidden in ('[data-external-listing-field]', '[name=sourceChannel]', '[name=inquiryType] >> nth=0'):
+            expect(form.locator(hidden)).to_be_hidden()
+        expect(form.locator('[name=message]')).to_have_value(re.compile('방이 1번.*들어가고 싶은 날', re.S))
+        form.locator('[name=phone]').fill(PHONE)
+        form.locator('[name=privacyConsent]').check()
+        form.locator('button[type=submit]').click()
+        expect(page.locator('[data-inquiry-status]')).to_contain_text('접수되었습니다')
+        self.assertIn('방이 1번', page.evaluate('JSON.stringify(window.inquiry)'))
+        self.assertEqual(page.evaluate('document.documentElement.scrollWidth - innerWidth'), 0)
+
+    def price_page_homes(self, page, expect):
+        """Price pages show open homes of their own neighborhood and nothing at all when there are none."""
+        page.goto(ORIGIN + '/villas/samjeon.html')
+        homes = page.locator('[data-price-listings]')
+        expect(homes.get_by_role('heading')).to_contain_text('1건')
+        expect(homes.get_by_role('link')).to_have_attribute('href', re.compile(r'/jamsilsari/listing\.html\?id=' + AD))
+        expect(homes.get_by_role('link')).to_contain_text('매물번호 90000001')
+        self.check_layout(page, homes.get_by_role('link'))
+        page.goto(ORIGIN + '/villas/bangi-dong.html')
+        page.wait_for_load_state('networkidle')
+        expect(homes).to_be_hidden()
 
     def inquiry_chat(self, page, expect):
         page.add_style_tag(url=ORIGIN + '/css/knowledge-widget.css')

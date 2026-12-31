@@ -59,6 +59,7 @@ async function init() {
 }
 function asyncAnonymous() {return async () => (await getClient())();}
 init().catch(() => {
+  if (!$('#message')) return; // The visitor already left this page.
   setMessage(page === 'login' ? '로그인을 시작할 수 없습니다.' : page === 'complex' ? '단지 시세를 불러오지 못했습니다.' : '매물을 불러오지 못했습니다.');
   const retry = el('button','다시 불러오기',{type:'button'});
   retry.addEventListener('click',() => location.reload());

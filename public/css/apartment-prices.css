@@ -244,3 +244,56 @@
 
 .lr-breadcrumb { padding-top: 12px; font-size: .95rem; }
 .lr-breadcrumb a { color: var(--lr-navy, #1f3a5f); text-decoration: underline; text-underline-offset: 3px; }
+
+.ap-homes[hidden],
+.ap-homes [hidden] {
+  display: none;
+}
+
+.ap-homes__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ap-homes__list a {
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  height: 100%;
+  padding: 18px;
+  border: 1px solid var(--lr-border);
+  border-radius: var(--lr-radius-sm);
+  background: var(--lr-surface);
+  color: var(--lr-text);
+  font-size: 1rem;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.ap-homes__list a:hover,
+.ap-homes__list a:focus-visible {
+  border-color: currentColor;
+}
+
+.ap-homes__list strong {
+  font-size: 1.25rem;
+}
+
+.ap-homes__note {
+  color: var(--lr-muted);
+}
+
+.ap-homes__more {
+  align-self: end;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ap-homes [data-all] {
+  margin: 18px 0 0;
+}

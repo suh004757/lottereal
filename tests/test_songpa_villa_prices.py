@@ -194,6 +194,14 @@ class GeneratedSiteTest(unittest.TestCase):
         self.assertEqual(stale, [], "run: python3 scripts/songpa_villa_prices.py render")
         self.assertEqual({p.name for p in villa.PAGES.glob("*.html")}, {p.name for p in self.outputs if p.parent == villa.PAGES})
 
+    def test_price_first_titles_match_the_table_and_stay_in_the_trial(self):
+        for slug in ('samjeon', 'seokchon', 'bangi-dong'):
+            page = (REPO / 'public/villas' / f'{slug}.html').read_text(encoding='utf-8')
+            title = page.split('<title>')[1].split('</title>')[0]
+            self.assertEqual('원룸 월세' in title, slug in villa.ANSWER_FIRST)
+            self.assertIn('data-price-listings', page)
+        self.assertEqual(villa._price_answer([{'wolse_monthly': None, 'wolse_deposit': None, 'jeonse': 20000}]), '')
+
     def test_unavailable_trades_are_not_claimed_in_public_source_notes(self):
         self.assertFalse(self.data["trades_available"])
         for path, html in self.outputs.items():

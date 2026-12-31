@@ -240,8 +240,8 @@ function stayPanel(row) {
   }
   update();
   panel.append(el('h2','날짜 고르고 입주 신청'),el('p',stayMoveIn(row),{class:'stay-from'}),choices,calendar,result,apply,
-    link('다른 기간 문의하기',inquiry,'button'),
-    el('p','신청은 1주 단위로 받아요. 10일이나 더 긴 기간은 문의해 주세요.',{class:'fine'}),list);
+    link('내 날짜로 되는지 문의하기',inquiry,'button'),
+    el('p','신청은 1주 단위로 받아요. 10일처럼 다른 기간이거나 날짜를 아직 못 정했어도 문의해 주세요.',{class:'fine'}),list);
   return panel;
 }
 function costsPanel(row) {

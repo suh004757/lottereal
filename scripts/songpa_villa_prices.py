@@ -226,6 +226,19 @@ def _sources_note(months: list[str], as_of: str, trades_available: bool = False)
     return note
 
 
+# Trial since 2026-12-31: these two answer with prices in the search result, the other five stay as they were.
+ANSWER_FIRST = {"samjeon", "seokchon"}
+
+
+def _price_answer(bands: list[dict]) -> str:
+    """The studio-size medians in one short line, or nothing when either is missing."""
+    studio = bands[0]
+    if not (studio["wolse_monthly"] and studio["jeonse"]):
+        return ""
+    return (f"원룸 월세 {format_price(studio['wolse_monthly'])}(보증금 {format_price(studio['wolse_deposit'])})"
+            f"·전세 {format_price(studio['jeonse'])}")
+
+
 def render_area_page(area: dict, slot: dict, months: list[str], as_of: str, siblings: list[dict],
                      trades_available: bool = False) -> str:
     umd, slug = area["umd"], area["slug"]
@@ -235,6 +248,9 @@ def render_area_page(area: dict, slot: dict, months: list[str], as_of: str, sibl
     has_sales = trades_available and any(b["sale"] for b in summary["bands"])
     kinds = "전세·월세·매매" if has_sales else "전세·월세"
     title = f"{umd} 빌라 {kinds} 실거래가 | 원룸·투룸 시세 | 송파구 | 롯데부동산"
+    answer = _price_answer(summary["bands"]) if slug in ANSWER_FIRST else ""
+    if answer:
+        title = f"{umd} 빌라 시세, {answer} | 롯데부동산"
     share = round(summary["wolse"] / summary["count"] * 100) if summary["count"] else 0
     lead = (f"최근 13개월({apt._period(months)}) 동안 송파구 {umd} 연립·다세대(빌라)에서 전월세 {summary['count']:,}건이 신고됐고, "
             f"이 중 월세가 {share}%입니다. 가장 많이 계약된 면적대는 전용 {top['label']}({top['hint']})입니다.")
@@ -247,6 +263,9 @@ def render_area_page(area: dict, slot: dict, months: list[str], as_of: str, sibl
         lead += f" 이 면적대 중간값은 {', '.join(medians)}입니다."
     description = (f"송파구 {umd} 빌라(연립·다세대) 전월세 실거래 {summary['count']:,}건을 면적대·준공연도별 전세·월세 중간값과 "
                    "월별 계약 건수, 최근 계약 목록으로 정리했습니다. 국토교통부 공개자료 기준.")
+    if answer:
+        description = (f"{apt.format_date(as_of)}까지 신고된 {umd} 빌라 전월세 {summary['count']:,}건의 중간값은 {answer}입니다. "
+                       "투룸과 신축 시세, 최근 계약, 지금 나와 있는 매물까지 한 번에 볼 수 있습니다.")
     ld = [apt._breadcrumb_ld([("롯데부동산", f"{SITE}/"), ("송파 빌라 실거래가", f"{SITE}/{HUB_NAME}"),
                               (f"{umd} 빌라 실거래가", url)])]
 
@@ -337,7 +356,7 @@ def render_area_page(area: dict, slot: dict, months: list[str], as_of: str, sibl
       </div>
     </section>
 
-    <section class="lr-section lr-section--muted">
+{apt._open_homes("../", f"지금 나와 있는 {umd} 매물", place=umd, more=f"?district={quote(umd)}")}    <section class="lr-section lr-section--muted">
       <div class="lr-container">
         <div class="lr-section__head"><div><p class="lr-kicker">준공연도별</p><h2>신축과 구축, 얼마나 다를까요?</h2><p class="lr-lead">같은 면적대라도 준공 10년 이내 신축은 엘리베이터·주차·단열 조건이 달라 시세 차이가 큽니다. 건물 나이는 {e(as_of[:4])}년 기준입니다.</p></div></div>
         <h3 class="ap-group-title">월세 중간값 (월세 / 보증금)</h3>
@@ -461,7 +480,7 @@ def render_hub(rows: list[dict], months: list[str], as_of: str, trades_available
       </div>
     </section>
 
-{_sources_note(months, as_of, trades_available)}
+{apt._open_homes("", "지금 나와 있는 송파 매물", more="#listings")}{_sources_note(months, as_of, trades_available)}
     <section class="lr-section">
       <div class="lr-container lr-cta">
         <div><p class="lr-kicker">{OFFICE_UMD} 현장 사무소</p><h2>송파 빌라, 현장에서 같이 확인하세요</h2><p class="lr-lead">실거래가에 없는 주차·엘리베이터·채광과 등기부 선순위는 현장과 서류로 확인해야 합니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="jamsilsari/seek.html?type={quote('월세')}&amp;from=villa">원하는 조건으로 집 구하기</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/request.html">내 집 내놓기</a><a class="lr-btn lr-btn--ghost" href="contact.html#inquiry-options">빌라 전월세 상담 문의</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/">잠실살이에서 매물 찾기</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>

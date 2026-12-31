@@ -278,3 +278,17 @@ textarea.lr-inquiry-input {
 @media (prefers-reduced-motion: reduce) {
   .lr-inquiry-type span { transition: none; }
 }
+
+.is-listing .lr-inquiry-intro > :not([data-asked-listing]),
+.is-listing [data-general-question],
+.is-listing [data-external-listing-field] {
+  display: none;
+}
+
+.lr-inquiry-section {
+  scroll-margin-top: 64px;
+}
+
+.is-listing .lr-inquiry-intro h2 {
+  font-size: clamp(28px, 3vw, 40px);
+}

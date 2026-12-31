@@ -110,6 +110,10 @@
         <section class="lr-section lr-inquiry-section" id="inquiry-options">
             <div class="lr-container lr-inquiry-shell">
                 <div class="lr-inquiry-intro">
+                    <div data-asked-listing hidden>
+                        <h2>이 매물 문의</h2>
+                        <p class="lr-lead" data-asked-name></p>
+                    </div>
                     <h2>매물번호만 알아도 시작할 수 있습니다</h2>
                     <p class="lr-lead">회원가입 없이 필요한 내용만 남겨주세요. 문의는 운영자 확인용으로 저장되며 광고 발송에 사용하지 않습니다.</p>
                     <ul class="lr-inquiry-promise">
@@ -125,7 +129,7 @@
                 </div>
 
                 <form class="lr-inquiry-form" data-inquiry-mvp-form>
-                    <fieldset>
+                    <fieldset data-general-question>
                         <legend>어떤 도움이 필요하세요?</legend>
                         <div class="lr-inquiry-type-grid">
                             <label class="lr-inquiry-type">
@@ -144,7 +148,7 @@
                     </fieldset>
 
                     <div class="lr-inquiry-fields">
-                        <label>
+                        <label data-general-question>
                             <span class="lr-inquiry-label">어디서 보고 오셨나요?</span>
                             <select class="lr-inquiry-input" name="sourceChannel" required>
                                 <option value="website">롯데부동산 사이트</option>
@@ -186,7 +190,7 @@
                         <label class="lr-inquiry-field--wide">
                             <span class="lr-inquiry-label">궁금한 내용 <small>(선택)</small></span>
                             <textarea class="lr-inquiry-input" name="message"></textarea>
-                            <small class="lr-inquiry-help">예: 입주 가능일과 관리비가 궁금합니다.</small>
+                            <small class="lr-inquiry-help" data-message-help>예: 입주 가능일과 관리비가 궁금합니다.</small>
                         </label>
                     </div>
 

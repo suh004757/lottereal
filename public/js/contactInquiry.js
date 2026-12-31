@@ -1,5 +1,6 @@
 import { createInquiry,getListingById } from './services/backendAdapter.js';
 import { listingNumberLabel } from './utils/listingNumber.mjs';
+import { SHORTSTAY_LISTING_ID } from './utils/leaseQuote.mjs';
 import {prefillJamsilsari} from './jamsilsariInquiry.mjs';
 import {
   buildInquiryPayload,
@@ -55,6 +56,17 @@ function syncListingReference() {
   if (input) input.required = isListing && ['zigbang', 'dabang'].includes(form.elements.sourceChannel.value);
 }
 
+// Someone who came from a listing has already chosen it, so the general questions are left out.
+function showAskedListing(name, shortStay) {
+  const asked = document.querySelector('[data-asked-listing]');
+  if (!asked || !name) return;
+  asked.querySelector('[data-asked-name]').textContent = name;
+  asked.hidden = false;
+  asked.closest('.lr-inquiry-shell').classList.add('is-listing');
+  if (shortStay) document.querySelector('[data-message-help]').textContent = '날짜를 아직 못 정했으면 비워 두셔도 됩니다. 가능한 날짜와 전체 금액을 알려 드립니다.';
+  if (location.hash === '#inquiry-options') document.getElementById('inquiry-options')?.scrollIntoView();
+}
+
 function applyQueryPrefill() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('from') === 'jamsilsari') {
@@ -62,9 +74,12 @@ function applyQueryPrefill() {
     if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id ?? '')) {
       form.querySelector('input[name="inquiryType"][value="listing"]').checked = true;
       void getListingById(id).then(row => {
+        if (!row) return;
         const number = listingNumberLabel(row);
         const field = form.elements.message;
-        if (number && !field.value) field.value = `${number} 매물에 대해 문의합니다.\n`;
+        const shortStay = id.toLowerCase() === SHORTSTAY_LISTING_ID;
+        showAskedListing([row.title?.replace(/\s*\|\s*/g,', '),number].filter(Boolean).join(', '),shortStay);
+        if (number && !field.value) field.value = `${number} 매물에 대해 문의합니다.\n${shortStay ? '들어가고 싶은 날: \n지낼 기간: \n' : ''}`;
       }).catch(() => {});
       return;
     }
