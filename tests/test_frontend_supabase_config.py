@@ -48,6 +48,7 @@ class FrontendSupabaseConfigTest(unittest.TestCase):
         self.assertFalse(contains_secret(app_config, env['SUPABASE_SECRET_KEY']), 'service/secret key leaked into appConfig')
         self.assertFalse(contains_secret(app_config, env['SUPABASE_PUBLISHABLE_KEY']), 'rotated publishable key still hard-coded in appConfig')
 
+    @unittest.skipUnless((REPO / '.env.local').exists(), 'this copy has no local environment file')
     def test_local_env_uses_anon_key_for_browser_equivalent_behavior(self):
         env = load_env()
         local_env = (REPO / '.env.local').read_text(encoding='utf-8')

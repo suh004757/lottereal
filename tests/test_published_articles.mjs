@@ -20,3 +20,10 @@ test('no published article shows a struck-through range', () => {
     assert.doesNotMatch(readFileSync(new URL(file, folder), 'utf8'), /<del>/, file);
   }
 });
+
+test('published articles never show our internal working language', () => {
+  const folder = new URL('../public/reports/', import.meta.url);
+  for (const file of readdirSync(folder).filter(name => name.endsWith('.html'))) {
+    assert.doesNotMatch(readFileSync(new URL(file, folder), 'utf8'), /운영 기준|예측 검색어|API 키|\bMCP\b/, file);
+  }
+});

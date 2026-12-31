@@ -1225,7 +1225,9 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(value, dict):
             raise PublicationBlocked("article must be a JSON object")
         with _phase_limit(sum(PREPARE_STEP_TIMEOUTS.values())):
-            receipt_value = prepare_article(value, repo=args.repo)
+            receipt_value = prepare_article(
+                value, repo=args.repo, existing_articles=SupabaseCMS(load_env()).existing_articles(""),
+            )
         _atomic_json(args.receipt_file, receipt_value)
         print(json.dumps({
             "ok": True,

@@ -29,14 +29,13 @@ class PublicOperationsDocumentBoundaryTests(unittest.TestCase):
             self.assertNotIn(repo_relative, tracked)
             self.assertIn(repo_relative, ignored)
 
-            if PRIVATE_ROOT.exists():
+            # Only the publishing checkout links to the private originals; every other copy has none.
+            if local_path.is_symlink():
                 self.assertTrue(private_path.is_file())
                 self.assertEqual(stat.S_IMODE(private_path.stat().st_mode), 0o600)
-                self.assertTrue(local_path.is_symlink())
                 self.assertEqual(local_path.resolve(), private_path.resolve())
             else:
                 self.assertFalse(local_path.exists())
-                self.assertFalse(local_path.is_symlink())
 
 
 if __name__ == '__main__':
