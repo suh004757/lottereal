@@ -1155,6 +1155,8 @@ def _run_guard(repo: Path) -> bool:
         cwd=repo, capture_output=True, text=True,
         timeout=PUBLISH_STEP_TIMEOUTS["post_push_guard"], check=False, env=env,
     )
+    if result.returncode != 0:
+        print(result.stdout[-1500:], file=sys.stderr)
     return result.returncode == 0
 
 

@@ -103,7 +103,7 @@ def local_verification_commands() -> list[tuple[list[str], int, str]]:
             "-m",
             "unittest",
             "tests.test_public_content_maintenance_scope",
-            "tests.test_lease_opposability_current_form_update",
+            "tests.test_report_copy_quality",
         ]
         return [
             (unittest_command, UNITTEST_TIMEOUT_SECONDS, "unittest"),

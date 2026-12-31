@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import unittest
 from unittest.mock import patch
@@ -32,7 +33,11 @@ class PublicContentMaintenanceScopeTests(unittest.TestCase):
         self.assertNotIn('discover', joined)
         for forbidden in ('admin', 'family', 'auth', 'storage', 'inquir'):
             self.assertNotIn(forbidden, joined)
-        self.assertEqual(unittest_command[-1], 'tests.test_lease_opposability_current_form_update')
+        # A renamed or removed test here makes every publication roll back, so each one must exist.
+        modules = [part for part in unittest_command if part.startswith('tests.')]
+        self.assertTrue(modules)
+        for module in modules:
+            self.assertTrue((Path(__file__).resolve().parent / (module.split('.')[1] + '.py')).is_file(), module)
 
     def test_post_push_guard_preserves_default_verification_commands(self):
         with patch.dict(os.environ, {}, clear=True):
