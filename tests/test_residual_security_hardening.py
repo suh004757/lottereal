@@ -73,6 +73,7 @@ PAGE_CSP = {
         "style-src 'self' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; "
         "connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; form-action 'self'; upgrade-insecure-requests"),
 }
+PAGE_CSP[PUBLIC / 'admin' / 'contract-check.html'] = PAGE_CSP[PUBLIC / 'admin' / 'alert-recipients.html']
 EXCLUDED_HTML = {
     PUBLIC / 'naver8cf28dd9c8569f7f73da84b1adf5a2fb.html',
     PUBLIC / 'redirect' / 'zigbang-inquiry.html',
@@ -168,6 +169,9 @@ class ResidualSecurityHardeningTest(unittest.TestCase):
         self.assertEqual(module.check_vendor_integrity(), [])
         self.assertEqual(module.check_html_security_policy(), [])
         expected = {
+            'jamsilsari/vendor/pdfjs/pdf.min.mjs': '522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42',
+            'jamsilsari/vendor/pdfjs/pdf.worker.min.mjs': 'b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31',
+            'jamsilsari/vendor/pdfjs/korean-cmaps.mjs': 'e46530a8ec2f2f9cdf4dfb4310cac542f1279d22143bfe451e7b1aa9e13f9880',
             'js/vendor/dompurify-3.4.15.min.js': 'f263b05369e050fa175d4ecb9c9358eb4253602d510297adfb31df48b2f1c4d5',
             'js/vendor/marked-18.0.11.min.js': '69451c8541c9c1e7a4bf3ffc6f73c4d89633de92bfbe3e484dfe182ef8091f88',
             'js/vendor/supabase-2.45.4.min.js': '96277ec00e19df476d7396a8a2586b41ed1033dcf680f5aa79b0c556059792b8',

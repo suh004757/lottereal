@@ -30,12 +30,14 @@ class ContractCheckBrowserTest(unittest.TestCase):
     def test_pdf_is_read_on_the_device_and_nothing_is_requested_elsewhere(self):
         with sync_playwright() as runtime, runtime.chromium.launch(executable_path=CHROME, args=['--no-sandbox']) as browser:
             with browser.new_context(viewport={'width': 390, 'height': 900}, locale='ko-KR', service_workers='block') as context:
-                maker = context.new_page()
-                maker.goto(self.origin + '/jamsilsari/contract-check.html', wait_until='networkidle')
-                maker.set_content('''<style>@font-face{font-family:K;src:url(/fonts/pretendard-register.woff2)}
-                  body{font:14px K} td{padding:4px 14px}</style><h2>부동산(주거용) 임대차 전자계약서</h2><p>☑ 전세 ☐ 월세</p><table>
+                # A page of its own: the checker's strict policy would keep the Korean font out of the sample.
+                context.route('**/sample-contract.html', lambda route: route.fulfill(content_type='text/html; charset=utf-8', body='''<!doctype html>
+                  <style>@font-face{font-family:K;src:url(/fonts/pretendard-register.woff2)}
+                  body{font:14px K} td{padding:4px 14px}</style><h2>부동산(주거용) 임대차 전자계약서</h2><p>전세</p><table>
                   <tr><td>보 증 금<td>금 이억일천만 원정 (₩ 220,000,000 원)<tr><td>계 약 금<td>금 일천만 원정은 계약시에 지불하고 영수함.
-                  <tr><td>잔 금<td>금 이억 원정은 2027년 03월 02일에 지불한다.</table>''')
+                  <tr><td>잔 금<td>금 이억 원정은 2027년 03월 02일에 지불한다.</table>'''))
+                maker = context.new_page()
+                maker.goto(self.origin + '/sample-contract.html', wait_until='networkidle')
                 maker.evaluate('document.fonts.ready.then(() => true)')
                 contract = maker.pdf()
                 maker.close()
@@ -46,7 +48,7 @@ class ContractCheckBrowserTest(unittest.TestCase):
                 page.goto(self.url, wait_until='networkidle')
                 outside.clear()
                 page.set_input_files('#contract-pdf', {'name': 'sample.pdf', 'mimeType': 'application/pdf', 'buffer': contract})
-                page.locator('#contract-results').wait_for(state='visible')
+                page.get_by_text('읽은 숫자를 아래 칸에 넣었어요.').wait_for()
                 self.assertEqual(page.input_value('#total'), '220,000,000')
                 self.assertEqual(page.input_value('#balanceDate'), '2027-03-02')
                 self.assertIn('숫자는 2억 2,000만 원, 한글은 2억 1,000만 원', page.locator('#fix-results').inner_text())
@@ -56,6 +58,32 @@ class ContractCheckBrowserTest(unittest.TestCase):
                 self.assertFalse(page.locator('#contract-results').is_visible())
                 self.assertEqual(outside, [])
                 self.assertEqual(errors, [])
+
+    def test_staff_page_marks_clauses_and_keeps_nothing(self):
+        with sync_playwright() as runtime, runtime.chromium.launch(executable_path=CHROME, args=['--no-sandbox']) as browser:
+            for width in (360, 1280):
+                with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}, locale='ko-KR', service_workers='block') as context:
+                    outside = []
+                    context.route('**/*', lambda route: route.continue_() if route.request.url.startswith(self.origin + '/') else (outside.append(route.request.url), route.abort()))
+                    context.route('**/js/services/authService.js', lambda route: route.fulfill(content_type='text/javascript', body=                        "export const getCurrentSessionUser = async () => ({app_metadata:{role:'admin'}}); export const signOutAdmin = async () => {};"))
+                    page = context.new_page()
+                    page.goto(self.origin + '/admin/contract-check.html', wait_until='networkidle')
+                    outside.clear()
+                    page.fill('#contract-notes', '1. 임차인은 전입신고를 하지 않는다.\n2. 반려동물은 키우지 않는다.\n3. 임대인은 전세자금대출에 협조한다.')
+                    page.get_by_role('button', name='확인하기').click()
+                    self.assertEqual(page.locator('#contract-findings li').count(), 2)
+                    self.assertIn('특약 1번, 전입신고와 확정일자', page.locator('#contract-findings').inner_text())
+                    self.assertIn('주택임대차보호법 제3조', page.locator('#contract-findings').inner_text())
+                    self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), width)
+                    shots = os.environ.get('LOTTEREAL_CONTRACT_SHOTS')
+                    if shots:
+                        Path(shots).mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(Path(shots) / f'admin-contract-{width}.png'), full_page=True, animations='disabled')
+                    page.get_by_role('button', name='모두 지우기').click()
+                    self.assertEqual(page.input_value('#contract-notes'), '')
+                    self.assertFalse(page.locator('#contract-results').is_visible())
+                    self.assertEqual(outside, [])
+                    self.assertEqual(page.evaluate('localStorage.length + sessionStorage.length'), 0)
 
     def check_viewport(self, context, width):
         external = []
@@ -89,7 +117,7 @@ class ContractCheckBrowserTest(unittest.TestCase):
         page.evaluate('document.fonts.ready.then(() => true)')
         self.assertEqual(external, [])
         scripts = {url.rsplit('/',1)[-1] for method, url, _ in requests if method=='GET' and url.endswith('.mjs')}
-        self.assertEqual(scripts, {'contractCheck.mjs','contractCheckPage.mjs'})
+        self.assertEqual(scripts, {'contractCheck.mjs','contractCheckPage.mjs','contractFindings.mjs'})
         requests.clear()
 
         page.select_option('#contract-type', 'rent')
@@ -137,7 +165,7 @@ class ContractCheckBrowserTest(unittest.TestCase):
         self.assertFalse(page.locator('#contract-results').is_visible())
         page.fill('#middleDate','')
         page.get_by_role('button', name='맞는지 보기').click()
-        self.assertIn('적어 주신 숫자끼리는 맞아요.',page.locator('#contract-summary').inner_text())
+        self.assertIn('적힌 숫자끼리는 맞아요.',page.locator('#contract-summary').inner_text())
         page.get_by_role('button', name='모두 지우기').click()
         self.assertEqual(page.evaluate('document.activeElement.id'),'contract-type')
         self.assertTrue(all(value=='' for value in page.locator('input').evaluate_all('nodes => nodes.map(n => n.value)')))

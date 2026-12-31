@@ -1,3 +1,4 @@
+import {findingRow, findingsText} from './contractFindings.mjs';
 import {checkContract, formatWon, isBlank, parseAmount} from './contractCheck.mjs';
 
 const byId = id => document.getElementById(id);
@@ -9,7 +10,7 @@ const inputKeys = [...amountKeys,'signed','middleDate','balanceDate','start','en
 const groups = ['fix','check'];
 const label = key => byId(key).labels[0];
 const MAX_BYTES = 15*1024*1024;
-let found = [], turn = 0;
+let found = [], shown = [], turn = 0;
 
 function preview(key) {
   const input = byId(key).value;
@@ -32,23 +33,6 @@ function updateFields() {
   discardResults();
 }
 
-function addFinding(list, {where, written, suggest}) {
-  const row = document.createElement('li');
-  const place = document.createElement('strong');
-  place.textContent = where;
-  const parts = document.createElement('dl');
-  for (const [name,text] of [['적힌 내용',written],['추천',suggest]]) {
-    const box = document.createElement('div');
-    const term = document.createElement('dt'), detail = document.createElement('dd');
-    term.textContent = name;
-    detail.textContent = text;
-    box.append(term,detail);
-    parts.append(box);
-  }
-  row.append(place,parts);
-  list.append(row);
-}
-
 for (const key of inputKeys) byId(key).addEventListener('input', () => {
   if (amountKeys.includes(key)) preview(key);
   discardResults();
@@ -62,10 +46,11 @@ function showResults() {
   raw.customPeriod = periodChoice.value==='custom';
   if (!raw.customPeriod) raw.period = periodChoice.value;
   const findings = empty ? [] : [...checkContract(type.value,raw),...found];
+  shown = groups.flatMap(level => findings.filter(item => item.level===level));
   for (const level of groups) {
     const group = findings.filter(item => item.level===level);
     byId(`${level}-group`).hidden = !group.length;
-    for (const item of group) addFinding(byId(`${level}-results`),item);
+    for (const item of group) byId(`${level}-results`).append(findingRow(item));
   }
   const wrong = findings.filter(item => item.level==='fix').length;
   byId('contract-summary').textContent = empty ? '아직 적은 숫자가 없어요. PDF를 고르거나 보증금, 매매대금부터 적어 주세요.' :
@@ -80,12 +65,8 @@ function showResults() {
 byId('contract-check').addEventListener('click',showResults);
 
 byId('contract-copy').addEventListener('click', async () => {
-  const lines = [...results.querySelectorAll('.contract-findings li')].map(row => {
-    const [written,suggest] = [...row.querySelectorAll('dd')].map(node => node.textContent);
-    return `${row.querySelector('strong').textContent}\n적힌 내용: ${written}\n추천: ${suggest}`;
-  });
   try {
-    await navigator.clipboard.writeText(['계약서 숫자 확인 결과',...lines].join('\n\n'));
+    await navigator.clipboard.writeText(findingsText('계약서 숫자 확인 결과',shown));
     byId('contract-copied').textContent = '복사했어요. 카카오톡이나 문자에 붙여 넣으세요.';
   } catch {
     byId('contract-copied').textContent = '복사하지 못했어요. 화면을 캡처해 주세요.';

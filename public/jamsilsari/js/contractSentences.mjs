@@ -44,6 +44,7 @@ export function sectionRows(runs,{compact,labelAt,parse,union}) {
     let marker=heading.test(r.flat);
     // Heading text sometimes occupies its own cell or uses bracket decoration.
     marker ||= heading.test(compact(r.runs[0].text));
+    r.noteHead=marker;
     // The notes heading may be written downwards, one syllable a line. Once the payment table is
     // over, the fourth and later clauses are standard wording, and what follows them is notes until the signatures.
     if(zone==='main'&&r.labels.some(l=>l.key==='balance'&&!l.fuzzy)) tableRow=r;

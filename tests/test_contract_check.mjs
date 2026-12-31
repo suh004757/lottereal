@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readEntry} from '../public/jamsilsari/js/contractReader.mjs';
+import {readEntry, readNotes} from '../public/jamsilsari/js/contractReader.mjs';
 import {checkContract, expectedEnds, formatWon, parseAmount, parseDate, parseMoney, parsePeriod, paymentAmounts} from '../public/jamsilsari/js/contractCheck.mjs';
 
 const filled = {
@@ -119,10 +119,11 @@ test('labels spread over their cell are still found', () => {
 
 test('notes under a heading written downwards never fill the form', () => {
   const lines = sheet().filter(p => p.page===1 && !['특약사항','[ 별지 참조 ]'].includes(p.text));
-  const vertical = page(1,[[200,[40,'제 4 조 (계약의 해지) 임차인이 차임을 2기 연체하면 해지할 수 있다.']],[220,[40,'특'],[80,'1.월차임 ₩90,000원은 매월 선지급한다.']],[240,[40,'약'],[80,'2.잔금 100,000,000원은 따로 정한다.']]]);
+  const vertical = page(1,[[200,[40,'제 4 조 (계약의 해지) 임차인이 차임을 2기 연체하면 해지할 수 있다.']],[220,[40,'특'],[80,'1.월차임 ₩90,000원은 매월 선지급한다.']],[240,[40,'약'],[80,'3.잔금 100,000,000원은 따로 정한다.']]]);
   const {type,entry,found} = readEntry([...lines,...vertical]);
   assert.equal(type,'lease'); assert.equal(entry.balance,'200,000,000'); assert.equal(entry.rent,undefined);
-  assert.ok(found.some(f => f.code==='NOTE_RENT'));
+  assert.deepEqual(found.map(f => f.code),['NOTE_RENT','NOTE_NUMBER']);
+  assert.equal(readNotes([...lines,...vertical]),'1.월차임 ₩90,000원은 매월 선지급한다.\n3.잔금 100,000,000원은 따로 정한다.');
 });
 
 test('digits against words, monthly rent only in the notes, and a reversed period are found', () => {

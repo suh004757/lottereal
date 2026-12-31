@@ -258,6 +258,22 @@ export function readContract(input) {
 const amountToken=/(?:\d[\d,]*|[영공일이삼사오육칠팔구십백천만억조]+)(?=원)|₩\d[\d,]*/gu;
 const wholeDate=/^(?:\d{4}년\d{1,2}월\d{1,2}일|\d{4}([./-])\d{1,2}\1\d{1,2}\.?)$/u;
 
+// The notes as numbered lines, for the staff screen only. They can hold names and account numbers.
+export function readNotes(pieces) {
+  const lines = [];
+  let open = false;
+  for (const row of readContract(pieces).rows) {
+    if (row.noteHead) open = true;
+    if (!row.note && !row.noteHead) continue;
+    const line = row.runs.map(run => normalize(run.text)).join(' ').replace(/^[특약사항]\s+(?=\d)/u,'')
+      .replace(/^[^가-힣\d]*특\s*약\s*(?:사\s*항)?[^가-힣\d]*/u,'');
+    if (/^\d{1,2}\s*[.)]\s*(?!\d)/u.test(line)) open = true;
+    if (/^(?:본계약을증명|제\d+조|별지참조|(?:임대인|임차인|매도인|매수인)(?:주소|성명))/u.test(compact(line)) || wholeDate.test(compact(line))) open = false;
+    if (open && line) lines.push(line);
+  }
+  return lines.join('\n');
+}
+
 // Turns what was read into the strings of the entry form. Names and addresses are never returned.
 export function readEntry(pieces) {
   const {kind,fields,values,termFindings,rows,runs} = readContract(pieces);
@@ -297,7 +313,7 @@ export function readEntry(pieces) {
   if (type==='lease' && rentNote) add('NOTE_RENT','차임 칸과 특약',`차임 칸은 비어 있고, 특약에는 월세 ${formatWon(rentNote)}`,'월세를 내기로 했다면 차임 칸에도 적어 달라고 하세요.');
   let last = 0;
   for (const row of notes) {
-    const number = Number(row.flat.match(/^(\d{1,2})[.)](?!\d)/u)?.[1] ?? 0);
+    const number = Number(row.flat.match(/^[특약사항]?(\d{1,2})[.)](?!\d)/u)?.[1] ?? 0);
     if (number===last+2 && last) add('NOTE_NUMBER','특약 번호',`${last}번 다음이 ${number}번`,`${last+1}번이 빠졌는지, 번호만 잘못 적었는지 보세요.`);
     if (number>last && number<=last+2) last = number;
   }

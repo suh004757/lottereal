@@ -6,7 +6,7 @@ const groups = [
   ['손님', [['inquiries','손님 문의'],['seek-requests','집 구하는 손님'],['match-intros','소개할 손님']]],
 ];
 // Kept one click away so the everyday list stays short; it opens by itself when something inside needs an answer.
-const rare = [['joint-listings','공동중개 매물'],['deals','광고했던 매물'],['member-withdrawals','회원 탈퇴 요청'],['site-feedback','사이트 의견'],
+const rare = [['joint-listings','공동중개 매물'],['deals','광고했던 매물'],['contract-check.html','계약서 확인'],['member-withdrawals','회원 탈퇴 요청'],['site-feedback','사이트 의견'],
   ['pf-metrics','성과'],['reports','시장 글'],['alert-recipients.html','알림 받는 사람'],['pf-offices','함께하는 중개사무소']];
 const tabs = [['dashboard','오늘'],['properties','매물'],['pf-requests','내놓기'],['inquiries','문의']];
 

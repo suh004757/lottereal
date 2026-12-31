@@ -92,6 +92,7 @@ ALERT_PAGE_CSP = {
     'admin/alert-recipients.html': ADMIN_CSP.replace("img-src 'self' data: blob: https:", "img-src 'self' data:")
         .replace("style-src 'self' 'unsafe-inline'", "style-src 'self'"),
 }
+ALERT_PAGE_CSP['admin/contract-check.html'] = ALERT_PAGE_CSP['admin/alert-recipients.html']
 
 
 def _share_csp(base):
