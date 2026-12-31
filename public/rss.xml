@@ -6,7 +6,14 @@
     <atom:link href="https://lottes.co.kr/rss.xml" rel="self" type="application/rss+xml"/>
     <description>송파·잠실 부동산 계약 사례와 공공 자료 기반 시장 리포트</description>
     <language>ko</language>
-    <lastBuildDate>Tue, 29 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 31 Dec 2026 00:00:00 +0000</lastBuildDate>
+    <item>
+      <title>풍납극동아파트 재건축 재공람, 어디서 보고 의견 내나요?</title>
+      <link>https://lottes.co.kr/reports/2026-12-31-pungnap-kukdong-redevelopment-public-review.html</link>
+      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-12-31-pungnap-kukdong-redevelopment-public-review.html</guid>
+      <description>풍납극동아파트 재건축 정비계획안은 2027년 2월 1일까지 다시 열람할 수 있습니다. 송파구청 공고를 바탕으로 내 주소가 구역에 들어가는지 확인하는 곳과 의견서 내는 방법을 정리했습니다.</description>
+      <pubDate>Thu, 31 Dec 2026 00:00:00 +0000</pubDate>
+    </item>
     <item>
       <title>집 산 뒤 땅에서 폐기물 발견, 숨은 하자로 볼 수 있나요?</title>
       <link>https://lottes.co.kr/reports/2026-08-25-property-sale-hidden-waste-defect-liability.html</link>
@@ -278,13 +285,6 @@
       <link>https://lottes.co.kr/reports/2026-09-18-songpa-lease-change-cancellation-report.html</link>
       <guid isPermaLink="true">https://lottes.co.kr/reports/2026-09-18-songpa-lease-change-cancellation-report.html</guid>
       <description>송파·잠실·삼전·석촌 전월세 계약을 신고한 뒤 보증금·월세가 바뀌거나 계약이 해제됐을 때 다시 확인할 신고 기한과 준비 순서를 정리했습니다.</description>
-      <pubDate>Sat, 17 Oct 2026 00:00:00 +0000</pubDate>
-    </item>
-    <item>
-      <title>송파 전월세, 8월 지수 상승을 계약가로 읽어도 될까요?</title>
-      <link>https://lottes.co.kr/reports/2026-09-16-songpa-rent-index-contract-price-check.html</link>
-      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-09-16-songpa-rent-index-contract-price-check.html</guid>
-      <description>한국부동산원이 발표한 2026년 8월 전월세 가격 흐름을 바탕으로, 송파에서 지수와 실제 계약금액을 구분해 확인하는 순서를 정리했습니다.</description>
       <pubDate>Sat, 17 Oct 2026 00:00:00 +0000</pubDate>
     </item>
   </channel>
