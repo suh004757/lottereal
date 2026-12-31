@@ -325,7 +325,6 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         expect(editor.locator('#propertyImages')).to_have_value('')
         expect(editor.locator('#imagePreview').locator('img')).to_have_count(0)
         expect(editor.locator('[data-import-review-note]').filter(has_text='2015년')).to_be_visible()
-        expect(editor.locator('[name=listingChannel][value=jamsilsari]')).to_be_checked()
         self.geometry(page,root)
         self.fill_post_form(editor)
         button('잠실살이에 올리기').click()

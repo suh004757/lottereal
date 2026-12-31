@@ -161,7 +161,7 @@ export async function showIndex(repo, account) {
     seal.firstChild.textContent = '최근 확인';
     seal.querySelector('[data-latest]').textContent = stampDate(latest);
   }
-  if (active.length) bindFilters(complexes,render);
+  if (active.length) bindFilters(complexes,render,active);
   else {
     $('#listings').hidden = form.hidden = true;
     results.append(noListings(false,{}));

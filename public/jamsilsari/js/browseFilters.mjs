@@ -10,10 +10,10 @@ const amountKeys = ['minPrice','maxPrice','minRent','maxRent'];
 const moneyRules = key => ({max:key.endsWith('Rent') ? MONEY_MAX.monthly : MONEY_MAX.budget});
 const priceKind = kind => ['전세','월세'].includes(kind) ? '보증금' : kind || '';
 const changedAmount = (key,before,after) => key.endsWith('Rent') ? (before === '월세') !== (after === '월세') : priceKind(before) !== priceKind(after);
-const choices = {type:TYPES,district:SERVICE_DONGS,area:['small','medium','large'],rooms:['0','1','2','3','4+'],ready:['1'],sort:['price','area']};
-export function readFilters(params, complexes) {
+const choices = {type:TYPES,area:['small','medium','large'],rooms:['0','1','2','3','4+'],ready:['1'],sort:['price','area']};
+export function readFilters(params, complexes, dongs = SERVICE_DONGS) {
   const out = {};
-  for (const [key,values] of Object.entries({...choices,complex:complexes.map(c => c.slug)})) {
+  for (const [key,values] of Object.entries({...choices,district:dongs,complex:complexes.map(c => c.slug)})) {
     if (values.includes(params.get(key))) out[key] = params.get(key);
   }
   for (const key of amountKeys) {
@@ -81,7 +81,9 @@ export function initSearch(complexes, rows = []) {
     list.children[selected].scrollIntoView({block:'nearest'});
   });
 }
-export function bindFilters(complexes, render) {
+export function bindFilters(complexes, render, rows = []) {
+  // Listings may come from anywhere, so their own 동 join the usual list.
+  const dongs = [...new Set([...SERVICE_DONGS,...rows.map(row => row.dong).filter(Boolean)])];
   const form = $('#filters'), fields = $('#filter-fields'), dialog = $('#filter-sheet'), trigger = $('#open-conditions');
   const mobile = matchMedia('(width < 1104px)'), active = $('#applied-filters');
   const error = $('#filter-error'), clear = $('#clear-conditions'), sheetClear = $('#sheet-clear');
@@ -95,7 +97,7 @@ export function bindFilters(complexes, render) {
     return [key,status];
   }));
   for (const c of complexes) control('complex').append(el('option',c.name,{value:c.slug}));
-  for (const dong of SERVICE_DONGS) control('district').append(el('option',dong,{value:dong}));
+  for (const dong of dongs) control('district').append(el('option',dong,{value:dong}));
   const moveFields = () => {
     if (!mobile.matches && dialog.open) dialog.close();
     (mobile.matches ? $('#sheet-fields') : $('#wide-fields')).append(fields);
@@ -139,12 +141,12 @@ export function bindFilters(complexes, render) {
       const caption = key === 'area' ? control(key).selectedOptions[0].textContent : key === 'complex' ? complexes.find(c => c.slug === value).name :
         key === 'rooms' ? value === '4+' ? '방 4개 이상' : `방 ${value}개` : key === 'ready' ? '즉시 입주' : money ?? value;
       const button = el('button',`${caption} ×`,{type:'button','aria-label':`${caption} 지우기`});
-      button.addEventListener('click',() => {for (const k of pair) delete opts[k];apply(readFilters(new URLSearchParams(opts),complexes));(active.querySelector('button') || trigger.offsetParent && trigger || control('complex')).focus();});
+      button.addEventListener('click',() => {for (const k of pair) delete opts[k];apply(readFilters(new URLSearchParams(opts),complexes,dongs));(active.querySelector('button') || trigger.offsetParent && trigger || control('complex')).focus();});
       return button;
     }));
     render(opts);
   }
-  const fromURL = () => readFilters(new URLSearchParams(location.search),complexes);
+  const fromURL = () => readFilters(new URLSearchParams(location.search),complexes,dongs);
   function apply(opts) {
     const query = new URLSearchParams(opts).toString();
     const search = query ? `?${query}` : '';
@@ -172,7 +174,7 @@ export function bindFilters(complexes, render) {
     if (type.value) opts.type = type.value;
     apply(opts);
   }));
-  control('sort').addEventListener('change',() => apply(readFilters(new URLSearchParams({...fromURL(),sort:control('sort').value}),complexes)));
+  control('sort').addEventListener('change',() => apply(readFilters(new URLSearchParams({...fromURL(),sort:control('sort').value}),complexes,dongs)));
   function commit(focus = false) {
     const params = new URLSearchParams(new FormData(form));
     if (dialog.open) params.set('type',sheetType.value);
@@ -187,7 +189,7 @@ export function bindFilters(complexes, render) {
         error.textContent = `최소 ${min.endsWith('Rent') ? '월세가 최대 월세' : '금액이 최대 금액'}보다 커요. 다시 적어 주세요.`;if (focus) control(min).focus();return;
       }
     }
-    apply(readFilters(params,complexes));if (dialog.open) dialog.close();
+    apply(readFilters(params,complexes,dongs));if (dialog.open) dialog.close();
   }
   fields.addEventListener('change',event => {
     if (!mobile.matches && !amountKeys.includes(event.target.name)) commit();

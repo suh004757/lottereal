@@ -12,24 +12,24 @@ export function listingDraftStorage(storage = () => localStorage, now = Date.now
     try {
       const draft = JSON.parse(storage().getItem(KEY));
       if (draft && Number.isFinite(draft.time) && draft.time <= now() && now() - draft.time < AGE) {
-        return {values:draftFields(draft.values), step:Math.min(4,Math.max(0,Number.isInteger(draft.step) ? draft.step : 0)), channel:['lotte','jamsilsari'].includes(draft.channel) ? draft.channel : ''};
+        return {values:draftFields(draft.values), step:Math.min(4,Math.max(0,Number.isInteger(draft.step) ? draft.step : 0))};
       }
       clear();
     } catch { clear(); }
     return null;
-  }, write(values, step, channel) {
-    try {storage().setItem(KEY,JSON.stringify({values:draftFields(values),step,channel,time:now()}));} catch {}
+  }, write(values, step) {
+    try {storage().setItem(KEY,JSON.stringify({values:draftFields(values),step,time:now()}));} catch {}
   }};
 }
 
-export function mountListingDraft(form, {getStep,getChannel,restore}) {
+export function mountListingDraft(form, {getStep,restore}) {
   const store = listingDraftStorage();
   const prompt = form.querySelector('[data-listing-draft]');
   let enabled = false, offered = null;
   const save = () => {
     if (!enabled || offered || form.dataset.saved || form.dataset.saving) return;
     const values = draftFields(Object.fromEntries(new FormData(form)));
-    if (['title','address','transactionType','price','deposit','area'].some(key => values[key])) store.write(values,getStep(),getChannel());
+    if (['title','address','transactionType','price','deposit','area'].some(key => values[key])) store.write(values,getStep());
   };
   form.addEventListener('input', save);
   form.addEventListener('change', save);

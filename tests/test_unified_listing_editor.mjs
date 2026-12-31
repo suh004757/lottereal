@@ -8,7 +8,6 @@ import {
   runTwoPhaseListingSave,
   latestPublication,
   latestPublicationRecord,
-  unlistReadbackStatus,
   canRetryPublication
 } from '../public/js/unifiedListingEditor.mjs';
 
@@ -90,9 +89,6 @@ test('readback recognizes only an active latest record for the exact listing', (
   const active = {listing_id:id,tier:'owner_listed',verified_at:'2026-01-01'};
   assert.equal(latestPublication([withdrawn,active],id),null);
   assert.equal(latestPublicationRecord([withdrawn],id),withdrawn);
-  assert.equal(unlistReadbackStatus([withdrawn],id),'applied');
-  assert.equal(unlistReadbackStatus([active],id),'not_applied');
-  assert.equal(unlistReadbackStatus([{listing_id:id,tier:'future_tier',verified_at:'2026-01-03'}],id),'unknown');
   assert.equal(latestPublication([{listing_id:id,tier:'future_tier',verified_at:'2026-01-03'}],id),null);
   assert.equal(latestPublication([{listing_id:'other',tier:'owner_listed',verified_at:'2026-01-03'},{listing_id:id,tier:'site_visit',verified_at:'2026-01-02'}],id).tier,'site_visit');
 });
@@ -104,7 +100,7 @@ test('dashboard exposes one full-width editor and retires the separate publicati
   const css=readFileSync(new URL('../public/css/admin-dashboard.css',import.meta.url),'utf8');
   assert.match(html,/id="unifiedListingEditor"/);
   assert.match(html,/id="unifiedListingForm"/);
-  assert.match(html,/name="listingChannel"/);
+  assert.doesNotMatch(html,/name="listingChannel"/);
   assert.match(html,/data-publication-history/);
   assert.match(dashboard,/renderPublicationHistory\(rows, editingPublication\)/);
   assert.match(dashboard,/editingHistoryLoaded/);
@@ -122,7 +118,7 @@ test('listing editor uses the A/B control and layout contracts', () => {
   assert.match(html,/name="fee_basis"[^>]*>[\s\S]*정액 관리비[\s\S]*사용량에 따라 부과[\s\S]*관리비 없음/);
   assert.match(html,/name="move_in_mode"[\s\S]*즉시[\s\S]*날짜 선택/);
   assert.match(html,/data-fee-details[\s\S]*비목별 금액 적기/);
-  for (const [step,title] of [[0,'매물을 붙여 넣거나 말해 주세요'],[1,'집 정보'],[2,'가격'],[3,'사진과 이름'],[4,'어디에 보일까요'],[4,'의뢰 확인']]) assert.match(html,new RegExp(`data-step="${step}"[^>]*><legend>${title}`));
+  for (const [step,title] of [[0,'매물을 붙여 넣거나 말해 주세요'],[1,'집 정보'],[2,'가격'],[3,'사진과 이름'],[4,'의뢰 확인']]) assert.match(html,new RegExp(`data-step="${step}"[^>]*><legend>${title}`));
   assert.match(html,/보증금[\s\S]{0,100}0도 가능/);
   assert.doesNotMatch(css,/#property(?:Form|Modal)(?:\s|[.:{>])/);
 });

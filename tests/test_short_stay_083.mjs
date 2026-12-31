@@ -76,3 +76,8 @@ test('any weekly home is priced from its own terms, and the application page agr
     assert.equal(ad.lease * 10000,page.total);
   }
 });
+
+test('a listing from any 동 can be picked in the filter', () => {
+  assert.deepEqual(readFilters(new URLSearchParams({district:'성수동'}),[]),{});
+  assert.deepEqual(readFilters(new URLSearchParams({district:'성수동'}),[],['잠실동','성수동']),{district:'성수동'});
+});

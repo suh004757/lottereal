@@ -93,8 +93,8 @@ def run(browser, public, out, width):
         assert not form.locator('[type=submit]').is_visible()
         choose_step(form, 5)
         form.locator('[type=submit]').click()
-        assert form.locator('[name=listingChannel]').first.evaluate('n => n === document.activeElement')
-        fill_editor(page, '롯데부동산', '월세')
+        assert form.locator('[name=title]').evaluate('n => n === document.activeElement')
+        fill_editor(page, '월세')
         choose_step(form, 2)
         assert_fits(page, FORM_SELECTOR)
         if width in (390, 1280):
@@ -114,7 +114,7 @@ def run(browser, public, out, width):
                 location.hash = 'pf-requests';
             }''')
             page.get_by_role('button',name='매물로 만들기',exact=True).first.click()
-            fill_editor(page, '롯데부동산', '월세')
+            fill_editor(page, '월세')
             form.locator('[type=submit]').click()
             form.locator('[data-retry-request-link]').wait_for()
             assert page.evaluate('__oneListingFixture.listings.length') == 31
@@ -135,8 +135,6 @@ def run(browser, public, out, width):
             card.locator('[data-edit]').click()
             choose_step(form, 3)
             assert form.locator('[name=title]').input_value() == '기존 잠실 전세'
-            choose_step(form, 1)
-            form.locator('[name=listingChannel][value=lotte]').check()
             choose_step(form, 5)
             form.locator('[type=submit]').click()
             form.get_by_text('수정한 내용을 저장했습니다', exact=False).wait_for()

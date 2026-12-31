@@ -2,7 +2,6 @@ import {parseListingPaste} from './listingTextParser.mjs';
 import {formatManwonAmount} from './utils/propertyPrice.mjs';
 import {loadComplexes} from '../jamsilsari/js/complexData.mjs';
 
-const legalFields = new Set(['area','use','floor','total_floors','rooms','baths','parking','direction','direction_basis','approved_on','move_in_mode','move_in_date','fee','fee_basis']);
 const fieldLabels = {transactionType:'거래 종류', title:'매물 이름', address:'주소', price:'가격', deposit:'보증금', monthlyRent:'월세', description:'설명', area:'전용면적', use:'용도', floor:'해당 층', total_floors:'총층수', rooms:'방 수', baths:'욕실 수', parking:'주차대수', direction:'방향', direction_basis:'방향 기준', approved_on:'사용승인일', move_in_mode:'입주가능일', move_in_date:'입주 날짜', fee:'관리비', fee_basis:'관리비 부과 방식'};
 
 export function mountListingPaste(form, {focusField, refresh, complete = () => {}}) {
@@ -41,11 +40,7 @@ export function mountListingPaste(form, {focusField, refresh, complete = () => {
       const jump = document.createElement('button');
       jump.type = 'button';
       jump.textContent = message;
-      jump.addEventListener('click', () => {
-        if (legalFields.has(name) && form.querySelector('[name="listingChannel"]:checked')?.value !== 'jamsilsari') {
-          focusField('listingChannel');
-        } else focusField(name);
-      });
+      jump.addEventListener('click', () => focusField(name));
       item.append(jump);
     } else item.textContent = message;
     target.append(item);

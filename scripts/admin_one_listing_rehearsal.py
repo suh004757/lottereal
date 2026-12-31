@@ -220,12 +220,7 @@ def visible_label_count(form, pattern: str) -> int:
     return sum(locator.nth(index).is_visible() and locator.nth(index).evaluate("node => node.matches('input:not([type=radio]),select,textarea')") for index in range(locator.count()))
 
 
-def choose_destination(form, destination: str) -> None:
-    choose_step(form, 5)
-    form.locator('label:has([name="listingChannel"])').filter(has_text=re.compile(rf"^\s*{destination}")).locator("input").check()
-
-
-def assert_conditional_fields(form, destination: str, transaction: str) -> None:
+def assert_conditional_fields(form, transaction: str) -> None:
     monthly = visible_label_count(form, r"월.*(차임|임대료|세)")
     deposit = visible_label_count(form, r"전세금|보증금")
     sale = visible_label_count(form, r"매매가|^가격")
@@ -235,8 +230,6 @@ def assert_conditional_fields(form, destination: str, transaction: str) -> None:
         assert sale + deposit == 1 and monthly == 0, f"wrong 전세 amount controls: deposit={deposit}, monthly={monthly}"
     else:
         assert deposit >= 1 and monthly >= 1, f"wrong 월세 amount controls: deposit={deposit}, monthly={monthly}"
-    if destination == "롯데부동산":
-        assert visible_label_count(form, r"전용면적|의뢰자 권한|광고 조건") == 0, "Jamsilsari-only controls are visible for 롯데부동산"
 
 
 def select_transaction(form, transaction: str) -> None:
@@ -294,11 +287,10 @@ def set_if_visible(form, label_pattern: str, value: str) -> bool:
     return True
 
 
-def fill_editor(page, destination: str, transaction: str, *, title: str | None = None) -> None:
+def fill_editor(page, transaction: str, *, title: str | None = None) -> None:
     form = page.locator(FORM_SELECTOR)
-    choose_destination(form, destination)
     select_transaction(form, transaction)
-    assert_conditional_fields(form, destination, transaction)
+    assert_conditional_fields(form, transaction)
     title = title or NEW_TITLES[transaction]
     values = [
         (r"매물 (이름|제목)", title), (r"주소|소재지", "서울 송파구 잠실동 40"),
@@ -315,8 +307,6 @@ def fill_editor(page, destination: str, transaction: str, *, title: str | None =
     ]
     for step in (2, 3, 4, 5):
         choose_step(form, step)
-        if step == 5:
-            choose_destination(form, destination)
         pick_all(form, step)
         for pattern, value in values:
             set_if_visible(form, pattern, value)
@@ -335,7 +325,7 @@ def fill_editor(page, destination: str, transaction: str, *, title: str | None =
 
 def submit_button(form):
     choose_step(form, 5)
-    button = form.get_by_role("button", name=re.compile("(롯데부동산에 올리기|잠실살이에 올리기|수정한 내용 저장)"))
+    button = form.get_by_role("button", name=re.compile("(잠실살이에 올리기|수정한 내용 저장)"))
     assert button.count() == 1, f"expected exactly one workflow save button, got {button.count()}"
     return button
 
@@ -406,10 +396,10 @@ def assert_money_contract(insert_call: dict, rpc_call: dict | None, transaction:
             assert legal.get(key) == value, f"wrong legal_display {key} for {transaction}: {legal}"
 
 
-def save_scenario(browser, public: Path, transaction: str, destination: str, mode: dict | None = None):
+def save_scenario(browser, public: Path, transaction: str, mode: dict | None = None):
     page, blocked, errors = new_page(browser, public, 390)
     open_new_editor(page)
-    fill_editor(page, destination, transaction)
+    fill_editor(page, transaction)
     page.evaluate("mode => { __oneListingFixture.clearCalls(); __oneListingFixture.set(mode); }", mode or {})
     button = submit_button(page.locator(FORM_SELECTOR))
     button.click()
@@ -430,14 +420,14 @@ def return_to_list_and_assert_once(page, title: str) -> None:
 def run_functional(browser, public: Path) -> dict:
     results: list[str] = []
 
-    # Choosing Jamsilsari before a transaction is not itself an error.
+    # A new listing always goes to 잠실살이; nobody is asked where to put it.
     page, blocked, errors = new_page(browser, public, 390)
     open_new_editor(page)
     form = page.locator(FORM_SELECTOR)
-    choose_destination(form, "잠실살이")
-    assert page.locator("[data-channel-reason]").inner_text().strip() == "선택한 곳에 올립니다."
-    assert not form.locator('[data-field-error="listingChannel"]').inner_text().strip()
-    fill_editor(page, "잠실살이", "월세")
+    choose_step(form, 5)
+    assert submit_button(form).inner_text() == "잠실살이에 올리기"
+    assert form.get_by_text("어디에 보일까요?").count() == 0
+    fill_editor(page, "월세")
     invalid_cases = [
         ("floor-over-total", lambda: visible_label(form, r"^해당 층").fill("36"), "floor", "총층수"),
         ("missing-lot", lambda: visible_label(form, r"주소|소재지").fill("서울 송파구 잠실동"), "address", "지번"),
@@ -466,7 +456,7 @@ def run_functional(browser, public: Path) -> dict:
 
     # Shared fee bases normalize no-fee and date choice to the existing storage contract.
     page, blocked, errors = new_page(browser, public, 390)
-    open_new_editor(page); fill_editor(page, "잠실살이", "월세", title="합성 선택값 계약")
+    open_new_editor(page); fill_editor(page, "월세", title="합성 선택값 계약")
     form = page.locator(FORM_SELECTOR)
     choose_step(form, 3)
     pick(form, "관리비는 어떻게 내나요?", "관리비 없음")
@@ -481,28 +471,27 @@ def run_functional(browser, public: Path) -> dict:
     results.append("controls:fee-base-and-move-in")
     assert_no_traffic(blocked); assert not errors, errors; page.close()
 
-    # LotteReal plus all Jamsilsari transaction/money contracts.
-    for transaction, destination in [("매매", "롯데부동산"), ("매매", "잠실살이"), ("전세", "잠실살이"), ("월세", "잠실살이")]:
-        page, blocked, errors, _ = save_scenario(browser, public, transaction, destination)
+    # Every transaction keeps its money contract.
+    for transaction in ("매매", "전세", "월세"):
+        page, blocked, errors, _ = save_scenario(browser, public, transaction)
         try:
             page.wait_for_function("() => __oneListingFixture.calls.some(c => c.kind==='query' && c.name==='property_listings' && c.args.op==='insert')", timeout=3500)
         except Exception as exc:
-            raise AssertionError(f'{transaction}/{destination}: {page.locator("#propertyFormMessage, [data-field-error]:visible").all_text_contents()} {page.locator(FORM_SELECTOR).evaluate("f=>[...new FormData(f)].filter(([k,v])=>typeof v==='string')")}') from exc
-        if destination == "잠실살이":
-            page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_record_listing_verification')")
+            raise AssertionError(f'{transaction}: {page.locator("#propertyFormMessage, [data-field-error]:visible").all_text_contents()} {page.locator(FORM_SELECTOR).evaluate("f=>[...new FormData(f)].filter(([k,v])=>typeof v==='string')")}') from exc
+        page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_record_listing_verification')")
         inserts = latest_insert_calls(page)
         rpcs = rpc_calls(page, "admin_record_listing_verification")
-        assert len(inserts) == 1, f"{transaction}/{destination}: expected one insert, got {len(inserts)}"
-        assert len(rpcs) == (1 if destination == "잠실살이" else 0), f"unexpected publication RPCs: {rpcs}"
-        assert_money_contract(inserts[0], rpcs[0] if rpcs else None, transaction)
+        assert len(inserts) == 1, f"{transaction}: expected one insert, got {len(inserts)}"
+        assert len(rpcs) == 1, f"unexpected publication RPCs: {rpcs}"
+        assert_money_contract(inserts[0], rpcs[0], transaction)
         assert_no_traffic(blocked)
         assert not errors, errors
-        results.append(f"create:{destination}:{transaction}")
+        results.append(f"create:{transaction}")
         page.close()
 
     # A fast double click must not duplicate either write.
     page, blocked, errors = new_page(browser, public, 390)
-    open_new_editor(page); fill_editor(page, "잠실살이", "월세")
+    open_new_editor(page); fill_editor(page, "월세")
     page.evaluate("__oneListingFixture.clearCalls(); __oneListingFixture.set({delay:250})")
     button = submit_button(page.locator(FORM_SELECTOR)); button.dblclick(delay=10)
     page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_record_listing_verification')")
@@ -511,7 +500,7 @@ def run_functional(browser, public: Path) -> dict:
     results.append("double-click:deduplicated"); assert_no_traffic(blocked); page.close()
 
     # Publication failure: property remains, retry publishes same ID without inserting again.
-    page, blocked, errors, _ = save_scenario(browser, public, "전세", "잠실살이", {"rpc": "fail", "delay": 0})
+    page, blocked, errors, _ = save_scenario(browser, public, "전세", {"rpc": "fail", "delay": 0})
     wait_text(page, "매물은 저장됐고.*보이지 않습니다.*잠실살이에는 아직")
     assert len(latest_insert_calls(page)) == 1
     listing_id = page.evaluate("__oneListingFixture.listings.at(-1).id")
@@ -529,7 +518,7 @@ def run_functional(browser, public: Path) -> dict:
         ("합성 게시 결과 모름", {"rpc":"fail","verificationRead":"fail"}, "게시 결과는 확인하지 못했습니다"),
     ]:
         page, blocked, errors = new_page(browser, public, 390)
-        open_new_editor(page); fill_editor(page, "잠실살이", "전세", title=title)
+        open_new_editor(page); fill_editor(page, "전세", title=title)
         page.evaluate("mode => { __oneListingFixture.clearCalls(); __oneListingFixture.set(mode); }", mode)
         submit_button(page.locator(FORM_SELECTOR)).click(); wait_text(page, message)
         assert not page.locator(FORM_SELECTOR).locator('button[type="submit"]').is_visible(), "save button remained visible after listing write"
@@ -538,7 +527,7 @@ def run_functional(browser, public: Path) -> dict:
         assert_no_traffic(blocked); assert not errors, errors; page.close()
 
     # Lost publication response commits once; UI must read current state, never auto-write.
-    page, blocked, errors, _ = save_scenario(browser, public, "월세", "잠실살이", {"rpc": "lost", "delay": 0})
+    page, blocked, errors, _ = save_scenario(browser, public, "월세", {"rpc": "lost", "delay": 0})
     page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_list_listing_verifications' && c.seq > __oneListingFixture.calls.find(x => x.name==='admin_record_listing_verification').seq)")
     assert len(latest_insert_calls(page)) == 1
     assert len(rpc_calls(page, "admin_record_listing_verification")) == 1, "lost response was automatically retried"
@@ -546,7 +535,7 @@ def run_functional(browser, public: Path) -> dict:
     results.append("lost-response:readback-no-retry"); assert_no_traffic(blocked); page.close()
 
     # Lost insert response: read the exact reserved ID, then publish once.
-    page, blocked, errors, _ = save_scenario(browser, public, "전세", "잠실살이", {"insert":"lost"})
+    page, blocked, errors, _ = save_scenario(browser, public, "전세", {"insert":"lost"})
     wait_text(page, "잠실살이에 올렸습니다")
     inserts = latest_insert_calls(page)
     assert len(inserts) == 1
@@ -554,18 +543,6 @@ def run_functional(browser, public: Path) -> dict:
     assert page.evaluate("id => __oneListingFixture.calls.some(c => c.name==='property_listings' && c.args.filters?.some(f=>f[0]==='eq' && f[1]==='id' && f[2]===id))", listing_id)
     assert [c["args"]["listing_id"] for c in rpc_calls(page, "admin_record_listing_verification")] == [listing_id]
     results.append("lost-insert:exact-id-readback"); assert_no_traffic(blocked); page.close()
-
-    # Failed unlist also refreshes the one saved listing before returning to the list.
-    page, blocked, errors = new_page(browser, public, 390)
-    row = page.locator("[data-admin-listings] > li").filter(has_text="기존 잠실 전세")
-    edit_from_card(row)
-    page.locator(FORM_SELECTOR).locator('[data-listing-steps] button:not(:disabled)').first.wait_for()
-    choose_destination(page.locator(FORM_SELECTOR), "롯데부동산")
-    page.evaluate("__oneListingFixture.set({unlist:'fail'})")
-    submit_button(page.locator(FORM_SELECTOR)).click(); wait_text(page, "이전 내용이 그대로 보입니다")
-    return_to_list_and_assert_once(page, "기존 잠실 전세")
-    results.append("refresh-after:unlist-failure")
-    assert_no_traffic(blocked); assert not errors, errors; page.close()
 
     # Edit uses latest history, then both channel motions and closed state.
     page, blocked, errors = new_page(browser, public, 390)
@@ -582,13 +559,14 @@ def run_functional(browser, public: Path) -> dict:
     choose_step(form, 3)
     assert visible_label(form, r"전세금|보증금").input_value() == "68000"
     assert "site_visit" in page.evaluate("__oneListingFixture.verifications.at(-1).tier")
-    choose_destination(form, "롯데부동산")
-    submit_button(form).click()
-    page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_unlist_from_platform')")
-    # Return to edit and move back to Jamsilsari.
     page.get_by_role("button", name="목록으로", exact=True).last.click(); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
-    edit_from_card(row); page.locator(EDITOR_SELECTOR).wait_for()
-    fill_editor(page, "잠실살이", "전세", title="기존 잠실 전세")
+    # Taking it down and putting it back both start from the listing card.
+    row.locator('summary').click()
+    row.get_by_role("button", name="잠실살이에서 내리기", exact=True).click()
+    page.wait_for_function("() => __oneListingFixture.calls.some(c => c.name==='admin_unlist_from_platform')")
+    page.locator('[data-listing-tabs]').get_by_role('tab', name=re.compile('^손님에게 안 보임')).click()
+    row.get_by_role("button", name="잠실살이에 올리기", exact=True).click(); page.locator(EDITOR_SELECTOR).wait_for()
+    fill_editor(page, "전세", title="기존 잠실 전세")
     submit_button(page.locator(FORM_SELECTOR)).click()
     page.wait_for_function("() => __oneListingFixture.calls.filter(c => c.name==='admin_record_listing_verification').length >= 1")
     page.get_by_role("button", name="목록으로", exact=True).last.click(); page.get_by_role("heading", name="우리 매물", exact=True).wait_for()
@@ -600,7 +578,7 @@ def run_functional(browser, public: Path) -> dict:
     edit_from_card(row)
     wait_text(page, "거래가 끝난 매물입니다")
     assert page.get_by_role("button", name="다시 공개", exact=True).is_visible()
-    results.extend(["edit:latest-history", "motion:jamsilsari-to-lotte", "motion:lotte-to-jamsilsari", "close:both-channels", "closed:reason-and-reopen"])
+    results.extend(["edit:latest-history", "motion:take-down", "motion:put-back", "close:both-channels", "closed:reason-and-reopen"])
     assert_no_traffic(blocked); assert not errors, errors; page.close()
     return {"checks": results, "count": len(results)}
 
@@ -613,11 +591,10 @@ def edit_from_card(row):
     button.click()
 
 
-def open_state(browser, public: Path, width: int, destination: str, filled: bool):
+def open_state(browser, public: Path, width: int, filled: bool):
     page, blocked, errors = new_page(browser, public, width)
     open_new_editor(page)
-    form = page.locator(FORM_SELECTOR); choose_destination(form, destination)
-    if filled: fill_editor(page, destination, "월세")
+    if filled: fill_editor(page, "월세")
     return page, blocked, errors
 
 
@@ -625,26 +602,23 @@ def run_visual_matrix(browser, public: Path, out: Path, widths=VIEWPORTS) -> lis
     manifest = []
     for width in widths:
         states = []
-        for slug, destination, filled in [
-            ("lotte-empty", "롯데부동산", False), ("lotte-filled", "롯데부동산", True),
-            ("jamsilsari-empty", "잠실살이", False), ("jamsilsari-filled", "잠실살이", True),
-        ]:
-            page, blocked, errors = open_state(browser, public, width, destination, filled)
+        for slug, filled in (("empty", False), ("filled", True)):
+            page, blocked, errors = open_state(browser, public, width, filled)
             path = out / f"{width}-{slug}.png"; metrics = capture(page, path)
             states.append({"state": slug, "file": path.name, "metrics": metrics}); assert_no_traffic(blocked); page.close()
 
-        page, blocked, errors = open_state(browser, public, width, "잠실살이", True)
+        page, blocked, errors = open_state(browser, public, width, True)
         choose_step(page.locator(FORM_SELECTOR), 2)
         visible_label(page.locator(FORM_SELECTOR), r"^해당 층").fill("36")
         submit_button(page.locator(FORM_SELECTOR)).click()
         page.locator(f'{FORM_SELECTOR} [data-field-error="floor"]').wait_for(state="visible")
         path = out / f"{width}-validation-error.png"; states.append({"state":"validation-error","file":path.name,"metrics":capture(page,path)}); assert_no_traffic(blocked); page.close()
 
-        page, blocked, errors = open_state(browser, public, width, "잠실살이", True)
+        page, blocked, errors = open_state(browser, public, width, True)
         page.evaluate("__oneListingFixture.set({rpc:'fail'})"); submit_button(page.locator(FORM_SELECTOR)).click(); wait_text(page, "매물은 저장됐고.*잠실살이에는 아직")
         path = out / f"{width}-publication-failure.png"; states.append({"state":"publication-failure","file":path.name,"metrics":capture(page,path)}); assert_no_traffic(blocked); page.close()
 
-        page, blocked, errors = open_state(browser, public, width, "잠실살이", True)
+        page, blocked, errors = open_state(browser, public, width, True)
         submit_button(page.locator(FORM_SELECTOR)).click(); wait_text(page, "잠실살이에 올렸습니다")
         for label in ("손님 화면 보기", "하나 더 올리기", "목록으로"):
             assert page.get_by_role("button", name=label, exact=True).count() or page.get_by_role("link", name=label, exact=True).count(), f"missing completion action: {label}"
@@ -678,7 +652,7 @@ def main() -> None:
         visual = run_visual_matrix(browser, public, args.out, widths)
         browser.close()
     captures = sorted(state['file'] for group in visual for state in group['states'])
-    assert len(captures) == len(widths) * 8 and all((args.out / file).is_file() for file in captures)
+    assert len(captures) == len(widths) * 6 and all((args.out / file).is_file() for file in captures)
     manifest = {"fixture":"synthetic in-browser auth/Supabase; no backend, authorization, database, or deployment evidence","selector_adaptation":{"editor":EDITOR_SELECTOR,"form":FORM_SELECTOR},"viewports":list(widths),"functional":functional,"visual":visual,"captures":captures}
     suffix = '' if args.phase == 'all' else '-' + args.phase + ''.join(f'-{width}' for width in widths)
     (args.out / f"manifest{suffix}.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

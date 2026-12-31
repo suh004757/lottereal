@@ -1,7 +1,7 @@
 const TRACKED_FIELDS = [
   'title', 'transactionType', 'price', 'deposit', 'monthlyRent', 'address', 'city',
   'district', 'contactName', 'contactPhone', 'contactEmail', 'description', 'images',
-  'listingChannel', 'tier', 'intake_channel', 'authority', 'requested_on', 'advertising_terms',
+  'tier', 'intake_channel', 'authority', 'requested_on', 'advertising_terms',
   'area', 'use', 'total_floors', 'floor', 'floor_band', 'move_in', 'move_in_mode', 'move_in_date',
   'rooms', 'baths', 'approved_on', 'parking', 'parking_basis', 'fee', 'fee_basis',
   'direction', 'direction_basis', 'fee_unitemized', 'office_verified', 'tenant_method',

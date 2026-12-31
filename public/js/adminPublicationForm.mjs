@@ -145,7 +145,7 @@ export function buildPublicationForm(client,context) {
     try {
       const {data:id,error}=await client.rpc('admin_record_listing_verification',data);
       if(error || !id) throw new Error('publication failed');
-      status.textContent='잠실살이에 올렸습니다. 이제 롯데부동산 목록에는 보이지 않습니다.';
+      status.textContent='잠실살이에 올렸습니다.';
       context.onSaved?.();
     } catch {status.textContent='게시하지 못했습니다. 필수 표시와 확인 기록을 확인해 주세요.';}
     finally {pending=false; update();}

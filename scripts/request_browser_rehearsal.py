@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from admin_one_listing_rehearsal import fill_editor
+
 from playwright.sync_api import sync_playwright
 
 ORIGIN = "https://request-fixture.invalid"
@@ -229,11 +231,7 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     assert "자동으로 연결" in page.locator("#properties-section").inner_text()
     capture = out / f"admin-request-link-error-{width}.png"
     title_input = form.locator('[name="title"]')
-    steps.nth(4).click()
-    # Clicking confirms the suggested place, so the address no longer changes it.
-    form.locator('[name="listingChannel"][value="lotte"]').click()
-    steps.nth(1).click()
-    form.locator('[name="address"]').fill("서울 송파구 올림픽로 135")
+    fill_editor(page, "매매", title="합성 접수 연결 매물")
     steps.nth(3).click()
     title_input.fill("")
     submit = form.locator('button[type="submit"]')
@@ -264,7 +262,7 @@ def run_success_and_admin(browser, public: Path, admin_sdk: str, out: Path, widt
     page.screenshot(path=str(capture))
     page.evaluate("sessionStorage.removeItem('link-fail')")
     retry.click()
-    page.get_by_text("롯데부동산에 올렸습니다.", exact=False).wait_for(timeout=5_000)
+    page.get_by_text("잠실살이에 올렸습니다.", exact=False).wait_for(timeout=5_000)
     assert page.evaluate("__adminFixture.listings.length") == before + 1
     assert page.evaluate("JSON.parse(localStorage.getItem('request-fixture-row')).status") == "published"
     assert_clean(page, blocked, errors)

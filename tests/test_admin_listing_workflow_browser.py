@@ -42,6 +42,10 @@ class ListingWorkflowBrowserTests(unittest.TestCase):
                 return route.fulfill(path=asset,content_type={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css'}.get(asset.suffix))
             return route.abort()
         context.route('**/*',serve)
+        context.add_init_script("""globalThis.sharedListingFixture = {publications:[],rows:[{
+          id:'00000000-0000-4000-8000-000000000009',title:'예시 사옥',address:'서울 송파구 삼전동 1',property_type:'매매',price:50000,
+          deposit:null,monthly_rent:null,currency:'KRW',images:[],closed_at:null,admin_deleted_at:null,
+          created_at:'2026-01-01T00:00:00Z',last_verified_at:new Date().toISOString()}]}""")
         page = context.new_page()
         page.set_default_timeout(6000)
         page.on('dialog',lambda dialog: dialog.accept())
@@ -56,15 +60,10 @@ class ListingWorkflowBrowserTests(unittest.TestCase):
         field = lambda name: form.locator(f'[name="{name}"]')
         step = lambda name: form.get_by_role('button',name=name,exact=True).click()
         step('5. 확인')
-        lotte = form.locator('[name="listingChannel"][value="lotte"]')
-        expect(lotte).to_be_checked()
+        expect(form.get_by_role('button',name='잠실살이에 올리기',exact=True)).to_be_visible()
         missing = form.locator('[data-missing-fields] button')
         expect(missing.filter(has_text='주소')).to_have_count(1)
         expect(missing.filter(has_text='비어 있는 칸')).to_have_count(0)
-        lotte.click()
-        step('2. 집')
-        field('address').fill('서울 송파구 잠실동 1')
-        expect(lotte).to_be_checked()
         step('1. 시작')
         step('글 없이 직접 적기')
         field('address').fill('서울 송파구 삼전동 1')
@@ -97,12 +96,9 @@ class ListingWorkflowBrowserTests(unittest.TestCase):
         page.locator('.shared-admin-nav__add').click()
         step('이어서 쓰기')
         expect(field('price')).to_have_value('50000')
-        step('5. 확인')
-
-        expect(form.locator('[name="listingChannel"][value="lotte"]')).to_be_checked()
-        step('롯데부동산에 올리기')
-        expect(editor.get_by_text('롯데부동산에 올렸습니다.')).to_be_visible()
-        editor.locator('#propertyFormMessage').get_by_role('button',name='목록으로').click()
+        editor.get_by_role('button',name='목록으로',exact=True).click()
+        # A main-site building keeps its place and can still change its price from the card.
+        page.locator('[data-listing-tabs]').get_by_role('tab',name='롯데부동산 사옥').click()
         card = page.locator('[data-admin-listings] li').first
         more = card.get_by_text('더보기',exact=True)
         more.focus()
@@ -134,7 +130,6 @@ class ListingWorkflowBrowserTests(unittest.TestCase):
         step('3. 가격')
         form.get_by_role('radio',name='관리비 없음').check()
         step('5. 확인')
-        expect(form.locator('[name="listingChannel"][value="jamsilsari"]')).to_be_checked()
         form.get_by_role('radio',name='지금 사는 세입자').check()
         form.get_by_role('radio',name='가 봤어요',exact=True).check()
         expect(form.locator('[data-tenant-visit-note]')).to_be_visible()

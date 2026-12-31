@@ -263,7 +263,7 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
     page.locator('#closeModal').click()
 
     page.locator('.shared-admin-nav__add').click()
-    fill_editor(page, '롯데부동산', '월세', title=NEW_TITLE)
+    fill_editor(page, '월세', title=NEW_TITLE)
     choose_step(form, 2)
     capture(page, out / f"{width}-02-add-listing.png")
 
@@ -278,7 +278,7 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
     before = page.evaluate('__adminFixture.listings.length')
     submit_button(form).click()
     page.wait_for_function('before => __adminFixture.listings.length === before + 1', arg=before)
-    form.get_by_text('롯데부동산에 올렸습니다.', exact=False).wait_for()
+    form.get_by_text('잠실살이에 올렸습니다.', exact=False).wait_for()
     completion_list = form.get_by_role('button', name='목록으로', exact=True)
     assert form.get_by_role('button', name='손님 화면 보기', exact=True).is_visible()
     assert completion_list.is_visible()
@@ -289,7 +289,7 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
 
     row = rows.filter(has_text=NEW_TITLE)
     edit_from_card(row)
-    fill_editor(page, '잠실살이', '월세', title=NEW_TITLE)
+    fill_editor(page, '월세', title=NEW_TITLE)
     capture(page, out / f"{width}-05-jamsilsari-form.png")
 
     lifecycle = []
@@ -304,8 +304,6 @@ def run_viewport(browser, root: Path, out: Path, width: int, strict: bool) -> di
         row.get_by_text('잠실살이', exact=True).wait_for()
         lifecycle.append('visibility:jamsilsari')
         edit_from_card(row)
-        choose_step(form, 1)
-        assert form.locator('[name=listingChannel][value=jamsilsari]').is_checked()
         page.locator('#closeModal').click()
         click_more_if_needed(row, '잠실살이에서 내리기')
         page.wait_for_function("__adminFixture.calls.some(c => c.name === 'admin_unlist_from_platform')")

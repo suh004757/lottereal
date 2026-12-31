@@ -1232,11 +1232,6 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-listing-editor legend { margin-bottom: 16px; font-size: 18px; font-weight: 700; }
 .admin-listing-editor :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea,button,summary) { min-height: 44px; font-size: 16px; }
 .admin-listing-editor :is(input,select,textarea)[data-autofilled] { background: var(--admin-autofill); }
-.admin-channel-options { display: grid; gap: 12px; }
-.admin-channel-options label { display: grid; grid-template-columns: 24px 1fr; gap: 4px 8px; align-items: center; padding: 12px; border: 1px solid var(--admin-input-border); border-radius: 6px; background: var(--admin-surface); }
-.admin-channel-options input { grid-row: 1 / 3; width: 20px; height: 20px; }
-.admin-channel-options span { font-size: 16px; color: var(--admin-muted); }
-.admin-channel-reason { color: var(--admin-muted); }
 .admin-field-error { color: var(--admin-danger); }
 .admin-short-number-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .admin-listing-editor__footer { position: static; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; background: var(--admin-card); border-top: 1px solid var(--admin-border); padding: 12px 0; }
@@ -1322,7 +1317,6 @@ section[id^="pf-"] button:not(form > button):focus-visible, .pf-admin-panel form
 .admin-listing-editor label.admin-check { min-height:44px; align-items:center; }
 
 #properties-section:has(> #unifiedListingEditor.active:not(.request-mode)) > :not(#unifiedListingEditor) { display:none; }
-.admin-listing-editor .admin-channel-options span { font-size:16px; }
 
 .admin-listing-editor:not(.request-mode) .admin-listing-image-input { display:none; }
 .admin-listing-editor.request-mode [data-listing-image-picker] { display:none; }

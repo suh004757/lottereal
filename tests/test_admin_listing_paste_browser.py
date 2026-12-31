@@ -84,7 +84,6 @@ class AdminListingPasteBrowserTests(unittest.TestCase):
           const form = document.querySelector('#unifiedListingForm');
           const steps = mountListingSteps(form);
           const field = name => form.elements.namedItem(name);
-          field('listingChannel').value = 'jamsilsari';
           document.querySelector('[data-legal-house]').hidden = false;
           document.querySelector('[data-publication-fee-fields]').hidden = false;
           mountListingPaste(form, {

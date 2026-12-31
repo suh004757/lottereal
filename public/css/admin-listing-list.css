@@ -36,5 +36,5 @@
  .admin-listing-actions{grid-column:1/-1;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:4px}
  .admin-listing-actions>*{min-width:0!important;width:100%}
  .admin-listing-actions summary{text-align:center;padding-inline:6px!important}
- .admin-listing-menu{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:calc(100vh - 24px);overflow:auto}
+ .admin-listing-menu{position:fixed;left:12px;right:12px;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-height:calc(100dvh - 108px - env(safe-area-inset-bottom));overflow:auto}
 }

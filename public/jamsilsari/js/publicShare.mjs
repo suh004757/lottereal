@@ -1,7 +1,6 @@
 import {el} from './shared.mjs';
 import {KAKAO_JS_KEY} from './config.mjs';
 import {BRAND_NAME} from './brand.mjs';
-import {SERVICE_DONGS} from './legalListing.mjs';
 import {TYPES} from './platformListings.mjs';
 import {safeImageUrl} from '../../js/publicRenderSecurity.mjs';
 
@@ -38,7 +37,7 @@ export function listingShare({id,member,complex,type,price,dong,area,images,conf
   if (member) url.searchParams.set('source','member');
   if (complex) url.searchParams.set('complex',complex);
   const title = [TYPES.includes(type) ? type : '',price].filter(Boolean).join(' ') || '매물 상세';
-  const description = [SERVICE_DONGS.includes(dong) ? dong : '',
+  const description = [/^[가-힣]{1,10}\d{0,2}동$/.test(dong ?? '') ? dong : '',
     Number.isFinite(area) && area > 0 ? `전용 ${area}㎡` : '',
     Number.isFinite(Date.parse(confirmed)) ? `${dateLabel} ${dateFormat.format(new Date(confirmed))}` : ''].filter(Boolean).join(dateLabel === '올린 날' ? ', ' : ' · ');
   const first = (Array.isArray(images) ? images : []).map(safeImageUrl).find(Boolean);

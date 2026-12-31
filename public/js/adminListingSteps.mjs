@@ -90,7 +90,7 @@ export function mountListingSteps(form) {
       const item = document.createElement('li');
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = (name === 'listingChannel' ? '게시할 곳' : name === 'office_verified' ? '사무소 등록증과 전화번호 확인' : label.replace(/\s*필수.*$/s,'').trim()) || '입력 내용 확인';
+      button.textContent = (name === 'office_verified' ? '사무소 등록증과 전화번호 확인' : label.replace(/\s*필수.*$/s,'').trim()) || '입력 내용 확인';
       button.onclick = () => focusError({[name]:true});
       item.append(button);
       return item;

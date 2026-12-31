@@ -305,14 +305,6 @@
         <div data-listing-draft hidden><p>쓰던 매물이 있어요.</p><button type="button" class="admin-btn" data-draft-resume>이어서 쓰기</button> <button type="button" class="admin-btn" data-draft-new>새로 쓰기</button></div>
         <nav aria-label="매물 입력 단계"><ol data-listing-steps></ol></nav>
         <div class="admin-listing-form-sections">
-          <fieldset data-step="4"><legend>어디에 보일까요?</legend>
-            <div class="admin-channel-options" role="radiogroup" aria-label="게시할 곳">
-              <label><input type="radio" name="listingChannel" value="lotte"> <strong>롯데부동산</strong><span>사무실, 상가, 사옥에만 씁니다. 매물 목록에는 나오지 않고 링크를 받은 손님만 볼 수 있습니다.</span></label>
-              <label><input type="radio" name="listingChannel" value="jamsilsari"> <strong>잠실살이</strong><span>집은 여기에 올립니다. 매물 목록과 지도에 보입니다.</span></label>
-            </div>
-            <small class="admin-field-error" data-field-error="listingChannel"></small>
-            <p class="admin-channel-reason" data-channel-reason role="status"></p>
-          </fieldset>
           <fieldset data-step="0"><legend>매물을 붙여 넣거나 말해 주세요</legend>
             <label class="admin-field">매물 글<textarea name="pasteText" rows="5" maxlength="4000" placeholder="예: 잠실동 전세 5억, 방 두 개, 3층&#10;붙여 넣거나, 휴대폰 키보드의 마이크를 누르고 말해도 됩니다."></textarea></label>
             <div class="listing-start-actions"><button type="button" class="admin-primary" data-fill-listing-text>읽어서 채우기</button>
@@ -386,7 +378,7 @@
           <div class="admin-field" data-legacy-listing-field><label for="listing-description">손님에게 보일 설명 (없어도 돼요)</label><textarea name="description" rows="4" placeholder="예: 채광이 좋고 역까지 걸어서 5분입니다." id="listing-description"></textarea></div>
           </div></fieldset>
           <div data-step="4" data-missing-section hidden><h3>아직 비어 있는 칸</h3><ul data-missing-fields></ul></div>
-          <p data-step="4" data-lotte-final hidden>적은 내용을 확인하고 올려 주세요.</p>
+          <p data-step="4" data-lotte-final hidden>적은 내용을 확인하고 저장해 주세요.</p>
           <fieldset data-step="4" data-publication-fields hidden><legend>의뢰 확인</legend><div class="admin-confirmation-intake">
             <section class="admin-confirmation-question" aria-labelledby="listing-source-label">
               <h3 id="listing-source-label">누가 맡겼나요? <span class="admin-required">필수</span></h3>

@@ -30,7 +30,7 @@ export function publicationPriceValues(values = {}) {
 
 export function channelEligibility(channel, values = {}) {
   if (channel === 'lotte') return {eligible:true, reason:''};
-  if (channel !== 'jamsilsari') return {eligible:false, reason:'게시할 곳을 선택해 주세요.'};
+  if (channel !== 'jamsilsari') return {eligible:false, reason:'잠실살이에 올리는 매물이 아닙니다.'};
   if (!PUBLIC_TYPES.has(values.transactionType)) return {eligible:false, reason:'잠실살이는 매매·전세·월세만 올릴 수 있습니다.'};
   const address = String(values.address || '').trim();
   if (UNIT_NUMBER.test(address)) return {eligible:false, reason:'잠실살이 소재지에는 호수를 적을 수 없습니다.'};
@@ -48,13 +48,6 @@ export function latestPublicationRecord(rows, listingId) {
 export function latestPublication(rows, listingId) {
   const latest = latestPublicationRecord(rows, listingId);
   return latest && ACTIVE_TIERS.has(latest.tier) ? latest : null;
-}
-
-export function unlistReadbackStatus(rows, listingId) {
-  const latest = latestPublicationRecord(rows, listingId);
-  if (latest?.tier === 'withdrawn') return 'applied';
-  if (latest && ACTIVE_TIERS.has(latest.tier)) return 'not_applied';
-  return 'unknown';
 }
 
 export function canRetryPublication(result) {
