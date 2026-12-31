@@ -27,6 +27,36 @@ class ContractCheckBrowserTest(unittest.TestCase):
                 ) as context:
                     self.check_viewport(context, width)
 
+    def test_pdf_is_read_on_the_device_and_nothing_is_requested_elsewhere(self):
+        with sync_playwright() as runtime, runtime.chromium.launch(executable_path=CHROME, args=['--no-sandbox']) as browser:
+            with browser.new_context(viewport={'width': 390, 'height': 900}, locale='ko-KR', service_workers='block') as context:
+                maker = context.new_page()
+                maker.goto(self.origin + '/jamsilsari/contract-check.html', wait_until='networkidle')
+                maker.set_content('''<style>@font-face{font-family:K;src:url(/fonts/pretendard-register.woff2)}
+                  body{font:14px K} td{padding:4px 14px}</style><h2>부동산(주거용) 임대차 전자계약서</h2><p>☑ 전세 ☐ 월세</p><table>
+                  <tr><td>보 증 금<td>금 이억일천만 원정 (₩ 220,000,000 원)<tr><td>계 약 금<td>금 일천만 원정은 계약시에 지불하고 영수함.
+                  <tr><td>잔 금<td>금 이억 원정은 2027년 03월 02일에 지불한다.</table>''')
+                maker.evaluate('document.fonts.ready.then(() => true)')
+                contract = maker.pdf()
+                maker.close()
+                page = context.new_page()
+                outside, errors = [], []
+                page.on('request', lambda req: outside.append(req.url) if not req.url.startswith(self.origin + '/jamsilsari/') and not req.url.startswith(self.origin + '/fonts/') or req.method != 'GET' else None)
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(self.url, wait_until='networkidle')
+                outside.clear()
+                page.set_input_files('#contract-pdf', {'name': 'sample.pdf', 'mimeType': 'application/pdf', 'buffer': contract})
+                page.locator('#contract-results').wait_for(state='visible')
+                self.assertEqual(page.input_value('#total'), '220,000,000')
+                self.assertEqual(page.input_value('#balanceDate'), '2027-03-02')
+                self.assertIn('숫자는 2억 2,000만 원, 한글은 2억 1,000만 원', page.locator('#fix-results').inner_text())
+                page.set_input_files('#contract-pdf', {'name': 'broken.pdf', 'mimeType': 'application/pdf', 'buffer': b'not a pdf'})
+                page.get_by_text('이 PDF는 열지 못했어요.').wait_for()
+                self.assertEqual(page.input_value('#total'), '')
+                self.assertFalse(page.locator('#contract-results').is_visible())
+                self.assertEqual(outside, [])
+                self.assertEqual(errors, [])
+
     def check_viewport(self, context, width):
         external = []
 
@@ -83,8 +113,9 @@ class ContractCheckBrowserTest(unittest.TestCase):
         self.assertEqual(page.url,self.url)
         page.get_by_role('button', name='맞는지 보기').click()
         self.assertEqual(page.evaluate('document.activeElement.id'), 'contract-result-title')
-        self.assertIn('100만 원 적어요',page.locator('#fix-results').inner_text())
-        self.assertIn('맞춰 보지 못했어요',page.locator('#check-results').inner_text())
+        self.assertIn('100만 원 모자라요',page.locator('#fix-results').inner_text())
+        self.assertIn('달력에 없는 날',page.locator('#fix-results').inner_text())
+        self.assertEqual(page.locator('#contract-results li button').count(), 0)
         self.assertEqual(page.locator('#contract-results a[href="seek.html"]').count(), 1)
         self.assertEqual(page.locator('#contract-results a[href="tel:050714025055"]').count(), 1)
         self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), width)
@@ -102,8 +133,6 @@ class ContractCheckBrowserTest(unittest.TestCase):
             panel.evaluate('(panel,padding) => window.scrollBy(0,panel.getBoundingClientRect().top-padding)',padding)
             page.screenshot(path=str(output / f'contract-check-{width}.png'), animations='disabled')
 
-        page.get_by_role('button',name='잔금 칸으로 가기',exact=True).click()
-        self.assertEqual(page.evaluate('document.activeElement.id'), 'balance')
         page.fill('#balance','3억 1500만')
         self.assertFalse(page.locator('#contract-results').is_visible())
         page.fill('#middleDate','')

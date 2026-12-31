@@ -10,7 +10,7 @@ CSP = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">
 CONTRACT_CHECK_CSP = (
     "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; "
     "script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self'; "
-    "img-src 'self'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests"
+    "img-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; upgrade-insecure-requests"
 )
 
 class PlatformPagesTest(unittest.TestCase):

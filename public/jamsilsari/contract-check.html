@@ -2,10 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="index,follow">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>계약서 숫자, 서명 전에 맞춰 보세요 | 잠실살이</title>
 <meta name="description" content="전세, 월세, 매매 계약서에 적힌 금액과 날짜가 서로 맞는지 봐 드려요. 입력은 기기 밖으로 나가지 않아요.">
 <link rel="canonical" href="https://lottes.co.kr/jamsilsari/contract-check.html">
@@ -23,10 +23,18 @@
 <main class="wrap contract-main" id="main" tabindex="-1">
 <header class="intro contract-intro">
   <h1>계약서 숫자, 서명 전에 맞춰 보세요</h1>
-  <p>계약서에 적힌 금액과 날짜를 옮겨 적으면 서로 맞는지 봐 드려요. 적은 내용은 이 기기 밖으로 나가지 않아요.</p>
+  <p>PDF를 고르거나 숫자를 옮겨 적으면 금액과 날짜가 서로 맞는지 봐 드려요. 계약서는 이 기기에서만 읽고, 어디에도 보내거나 저장하지 않아요.</p>
 </header>
 <noscript><p>이 화면에서 숫자를 맞춰 보려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
 <div id="contract-entry" hidden>
+  <section class="panel contract-section" aria-labelledby="pdf-heading">
+    <h2 id="pdf-heading">계약서 PDF가 있으면</h2>
+    <label for="contract-pdf">PDF를 고르면 바로 읽어서 결과를 보여 드려요</label>
+    <input type="file" id="contract-pdf" accept="application/pdf,.pdf" aria-describedby="contract-pdf-help">
+    <p id="contract-pdf-help">전자계약서처럼 컴퓨터로 만든 PDF만 읽을 수 있어요. 잘못 읽을 수도 있으니 계약서와 한 번 비교해 주세요.</p>
+    <p id="contract-pdf-status" role="status"></p>
+  </section>
+  <p class="contract-or">PDF가 없으면 여기부터 적어 주세요.</p>
   <section class="panel contract-section" aria-labelledby="type-heading">
     <h2 id="type-heading">1. 계약 종류</h2>
     <label for="contract-type">어떤 계약인가요?</label>
@@ -112,15 +120,18 @@
 <section class="panel contract-section contract-results" id="contract-results" aria-labelledby="contract-result-title" hidden>
   <h2 id="contract-result-title" tabindex="-1" aria-describedby="contract-summary">확인 결과</h2>
   <p id="contract-summary"></p>
-  <p id="contract-reminder">옮겨 적다가 생긴 실수일 수 있어요. 계약서에 적힌 숫자를 다시 봐 주세요.</p>
   <section id="fix-group" aria-labelledby="fix-title" hidden>
-    <h3 id="fix-title">다시 보세요</h3>
+    <h3 id="fix-title">고칠 곳</h3>
     <ul id="fix-results" class="contract-findings"></ul>
   </section>
   <section id="check-group" aria-labelledby="check-title" hidden>
-    <h3 id="check-title">한번 확인하세요</h3>
+    <h3 id="check-title">한번 봐 주세요</h3>
     <ul id="check-results" class="contract-findings"></ul>
   </section>
+  <div class="contract-share">
+    <button type="button" id="contract-copy" hidden>결과 복사하기</button>
+    <p id="contract-copied" role="status"></p>
+  </div>
   <section class="contract-next" aria-labelledby="contract-next-title">
     <h3 id="contract-next-title">계약할 때 이것도 확인해 주세요</h3>
     <ul>

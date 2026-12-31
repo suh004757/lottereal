@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Pinned library files must keep their exact bytes.
+public/jamsilsari/vendor/** -text

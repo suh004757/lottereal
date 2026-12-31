@@ -58,6 +58,9 @@ PAGE_CSP = {
         "manifest-src 'self'; worker-src 'self'; form-action 'none'"),
     PUBLIC / 'jamsilsari' / 'owner-check.html': OWNER_CHECK_CSP,
     PUBLIC / 'jamsilsari' / 'status.html': OWNER_CHECK_CSP,
+    PUBLIC / 'jamsilsari' / 'contract-check.html': (
+        "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
+        "style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; upgrade-insecure-requests"),
     PUBLIC / 'jamsilsari' / 'index.html': MAP_CSP,
     PUBLIC / 'jamsilsari' / 'listing.html': _share_csp(MAP_CSP),
     PUBLIC / 'jamsilsari' / 'complex.html': _share_csp(STANDARD_CSP.replace(

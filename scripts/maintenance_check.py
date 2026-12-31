@@ -27,6 +27,9 @@ PUBLIC_CONTENT_JS = (
     PUBLIC / "js" / "utils" / "reportDates.mjs",
 )
 VENDOR_SHA256 = {
+    "jamsilsari/vendor/pdfjs/pdf.min.mjs": "522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42",
+    "jamsilsari/vendor/pdfjs/pdf.worker.min.mjs": "b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31",
+    "jamsilsari/vendor/pdfjs/korean-cmaps.mjs": "e46530a8ec2f2f9cdf4dfb4310cac542f1279d22143bfe451e7b1aa9e13f9880",
     "js/vendor/dompurify-3.4.15.min.js": "f263b05369e050fa175d4ecb9c9358eb4253602d510297adfb31df48b2f1c4d5",
     "js/vendor/marked-18.0.11.min.js": "69451c8541c9c1e7a4bf3ffc6f73c4d89633de92bfbe3e484dfe182ef8091f88",
     "js/vendor/supabase-2.45.4.min.js": "96277ec00e19df476d7396a8a2586b41ed1033dcf680f5aa79b0c556059792b8",
@@ -108,6 +111,10 @@ PAGE_CSP = {
     'jamsilsari/index.html': MAP_CSP,
     'jamsilsari/owner-check.html': PRIVATE_LINK_CSP,
     'jamsilsari/status.html': PRIVATE_LINK_CSP,
+    # Contracts are read on the visitor's device: this page may not connect anywhere.
+    'jamsilsari/contract-check.html': (
+        "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
+        "style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; upgrade-insecure-requests"),
     'jamsilsari/listing.html': _share_csp(MAP_CSP),
     'jamsilsari/complex.html': _share_csp(PUBLIC_CSP.replace(
         'https://wcs.pstatic.net;', 'https://wcs.pstatic.net https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js;')),

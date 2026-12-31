@@ -100,65 +100,75 @@ export function expectedEnds(start, months) {
   return [sameDay, iso(target)];
 }
 
+export function formatDay(value) {
+  const [y,m,d] = value.split('-').map(Number);
+  return `${y}년 ${m}월 ${d}일`;
+}
+
+// Each finding is one row: where it is, what is written, and what to do about it.
 export function checkContract(type, raw) {
   const sale = type==='sale';
   const totalLabel = sale ? '매매대금' : '보증금';
-  const findings = [];
-  const add = (level, code, message, ...fields) => findings.push({level, code, message, fields});
-  const read = (key, label, parser, skipped, optional=false) => {
+  const findings = [], missing = [];
+  const add = (level, code, where, written, suggest, ...fields) => findings.push({level, code, where, written, suggest, fields});
+  const read = (key, label, parser, optional=false) => {
     const input = raw[key] ?? '';
     if (isBlank(input)) {
-      if (!optional) add('check','MISSING',`${label} 칸이 비어 있어요. ${skipped}`,key);
+      if (!optional) missing.push([key,label]);
       return null;
     }
     const value = parser(input);
-    if (value===null) add('check','INVALID',parseDate(raw[key] ?? '')?.invalid ? `${label} 칸에 적은 날짜는 달력에 없어요. ${skipped}` : `${label} 칸에 적은 값을 읽기 어려워요. ${skipped}`,key);
+    if (value===null) {
+      const day = parseDate(input);
+      if (day?.invalid) add('fix','INVALID_DATE',label,formatDay(day.value),'달력에 없는 날이에요. 계약서의 날짜를 고쳐 달라고 하세요.',key);
+      else add('check','INVALID',label,input.trim().slice(0,40),'읽지 못해서 맞춰 보지 않았어요. 숫자로 다시 적어 주세요.',key);
+    }
     return value;
   };
-  const sumMissing = '금액 합계를 맞춰 보지 못했어요.';
-  const wordMissing = '한글로 적힌 금액과 비교하지 못했어요.';
-  const total = read('total',totalLabel,parseAmount,`${sumMissing}${!isBlank(raw.totalWords??'') ? ` ${wordMissing}` : ''}`);
-  const words = read('totalWords','한글로 적힌 금액',parseAmount,wordMissing,true);
-  const down = read('down','계약금',parseAmount,sumMissing);
-  const middle = read('middle','중도금',parseAmount,sumMissing,true);
-  const balance = read('balance','잔금',parseAmount,sumMissing);
-  if (type==='rent') read('rent','월세',parseAmount,'월세 금액을 읽지 못했어요. 월세는 보증금 합계에 더하지 않아요.');
+  const total = read('total',totalLabel,parseAmount);
+  const words = read('totalWords','한글로 적힌 금액',parseAmount,true);
+  const down = read('down','계약금',parseAmount);
+  const middle = read('middle','중도금',parseAmount,true);
+  const balance = read('balance','잔금',parseAmount);
+  if (type==='rent') read('rent','월세',parseAmount);
 
-  if (amountsDiffer(total, words)) add('fix','AMOUNT_WORD_DIGIT',`${totalLabel} 칸은 ${formatWon(total)}이고, 한글로 적힌 금액은 ${formatWon(words)}이에요. 두 금액이 달라요.`,'total','totalWords');
-  if (total!==null && down!==null && balance!==null && (middle!==null || isBlank(raw.middle??''))) {
-    const {sum,difference} = paymentAmounts(total,[down,middle,balance]);
-    if (difference!==0n) {
-      const items = middle===null ? '계약금과 잔금' : '계약금, 중도금, 잔금';
-      const gap = formatWon(difference<0n ? -difference : difference);
-      const note = middle===null ? ' 중도금 칸이 비어서 적어 주신 금액만 더했어요.' : '';
-      add('fix','PAYMENT_SUM',`${items}을 더하면 ${formatWon(sum)}이에요. 적힌 ${totalLabel} ${formatWon(total)}보다 ${gap} ${difference>0n ? '많아요' : '적어요'}.${note}`,'total','down','middle','balance');
-    }
+  const complete = down!==null && balance!==null && (middle!==null || isBlank(raw.middle??''));
+  const paid = complete ? paymentAmounts(0,[down,middle,balance]).sum : null;
+  if (amountsDiffer(total, words)) {
+    const right = paid===BigInt(total) ? total : paid===BigInt(words) ? words : null;
+    add('fix','AMOUNT_WORD_DIGIT',`${totalLabel}의 숫자와 한글`,`숫자는 ${formatWon(total)}, 한글은 ${formatWon(words)}`,
+      right===null ? '둘 중 맞는 금액으로 같게 적으세요.' : `나눠 내는 돈을 더하면 ${formatWon(right)}이에요. 이 금액이 맞는지 보고 둘을 같게 적으세요.`,'total','totalWords');
+  }
+  if (total!==null && paid!==null && paid!==BigInt(total) && !(words!==null && paid===BigInt(words))) {
+    const items = middle===null ? '계약금과 잔금' : '계약금, 중도금, 잔금';
+    const gap = paid>BigInt(total) ? paid-BigInt(total) : BigInt(total)-paid;
+    const others = BigInt(down)+BigInt(middle??0);
+    const fit = others<BigInt(total) ? `나머지가 맞다면 잔금은 ${formatWon(BigInt(total)-others)}이에요.` : '금액을 하나씩 다시 보세요.';
+    add('fix','PAYMENT_SUM',`${items}의 합`,`더하면 ${formatWon(paid)}, ${totalLabel}은 ${formatWon(total)}`,
+      `${formatWon(gap)} ${paid>BigInt(total) ? '많아요' : '모자라요'}. ${fit}`,'total','down','middle','balance');
   }
 
-  const readDate = (key, label, skipped, optional=false) => read(key,label,s => {
+  const readDate = (key, label, optional=false) => read(key,label,s => {
     const parsed = parseDate(s);
     return parsed && !parsed.invalid ? parsed.value : null;
-  },skipped,optional);
+  },optional);
   const labels = {signed:'계약일',middleDate:'중도금일',balanceDate:'잔금일'};
-  const orderMissing = '이 날짜가 포함된 순서는 맞춰 보지 못했어요.';
-  const payments = paymentDateKeys.filter(key => Object.hasOwn(labels,key)).map(key => [key,readDate(key,labels[key],orderMissing,key==='middleDate' && middle===null)]).filter(([,value]) => value!==null);
+  const payments = paymentDateKeys.filter(key => Object.hasOwn(labels,key)).map(key => [key,readDate(key,labels[key],key==='middleDate' && middle===null)]).filter(([,value]) => value!==null);
   for (let i=1; i<payments.length; i++) {
     const [first,a] = payments[i-1], [second,b] = payments[i];
-    if (datesOutOfOrder(a,b)) add('fix','DATE_ORDER',`${labels[first]}(${a})이 ${labels[second]}(${b})보다 늦게 적혀 있어요.`,first,second);
+    if (datesOutOfOrder(a,b)) add('fix','DATE_ORDER',`${labels[first]}과 ${labels[second]}`,`${labels[first]} ${formatDay(a)}, ${labels[second]} ${formatDay(b)}`,
+      `${labels[first]}이 ${labels[second]}보다 늦어요. 둘 중 잘못 적힌 날짜를 고치세요.`,first,second);
   }
   if (!sale) {
-    const checkingPeriod = !isBlank(raw.period??'') || raw.customPeriod===true;
-    const periodMissing = '적어 주신 기간과 임대 날짜를 맞춰 보지 못했어요.';
-    const leaseMissing = `임대 시작일과 종료일의 순서를 맞춰 보지 못했어요.${checkingPeriod ? ` ${periodMissing}` : ''}`;
-    const start = readDate('start','임대 시작일',leaseMissing);
-    const end = readDate('end','임대 종료일',leaseMissing);
-    const months = read('period','계약 기간',parsePeriod,periodMissing,!checkingPeriod);
-
-    if (datesOutOfOrder(start,end,true)) add('fix','PERIOD_ORDER','임대 종료일이 시작일보다 뒤인지 다시 봐 주세요.','start','end');
+    const start = readDate('start','임대 시작일');
+    const end = readDate('end','임대 종료일');
+    const months = read('period','계약 기간',parsePeriod,isBlank(raw.period??'') && raw.customPeriod!==true);
+    if (datesOutOfOrder(start,end,true)) add('fix','PERIOD_ORDER','임대 기간',`${formatDay(start)}부터 ${formatDay(end)}까지`,'끝나는 날이 시작하는 날보다 빠르거나 같아요. 연도를 먼저 보세요.','start','end');
     else if (start && end && months!==null) {
       const ends = expectedEnds(start,months);
-      if (!ends.includes(end)) add('check','PERIOD_MISMATCH',`임대 시작일에서 ${months}개월 뒤는 ${ends[0]}이에요. 그날이나 하루 전인 ${ends[1]}이 적힌 종료일과 맞는지 봐 주세요.`,'start','end','period');
+      if (!ends.includes(end)) add('check','PERIOD_MISMATCH','임대 종료일',formatDay(end),`${months}개월 계약이면 보통 ${formatDay(ends[1])}이나 ${formatDay(ends[0])}이에요.`,'start','end','period');
     }
   }
+  if (missing.length) add('check','MISSING','비어 있는 칸',missing.map(([,label]) => label).join(', '),'적어 주시면 그 부분도 맞춰 봐요.',...missing.map(([key]) => key));
   return findings;
 }

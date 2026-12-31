@@ -27,8 +27,19 @@
 .contract-findings {list-style:none; margin:0; padding:0; display:grid; gap:.6rem}
 .contract-findings li {border:1px solid var(--line); border-radius:.55rem; padding:.8rem; background:#fff9f1}
 #check-results li {background:var(--lake)}
-.contract-jumps {display:flex; gap:.45rem; flex-wrap:wrap}
-.contract-jumps button {text-align:left; padding-inline:.65rem}
+.contract-findings strong {display:block; font-size:1.0625rem}
+.contract-findings dl {margin:.45rem 0 0; display:grid; gap:.35rem}
+.contract-findings dl > div {border:0; padding:0; display:grid; grid-template-columns:5.2rem minmax(0,1fr); gap:.5rem}
+.contract-findings dt {color:var(--muted)}
+.contract-findings dd {text-align:left; margin:0; overflow-wrap:anywhere}
+.contract-findings dl > div:last-child dd {font-weight:600}
+.contract-share:not(:has(button:not([hidden]))) {display:none}
+.contract-share {margin-top:1rem}
+.contract-share p {margin:.4rem 0 0}
+.contract-share p:empty, #contract-pdf-status:empty {display:none}
+#contract-pdf {padding:.55rem; min-height:48px}
+#contract-pdf-status {margin:.6rem 0 0; font-weight:600; color:var(--ink) !important}
+.contract-or {margin:1.4rem 0 .8rem; font-weight:600}
 .contract-next {border-top:1px solid var(--line); padding-top:1.25rem}
 .contract-next ul {margin:.5rem 0; padding-left:1.3rem}
 .contract-next .button {text-align:center}
