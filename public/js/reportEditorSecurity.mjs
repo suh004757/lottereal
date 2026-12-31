@@ -1,3 +1,4 @@
+import { keepRangeTildes } from './reportRenderSecurity.mjs';
 export function mergeReportMetadata(existingMetadata, evidenceCount, lastEditedAt, status) {
   const base = existingMetadata && typeof existingMetadata === 'object' && !Array.isArray(existingMetadata)
     ? { ...existingMetadata }
@@ -19,7 +20,7 @@ export function buildSanitizedPreview({ title, markdown, marked, purifier }) {
   if (typeof marked?.parse !== 'function' || typeof purifier?.sanitize !== 'function') {
     throw new Error('미리보기 안전 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도하세요.');
   }
-  const rawHtml = marked.parse(String(markdown || ''));
+  const rawHtml = marked.parse(keepRangeTildes(markdown));
   return {
     title: String(title || '무제 리포트'),
     bodyHtml: purifier.sanitize(String(rawHtml || ''))

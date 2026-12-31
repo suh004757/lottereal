@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { keepRangeTildes } from '../public/js/reportRenderSecurity.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -187,7 +188,7 @@ function publicContentHash(report) {
     title: String(report?.title || '').trim(),
     summary: String(report?.summary || '').trim(),
     published: publishedDate(report),
-    body_html: markdown.parse(withoutLeadingMarkdownH1(report?.report_md || '')),
+    body_html: markdown.parse(keepRangeTildes(withoutLeadingMarkdownH1(report?.report_md || ''))),
     evidence_html: renderEvidence(report?.evidence_json),
   };
   return createHash('sha256').update(JSON.stringify(publicFields)).digest('hex');
@@ -427,7 +428,7 @@ export function renderStaticReport(report, siteUrl = 'https://lottes.co.kr', opt
   const published = publishedDate(report);
   const contentHash = options.contentHash || publicContentHash(report);
   const modified = dateOnly(options.modifiedDate) || sourceModifiedDate(report);
-  const body = markdown.parse(withoutLeadingMarkdownH1(report?.report_md || ''));
+  const body = markdown.parse(keepRangeTildes(withoutLeadingMarkdownH1(report?.report_md || '')));
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Article',
