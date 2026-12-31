@@ -154,10 +154,12 @@
   max-width: 62ch;
   margin: 1.4rem 0 0;
   color: var(--lr-navy);
+  word-break: keep-all;
 }
 
 .ap-wait strong {
   display: block;
+  font-weight: 700;
 }
 
 .ap-links {
