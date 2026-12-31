@@ -72,13 +72,6 @@ REQUIRED_REPORT_SECTIONS = (
     "## 자료와 한계",
 )
 
-REQUIRED_DISPUTE_SECTIONS = (
-    "## 법에서 확인할 부분",
-    "## 임대인·임차인이 각각 준비할 증거",
-    "## 대응 순서",
-    "## 결론이 달라지는 예외",
-)
-
 AI_STYLE_PHRASES = (
     "Executive Summary",
     "결론 및 전략적 시사점",
@@ -115,9 +108,6 @@ def validate_report_copy(report: dict) -> list[str]:
 
     content_type = str((report.get("metadata") or {}).get("content_type") or "")
     if content_type == "dispute_case":
-        for section in REQUIRED_DISPUTE_SECTIONS:
-            if section not in report_md:
-                errors.append(f"dispute section missing: {section}")
         if "법률 자문이 아닙니다" not in report_md:
             errors.append("dispute case requires a general-information legal disclaimer")
         official_legal_sources = [

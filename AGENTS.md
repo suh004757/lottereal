@@ -14,7 +14,7 @@
 5. Supabase `secret`/service급 key는 서버-side 자동화에서만 사용한다. 브라우저에는 public publishable/anon key만 둔다.
 6. Legal Bot 자문은 법령/계약/중개/개인정보/광고규정처럼 법적 판단이 필요한 경우에만 요청한다. Legal Bot credential/API/MCP는 legalbot profile에만 유지하며 이 repo/default profile로 복사하지 않는다.
 7. 관리자/문의/개인정보 관련 변경은 최소권한·비밀값 비노출·public deployment leakage 점검 후 진행한다.
-8. 승인 대기 없이 판단해서 매물/시세 데이터 최신화, McKinsey 스타일 시장 리포트 SQL insert, 모바일 UX 개선, 디자인/카피/레이아웃 개선, 코드 수정, 테스트, 커밋, main push, 헬스체크, 자동화 스케줄 조정을 수행할 수 있다.
+8. 승인 대기 없이 판단해서 매물/시세 데이터 최신화, 법률 검토와 검사를 거친 글 발행·수정, 모바일 UX 개선, 디자인/카피/레이아웃 개선, 코드 수정, 테스트, 커밋, main push, 헬스체크, 자동화 스케줄 조정을 수행할 수 있다.
 9. 레포 전체, 프론트+DB+자동화가 묶인 큰 점검은 SOL 모델 사용을 허용한다. 단순 one-file 수정은 기본 모델로 처리해도 된다.
 
 ## 하드 레일

@@ -62,7 +62,7 @@ class ReportCopyQualityTest(unittest.TestCase):
         self.assertIn("AI-style phrase", joined)
         self.assertIn("emoji", joined)
 
-    def test_dispute_case_requires_practical_sections_official_legal_source_and_disclaimer(self):
+    def test_dispute_case_requires_official_legal_source_and_disclaimer(self):
         report = {
             "title": "전월세집 곰팡이, 집주인이 고쳐야 하나요",
             "summary": "곰팡이 원인과 수선 책임이 갈리는 기준을 실제 판례와 공식 법령으로 정리했습니다.",
@@ -95,9 +95,12 @@ class ReportCopyQualityTest(unittest.TestCase):
         }
         self.assertEqual(validate_report_copy(report), [])
 
-        bad = {**report, "report_md": report["report_md"].replace("## 대응 순서", "## 참고")}
-        errors = "\n".join(validate_report_copy(bad))
-        self.assertIn("dispute section missing", errors)
+        renamed = {**report, "report_md": report["report_md"].replace("## 대응 순서", "## 무엇부터 할까요")}
+        self.assertEqual(validate_report_copy(renamed), [])
+        bad = {**report, "report_md": report["report_md"].replace("법률 자문이 아닙니다", "참고하세요")}
+        self.assertIn("legal disclaimer", "\n".join(validate_report_copy(bad)))
+        bad = {**report, "evidence_json": [{**source, "url": "https://www.molit.go.kr"} for source in report["evidence_json"]]}
+        self.assertIn("official legal source", "\n".join(validate_report_copy(bad)))
 
 
 if __name__ == "__main__":
