@@ -685,6 +685,15 @@ class SecondRoundRequirementsTests(unittest.TestCase):
         self.assertEqual(payload["status"], "published")
         self.assertFalse(upsert.call_args.kwargs["overwrite"])
 
+    def test_writers_choose_the_structure_but_sources_and_limits_stay(self):
+        value = article()
+        for old, new in zip(SECTIONS[:3], ("## 우리는 이렇게 봅니다", "## 숫자로 본 이유", "## 틀릴 수 있는 이유")):
+            value["report_md"] = value["report_md"].replace(old, new)
+        check = lambda item: job.validate_article(item, existing_articles=[], url_checker=lambda _: True, today=item["metadata"]["as_of"])
+        self.assertEqual(check(value), [])
+        value["report_md"] = value["report_md"].replace(SECTIONS[3], "## 끝")
+        self.assertTrue(any("required section" in error for error in check(value)))
+
     def test_a_cancelled_attempt_is_set_aside_so_the_article_can_be_retried(self):
         cms = job.SupabaseCMS({"SUPABASE_URL": "https://fixture.invalid", "SUPABASE_ANON_KEY": "fixture"})
         with mock.patch.object(job, "supabase_request", return_value=(204, None)) as request:

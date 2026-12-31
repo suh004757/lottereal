@@ -67,10 +67,8 @@ def supabase_request(
         raise RuntimeError(f"Supabase {method} {table} failed: HTTP {exc.code} {detail}") from exc
 
 
+# Writers choose their own structure; only the sources and limits section is fixed.
 REQUIRED_REPORT_SECTIONS = (
-    "## 먼저 볼 내용",
-    "## 확인된 흐름",
-    "## 상담 전에 확인할 점",
     "## 자료와 한계",
 )
 

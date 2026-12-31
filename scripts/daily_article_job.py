@@ -35,9 +35,6 @@ except ModuleNotFoundError:  # direct ``python scripts/daily_article_job.py`` ex
 
 REPO = Path(__file__).resolve().parents[1]
 REQUIRED_SECTIONS = (
-    "## 먼저 볼 내용",
-    "## 확인된 흐름",
-    "## 상담 전에 확인할 점",
     "## 자료와 한계",
 )
 APPROVED_SOURCE_DOMAINS = (
@@ -265,8 +262,8 @@ def validate_article(
             break
 
     evidence = article.get("evidence_json")
-    if not isinstance(evidence, list) or not 2 <= len(evidence) <= 5:
-        errors.append("two to five evidence sources are required")
+    if not isinstance(evidence, list) or not 2 <= len(evidence) <= 12:
+        errors.append("two to twelve evidence sources are required")
     else:
         official = False
         seen_urls: set[str] = set()
@@ -403,7 +400,7 @@ def legal_prompt(article: dict) -> str:
         "(3) 개인정보·근거 없는 비방·저작권 침해, (4) 결론을 뒤집는 중요 예외 누락뿐입니다. "
         "문제없는 문장, 말투나 조심스러운 표현은 고치지 말고 면책 문구를 덧붙이지 마세요. "
         "제목·요약은 사실이 틀렸을 때만 고치고, 구체적인 장소·그대로 쓸 질문·[1] 같은 출처 번호·결론은 유지하세요. "
-        "고정 검사에 필요한 네 제목(## 먼저 볼 내용, ## 확인된 흐름, ## 상담 전에 확인할 점, ## 자료와 한계)은 이름을 바꾸거나 지우지 말고, "
+        "글의 소제목은 이름을 바꾸거나 지우지 말고, 우리 의견이나 예측이라고 밝힌 문장은 매수·매도 권유나 수익 보장이 아니면 그대로 두며, "
         "마지막 기준일·변경 가능성·정보 제공 목적 문장도 유지하세요. 응답은 설명이나 코드펜스 없이 정확히 JSON 한 개만: "
         '{"verdict":"OK|EDIT|RED FLAG","reviewed_article_sha256":"해시","edits":'
         '[{"field":"title|summary|report_md","original":"정확한 원문","replacement":"고친 문장"}],'
@@ -424,7 +421,7 @@ def article_writing_prompt(today: str) -> str:
 - 관련 롯데부동산 글이나 페이지의 내부 링크를 1개 이상 넣으세요.
 - 날짜가 있는 시의성 있는 소재를 우선하세요.
 - 지역 이름만 빼면 전국 어디서나 통하는 글은 버리세요.
-- 먼저 볼 내용 / 확인된 흐름 / 상담 전에 확인할 점 / 자료와 한계 제목을 정확히 지키세요.
+- 구성과 소제목은 주제에 맞게 정하고, 마지막 소제목만 ## 자료와 한계로 쓰세요.
 metadata에는 content_type, content_topics, neighborhood, as_of, published_at을 넣고 두 날짜는 {today}로 쓰세요."""
 
 
