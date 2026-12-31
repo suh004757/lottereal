@@ -83,7 +83,8 @@ class BuildingRegisterBrowserTest(unittest.TestCase):
                     unit = form.get_by_label('호수 (조회에만 쓰고 손님에게 보이지 않아요)')
                     unit.fill('9909')
                     lookup = form.get_by_role('button', name='건축물대장에서 채우기')
-                    lookup.click()
+                    # Leaving the unit field is enough; the button stays for retries.
+                    unit.press('Tab')
                     form.get_by_text('이 지번에 건물이 여러 개 있어요.', exact=False).wait_for()
                     self.assertEqual(field('approved_on').input_value(), '')
                     self.assertEqual(field('total_floors').input_value(), '7')

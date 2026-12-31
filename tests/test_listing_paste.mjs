@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parseListingPaste, parseListingText} from '../public/js/listingTextParser.mjs';
+import {parseListingPaste, parseListingText, digitsFromSpeech} from '../public/js/listingTextParser.mjs';
 import {COMPLEX_ADDRESSES as address} from '../public/jamsilsari/js/listingRequestForm.mjs';
 
 const {complexes} = JSON.parse(readFileSync(new URL('../public/jamsilsari/data/complexes.json', import.meta.url)));
@@ -110,4 +110,15 @@ test('does not take a wrong number from everyday phrasing', () => {
     assert.ok(notes.some(({message}) => message.startsWith('금액을 하나로')), text);
   }
   assert.match(parse('엘스 전세 11억 5천 15층').description, /전세금 11억 5,000만원, 15층/);
+});
+
+test('dictated amounts and counts are read, and unclear ones are left alone', () => {
+  const read = text => { const {tx,fields} = parseListingPaste(text); return {tx,...fields}; };
+  const lease = read('잠실동 전세 삼억 오천만 원 방 세 개 욕실 두 개 십오층');
+  assert.deepEqual([lease.tx,lease.deposit,lease.rooms,lease.baths,lease.floor],['전세',35000,3,2,15]);
+  const rent = read('잠실동 월세 보증금 천만원에 월 팔십만원 방 하나');
+  assert.deepEqual([rent.tx,rent.deposit,rent.rent,rent.rooms],['월세',1000,80,1]);
+  assert.equal(read('삼전동 빌라 매매 오억 오천').price,55000);
+  assert.equal(digitsFromSpeech('석촌동 보증금 이천에 구십'),'석촌동 보증금 이천에 구십');
+  assert.equal(digitsFromSpeech('잠실 일대 수천만원 방 세입자 이사층 층간소음'),'잠실 일대 수천만원 방 세입자 이사층 층간소음');
 });

@@ -1034,6 +1034,7 @@ function bindUnifiedListingEditor() {
     },
   });
   propertyForm.querySelectorAll('[name="listingChannel"]').forEach(control => control.addEventListener('click', () => { channelChosen = true; })); // click also covers confirming the suggested one
+  propertyForm.elements.namedItem('address').addEventListener('change', () => complexPicker.infer());
   propertyForm.elements.namedItem('title').addEventListener('input', () => { titleEdited = true; });
   propertyForm.querySelector('[data-listing-direct]').onclick = () => listingSteps.show(1,true);
   propertyForm.querySelector('[data-listing-copy]').onclick = openListingCopyPicker;

@@ -18,7 +18,7 @@ class AdminReviewStage2Tests(unittest.TestCase):
         )
 
     def test_listing_form_has_step_groups_and_inline_errors(self):
-        for step, heading in enumerate(("가지고 있는 글이 있으면 붙여 넣으세요", "집 정보", "가격", "사진과 설명", "어디에 보일까요?")):
+        for step, heading in enumerate(("매물을 붙여 넣거나 말해 주세요", "집 정보", "가격", "사진과 이름", "어디에 보일까요?")):
             self.assertRegex(self.html, rf'data-step="{step}"[^>]*><legend>{heading.rstrip("?")}')
         for field in ("title", "transactionType", "price", "deposit", "monthlyRent", "address", "contactEmail"):
             self.assertIn(f'data-field-error="{field}"', self.html)

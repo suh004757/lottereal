@@ -17,3 +17,5 @@
 .contract-findings dl { display: grid; gap: 6px; margin: 8px 0 0; }
 .contract-findings dl > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; }
 .contract-findings dd { margin: 0; overflow-wrap: anywhere; }
+#contract-file {box-sizing:border-box;width:100%;min-height:96px;padding:24px 16px;border:2px dashed var(--admin-accent);border-radius:var(--admin-control-radius);background:var(--admin-selected);color:var(--admin-text);font-size:16px}
+#contract-file::file-selector-button {min-height:44px;margin-right:12px;padding:0 16px;border:1px solid var(--admin-accent);border-radius:var(--admin-control-radius);background:var(--admin-card);color:var(--admin-accent);font:inherit;font-weight:700;cursor:pointer}

@@ -74,6 +74,8 @@ class ListingWorkflowBrowserTests(unittest.TestCase):
         form.get_by_role('button',name='+1천만',exact=True).first.click()
         expect(field('price')).to_have_value('11000')
         field('price').fill('50000')
+        # The name is written from the address and the kind of deal, so nobody has to type it.
+        self.assertIn('매매',field('title').input_value())
         # A long step left halfway down must not hide the first field of the next one.
         step('5. 확인')
         scroller = form.locator('.admin-listing-scroll')

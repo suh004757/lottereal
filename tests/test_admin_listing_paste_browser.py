@@ -101,7 +101,7 @@ class AdminListingPasteBrowserTests(unittest.TestCase):
           field('title').value = '직원이 적은 제목';
           steps.show(0);
         }''')
-        summary = page.get_by_text('가지고 있는 글이 있으면 붙여 넣으세요', exact=True)
+        summary = page.get_by_text('매물을 붙여 넣거나 말해 주세요', exact=True)
         expect(summary).to_be_visible()
         source = page.get_by_role('textbox', name='매물 글')
         source.fill('엘스 33평 전세 11억 5천 15층 남향 3월초 입주 주차1대')
@@ -122,7 +122,7 @@ class AdminListingPasteBrowserTests(unittest.TestCase):
         page.get_by_role('button', name=re.compile('33평')).click()
         expect(page.locator('[name="area"]')).to_be_focused()
         expect(page.locator('[name="area"]')).to_have_value('')
-        expect(page.get_by_role('textbox', name=re.compile('매물 이름'))).to_have_value('직원이 적은 제목')
+        expect(page.locator('[name="title"]')).to_have_value('직원이 적은 제목')
         expect(page.locator('[name="move_in_mode"]')).to_have_value('')
         form = page.locator('#unifiedListingForm')
         form.evaluate('el => el.reset()')

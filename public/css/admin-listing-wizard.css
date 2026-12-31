@@ -33,10 +33,10 @@
 .listing-money-steps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}
 .listing-money-steps button {padding:4px;border:1px solid var(--admin-border);border-radius:var(--admin-control-radius);background:var(--admin-bg);color:var(--admin-text);cursor:pointer;white-space:nowrap}
 .admin-listing-editor__footer [data-required-remaining] {margin-right:auto}
+#unifiedListingForm [data-listing-image-picker] {width:100%;min-height:96px;border:2px dashed var(--admin-accent);background:var(--admin-selected);color:var(--admin-accent);font-size:18px;font-weight:700}
 @media (max-width:720px) {
   .admin-listing-editor:not(.request-mode) .admin-modal__header {align-items:center;margin-bottom:0;padding-bottom:8px;border-bottom:0}
   .admin-listing-editor:not(.request-mode) .admin-modal__header .admin-sub {display:none}
-  .admin-listing-editor:not(.request-mode) .admin-modal__header button {padding-inline:8px;border-color:transparent;color:var(--admin-accent)}
   .admin-listing-editor.active:not(.request-mode) > .admin-modal__content {padding:8px 16px 0}
   .admin-listing-editor .admin-wizard > nav {position:sticky;top:0;z-index:2;background:var(--admin-card)}
   .admin-listing-editor .admin-listing-form-sections fieldset {margin:0;padding:0 0 16px;border-radius:0;border:0}
@@ -54,7 +54,6 @@
   #unifiedListingForm .admin-money-field > span input {min-height:56px;font-size:22px;font-weight:700}
   .admin-listing-editor .admin-listing-form-sections label.admin-field:has(+ [data-complex-note]) {margin-bottom:12px}
   .admin-listing-editor .building-register button {width:100%}
-  #unifiedListingForm [data-listing-image-picker] {width:100%;min-height:96px;border:2px dashed var(--admin-accent);background:var(--admin-selected);color:var(--admin-accent);font-size:18px;font-weight:700}
   .admin-listing-editor [data-missing-fields] {display:flex;flex-wrap:wrap;gap:8px}
   .admin-listing-editor [data-missing-fields] button {width:auto;padding:4px 12px;border:1px solid var(--admin-accent);border-radius:var(--admin-control-radius);text-decoration:none}
   .admin-dashboard-shell .admin-listing-editor:not(.request-mode) .admin-listing-editor__footer {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding-block:8px max(12px,env(safe-area-inset-bottom))}

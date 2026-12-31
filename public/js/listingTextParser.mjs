@@ -259,8 +259,33 @@ function safeDraft(place, tx, fields, approxFee) {
 
 // Richer staff-editor mode. The old entry point keeps its narrow contract for
 // the other forms. The catalog is public static data, not a lookup on the note.
+const spokenDigits = {일:1,이:2,삼:3,사:4,오:5,육:6,칠:7,팔:8,구:9};
+const spokenCounts = {하나:1,한:1,둘:2,두:2,셋:3,세:3,넷:4,네:4};
+
+// Phone dictation writes amounts and counts as words. Only words next to a clear
+// unit become digits; "이천에 구십" stays as it is because its unit is not said.
+export function digitsFromSpeech(text) {
+  const number = words => {
+    if (/[일이삼사오육칠팔구]{2}/.test(words)) return words;
+    let total = 0, digit = 0;
+    for (const char of words) {
+      const place = {십:10,백:100,천:1000}[char];
+      if (place) { total += (digit || 1) * place; digit = 0; }
+      else digit = spokenDigits[char];
+    }
+    return total + digit;
+  };
+  return String(text ?? '')
+    .replace(/(?<![가-힣\d])([일이삼사오육칠팔구십백천]+)\s?(?=억|만\s?원|층(?!간|별)|평(?![가-힣]))/g, (_, words) => number(words))
+    .replace(/(억\s*)([일이삼사오육칠팔구십백천]+)(?=\s?만\s?원)/g, (_, unit, words) => unit + number(words))
+    .replace(/(억\s*)([일이삼사오육칠팔구])천(?![가-힣])/g, (_, unit, digit) => `${unit}${spokenDigits[digit]}천`)
+    .replace(/(방|욕실|화장실)(은|이)?\s*(?:(한|두|세|네)\s*(?:개|칸)|(하나|둘|셋|넷)(?![가-힣]))/g, (_, room, particle, short, long) => `${room} ${spokenCounts[short || long]}개`)
+    .replace(/(주차(?:는)?\s*)(한|두|세|네)\s*대(?![가-힣])/g, (_, label, count) => `${label}${spokenCounts[count]}대`)
+    .replace(/(보증금[^;\n]{1,20}?)에\s*월\s*(?=\d)/g, '$1에 월세 ');
+}
+
 export function parseListingPaste(input, complexes = []) {
-  const original = String(input ?? '').normalize('NFKC');
+  const original = digitsFromSpeech(String(input ?? '').normalize('NFKC'));
   let removedPrivate = false;
   const clean = original.replace(ENTRY, redact).replace(PHONE, redact).replace(UNIT, redact);
   function redact() { removedPrivate = true; return ' ; '; }

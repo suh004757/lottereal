@@ -251,6 +251,11 @@ export function mountBuildingRegister({form,address,lookup,root = document.creat
       if (fresh()) status.textContent = unavailable;
     } finally {search.disabled = false;}
   }
+  // Leaving the unit field starts the same lookup, so nobody has to find the button.
+  unit.addEventListener('change',() => {
+    const parcel = parcelFromAddress(address.value);
+    if (unit.value.trim() && parcel && !parcel.outside && !search.disabled) search.click();
+  });
   search.addEventListener('click',() => {
     clear();
     const parcel = parcelFromAddress(address.value);
