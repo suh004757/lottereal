@@ -2,6 +2,7 @@ import {BROKER_FEE, STAMP_NOTE, ownLegalFacts, tenantLabel} from './legalListing
 import {$,el,link,listingLink,unavailable,readIds,saveIds,setMessage} from './shared.mjs';
 import {selectListings,completedListings,loadDetail,listingPrice,monthlyCosts,costNote,costManwon,transactionType,mapEnabled,isConfirmedListing} from './platformListings.mjs';
 import {loadComplexes,factLine,matchComplex,complexHref} from './complexData.mjs';
+import {askForm} from './askListing.mjs';
 import {gallery,tradePanel,detailActions,onPhoneLayout,photoFirst,backToResults,previousComplex,rememberScroll} from './detailTools.mjs';
 import {listingShare,shareButton} from './publicShare.mjs';
 import {bindFilters,filterRows,initSearch,listingDate} from './browseFilters.mjs';
@@ -276,7 +277,7 @@ function costsPanel(row) {
   }
   return panel;
 }
-export async function showDetail(repo,account,visitEnabled = async () => false,readSun = async () => null,readScene = null) {
+export async function showDetail(repo,account,visitEnabled = async () => false,readSun = async () => null,readScene = null,askClient = null) {
   const target = $('#detail');
   backToResults();
   const catalog = await loadComplexes().catch(() => null);
@@ -343,7 +344,7 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
   const fav = favorite(row,account);
   const actions = detailActions(phone.getAttribute('href'),fav);
   // Outside the actions, which become a two-button bar on phones.
-  const written = listingNumberLabel(row) ? [link('글로 문의하기',`../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`,'button written-inquiry')] : [];
+  const written = askClient ? [askForm({id:row.id,number:row.listing_number,title:[row.dong,transactionType(row),listingPrice(row)].filter(Boolean).join(' ')},askClient)] : [];
   const contactTitle = el('h2','이 매물 문의');
   contact.append(contactTitle);
   if (row.status.tier !== 'ad_unconfirmed') contact.append(el('p',row.status.explanation));

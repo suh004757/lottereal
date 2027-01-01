@@ -11,6 +11,7 @@ const SOURCE_LABELS = Object.freeze({
   zigbang: '직방',
   dabang: '다방',
   naver: '네이버',
+  platform: '잠실살이',
   walkin: '방문·현장',
   other: '기타'
 });
@@ -34,6 +35,7 @@ const EN_SOURCE_LABELS = Object.freeze({
   zigbang: 'Zigbang',
   dabang: 'Dabang',
   naver: 'Naver or another online listing',
+  platform: 'Jamsilsari',
   walkin: 'Office visit',
   other: 'Other'
 });

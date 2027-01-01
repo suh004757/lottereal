@@ -1,5 +1,6 @@
 """Run the real public pages in Chromium with invented data and no network backend."""
 import json
+import os
 from pathlib import Path
 import unittest
 from urllib.parse import urlsplit
@@ -20,7 +21,7 @@ const client = {auth:{getSession:async()=>({data:{session:null}}),onAuthStateCha
  async rpc(name){return {data:name==='get_external_inquiry_activity' ? {items:['90000001','90000002'].map(listing_number=>({source:'zigbang',listing_number,
  transaction_type:'전세',received_bucket:new Date(Date.now()-3*86400000).toISOString().slice(0,10),activity_kind:'history',status:'received'}))} : []};},
  from(name){let data=[...(tables[name]||[])], single=false;
- return {select(){return this},order(){return this},range(){return this},limit(){return this},or(){data=[];return this},
+ return {async insert(rows){if(window.failInquiry)return {error:{code:'P0001'}};(window.inquiries ||= []).push(...rows);return {error:null}},select(){return this},order(){return this},range(){return this},limit(){return this},or(){data=[];return this},
  gt(k,value){data=data.filter(row=>row[k]>value);return this},eq(k,value){data=data.filter(row=>row[k]===value);return this},
  in(k,values){data=data.filter(row=>values.includes(row[k]));return this},maybeSingle(){single=true;return this},
  then(resolve){resolve(name==='pf_public_listing_numbers' && sessionStorage.getItem('legacy') ? {error:{code:'PGRST205'}} : {data:single?data[0]??null:data})}};}};
@@ -89,8 +90,34 @@ class ListingNumberBrowserTest(unittest.TestCase):
                         page.locator('#complex-search').press('Enter')
                         expect(page.locator('.listing-number')).to_have_text('매물번호 90000001 (직방과 같은 번호)')
                         fits()
-                        page.get_by_role('link',name='글로 문의하기').click()
-                        expect(page.locator('textarea[name=message]')).to_have_value('매물번호 90000001 매물에 대해 문의합니다.\n')
+                        page.locator('.ask-listing > summary').click()
+                        send = page.get_by_role('button',name='문의 남기기')
+                        send.click()
+                        expect(page.locator('.ask-listing [role=alert]')).not_to_be_empty()
+                        page.get_by_text('지금도 볼 수 있나요?').click()
+                        page.locator('.ask-listing textarea').fill('주말에 보고 싶어요')
+                        page.locator('.ask-listing [name=phone]').fill('010-0000-0000')
+                        send.click()
+                        expect(page.locator('.ask-listing [role=alert]')).to_have_text('개인정보 수집·이용 동의에 체크해 주세요.')
+                        page.locator('.ask-listing [name=privacy]').check()
+                        page.evaluate('window.failInquiry = true')
+                        send.click()
+                        expect(page.locator('.ask-listing [role=alert]')).to_contain_text('문의를 보내지 못했어요')
+                        expect(page.locator('.ask-listing [name=phone]')).to_have_value('010-0000-0000')
+                        fits()
+                        if os.environ.get('OFFICE_CAPTURES'):
+                            page.locator('.contact-slip').screenshot(path=f"{os.environ['OFFICE_CAPTURES']}/ask{width}.png")
+                        page.evaluate('window.failInquiry = false')
+                        send.click()
+                        expect(page.locator('.ask-receipt')).to_contain_text('문의를 남겼어요')
+                        saved = page.evaluate('window.inquiries')
+                        self.assertEqual(len(saved),1)
+                        self.assertEqual((saved[0]['listing_id'],saved[0]['phone'],saved[0]['status']),(AD,'01000000000','unread'))
+                        self.assertIn('90000001',saved[0]['listing_title'])
+                        self.assertIn('지금도 볼 수 있나요? 주말에 보고 싶어요',saved[0]['message'])
+                        self.assertEqual(saved[0]['metadata']['source_channel'],'platform')
+                        self.assertIs(saved[0]['metadata']['privacy_consent'],True)
+                        fits()
                         page.goto(origin+'/index.html')
                         receipts = page.locator('[data-receipt-list]')
                         expect(receipts.get_by_role('link',name='이 매물 보기')).to_have_attribute('href','jamsilsari/listing.html?id='+AD)

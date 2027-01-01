@@ -52,7 +52,7 @@ async function init() {
   if (page === 'index') await showIndex(repo,account);
   if (page === 'listing') await showDetail(repo,account,() => callPublicRpc('pf_visit_enabled',{}).catch(() => false),
     id => callPublicRpc('pf_listing_sun_read',{p_id:id}).catch(() => null),
-    id => callPublicRpc('pf_listing_sun_scene',{p_id:id}));
+    id => callPublicRpc('pf_listing_sun_scene',{p_id:id}),asyncAnonymous());
   if (page === 'complex') await showComplex(repo,account);
   if (page === 'me') await showMe(repo,account,memberClient);
   setMessage(accountUnavailable ? '계정 정보를 불러오지 못했습니다. 이 기기에서 매물 탐색과 찜을 계속할 수 있습니다.' : '');
