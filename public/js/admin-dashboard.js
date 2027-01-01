@@ -49,7 +49,7 @@ import { mountListingSeekMatches } from './adminSeekMatchView.mjs';
 import { loadComplexes } from '../jamsilsari/js/complexData.mjs';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
 import { mountAdminOwnerCheck, ownerFreshness, ownerPriceFields } from './adminOwnerCheck.mjs';
-import { mountAdminNav } from './adminNav.mjs';
+import { mountAdminNav, mountSimpleScreen } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
 import { resolveLotteRealListingChannelState, resolveLotteRealListingChannelStates } from './services/listingSeparation.mjs';
 import { DELETED_LISTINGS, LISTING_VISIBILITIES, filterAdminListings, formatAdminListingPrice, formatStoredManwon, listingVisibility, priceFieldVisibility } from './adminListingPresentation.mjs';
@@ -246,6 +246,7 @@ async function initAdminDashboard() {
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin, onJoinChanged:() => {
       refreshToday?.('officeJoins');refreshToday?.('officeJoinsForget');
     } });
+    simpleScreen = mountSimpleScreen();
     navigation = mountAdminNav(document.querySelector('[data-admin-navigation]'), {dashboard:true,onLogout:logout,onAddListing:startNewListing});
     dealsReview = mountAdminDeals(document.getElementById('deals-section'),platformApi);
     jointLedger = mountAdminJointLedger({
@@ -477,6 +478,7 @@ function activateSection(section) {
   return true;
 }
 
+let simpleScreen = false;
 function activateSectionFromHash() {
   const deepLink = parseAdminDeepLink(window.location.hash);
   if (deepLink) {
@@ -486,6 +488,12 @@ function activateSectionFromHash() {
     activateSection(deepLink.section);
 
     if (deepLink.section === 'member-withdrawals') loadMemberWithdrawals();
+    if (['listings','new-listing'].includes(deepLink.kind)) window.history.replaceState(null, '', '#properties');
+    // On the first load the form is made ready after this runs.
+    if (deepLink.kind === 'new-listing') {
+      backToOffice = simpleScreen;
+      setTimeout(startNewListing);
+    }
     return;
   }
   const requestedHash = window.location.hash.replace(/^#/, '') || 'dashboard';
@@ -1090,6 +1098,12 @@ async function loadMemberWithdrawals() {
 // 매물 모달 관련
 // ============================================
 
+// Someone who came from the 사무소 화면 only to post a home goes straight back there.
+let backToOffice = false;
+function leaveModal(force = false) {
+  if (closeModal(force) !== false && backToOffice) window.location.href = '../jamsilsari/office.html';
+}
+
 function startNewListing() {
   // Pressing the button while already writing a listing must not start over.
   if (propertyModal?.classList.contains('active')) return;
@@ -1105,8 +1119,8 @@ function startNewListing() {
  * - 이미지 선택 이벤트
  */
 function bindModal() {
-  if (closeModalBtn) closeModalBtn.addEventListener('click', () => closeModal());
-  if (cancelModalBtn) cancelModalBtn.addEventListener('click', () => closeModal());
+  if (closeModalBtn) closeModalBtn.addEventListener('click', () => leaveModal());
+  if (cancelModalBtn) cancelModalBtn.addEventListener('click', () => leaveModal());
   if (modalOverlay) modalOverlay.addEventListener('click', () => closeModal());
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !propertyModal?.classList.contains('active')) return;
@@ -2166,7 +2180,7 @@ function showUnifiedCompletion(listingId, channel, edited) {
     openModal();
   });
   const list = createAdminButton(listLabel,'admin-btn admin-btn--ghost');
-  list.addEventListener('click', () => closeModal(true));
+  list.addEventListener('click', () => leaveModal(true));
   actions.append(view,portal,another,list);
   propertyFormMessage.append(' ',actions);
   propertyForm.classList.add('has-save-receipt');

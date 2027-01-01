@@ -16,7 +16,7 @@ class AdminAuthGuardTest(unittest.TestCase):
         source = (PUBLIC / 'js' / 'admin-login.js').read_text(encoding='utf-8')
         self.assertIn("app_metadata?.role === 'admin'", source)
         self.assertIn('consumeAdminDeepLink', source)
-        self.assertIn('window.location.href = `./dashboard.html${consumeAdminDeepLink()}`', source)
+        self.assertIn('window.location.href = `./dashboard.html${simple}${consumeAdminDeepLink()}`', source)
 
     def test_google_only_login_is_minimal_and_keeps_runtime_admin_guard(self):
         html = (PUBLIC / 'admin' / 'login.html').read_text(encoding='utf-8')

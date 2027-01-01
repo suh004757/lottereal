@@ -34,12 +34,12 @@ class AccountSwitchBrowserTest(unittest.TestCase):
         self.browser = playwright.chromium.launch(executable_path=CHROME, headless=True, args=['--no-sandbox'])
         self.addCleanup(self.browser.close)
 
-    def open(self, width, office):
+    def open(self, width, office, admin=False):
         self.auth_calls = []
         self.saved = []
         context = self.browser.new_context(viewport={'width': width, 'height': 900})
         self.addCleanup(context.close)
-        user = {'id': USER, 'aud': 'authenticated', 'email': 'person@example.com', 'app_metadata': {'provider': 'kakao'}}
+        user = {'id': USER, 'aud': 'authenticated', 'email': 'person@example.com', 'app_metadata': {'provider': 'kakao', **({'role': 'admin'} if admin else {})}}
         session = {'access_token': 'a.b.c', 'refresh_token': 'r', 'token_type': 'bearer', 'expires_in': 3600,
                    'expires_at': int(time.time()) + 3600, 'user': user}
 
@@ -76,6 +76,8 @@ class AccountSwitchBrowserTest(unittest.TestCase):
                 route.fulfill(json=True, headers=cors)
             elif url.path.endswith('/member_my_requests'):
                 route.fulfill(json=[REQUEST, SEEK] if self.saved else [], headers=cors)
+            elif url.path.endswith('/auth/v1/settings'):
+                route.fulfill(json={'external': {'google': True}}, headers=cors)
             elif '/rest/v1/' in url.path:
                 route.fulfill(json=[], headers=cors)
             else:
@@ -90,8 +92,8 @@ class AccountSwitchBrowserTest(unittest.TestCase):
         return page
 
     def capture(self, page, name):
-        if os.environ.get('JAMSILSARI_LOGIN_CAPTURE_DIR'):
-            page.screenshot(path=Path(os.environ['JAMSILSARI_LOGIN_CAPTURE_DIR']) / f'{name}.png')
+        if folder := os.environ.get('JAMSILSARI_LOGIN_CAPTURE_DIR') or os.environ.get('OFFICE_CAPTURES'):
+            page.screenshot(path=Path(folder) / f'{name}.png')
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth - innerWidth'), 0)
 
     def test_office_member_moves_between_both_screens_without_signing_in_again(self):
@@ -115,6 +117,33 @@ class AccountSwitchBrowserTest(unittest.TestCase):
                 switch.get_by_role('link', name='중개사무소 화면').click()
                 page.wait_for_url('**/office.html')
                 self.assertEqual(self.auth_calls, [])
+                self.assertEqual(self.errors, [])
+
+    def test_staff_reach_every_screen_from_one_login(self):
+        for width in (360, 1280):
+            with self.subTest(width=width):
+                page = self.open(width, office=False, admin=True)
+                page.goto(self.root + 'me.html')
+                page.get_by_text('롯데부동산 관리자 계정이에요.').wait_for()
+                switch = page.get_by_role('navigation', name='화면 바꾸기')
+                self.assertEqual(switch.get_by_role('link').all_inner_texts(), ['손님 화면', '사무소 화면', '관리자 화면'])
+                self.capture(page, f'staff-me-{width}')
+                switch.get_by_role('link', name='사무소 화면').click()
+                page.get_by_role('link', name='매물 올리기').wait_for()
+                self.assertEqual(switch.locator('[aria-current]').inner_text(), '사무소 화면')
+                self.assertEqual(page.locator('.office-staff a').evaluate_all('links => links.map(a => a.getAttribute("href"))'), [
+                    '../admin/login.html?from=jamsilsari#new-listing', '../admin/login.html?from=jamsilsari#listings',
+                    '../admin/login.html?from=jamsilsari#site-inquiries'])
+                self.assertEqual(page.get_by_text('아직 사무소와 연결되지').count(), 0)
+                self.capture(page, f'staff-office-{width}')
+                # Google is asked once, and not again when the person comes back without choosing an account.
+                page.get_by_role('link', name='매물 올리기').click()
+                page.wait_for_url('**/jamsilsari/login.html*')
+                self.assertEqual([call['provider'] for call in self.auth_calls], [['google']])
+                page.goto(self.origin + '/admin/login.html')
+                page.get_by_role('button', name='Google 계정으로 계속').wait_for()
+                self.assertEqual(page.evaluate('sessionStorage.getItem("lr_admin_return_hash")'), '#new-listing')
+                self.assertEqual(len(self.auth_calls), 1)
                 self.assertEqual(self.errors, [])
 
     def test_visitor_has_no_office_shortcut_and_can_pick_another_account(self):

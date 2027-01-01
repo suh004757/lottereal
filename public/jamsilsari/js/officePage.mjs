@@ -1,5 +1,5 @@
 import {ENABLE_SIGN_IN,MEMBER_PHOTOS_ENABLED} from './config.mjs';
-import {el,rememberOffice,changeAccount} from './shared.mjs';
+import {el,rememberOffice,paintViewSwitch,isStaff,adminLink,changeAccount} from './shared.mjs';
 import {OFFICE_JOIN_INTRO} from './officeJoinPage.mjs';
 import {parseListingText} from '../../js/listingTextParser.mjs';
 import {officeDraft, todayInSeoul} from './officeDraft.mjs';
@@ -21,6 +21,18 @@ function joinOffice() {
   actions.append(el('a','이용 신청하기',{href:'office-join.html',class:'button primary'}),
     el('a','공동중개업소 이용 안내 (PDF)',{href:'../downloads/jamsilsari-office-guide.pdf',class:'button'}));
   list.append(el('p',OFFICE_JOIN_INTRO),actions,urgent);
+}
+// Our own homes live in one place, the admin screen, so staff never write a second copy here.
+function staffOffice(client) {
+  document.querySelector('.intro p').textContent = '롯데공인중개사사무소 화면이에요. 필요한 일 하나만 골라 누르세요.';
+  const actions = el('div',null,{class:'actions office-staff'});
+  actions.append(adminLink('매물 올리기','#new-listing','button primary'),adminLink('우리 매물 보기','#listings','button'),
+    adminLink('들어온 문의 보기','#site-inquiries','button'));
+  list.append(actions);
+  // The number is a help only; the button works without it.
+  client.from('inquiries').select('id',{count:'exact',head:true}).eq('status','unread').then(({count}) => {
+    if (active && count > 0) actions.lastElementChild.textContent = `들어온 문의 보기 (새 문의 ${count}건)`;
+  },() => {});
 }
 function clear() { active = false; list.replaceChildren(); message.textContent = ''; }
 window.addEventListener('pagehide', clear, {once:true});
@@ -74,8 +86,10 @@ async function init() {
     return;
   }
   actor = session.user.id;
+  if (isStaff()) paintViewSwitch('office');
   const {data:rows,error:failed} = await officeInviteClient(session.access_token).rpc('member_list_my_listings');
   if (!active) return;
+  if (failed?.code === '42501' && isStaff()) {message.textContent = '';staffOffice(officeInviteClient(session.access_token));return;}
   if (failed?.code === '42501') {
     rememberOffice(false);
     message.textContent = '이 계정은 아직 사무소와 연결되지 않았어요. 초대 링크를 받으셨다면 그 링크를 열어 주세요.';

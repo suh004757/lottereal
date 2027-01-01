@@ -626,6 +626,7 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 .view-switch .wrap {display:flex; gap:.25rem; padding-block:.35rem}
 .view-switch a {white-space:nowrap; display:inline-flex; align-items:center; min-height:44px; padding:0 1rem; border-radius:.5rem; color:white; font-weight:600; text-decoration:none}
 .view-switch a[aria-current] {background:white; color:var(--navy)}
+@media (max-width:30rem) {.view-switch a {padding:0 .6rem}}
 .view-switch a:focus-visible {outline:3px solid var(--yellow); outline-offset:-3px}
 .account-id {overflow-wrap:anywhere}
 .my-requests {list-style:none; margin:1rem 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr)); gap:.75rem}

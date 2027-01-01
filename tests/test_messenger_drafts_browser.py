@@ -46,6 +46,39 @@ class MessengerDraftsBrowserTests(unittest.TestCase):
                     with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as context:
                         self.exercise(context, width)
 
+    def test_one_job_without_the_admin_menus(self):
+        from playwright.sync_api import expect
+        with tempfile.TemporaryDirectory(prefix='admin-simple-') as home, sync_playwright() as runtime:
+            with runtime.chromium.launch(executable_path=CHROME,
+                    args=['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--disable-crash-reporter'],
+                    env={'HOME': home, 'XDG_CONFIG_HOME': home, 'XDG_CACHE_HOME': home}) as browser:
+                for width in (360, 1280):
+                    with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as context:
+                        self.bind_fixture(context)
+                        page = context.new_page()
+                        errors = []
+                        page.on('pageerror', lambda error: errors.append(str(error)))
+                        page.goto(imported.BASE + '/admin/dashboard.html?simple=1#new-listing')
+                        expect(page.locator('#unifiedListingEditor')).to_be_visible()
+                        bar = page.get_by_role('navigation', name='화면 바꾸기')
+                        expect(bar.get_by_role('link')).to_have_text(['손님 화면', '사무소 화면', '관리자 화면'])
+                        expect(page.locator('.admin-sidebar')).to_be_hidden()
+                        self.assertTrue(page.url.endswith('?simple=1#properties'))
+                        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth - innerWidth'), 0)
+                        if out := os.environ.get('OFFICE_CAPTURES'):
+                            page.screenshot(path=f'{out}/simple-{width}.png')
+                        self.assertGreater(page.locator('#unifiedListingEditor').bounding_box()['width'], min(width, 1120) * .85)
+                        page.locator('#closeModal').click()
+                        page.wait_for_url('**/jamsilsari/office.html')
+                        page.goto(imported.BASE + '/admin/dashboard.html?simple=1#listings')
+                        bar.get_by_role('link', name='관리자 화면').wait_for()
+                        if out := os.environ.get('OFFICE_CAPTURES'):
+                            page.screenshot(path=f'{out}/simple-list-{width}.png')
+                        bar.get_by_role('link', name='관리자 화면').click()
+                        expect(page.locator('.admin-sidebar')).to_be_visible()
+                        expect(bar).to_have_count(0)
+                        self.assertEqual(errors, [])
+
     def exercise(self, context, width):
         from playwright.sync_api import expect
         self.bind_fixture(context)

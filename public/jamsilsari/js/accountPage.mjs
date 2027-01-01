@@ -1,4 +1,4 @@
-import {$,el,link,readIds,saveIds,setMessage,requireResult,rememberOffice,paintViewSwitch,changeAccount,signOutHere} from './shared.mjs';
+import {$,el,link,readIds,saveIds,setMessage,requireResult,rememberOffice,paintViewSwitch,isStaff,adminLink,changeAccount,signOutHere} from './shared.mjs';
 import {OFFICE_JOIN_INTRO} from './officeJoinPage.mjs';
 import {CONSENT_VERSION,ENABLE_CONTRACTS,ENABLE_EMAIL_SIGN_IN,ENABLE_KAKAO_SIGN_IN,ENABLE_SIGN_IN} from './config.mjs';
 import {inviteContinuation} from './tenancyContract.mjs';
@@ -188,6 +188,12 @@ export async function showLogin(client) {
 }
 async function showOfficeEntry(target,token) {
   if (!token) return;
+  if (isStaff()) {
+    const actions = el('div',null,{class:'actions'});
+    actions.append(adminLink('관리자 화면으로 가기','','button primary'),link('사무소 화면으로 가기','office.html','button'));
+    target.append(el('p','롯데부동산 관리자 계정이에요.'),actions);
+    return;
+  }
   try {
     const {officeInviteClient} = await import('./client.mjs');
     const {data,error} = await officeInviteClient(token).rpc('member_list_my_listings');

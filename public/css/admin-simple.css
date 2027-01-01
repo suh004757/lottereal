@@ -196,3 +196,10 @@
 .messenger-drafts__photos img { width: 96px; height: 72px; border-radius: 6px; object-fit: cover; }
 .messenger-drafts__bar { display: flex; flex-wrap: wrap; gap: 8px; }
 .messenger-drafts__bar button { min-height: 48px; padding-inline: 16px; }
+
+/* One job opened from the 사무소 화면: no admin menus, only the way back. */
+.admin-simple-screen > .admin-sidebar,
+.admin-simple-screen .admin-area-tabs { display: none; }
+.admin-dashboard-shell.admin-simple-screen { display: block; }
+.admin-simple-bar { display: flex; gap: 4px; max-width: 1120px; margin: 0 auto 20px; }
+.admin-simple-bar a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; color: var(--admin-accent); font-size: 16px; font-weight: 600; white-space: nowrap; }

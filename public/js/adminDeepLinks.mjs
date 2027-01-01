@@ -10,6 +10,8 @@ const ROUTES = Object.freeze({
   'match-intros': { section: 'match-intros', kind: 'match-intro' },
   'site-feedback': { section: 'site-feedback', kind: 'site-feedback' },
   'imported-listings': { section: 'properties', kind: 'imported-listings' },
+  'listings': { section: 'properties', kind: 'listings' },
+  'new-listing': { section: 'properties', kind: 'new-listing' },
   'member-withdrawals': { section: 'member-withdrawals', kind: 'member-withdrawal' }
 });
 

@@ -5,7 +5,7 @@ import {
   signOutAdmin,
   getCurrentSessionUser
 } from './services/authService.js';
-import { consumeAdminDeepLink } from './adminDeepLinks.mjs';
+import { consumeAdminDeepLink, rememberAdminDeepLink } from './adminDeepLinks.mjs';
 import './adminTextSize.mjs';
 
 const googleLoginButton = document.getElementById('googleLoginButton');
@@ -13,12 +13,24 @@ const googleLoginButtonText = document.getElementById('googleLoginButtonText');
 const messageEl = document.getElementById('loginMessage');
 
 let authUnavailable = true;
+const SIMPLE = 'admin-simple-screen';
 
 async function init() {
   bindEvents();
   const buildingReturn = 'admin-building-return';
   if (new URLSearchParams(location.search).get('return') === 'building') {
     try {sessionStorage.setItem(buildingReturn,String(Date.now()+15*60*1000));} catch { /* Use the usual landing page. */ }
+  }
+
+  // 잠실살이 sends staff here. Ask Google once, and only once if they come back without an account.
+  const fromSite = new URLSearchParams(location.search).get('from') === 'jamsilsari';
+  if (fromSite) {
+    // A job started on the 사무소 화면 opens without the admin menus; 관리자 화면 opens everything.
+    try {
+      if (rememberAdminDeepLink()) sessionStorage.setItem(SIMPLE,'1');
+      else sessionStorage.removeItem(SIMPLE);
+    } catch { /* Use the usual landing page. */ }
+    history.replaceState(null, '', 'login.html');
   }
 
   if (!APP_CONFIG.SUPABASE_URL || !APP_CONFIG.SUPABASE_KEY) {
@@ -34,7 +46,11 @@ async function init() {
       let building = false;
       try {building = Number(sessionStorage.getItem(buildingReturn)) > Date.now();sessionStorage.removeItem(buildingReturn);} catch { /* Use the usual landing page. */ }
       if (building) window.location.href = '../jamsilsari/building.html?view=admin';
-      else window.location.href = `./dashboard.html${consumeAdminDeepLink()}`;
+      else {
+        let simple = '';
+        try {if (sessionStorage.getItem(SIMPLE)) simple = '?simple=1';sessionStorage.removeItem(SIMPLE);} catch { /* Open everything. */ }
+        window.location.href = `./dashboard.html${simple}${consumeAdminDeepLink()}`;
+      }
       return;
     }
     if (existingUser) {
@@ -52,6 +68,7 @@ async function init() {
     authUnavailable = false;
     googleLoginButton.disabled = false;
     googleLoginButtonText.textContent = 'Google 계정으로 계속';
+    if (fromSite && !existingUser) googleLoginButton.click();
   } catch (error) {
     console.error('[Admin] Failed to initialize Google login:', error);
     setButtonUnavailable();

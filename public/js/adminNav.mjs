@@ -48,6 +48,21 @@ function icon(path) {
   return svg;
 }
 
+// Someone who only came to post one home sees that job and the way back, not the admin menus.
+export function mountSimpleScreen(search = location.search) {
+  if (new URLSearchParams(search).get('simple') !== '1') return false;
+  document.body.classList.add('admin-simple-screen');
+  const bar = make('nav','admin-simple-bar');
+  bar.setAttribute('aria-label','화면 바꾸기');
+  for (const [text,href] of [['손님 화면','../jamsilsari/index.html'],['사무소 화면','../jamsilsari/office.html'],['관리자 화면','dashboard.html#dashboard']]) {
+    const link = make('a','',text);
+    link.href = href;
+    bar.append(link);
+  }
+  document.querySelector('.admin-main').prepend(bar);
+  return true;
+}
+
 export function mountAdminNav(root, { dashboard = false, onLogout, onAddListing } = {}) {
   const main = document.querySelector('.admin-main,.alert-admin-main');
   const counts = new Map();

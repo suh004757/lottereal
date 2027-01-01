@@ -24,6 +24,9 @@ export function listingLink(id) { return `listing.html?id=${encodeURIComponent(i
 const OFFICE_HINT = 'jamsilsari:office';
 const SESSION = 'jamsilsari-member-session';
 export const hasSession = () => {try {return Boolean(localStorage.getItem(SESSION));} catch {return false;}};
+export const isStaff = () => {try {return JSON.parse(localStorage.getItem(SESSION))?.user?.app_metadata?.role === 'admin';} catch {return false;}};
+// Opens the admin screen; without an admin session yet, Google is asked once on the way.
+export const adminLink = (text,place = '',classes = '') => link(text,`../admin/login.html?from=jamsilsari${place}`,classes);
 export const sessionUser = () => {try {return JSON.parse(localStorage.getItem(SESSION))?.user?.id ?? null;} catch {return null;}};
 // Another tab may sign out or change accounts while this one still shows the previous person's data.
 export function guardAccountScreen() {
@@ -68,14 +71,18 @@ export async function signOutHere(client) {
 export function rememberOffice(belongs) {
   try {if (belongs) localStorage.setItem(OFFICE_HINT,'1');else localStorage.removeItem(OFFICE_HINT);} catch { /* The switch is only a shortcut. */ }
 }
-export function paintViewSwitch() {
-  let belongs = false;
-  try {belongs = localStorage.getItem(OFFICE_HINT) === '1';} catch { /* No shortcut without storage. */ }
+export function paintViewSwitch(current = 'visitor') {
+  const staff = isStaff();
+  let belongs = staff;
+  try {belongs ||= localStorage.getItem(OFFICE_HINT) === '1';} catch { /* No shortcut without storage. */ }
   $('.view-switch')?.remove();
   if (!belongs || !hasSession()) return;
   const bar = el('nav',null,{class:'view-switch','aria-label':'화면 바꾸기'}), row = el('div',null,{class:'wrap'});
-  const here = link('손님 화면','index.html');here.setAttribute('aria-current','true');
-  row.append(here,link('중개사무소 화면','office.html'));bar.append(row);$('.site-head').before(bar);
+  const visitor = link('손님 화면','index.html'), office = link(staff ? '사무소 화면' : '중개사무소 화면','office.html');
+  (current === 'office' ? office : visitor).setAttribute('aria-current','true');
+  row.append(visitor,office);
+  if (staff) row.append(adminLink('관리자 화면'));
+  bar.append(row);$('.site-head').before(bar);
 }
 export function paintAuthLink(signedIn) {
   const authLink = $('[data-auth-link]');
