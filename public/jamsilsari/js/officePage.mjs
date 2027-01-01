@@ -6,6 +6,7 @@ import {officeDraft, todayInSeoul} from './officeDraft.mjs';
 import {lookupBuildingRegister} from '../../js/buildingRegister.mjs';
 import {buildingListingValues,takeBuildingTransfer} from '../../js/buildingTransfer.mjs';
 import {canPublish, editDraftFromRow, listingCommand, officeContext, reviewDue} from './memberOfficeActions.mjs';
+import {officeJointShares} from './officeJointShares.mjs';
 import {LISTING_LABELS, officePeople, officeRequests, roleLine} from './officeRequests.mjs';
 
 import {MEMBER_PHOTO_LIMIT, prepareMemberPhotos, uploadMemberPhotos} from './memberPhotos.mjs';
@@ -100,7 +101,7 @@ async function init() {
       return !broken && Array.isArray(found) ? found : null;
     } catch { return null; }
   };
-  const [requests,people] = context ? await Promise.all([extra('member_list_listing_requests'),extra('member_list_office_people')]) : [null,null];
+  const [requests,people,shares] = context ? await Promise.all([extra('member_list_listing_requests'),extra('member_list_office_people'),extra('member_list_joint_shares')]) : [null,null,null];
   if (!active) return;
   if (context) list.append(roleLine(context.role,people?.find(person => person.me)?.display_name));
   if (!context) list.append(el('p','사무소 권한을 확인할 수 없어 조회만 가능합니다.'));
@@ -187,6 +188,9 @@ async function init() {
         editTarget = target; openWriting();
         draft.load({...row.payload,co_brokerage:row.payload.co_brokerage === true,photo_paths:row.payload.photo_paths ?? []});
       }}) : el('p','승인 요청 목록을 불러오지 못했어요. 화면을 새로 불러와 주세요.'));
+    const joint = officeJointShares({rows:shares,canAnswer:canPost,controls,
+      answer:(row,ours,result,done) => run(['member_answer_joint_share',{p_id:row.id,p_ours:ours}],result,done)});
+    if (joint) list.append(joint);
     list.append(el('h2','올라가 있는 매물'));
   }
   const ledger = el('ul',null,{class:'office-ledger'});

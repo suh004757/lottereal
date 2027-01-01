@@ -50,6 +50,8 @@ class JointBrowserTests(unittest.TestCase):
               row.needs_review = Boolean(row.listing_id && row.consent !== 'allowed');
             } else rows.push({id:crypto.randomUUID(), ...args.p_values});
           }
+          if (name === 'pf_admin_joint_offices') return {data:{offices:globalThis.joinedOffices ?? [], shares:(globalThis.jointShares ??= [])}};
+          if (name === 'pf_admin_joint_share') globalThis.jointShares = args.p_on ? [{joint_id:args.p_id, office_id:args.p_office, office_name:'합성 중개사무소', answer:null, last_seen:null}] : [];
           if (name === 'pf_admin_joint_set_hidden') rows.find(r => r.id === args.p_id).hidden_at = args.p_hidden ? '2026-01-01' : null;
           if (name === 'pf_admin_joint_create_listing') {
             jointWrites.push(args);
@@ -127,6 +129,8 @@ class JointBrowserTests(unittest.TestCase):
         expect(publish).to_be_enabled()
         if captures := os.environ.get('LOTTEREAL_ALERT_CAPTURES'):
             page.screenshot(path=f'{captures}/joint-{width}.png', full_page=True)
+        expect(card.get_by_text('가입한 사무소와 함께 보기')).to_have_count(0)
+        page.evaluate("globalThis.joinedOffices = [{id:'00000000-0000-4000-8000-0000000000a9',name:'합성 중개사무소'}]")
         status = section.locator('[name=joint_status]')
         card.get_by_role('button', name='숨기기').click()
         expect(card).to_have_count(0)
@@ -134,6 +138,16 @@ class JointBrowserTests(unittest.TestCase):
         card.get_by_role('button', name='복원').click()
         expect(card).to_have_count(0)
         status.select_option('available')
+        card.get_by_text('가입한 사무소와 함께 보기').click()
+        expect(card.get_by_label('이 매물을 준 사무소')).to_have_value('00000000-0000-4000-8000-0000000000a9')
+        card.get_by_role('button', name='이 매물 함께 보기').click()
+        expect(section.get_by_text('합성 중개사무소에 보냈습니다.', exact=False)).to_be_visible()
+        card.get_by_text('가입한 사무소와 함께 보기 (1곳)').click()
+        expect(card.get_by_text('그 사무소의 확인을 기다립니다', exact=False)).to_be_visible()
+        if captures := os.environ.get('OFFICE_CAPTURES'):
+            page.screenshot(path=f'{captures}/joint-share-{width}.png', full_page=True)
+        card.get_by_role('button', name='그만 보여 주기').click()
+        expect(card.get_by_text('(1곳)', exact=False)).to_have_count(0)
         publish.click()
         editor = page.locator('#unifiedListingForm')
         expect(editor).to_be_visible()

@@ -127,6 +127,7 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
   const addEditor = el('div');
   add.append(addToggle, addEditor);
   host.replaceChildren(add, filters, status, list);
+  let sharing = {offices: [], shares: []};
   let rows = [], loading = false, mutation = false, query = '', resultsOnly = false;
 
   async function call(name, args) {
@@ -224,6 +225,37 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
     return form;
   }
   addEditor.append(editForm({}));
+  const ANSWERS = {ours: '보고 있습니다', not_ours: '자기 매물이 아니라고 답했습니다'};
+  // Stays out of sight until another office has joined.
+  function sharePanel(row) {
+    const given = sharing.shares.filter(share => share.joint_id === row.id);
+    const offices = row.hidden_at ? [] : sharing.offices.filter(office => !given.some(share => share.office_id === office.id));
+    if (!given.length && !offices.length) return null;
+    const panel = el('details', '', {class: 'joint-ledger__details'});
+    panel.append(el('summary', given.length ? `가입한 사무소와 함께 보기 (${given.length}곳)` : '가입한 사무소와 함께 보기'),
+      el('p', '그 사무소에는 거래 종류, 동네, 금액, 면적, 상태만 보입니다. 건물 이름, 메모, 전화번호, 손님 정보는 보이지 않습니다.'));
+    for (const share of given) {
+      const line = el('p', `${share.office_name}: ${ANSWERS[share.answer] ?? '그 사무소의 확인을 기다립니다'}${share.last_seen ? ` (마지막으로 본 날 ${displayDate(share.last_seen)})` : ''} `);
+      const stop = el('button', '그만 보여 주기', {type: 'button', class: 'admin-btn admin-btn--ghost', 'aria-label': `${share.office_name}에 그만 보여 주기`});
+      stop.addEventListener('click', () => mutate(() => call('pf_admin_joint_share', {p_id: row.id, p_office: share.office_id, p_on: false}), `${share.office_name}에 더 보이지 않습니다.`));
+      line.append(stop);
+      panel.append(line);
+    }
+    if (offices.length) {
+      const same = offices.find(office => text(office.name) === text(row.source_office));
+      const office = select('share_office', {'': '사무소 고르기', ...Object.fromEntries(offices.map(item => [item.id, item.name]))}, same?.id ?? '');
+      const start = el('button', '이 매물 함께 보기', {type: 'button', class: 'admin-primary'});
+      start.addEventListener('click', () => {
+        const chosen = offices.find(item => item.id === office.value);
+        if (!chosen) { message('함께 볼 사무소를 골라 주세요.', 'error'); office.focus(); return; }
+        mutate(() => call('pf_admin_joint_share', {p_id: row.id, p_office: chosen.id, p_on: true}), `${chosen.name}에 보냈습니다. 그 사무소가 맞다고 답하면 자세한 내용이 보입니다.`);
+      });
+      const buttons = el('div', '', {class: 'joint-ledger__form-actions'});
+      buttons.append(start);
+      panel.append(field('이 매물을 준 사무소', office), buttons);
+    }
+    return panel;
+  }
   function card(row) {
     const item = el('li', '', {class: `joint-ledger__card${row.hidden_at ? ' is-hidden' : ''}`});
     const main = el('div', '', {class: 'admin-listing-detail joint-ledger__summary'});
@@ -253,7 +285,9 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
     actions.append(hide);
     const details = el('details', '', {class: 'joint-ledger__details'});
     details.append(el('summary', '내용 수정'), editForm({...row}));
+    const share = sharePanel(row);
     item.append(main, actions, details);
+    if (share) item.append(share);
     return item;
   }
   function render() {
@@ -278,6 +312,9 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
       const result = await call('pf_admin_joint_list');
       if (!Array.isArray(result)) throw new Error('목록 형식을 확인하지 못했습니다.');
       rows = result;
+      // Sharing is extra: without it the listings above still work.
+      const found = rows.length ? await call('pf_admin_joint_offices').catch(() => null) : null;
+      sharing = Array.isArray(found?.offices) && Array.isArray(found?.shares) ? found : {offices: [], shares: []};
       render();
       if (!keepMessage) message('');
       onLoad?.();

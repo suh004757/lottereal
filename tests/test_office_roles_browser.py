@@ -46,7 +46,7 @@ class OfficeRolesBrowserTests(unittest.TestCase):
         people = [{'id': f'00000000-0000-4000-8000-00000000020{i}', 'display_name': name, 'role': r, 'joined_at': '2026-12-01T00:00:00Z', 'me': r == role}
                   for i, (name, r) in enumerate([('예시대표', '대표'), ('예시소속', '소속공인중개사'), ('예시보조', '중개보조원')])]
         data = {'member_list_my_listings': [ROW], 'member_my_office_context': {'office_id': OFFICE, 'role': role},
-                'member_list_listing_requests': requests, 'member_list_office_people': people}
+                'member_list_joint_shares': getattr(self, 'shares', []), 'member_list_listing_requests': requests, 'member_list_office_people': people}
         ctx.route('**/*', lambda route: route.continue_() if route.request.url.startswith(self.base) else route.abort())
         ctx.route('**/jamsilsari/js/client.mjs*', lambda route: route.fulfill(content_type='text/javascript', body=f'''
           const session = {{user:{{id:'00000000-0000-4000-8000-000000000062'}},access_token:'fixture'}};
@@ -70,6 +70,34 @@ class OfficeRolesBrowserTests(unittest.TestCase):
         self.assertEqual(page.evaluate('document.documentElement.scrollWidth - innerWidth'), 0)
         if out := os.environ.get('OFFICE_CAPTURES'):
             page.screenshot(path=f'{out}/{name}.png', full_page=True)
+
+    def test_shared_joint_listings(self):
+        from playwright.sync_api import expect
+        base = {'transaction_type': 'monthly', 'neighborhood': '삼전동', 'sale_price': None, 'deposit': 5000, 'monthly_rent': 80, 'received_on': '2026-12-20'}
+        ours = '00000000-0000-4000-8000-000000000301'
+        self.shares = [{**base, 'id': ours, 'answer': None}, {**base, 'id': ours[:-1] + '2', 'answer': 'ours', 'status': 'available', 'area': 29.7, 'listing_id': LISTING}]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage'])
+            for width in (360, 1280):
+                with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
+                    page = self.open(ctx, '대표', [])
+                    box = page.get_by_role('region', name='롯데부동산과 함께 중개하는 매물')
+                    expect(box.get_by_text('삼전동 월세 보증금 5,000만원, 월세 80만원')).to_have_count(2)
+                    expect(box.get_by_role('link', name='손님이 보는 화면')).to_have_attribute('href', 'listing.html?id=' + LISTING)
+                    self.capture(page, f'joint-shares-{width}')
+                    box.get_by_role('button', name='우리가 준 매물이 맞아요').click()
+                    expect(box.get_by_text('확인했어요.', exact=False)).to_be_focused()
+                    self.assertEqual(page.evaluate('window.calls'), [['member_answer_joint_share', {'p_id': ours, 'p_ours': True}]])
+                with browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
+                    page = self.open(ctx, '중개보조원', [])
+                    expect(page.get_by_text('대표나 소속공인중개사가 답해 주세요.')).to_be_visible()
+                    expect(page.get_by_role('button', name='우리가 준 매물이 맞아요')).to_have_count(0)
+            self.shares = []
+            with browser.new_context(viewport={'width': 360, 'height': 900}) as ctx:
+                page = self.open(ctx, '대표', [])
+                expect(page.get_by_role('heading', name='올라가 있는 매물')).to_be_visible()
+                expect(page.get_by_text('롯데부동산과 함께 중개하는 매물')).to_have_count(0)
+            browser.close()
 
     def test_roles(self):
         from playwright.sync_api import expect
