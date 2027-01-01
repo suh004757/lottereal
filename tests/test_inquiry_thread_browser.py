@@ -51,6 +51,33 @@ class InquiryThreadBrowserTest(unittest.TestCase):
         self.assertEqual(len(sent), count + 1)
         self.assertEqual(sent[-1]['p_metadata']['source_channel'], 'platform')
 
+    def window(self, page, panel, expect, messages, shots):
+        field = panel.get_by_label('이어서 물어보기')
+        field.fill('주차도 되나요?')
+        field.press('Shift+Enter')
+        field.press('Enter')
+        expect(panel.locator('.talk-mine').last).to_contain_text('주차도 되나요?')
+        self.assertEqual(len(messages), 1)
+        if shots:
+            page.screenshot(path=f'{shots}/ask-window.png')
+        field.press('Escape')
+        expect(panel).to_be_hidden()
+        start = page.locator('.ask-float')
+        expect(start).to_be_focused()
+        expect(start).to_have_text('내 문의 보기')
+        start.click()
+        expect(panel.locator('.talk-mine')).to_have_count(2)
+        panel.get_by_role('link', name='문의 목록과 새 문의').click()
+        expect(panel.get_by_role('heading', name='이 기기에서 남긴 문의')).to_be_visible()
+        self.assertNotIn(TOKEN, page.url)
+        panel.get_by_role('button', name='닫기').click()
+        expect(panel).to_be_hidden()
+        page.set_viewport_size({'width': 800, 'height': 900})
+        start.click()
+        page.wait_for_url('**/inquiry.html')
+        page.set_viewport_size({'width': 1280, 'height': 900})
+        messages.clear()
+
     def flow(self, context, expect, width):
         origin, messages, fail, seen, sent = 'http://127.0.0.1', [], [], [], []
 
@@ -95,12 +122,18 @@ class InquiryThreadBrowserTest(unittest.TestCase):
         if shots:
             page.screenshot(path=f'{shots}/ask-float-{width}.png')
         start.click()
+        panel = page.get_by_role('dialog', name='문의하기')
+        if width >= 900:
+            expect(panel).to_be_visible()
+            self.assertTrue(page.url.endswith('/me.html'), 'a computer keeps the page in view')
         expect(page.get_by_role('heading', name='새로 문의하기')).to_be_visible()
         expect(page.locator('#talk-list')).to_be_hidden()
         if shots:
             page.screenshot(path=f'{shots}/ask-start-{width}.png', full_page=True)
         self.ask(page, expect, sent, fail)
         self.assertEqual((sent[-1]['p_listing_id'], sent[-1]['p_listing_title']), (None, '일반 문의'))
+        if width >= 900:
+            self.window(page, panel, expect, messages, shots)
         page.goto(origin + '/jamsilsari/inquiry.html?source=zigbang&ref=50181019')
         expect(page.get_by_role('heading', name='직방 매물번호 50181019 문의')).to_be_visible()
         self.ask(page, expect, sent, fail)

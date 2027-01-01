@@ -96,14 +96,33 @@ export async function changeAccount(client,target) {
   location.replace(`login.html?return=${encodeURIComponent(target)}&switch=1`);
 }
 const ASK_PAGES = new Set(['index','complex','me','guide','building','terms']);
-// Opens a full page, not a small window: a keyboard would cover a small window on a phone.
+// A phone opens a full page, because its keyboard would cover a small window.
 function paintAsk() {
   if (!ASK_PAGES.has(document.body.dataset.page)) return;
   document.body.classList.add('has-ask');
   document.body.append(link(myInquiries().length ? '내 문의 보기' : '문의하기','inquiry.html','ask-float'));
 }
+// A computer keeps the page in view and opens the conversation in a window at the corner.
+function askInWindow() {
+  const wide = matchMedia('(min-width:900px) and (min-height:600px) and (pointer:fine)');
+  let opening = false;
+  document.addEventListener('click',async event => {
+    const target = event.target.closest?.('a[href^="inquiry.html"]');
+    if (!target || !wide.matches || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (opening) return;
+    opening = true;
+    try {
+      const {openPanel,showAll} = await import('./inquiryPanel.mjs');
+      if (target.closest('.ask-panel')) showAll();
+      else await openPanel(target,target.hash.slice(1));
+    } catch { location.assign(target.href); }
+    finally { opening = false; }
+  });
+}
 export function shell() {
   paintAsk();
+  askInWindow();
   $('[data-brand]').textContent = BRAND_NAME;
   const title = document.title || $('h1').textContent;
   document.title = title.endsWith(BRAND_NAME) ? title : `${title} | ${BRAND_NAME}`;
