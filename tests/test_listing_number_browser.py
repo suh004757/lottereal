@@ -18,10 +18,12 @@ if (location.pathname.startsWith('/jamsilsari/')) v.push({...v[0],listing_id:IDS
 const numbers = IDS.map((listing_id,i) => ({listing_id,listing_number:i ? '삼전 3번':'90000001',search_key:i ? '삼전:3':'90000001',is_imported:!i}));
 const tables = {property_listings:rows,pf_public_listing_verifications_h1:v,pf_public_listing_numbers:numbers};
 const client = {auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
- async rpc(name){return {data:name==='get_external_inquiry_activity' ? {items:['90000001','90000002'].map(listing_number=>({source:'zigbang',listing_number,
+ async rpc(name,args){if(name==='pf_submit_inquiry_with_link'){if(window.failInquiry)return {error:{code:'P0001'}};
+  (window.inquiries ||= []).push({listing_id:args.p_listing_id,listing_title:args.p_listing_title,phone:args.p_phone,message:args.p_message,metadata:args.p_metadata});return {data:{token:'c'.repeat(64)},error:null}}
+  return {data:name==='get_external_inquiry_activity' ? {items:['90000001','90000002'].map(listing_number=>({source:'zigbang',listing_number,
  transaction_type:'전세',received_bucket:new Date(Date.now()-3*86400000).toISOString().slice(0,10),activity_kind:'history',status:'received'}))} : []};},
  from(name){let data=[...(tables[name]||[])], single=false;
- return {async insert(rows){if(window.failInquiry)return {error:{code:'P0001'}};(window.inquiries ||= []).push(...rows);return {error:null}},select(){return this},order(){return this},range(){return this},limit(){return this},or(){data=[];return this},
+ return {select(){return this},order(){return this},range(){return this},limit(){return this},or(){data=[];return this},
  gt(k,value){data=data.filter(row=>row[k]>value);return this},eq(k,value){data=data.filter(row=>row[k]===value);return this},
  in(k,values){data=data.filter(row=>values.includes(row[k]));return this},maybeSingle(){single=true;return this},
  then(resolve){resolve(name==='pf_public_listing_numbers' && sessionStorage.getItem('legacy') ? {error:{code:'PGRST205'}} : {data:single?data[0]??null:data})}};}};
@@ -112,11 +114,15 @@ class ListingNumberBrowserTest(unittest.TestCase):
                         expect(page.locator('.ask-receipt')).to_contain_text('문의를 남겼어요')
                         saved = page.evaluate('window.inquiries')
                         self.assertEqual(len(saved),1)
-                        self.assertEqual((saved[0]['listing_id'],saved[0]['phone'],saved[0]['status']),(AD,'01000000000','unread'))
+                        self.assertEqual((saved[0]['listing_id'],saved[0]['phone']),(AD,'01000000000'))
                         self.assertIn('90000001',saved[0]['listing_title'])
                         self.assertIn('지금도 볼 수 있나요? 주말에 보고 싶어요',saved[0]['message'])
                         self.assertEqual(saved[0]['metadata']['source_channel'],'platform')
                         self.assertIs(saved[0]['metadata']['privacy_consent'],True)
+                        expect(page.locator('.ask-receipt').get_by_role('link',name='내 문의 보기')).to_have_attribute('href','inquiry.html#'+'c'*64)
+                        page.reload()
+                        page.locator('.ask-listing > summary').click()
+                        expect(page.get_by_role('link',name='이 집에 남긴 내 문의와 답 보기')).to_have_attribute('href','inquiry.html#'+'c'*64)
                         fits()
                         page.goto(origin+'/index.html')
                         receipts = page.locator('[data-receipt-list]')

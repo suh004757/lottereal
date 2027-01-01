@@ -58,6 +58,7 @@ PAGE_CSP = {
         "manifest-src 'self'; worker-src 'self'; form-action 'none'"),
     PUBLIC / 'jamsilsari' / 'owner-check.html': OWNER_CHECK_CSP,
     PUBLIC / 'jamsilsari' / 'status.html': OWNER_CHECK_CSP,
+    PUBLIC / 'jamsilsari' / 'inquiry.html': OWNER_CHECK_CSP,
     PUBLIC / 'jamsilsari' / 'contract-check.html': (
         "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
         "style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; worker-src 'self'; form-action 'none'; upgrade-insecure-requests"),
@@ -79,7 +80,7 @@ EXCLUDED_HTML = {
     PUBLIC / 'redirect' / 'zigbang-inquiry.html',
 }
 JAMSILSARI_NO_REFERRER = {
-    PUBLIC / 'jamsilsari' / name for name in ('dashboard.html', 'invite.html', 'login.html', 'office-invite.html', 'office.html', 'owner-check.html', 'status.html', 'visit.html')
+    PUBLIC / 'jamsilsari' / name for name in ('dashboard.html', 'invite.html', 'login.html', 'office-invite.html', 'office.html', 'owner-check.html', 'status.html', 'inquiry.html', 'visit.html')
 }
 
 

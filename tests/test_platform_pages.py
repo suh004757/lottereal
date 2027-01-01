@@ -27,7 +27,7 @@ class PlatformPagesTest(unittest.TestCase):
                 sitemap = (PUBLIC / 'Sitemap.xml').read_text(encoding='utf-8')
                 url = 'https://lottes.co.kr/jamsilsari/' + ('' if name == 'index.html' else name)
                 self.assertEqual(f'<loc>{url}</loc>' in sitemap, robots == 'index,follow')
-                expected = OWNER_CHECK_CSP if name in ('owner-check.html', 'status.html') else existing
+                expected = OWNER_CHECK_CSP if name in ('owner-check.html', 'status.html', 'inquiry.html') else existing
                 if name == 'contract-check.html':
                     expected = CONTRACT_CHECK_CSP
                     self.assertIn(f'<link rel="canonical" href="{url}">', text)

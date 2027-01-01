@@ -31,6 +31,12 @@ function query(rows=[], cfg={}) {
 const auth = {getUser:async()=>({data:{user:admin}}),getSession:async()=>({data:{session:{user:admin}}}),refreshSession:async()=>({data:{session:{user:admin}}})};
 const client = {auth,from(name){return query(name==='inquiries'?entries:name==='inquiry_comments'?notes:[],{canFail:name==='inquiries'});},rpc(name,args){
   if(name==='pf_admin_m1_ready') return {data:true};
+  if(name==='pf_admin_inquiry_thread') return {data:state.thread ||= []};
+  if(name==='pf_admin_inquiry_answer') {
+    (state.thread ||= []).push({sender:'office',signed_as:args.p_signed_as,body:args.p_body,created_at:'2026-12-28T01:00:00Z'});
+    entries.find(r=>r.id===args.p_id).status='read';
+    return {data:structuredClone(state.thread)};
+  }
   if(name==='admin_set_inquiry_status') {
     if(state.failWrite) return {error:{message:'synthetic write failure'}};
     const row=entries.find(r=>r.id===args.p_inquiry_id);
@@ -169,6 +175,25 @@ class AdminBoardBrowserTests(unittest.TestCase):
         page.evaluate("location.hash = 'match-intros'")
         expect(tabs.locator('[aria-current=page]')).to_contain_text('소개할 손님')
         self.assertEqual(errors,[])
+
+    def test_answer_marks_the_open_inquiry_read(self):
+        from playwright.sync_api import expect
+        for width in (390, 1280):
+            page, errors = self.open(width,'dashboard')
+            board = page.locator('#inquiries-section .admin-board')
+            page.locator('[data-admin-today] li').filter(has_text='새 문의').get_by_role('link').click()
+            board.get_by_role('button',name='예시 아파트 1',exact=True).click()
+            expect(board.get_by_role('button',name='확인함으로 바꾸기')).to_be_visible()
+            board.get_by_label('손님에게 답하기').fill('네, 토요일 오전에 볼 수 있습니다.')
+            board.get_by_label('직책과 이름').fill('소속공인중개사 예시')
+            board.get_by_role('button',name='답 남기기').click()
+            expect(board.get_by_text('네, 토요일 오전에 볼 수 있습니다.')).to_be_visible()
+            expect(board.get_by_role('button',name='새 문의로 바꾸기')).to_be_visible()
+            expect(board.get_by_role('row',name='상태 확인함')).to_be_visible()
+            expect(board.get_by_role('button',name='답했다고 문자로 알리기')).to_be_focused()
+            self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            self.snap(page,f'{width}-inquiry-answer')
+            self.assertEqual(errors,[])
 
     def test_inquiry_failures_empty_and_manual_save(self):
         from playwright.sync_api import expect

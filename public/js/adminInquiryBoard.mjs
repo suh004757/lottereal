@@ -1,4 +1,5 @@
 import {boardDetailTable,boardTrade} from './adminBoard.mjs';
+import {mountInquiryThread} from './adminInquiryThread.mjs';
 import {listInquiriesAdmin,updateInquiryStatus,listInquiryCommentsAdmin,createInquiryCommentAdmin} from './services/backendAdapter.js';
 
 const statuses = {unread:'새 문의',read:'확인함'};
@@ -21,6 +22,14 @@ export function inquiryRows({client,onChanged,beforeWrite} = {}) {
       return rows.map(row => ({...row,related_listing:listings.get(listingId(row))}));
     } catch { return rows; }
   }
+  // Answering marks the inquiry read, so the open page must say so without a reload.
+  const statusCells = new WeakMap();
+  const flip = row => row.status === 'unread' ? '확인함으로 바꾸기' : '새 문의로 바꾸기';
+  function statusCell(row) {
+    const cell = Object.assign(document.createElement('span'),{textContent:statuses[row.status]});
+    statusCells.set(row,cell);
+    return cell;
+  }
   return {
     statuses,title,date:row => date(row.created_at),
     async loadPage(offset) {
@@ -36,7 +45,7 @@ export function inquiryRows({client,onChanged,beforeWrite} = {}) {
     trade,searchFields:[row => row.name,row => row.phone,row => row.message,title,row => row.email],
     detailTitle:title,phone:row => row.phone,
     detailFields:row => [['이름',row.name],['전화번호',row.phone],['이메일',row.email],['거래',boardTrade(trade(row))],
-      ['관련 매물',row.listing_title || row.related_listing?.title],['받은 날',date(row.created_at,true)],['상태',statuses[row.status]],['내용',row.message]],
+      ['관련 매물',row.listing_title || row.related_listing?.title],['받은 날',date(row.created_at,true)],['상태',statusCell(row)],['내용',row.message]],
     bulk:{
       statuses:[['read','확인함으로 바꾸기'],['unread','새 문의로 바꾸기']],
       async apply(rows,next) {
@@ -52,9 +61,10 @@ export function inquiryRows({client,onChanged,beforeWrite} = {}) {
         return failed;
       },
     },
-    renderActions(row,bar,{button,message,refresh,isCurrent}) {
-      const next = row.status === 'unread' ? 'read' : 'unread';
-      bar.append(button(next === 'read' ? '확인함으로 바꾸기' : '새 문의로 바꾸기',async () => {
+    renderActions(row,bar,ctx) {
+      const {button,message,refresh,isCurrent} = ctx;
+      const change = button(flip(row),async () => {
+        const next = row.status === 'unread' ? 'read' : 'unread';
         try {
           await beforeWrite?.();
           if (!await updateInquiryStatus(row.id,next)) throw new Error('No updated inquiry');
@@ -63,7 +73,13 @@ export function inquiryRows({client,onChanged,beforeWrite} = {}) {
         if (!isCurrent()) return;
         message('상태를 바꿨습니다.');
         await refresh();
-      }));
+      });
+      ctx.answered = () => {
+        row.status = 'read';
+        change.textContent = flip(row);
+        statusCells.get(row)?.replaceChildren(statuses.read);
+      };
+      bar.append(change);
       bar.append(button('문의 내용 복사',async () => {
         const text = [['관련 매물',row.listing_title],['이름',row.name],['전화번호',row.phone],['이메일',row.email],['내용',row.message],['받은 날',date(row.created_at,true)]]
           .map(([label,value]) => `${label}: ${value || '안 적음'}`).join('\n');
@@ -71,7 +87,15 @@ export function inquiryRows({client,onChanged,beforeWrite} = {}) {
         catch { message('문의 내용을 복사하지 못했습니다. 상세 표에서 필요한 내용을 선택해 주세요.',true); }
       }));
     },
-    renderExtra(row,container,ctx) { mountNotes(row,container,ctx); },
+    renderExtra(row,container,ctx) {
+      mountInquiryThread(row,container,{...ctx,onAnswered() { ctx.answered?.(); onChanged?.(); },async call(name,args) {
+        await beforeWrite?.();
+        const {data,error} = await client.rpc(name,args);
+        if (error) throw error;
+        return data;
+      }});
+      mountNotes(row,container,ctx);
+    },
   };
 }
 

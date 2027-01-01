@@ -15,7 +15,7 @@ from tests.test_listing_number_browser import AD, OWN, CLIENT
 ORIGIN = 'http://127.0.0.1'
 TOKEN = '7' * 64
 TEST_ADDRESS = '시험시 가상구 예시로 000'
-CLIENT = CLIENT.replace("async rpc(name){", "async rpc(name,args){if(name==='pf_submit_visit_with_status'){window.submitted=args;return {data:{token:'" + TOKEN + "'}};}")
+CLIENT = CLIENT.replace("async rpc(name,args){", "async rpc(name,args){if(name==='pf_submit_visit_with_status'){window.submitted=args;return {data:{token:'" + TOKEN + "'}};}")
 
 
 @unittest.skipUnless(sync_playwright and Path(CHROME).is_file(), 'Chromium required')

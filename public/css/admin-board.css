@@ -98,6 +98,8 @@
 .admin-board .board-extra:not(:empty) { margin-top: 22px; }
 .admin-board .board-extra form { margin-top: 12px; }
 .admin-board .board-extra textarea { display: block; width: 100%; padding: 8px; margin-block: 4px 8px; }
+.admin-board .board-extra form input { display: block; width: min(100%, 360px); padding: 8px; margin-block: 4px 8px; }
+.admin-board .board-extra .board-detail-table + .board-control, .admin-board .board-extra div > .board-control { margin-top: 8px; }
 .admin-board .board-extra .admin-seek-match, .admin-board .board-extra .admin-seek-match .admin-btn { font-size: inherit; }
 .admin-board .board-check { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 48px; min-height: 48px; margin: 0; font: inherit; font-weight: 700; color: var(--admin-text); cursor: pointer; }
 .admin-board .board-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--admin-accent); cursor: pointer; }

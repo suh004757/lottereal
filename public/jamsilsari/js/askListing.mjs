@@ -1,4 +1,5 @@
 import {el,link,failureCallAfter,requireResult} from './shared.mjs';
+import {inquiryLink,myInquiries,rememberInquiry} from './inquiryThread.mjs';
 import {buildInquiryAnalyticsEvent,buildInquiryPayload} from '../../js/inquiryMvp.js';
 
 const QUESTIONS = ['지금도 볼 수 있나요?','언제 들어갈 수 있나요?','관리비가 얼마인가요?','가격을 조정할 수 있나요?'];
@@ -61,20 +62,29 @@ export function askForm(listing,getClient) {
     }
     submit.disabled = true;submit.textContent = '보내는 중…';
     try {
-      await requireResult((await getClient()).from('inquiries').insert([{
-        listing_id:payload.listingId,listing_title:payload.listingTitle,name:'',phone:payload.phone,email:'',
-        message:payload.message,status:'unread',metadata:payload.metadata,
-      }]));
+      const saved = await requireResult((await getClient()).rpc('pf_submit_inquiry_with_link',{
+        p_listing_id:payload.listingId,p_listing_title:payload.listingTitle,p_phone:payload.phone,
+        p_message:payload.message,p_metadata:payload.metadata,
+      }));
+      rememberInquiry({token:saved?.token,listing:listing.id,title:payload.listingTitle});
       const event = buildInquiryAnalyticsEvent(payload);
       globalThis.gtag?.('event',event.name,event.params);
       const receipt = el('section',null,{class:'ask-receipt',tabindex:'-1'});
-      receipt.append(el('h3','문의를 남겼어요'),el('p','중개사가 확인한 뒤 남기신 번호로 전화드려요.'));
+      receipt.append(el('h3','문의를 남겼어요'),el('p','중개사가 확인한 뒤 남기신 번호로 전화하거나, 내 문의에 답을 남겨요.'));
+      const answer = inquiryLink(saved?.token);
+      if (answer) receipt.append(link('내 문의 보기',answer,'button primary'));
       box.replaceWith(receipt);receipt.focus();
     } catch {
       notice.textContent = '문의를 보내지 못했어요. 잠시 후 다시 시도하거나 전화해 주세요.';
       failureCall.hidden = false;notice.focus();
     } finally {submit.disabled = false;submit.textContent = '문의 남기기';}
   });
-  box.append(el('summary','글로 문의하기'),form);
+  const before = myInquiries().find(row => row.listing === listing.id);
+  if (before) {
+    const past = el('p',null,{class:'ask-past'});
+    past.append(link('이 집에 남긴 내 문의와 답 보기',inquiryLink(before.token),'button'));
+    form.prepend(past);
+  }
+  box.append(el('summary',before ? '글로 문의하기, 내 문의 보기' : '글로 문의하기'),form);
   return box;
 }

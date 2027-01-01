@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://itcztvceelfvppjwhmvl.supabase.co; form-action 'none'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>내 문의 | 잠실살이</title>
+<link rel="stylesheet" href="platform.css">
+<link rel="stylesheet" href="request-status.css">
+<script type="module" src="js/inquiryPage.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="status-head"><div class="status-wrap"><span class="brand-mark" aria-hidden="true">잠<br>실</span><strong>잠실살이</strong><a class="status-head-label" href="./">매물 보기</a></div></header>
+<main class="status-wrap status-main" id="main" tabindex="-1">
+<section class="status-card" aria-labelledby="page-title">
+<header class="status-intro"><h1 id="page-title">내 문의</h1><p>중개사의 답을 보고 이어서 물어보세요.</p></header>
+<div id="talk-loading" class="status-state" role="status"><span class="status-loader" aria-hidden="true"></span><p>문의를 불러오고 있어요.</p></div>
+<section id="talk-none" class="status-state" hidden><h2>여기에서 볼 문의가 없어요</h2><p id="talk-none-why">매물 화면에서 글로 문의하면 답을 여기에서 볼 수 있어요.</p><a class="button primary" href="./">매물 보러 가기</a><a class="button" href="tel:050714025055">전화 0507-1402-5055</a></section>
+<section id="talk-list" class="talk-body" hidden><h2>이 기기에서 남긴 문의</h2><ul id="my-inquiries" class="talk-links"></ul></section>
+<section id="talk-content" class="talk-body" hidden>
+<h2 id="talk-title"></h2><a id="talk-home" class="button" hidden>이 집 다시 보기</a>
+<ol id="talk" class="talk" aria-label="주고받은 글"></ol>
+<p id="talk-wait" class="fine">중개사가 확인하고 여기에 답하거나 남기신 번호로 전화해요. 급하시면 바로 전화해 주세요.</p>
+<p id="talk-news" role="status"></p>
+<form id="talk-form" novalidate><label for="talk-body">이어서 물어보기</label><textarea id="talk-body" rows="3" maxlength="1000"></textarea><p id="talk-notice" role="status"></p><div class="status-receipt-actions"><button id="talk-send" type="submit" class="button primary">보내기</button><a class="button" href="tel:050714025055">전화하기</a></div></form>
+<p class="fine">이 기기가 문의를 기억해요. 함께 쓰는 기기라면 <button id="talk-forget" type="button" class="talk-plain">이 기기에서 지우기</button>를 눌러 주세요. 중개사에게 남긴 문의는 지워지지 않아요.</p>
+</section>
+</section>
+<p class="status-privacy">이 링크를 가진 사람은 볼 수 있어요. 전화번호는 나오지 않고, 방문 기록을 분석하지 않아요.</p>
+</main>
+<footer class="status-footer"><div class="status-wrap"><p><a href="feedback.html" rel="noreferrer" referrerpolicy="no-referrer">의견 보내기</a></p><strong>롯데공인중개사사무소</strong><p>개업공인중개사 서봉현</p><p>중개사무소등록번호 11710-2018-00141</p><p>서울특별시 송파구 백제고분로27길 27 101호</p><p>대표전화 <a href="tel:050714025055">0507-1402-5055</a></p></div></footer>
+</body>
+</html>

@@ -112,6 +112,7 @@ PAGE_CSP = {
     'jamsilsari/index.html': MAP_CSP,
     'jamsilsari/owner-check.html': PRIVATE_LINK_CSP,
     'jamsilsari/status.html': PRIVATE_LINK_CSP,
+    'jamsilsari/inquiry.html': PRIVATE_LINK_CSP,
     # Contracts are read on the visitor's device: this page may not connect anywhere.
     'jamsilsari/contract-check.html': (
         "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; script-src 'self'; script-src-attr 'none'; "
@@ -235,6 +236,7 @@ NO_REFERRER_PAGES = {
     "admin/alert-connect.html",
     "jamsilsari/owner-check.html",
     "jamsilsari/status.html",
+    "jamsilsari/inquiry.html",
     "jamsilsari/visit.html",
     "404.html",
     "redirect/zigbang-inquiry.html",

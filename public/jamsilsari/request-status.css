@@ -45,3 +45,18 @@
 .status-receipt-actions .button {min-height:48px}
 @media (prefers-reduced-motion:reduce) {.status-loader {animation:none;border-color:var(--navy)}}
 @media (max-width:420px) {.status-wrap {width:min(calc(100% - 1rem),56rem)}.status-main {padding-top:.5rem}.status-card {border-radius:.7rem}.status-receipt-actions {display:grid}.status-receipt-actions .button {width:100%}}
+/* 내 문의: 중개사와 주고받은 글 */
+.talk-body {display:grid;gap:.9rem;padding:clamp(1rem,4vw,2rem)}
+.talk-body[hidden] {display:none}
+.talk-body h2 {margin:0;font-size:1.25rem}
+#talk-home {justify-self:start}
+.talk,.talk-links {display:grid;gap:.75rem;margin:0;padding:0;list-style:none}
+.talk li {max-width:min(88%,34rem);padding:.75rem .9rem;border-radius:.8rem;background:var(--lake);overflow-wrap:anywhere}
+.talk .talk-mine {justify-self:end;background:var(--navy);color:#fff}
+.talk strong {display:block;font-size:var(--small)}
+.talk p {margin:.25rem 0;white-space:pre-wrap}
+.talk time {font-size:var(--small);color:var(--muted)}.talk .talk-mine time {color:#dbe5ef}
+.talk-links a {display:flex;align-items:center;min-height:48px;padding:.65rem .8rem;border:1px solid var(--line);border-radius:.5rem;font-weight:600}
+#talk-form {display:grid;gap:.5rem}#talk-form label {font-weight:700}#talk-form textarea {width:100%;font-size:1rem}
+#talk-form p,#talk-news {margin:0}#talk-news:not(:empty) {font-weight:700}
+.talk-plain {min-height:44px;padding:0 .2rem;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
