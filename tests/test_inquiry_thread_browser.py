@@ -16,7 +16,8 @@ ADMIN = '''<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="view
 import {mountInquiryThread} from '/js/adminInquiryThread.mjs';
 const call = async (name,body) => { const r = await fetch('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(body)}); if (!r.ok) throw new Error(name); return r.json(); };
 const button = (text,act) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = act; return b; };
-mountInquiryThread({id:'one',phone:'010-0000-0000'},document.querySelector('#root'),{call,button,onAnswered:() => { window.answered = true; }});
+const accountId = location.search === '?other' ? 'test-admin-b' : 'test-admin-a';
+mountInquiryThread({id:'one',phone:'010-0000-0000'},document.querySelector('#root'),{call,button,accountId,onAnswered:() => { window.answered = true; }});
 </script></body></html>'''
 
 
@@ -158,8 +159,11 @@ class InquiryThreadBrowserTest(unittest.TestCase):
 
         desk = context.new_page()
         desk.set_default_timeout(5000)
+        page.evaluate("localStorage.setItem('lr-admin-answer-name', '예전 이름')")
         desk.goto(origin + '/admin-thread.html')
         expect(desk.get_by_text('아직 주고받은 글이 없습니다.')).to_be_visible()
+        expect(desk.get_by_label('직책과 이름')).to_have_value('')
+        self.assertIsNone(desk.evaluate("localStorage.getItem('lr-admin-answer-name')"))
         desk.get_by_label('손님에게 답하기').fill('네, 토요일에 볼 수 있습니다. <b>굵게</b>')
         desk.get_by_role('button', name='답 남기기').click()
         expect(desk.get_by_text('직책과 이름을 적어 주세요.', exact=False)).to_be_visible()
@@ -177,6 +181,11 @@ class InquiryThreadBrowserTest(unittest.TestCase):
         self.assertTrue(desk.evaluate('document.documentElement.scrollWidth <= innerWidth'))
         if shots:
             desk.screenshot(path=f'{shots}/thread-admin-{width}.png', full_page=True)
+        self.assertEqual(desk.evaluate("localStorage.getItem('lr-admin-answer-name:test-admin-a')"),'소속공인중개사 예시')
+        desk.goto(origin + '/admin-thread.html?other')
+        expect(desk.get_by_label('직책과 이름')).to_have_value('')
+        desk.goto(origin + '/admin-thread.html')
+        expect(desk.get_by_label('직책과 이름')).to_have_value('소속공인중개사 예시')
         desk.close()
 
         page.bring_to_front()

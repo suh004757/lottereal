@@ -243,12 +243,10 @@ function shareImageName(report) {
 function renderGlance(report, bodyHtml) {
   const text = bodyHtml.replace(/<[^>]+>/g, '').replace(/\s+/g, '');
   const minutes = Math.max(1, Math.round(text.length / 500));
-  const checks = (bodyHtml.match(/<li[\s>]/g) || []).length;
   const sources = Array.isArray(report?.evidence_json) ? report.evidence_json.length : 0;
   const items = [
     ['유형', reportCategory(report).label],
     ['읽는 시간', `약 ${minutes}분`],
-    ['확인 항목', `${checks}개`],
     ['공개 출처', `${sources}건`],
   ];
   return '<ul class="lr-report-glance" aria-label="한눈에 보기">'

@@ -7,6 +7,7 @@ import {appendStatusReceipt,countSeekSource,requestStatusEnabled,seekSource,subm
 import {accountNotice,appendAccountReceipt} from './memberRequests.mjs';
 
 const QUICK_PLACES = ['잠실엘스','리센츠','트리지움','파크리오','잠실동','삼전동'];
+const ROOM_PRESETS = new Map([['1','1개'],['2','2개'],['3','3개'],['4+','4개 이상']]);
 const fold = value => String(value ?? '').replace(/\s/g,'').toLocaleLowerCase('ko-KR');
 export async function showSeek(getAnonymousClient,{owner,check}) {
   const form = $('#seek-form');
@@ -38,6 +39,8 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
   if ([...typeControl].some(input => input.value === type)) typeControl.value = type;
 
   if (SEEK_NEIGHBORHOODS.includes(params.get('place'))) selectedPlaces.push(params.get('place'));
+  const rooms = ROOM_PRESETS.get(params.get('rooms'));
+  if (rooms) form.elements.rooms.value = rooms;
   form.elements.budget_manwon.value = readManwon(params.get('maxPrice'),SEEK_BUDGET).value?.toString() ?? '';
   form.elements.monthly_rent_manwon.value = readManwon(params.get('maxRent'),SEEK_MONTHLY).value?.toString() ?? '';
 
@@ -174,7 +177,7 @@ export async function showSeek(getAnonymousClient,{owner,check}) {
     const preset = [...new Set([requested.name,requested.dong])];
     for (const name of preset) choices.add(name);
     if (placesTouched) return;
-    selectedPlaces.push(...preset);
+    selectedPlaces.push(...preset.filter(name => !selectedPlaces.includes(name)));
     paintPlaces();updatePreview();
   });
 }

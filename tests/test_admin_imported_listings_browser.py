@@ -371,6 +371,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         next_row = listing(id='10000002',addr=next_address,tx='전세',title='다음 예시',desc='다음 합성 설명',
                            approved='2015',park='1',units='8',move='즉시')
         converted = convert_rows([row,next_row],today=TODAY)
+        converted[1]['checks'] = []
         root.get_by_text('파일에서 불러오기').click()
         root.locator('#imported-listings-file').set_input_files({'name':'sample.json','mimeType':'application/json',
                                                          'buffer':json.dumps(converted).encode()})
@@ -385,10 +386,14 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         root.get_by_role('button',name=address).click()
         expect(root.locator('.board-detail-table').get_by_text('301호',exact=True)).to_be_visible()
         expect(root.get_by_text('2건 중 0건 확인',exact=True)).to_be_visible()
-        root.get_by_text('꼭 확인',exact=False).click()
         expect(root.get_by_text('확인할 점: 2015년',exact=False)).to_be_visible()
+        expect(root.locator('details.imported-fold[open] > summary')).to_contain_text('꼭 확인')
+        expect(root.locator('details.imported-fold:not([open]) > summary',has_text='참고')).to_have_count(1)
+
         root.get_by_role('button',name='나중에 볼게요',exact=True).click()
         expect(root.get_by_role('heading',name=next_address,exact=True)).to_be_visible()
+        expect(root.locator('details.imported-fold:not([open]) > summary',has_text='꼭 확인 0개')).to_have_count(1)
+        expect(root.locator('details.imported-fold[open]')).to_have_count(0)
         expect(root.get_by_text('2건 중 1건 확인',exact=True)).to_be_visible()
         root.get_by_role('button',name='거래 끝났어요',exact=True).click()
         expect(root.get_by_role('button',name='다시 확인할게요')).to_be_visible()
@@ -454,7 +459,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         expect(field('office_verified')).not_to_be_checked()
         expect(editor.get_by_role('radio',name='적은 가격 그대로 광고')).not_to_be_checked()
         editor.get_by_role('radio',name='지금 사는 세입자').check()
-        editor.get_by_role('radio',name='가 봤어요',exact=True).check()
+        expect(editor.locator('[data-confirmation-visit]')).to_be_hidden()
         field('tenant_method').select_option('assignment')
         expect(field('landlord_consent')).not_to_be_checked()
         field('landlord_consent').check()

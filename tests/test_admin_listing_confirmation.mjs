@@ -9,20 +9,20 @@ import {
   inferAdvertisingChoice,
   inferConfirmationSource,
   localDateValue,
+  needsVisitAnswer,
 } from '../public/js/adminListingConfirmation.mjs';
 
 test('의뢰자와 방문 답변을 기존 확인 등급·권한 값으로만 변환한다', () => {
   assert.deepEqual(confirmationValues({source:'owner',visited:'no'}), {
-    tier:'owner_listed',authority:'소유자 본인 확인',delegationRequired:false,visitFields:false,visitNote:'',
+    tier:'owner_listed',authority:'소유자 본인 확인',delegationRequired:false,
   });
   assert.deepEqual(confirmationValues({source:'delegate',visited:'yes'}), {
-    tier:'site_visit',authority:'대리인, 위임 확인',delegationRequired:true,visitFields:true,visitNote:'',
+    tier:'site_visit',authority:'대리인, 위임 확인',delegationRequired:true,
   });
-  const tenantVisit = confirmationValues({source:'tenant',visited:'yes'});
-  assert.equal(tenantVisit.tier,'tenant_listed');
-  assert.equal(tenantVisit.authority,'거주 임차인 확인');
-  assert.equal(tenantVisit.visitFields,false);
-  assert.match(tenantVisit.visitNote,/방문 사실은 이 확인 등급에 함께 저장할 수 없습니다/);
+  for (const visited of ['', 'yes', 'no']) assert.deepEqual(confirmationValues({source:'tenant',visited}), {
+    tier:'tenant_listed',authority:'거주 임차인 확인',delegationRequired:false,
+  });
+  assert.deepEqual(['','tenant','owner','delegate'].map(needsVisitAnswer),[false,false,true,true]);
   assert.equal(confirmationValues({source:'owner',visited:''}).tier,'');
 });
 

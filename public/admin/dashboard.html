@@ -359,11 +359,10 @@
               <label class="admin-check"><input type="checkbox" name="delegation_confirmed"> 집주인에게 위임받은 사실을 별도로 확인했습니다. <span class="admin-required">필수</span></label>
               <small class="admin-field-error" data-field-error="authority"></small>
             </div>
-            <section class="admin-confirmation-question" aria-labelledby="listing-visit-label">
+            <section class="admin-confirmation-question" aria-labelledby="listing-visit-label" data-confirmation-visit hidden>
               <h3 id="listing-visit-label">집에 직접 가 봤나요? <span class="admin-required">필수</span></h3>
               <div class="admin-choice-cards admin-choice-cards--short"><label><input type="radio" name="confirmation_visited" value="yes"><span><strong>가 봤어요</strong></span></label><label><input type="radio" name="confirmation_visited" value="no"><span><strong>아직 안 가 봤어요</strong></span></label></div>
               <small class="admin-field-error" data-field-error="confirmation_visited"></small>
-              <p data-tenant-visit-note class="admin-confirmation-note" role="status" hidden></p>
             </section>
             <section class="admin-confirmation-question" aria-labelledby="listing-contact-route-label">
               <h3 id="listing-contact-route-label">어떻게 연락이 왔나요? <span class="admin-required">필수</span></h3>

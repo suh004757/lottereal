@@ -7,7 +7,8 @@ export const answerNotice = token => LINK.test(token || '')
   ? `안녕하세요, 롯데부동산입니다. 남겨 주신 문의에 답을 드렸습니다. 아래에서 보시고 이어서 물어보셔도 됩니다.\nhttps://lottes.co.kr/jamsilsari/inquiry.html#${token}` : null;
 
 // What the customer reads, kept apart from 우리끼리 메모.
-export function mountInquiryThread(row,root,{call,onAnswered,isCurrent = () => true,button}) {
+export function mountInquiryThread(row,root,{call,accountId,onAnswered,isCurrent = () => true,button}) {
+  const accountNameKey = accountId ? `${NAME_KEY}:${accountId}` : '';
   const make = (tag,text = '',className = '') => Object.assign(document.createElement(tag),{textContent:text,className});
   const records = make('div'), notify = make('div'), form = make('form'), feedback = make('p');
   const field = (label,input) => { const node = make('label',label); node.append(input); return node; };
@@ -15,7 +16,9 @@ export function mountInquiryThread(row,root,{call,onAnswered,isCurrent = () => t
   feedback.setAttribute('role','status');
   body.rows = 3; body.maxLength = 1000; body.required = true;
   name.maxLength = 40; name.required = true; name.placeholder = '예: 소속공인중개사 홍길동';
-  try { name.value = localStorage.getItem(NAME_KEY) || ''; } catch { /* Typed each time instead. */ }
+  try { localStorage.removeItem(NAME_KEY); } catch { /* Typed each time instead. */ }
+  let prefillName = Boolean(accountNameKey);
+  name.addEventListener('input',() => { prefillName = false; },{once:true});
   save.type = 'submit'; form.noValidate = true;
   form.append(field('손님에게 답하기',body),field('직책과 이름 (손님에게 보입니다)',name),save,feedback);
   root.append(make('h3','손님과 주고받은 글'),make('p','여기에 쓴 답은 손님이 내 문의 화면에서 봅니다. 전화로 답하셨다면 쓰지 않아도 됩니다.'),records,notify,form);
@@ -47,7 +50,12 @@ export function mountInquiryThread(row,root,{call,onAnswered,isCurrent = () => t
     try {
       const messages = await call('pf_admin_inquiry_thread',{p_id:row.id});
       if (!Array.isArray(messages)) throw new Error('thread');
-      if (isCurrent()) paint(messages);
+      if (!isCurrent()) return;
+      if (prefillName) {
+        prefillName = false;
+        try { name.value = localStorage.getItem(accountNameKey) || ''; } catch { /* Typed each time instead. */ }
+      }
+      paint(messages);
     } catch {
       if (isCurrent()) records.replaceChildren('주고받은 글을 불러오지 못했습니다. ',button('다시 불러오기',load));
     }
@@ -62,7 +70,7 @@ export function mountInquiryThread(row,root,{call,onAnswered,isCurrent = () => t
     try {
       const messages = await call('pf_admin_inquiry_answer',{p_id:row.id,p_body:text,p_signed_as:signed});
       if (!Array.isArray(messages)) throw new Error('answer');
-      try { localStorage.setItem(NAME_KEY,signed); } catch { /* Typed again next time. */ }
+      try { if (accountNameKey) localStorage.setItem(accountNameKey,signed); } catch { /* Typed again next time. */ }
       onAnswered?.();
       if (!isCurrent()) return;
       body.value = '';

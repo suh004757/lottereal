@@ -11,18 +11,18 @@ export const SUCCESS_ACTION_LABELS = Object.freeze([
   '목록으로',
 ]);
 
+export function needsVisitAnswer(source) {
+  return source === 'owner' || source === 'delegate';
+}
+
 export function confirmationValues({source='', visited=''} = {}) {
-  const selected = SOURCE[source];
-  if (!selected || !['yes','no'].includes(visited)) {
-    return {tier:'', authority:'', delegationRequired:source === 'delegate', visitFields:false, visitNote:''};
-  }
-  const tenantVisit = source === 'tenant' && visited === 'yes';
+  const visitRequired = needsVisitAnswer(source);
+  const selected = Object.hasOwn(SOURCE,source) && SOURCE[source];
+  const ready = selected && (!visitRequired || ['yes','no'].includes(visited));
   return {
-    tier: source === 'tenant' ? 'tenant_listed' : visited === 'yes' ? 'site_visit' : selected.tier,
-    authority:selected.authority,
+    tier:ready ? visitRequired && visited === 'yes' ? 'site_visit' : selected.tier : '',
+    authority:ready ? selected.authority : '',
     delegationRequired:source === 'delegate',
-    visitFields:visited === 'yes' && source !== 'tenant',
-    visitNote:tenantVisit ? '세입자 의뢰는 임차인 확인으로 저장합니다. 방문 사실은 이 확인 등급에 함께 저장할 수 없습니다.' : '',
   };
 }
 

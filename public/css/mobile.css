@@ -65,10 +65,10 @@
     display: flex !important;
     align-items: center;
     justify-content: center;
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.1) !important;
     border: 1px solid rgba(255, 255, 255, 0.14) !important;
@@ -181,6 +181,7 @@
   }
 
   .lr-nav a.lr-nav-cta {
+    justify-content: center;
     background: var(--lr-yellow, #FFC20E) !important;
     color: var(--lr-ink-on-yellow, #13263f) !important;
     border-radius: 10px !important;

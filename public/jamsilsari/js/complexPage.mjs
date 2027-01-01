@@ -4,6 +4,8 @@ import {browseRows,browseCard} from './browsePage.mjs';
 import {filterRows} from './browseFilters.mjs';
 import {STAMP_NOTE} from './legalListing.mjs';
 import {complexShare,shareButton} from './publicShare.mjs';
+import {SEEK_BUDGET,SEEK_MONTHLY} from './seekModel.mjs';
+import {readManwon} from '../../js/utils/manwonInput.mjs';
 
 export function conditionLink(values = {}) {
   const params = new URLSearchParams({from:'jamsilsari',...values});
@@ -166,18 +168,19 @@ export async function showComplex(repo,account) {
   tabs.append(...buttons);
   function inquiryLink() {
     const values = {complex:c.slug,type:kind};
-    const amount = v => /^\d{1,9}(\.\d{1,4})?$/.test(v);
-    if (amount(cap.value)) values.maxPrice = cap.value;
-    if (kind === '월세' && amount(rent.value)) values.maxRent = rent.value;
+    const budget = readManwon(cap.value,SEEK_BUDGET);
+    const monthly = readManwon(rent.value,SEEK_MONTHLY);
+    if (!budget.error) values.maxPrice = budget.value;
+    if (kind === '월세' && !monthly.error) values.maxRent = monthly.value;
     inquiryButton.href = conditionLink(values).href;
   }
   function paintRows() {
     if (rows === null) return;
     const current = filterRows(rows,{type:kind},complexes);
     status.textContent = current.length ? `${current.length}건` : '지금 올라온 매물은 없습니다';
+    inquiryButton.textContent = current.length ? '원하는 조건 남기기' : '나오면 연락 받기';
     if (current.length) {rowsBox.replaceChildren(...current.map(row => browseCard(row,account,'h3')));return;}
-    const wait = link('나오면 연락 받기',inquiryButton.href,'button primary');
-    rowsBox.replaceChildren(el('p',`${c.name} ${kind} 매물이 나오면 롯데부동산이 전화드려요. 가입하지 않아도 돼요.`),wait);
+    rowsBox.replaceChildren(el('p',`${c.name} ${kind} 매물이 나오면 롯데부동산이 전화드려요. 가입하지 않아도 돼요.`));
   }
   function choose(name) {
     if (kind !== name) {cap.value = '';rent.value = '';}

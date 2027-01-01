@@ -211,6 +211,14 @@ class GeneratedSiteTest(unittest.TestCase):
             self.assertNotIn("국토교통부 연립다세대 전월세·매매 실거래가 공개자료", html)
             self.assertNotIn("매매 0건", html)
 
+    def test_hub_title_fits_without_the_neighborhood_list(self):
+        hub = self.outputs[villa.HUB]
+        title = hub.split('<title>')[1].split('</title>')[0]
+        self.assertTrue(title.startswith('송파구 빌라 전세·월세 실거래가'))
+        self.assertIn('원룸·투룸', title)
+        self.assertLessEqual(len(title), 60)
+        self.assertIn('삼전동', hub.split('name="description" content="', 1)[1].split('"', 1)[0])
+
     def test_pages_are_listed_canonical_tracked_and_linked(self):
         pages = [p for p in self.outputs if p.parent == villa.PAGES]
         self.assertGreater(len(pages), 0)

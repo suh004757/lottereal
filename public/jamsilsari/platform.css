@@ -51,7 +51,7 @@ h3 {font-size:1.15rem}
 .brand::before {content:'잠\A실'; white-space:pre; display:grid; place-items:center; width:2.1rem; height:2.1rem; border:2px solid var(--seal); border-radius:.3rem;
   color:var(--seal); font-size:.74rem; line-height:1.02; letter-spacing:0; text-align:center; transform:rotate(-4deg)}
 nav {display:flex; gap:.2rem; margin-left:auto}
-nav a {display:inline-flex; align-items:center; min-height:44px; padding-inline:.7rem; color:var(--ink); text-decoration:none; font-size:.94rem; font-weight:500; border-radius:999px}
+nav a {display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding-inline:.7rem; color:var(--ink); text-decoration:none; font-size:.94rem; font-weight:500; border-radius:999px}
 nav a:hover {background:var(--lake)}
 nav a[aria-current] {background:var(--navy); color:#fff}
 @media (max-width:40rem) {
@@ -386,7 +386,7 @@ body[data-page=complex] #main {padding-bottom:2rem}
 .visit-chips input {position:absolute;width:1px;height:1px;opacity:0}
 .visit-chips span {display:flex;align-items:center;min-height:44px;padding:.25rem .5rem;border:1px solid var(--muted);border-radius:.5rem;color:var(--ink);background:var(--paper)}
 .visit-chips:has(input[name=days]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.visit-chips input[name=days] + span {justify-content:center;white-space:nowrap;font-size:clamp(.75rem,3.5vw,.875rem);padding-inline:.15rem}
+.visit-chips input[name=days] + span {justify-content:center;text-align:center;font-size:var(--small);padding-inline:.15rem}
 @media (min-width:36rem) {
   .visit-chips:has(input[name=days]) {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
@@ -575,7 +575,7 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 #office-list fieldset {grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); align-items:start}
 #office-list legend {grid-column:1/-1}
 
-.stamp-note {color:var(--muted); font-size:.875rem; margin:.35rem 0 .8rem}
+.stamp-note {color:var(--muted); font-size:var(--small); margin:.35rem 0 .8rem}
 .legal-info {margin:1.5rem 0; overflow-wrap:anywhere}
 .legal-info dl {display:grid; grid-template-columns:minmax(0,1fr); gap:0 1.1rem; margin:0}
 .legal-info dl div {border-top:1px solid var(--line); padding:.5rem 0}

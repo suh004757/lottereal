@@ -2378,6 +2378,9 @@ body {
 }
 
 .lr-brand a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--lr-text);
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -2396,6 +2399,10 @@ body {
 }
 
 .lr-nav a {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
   color: var(--lr-text-secondary);
   font-weight: 600;
   font-size: 15px;
@@ -2408,12 +2415,6 @@ body {
 .lr-nav a:hover {
   color: var(--lr-primary-strong);
   background: rgba(245, 166, 35, 0.08);
-}
-
-.lr-nav a[href$="jamsilsari/"] {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
 }
 
 .lr-nav-cta {

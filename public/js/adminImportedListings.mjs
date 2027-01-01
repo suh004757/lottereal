@@ -152,8 +152,9 @@ function keyDetails(row) {
   ];
 }
 
-function foldedDetails(summaryText,content) {
+function foldedDetails(summaryText,content,open = false) {
   const details = document.createElement('details');
+  details.open = open;
   details.className = 'imported-fold';
   const summary = document.createElement('summary');
   summary.textContent = summaryText;
@@ -183,7 +184,7 @@ function renderReviewGroups(row,extra) {
   const core = new Set(['address','transaction_type','price','deposit','rent','area','floor']);
   const reference = boardDetailTable(Object.entries(fields).filter(([key]) => !core.has(key))
     .map(([key,label]) => [label,detailValue(row,key)]),'참고 내용');
-  extra.append(foldedDetails(`꼭 확인 ${row.checks.length}개`,differences),foldedDetails('참고',reference));
+  extra.append(foldedDetails(`꼭 확인 ${row.checks.length}개`,differences,row.checks.length > 0),foldedDetails('참고',reference));
 }
 
 export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPosted,lookup}) {

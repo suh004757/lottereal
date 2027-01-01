@@ -11,7 +11,7 @@ const trade = row => row.metadata?.transaction_type || row.metadata?.transaction
 const listingId = row => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(row.listing_id || '') ? row.listing_id : null;
 
 // What the customer list needs to show and change an inquiry.
-export function inquiryRows({client,onChanged,beforeWrite} = {}) {
+export function inquiryRows({client,accountId,onChanged,beforeWrite} = {}) {
   async function attachListings(rows) {
     const ids = [...new Set(rows.map(listingId).filter(Boolean))];
     if (!ids.length || !client) return rows;
@@ -88,7 +88,7 @@ export function inquiryRows({client,onChanged,beforeWrite} = {}) {
       }));
     },
     renderExtra(row,container,ctx) {
-      mountInquiryThread(row,container,{...ctx,onAnswered() { ctx.answered?.(); onChanged?.(); },async call(name,args) {
+      mountInquiryThread(row,container,{...ctx,accountId,onAnswered() { ctx.answered?.(); onChanged?.(); },async call(name,args) {
         await beforeWrite?.();
         const {data,error} = await client.rpc(name,args);
         if (error) throw error;

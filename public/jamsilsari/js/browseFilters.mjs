@@ -101,6 +101,7 @@ export function bindFilters(complexes, render, rows = []) {
   const moveFields = () => {
     if (!mobile.matches && dialog.open) dialog.close();
     (mobile.matches ? $('#sheet-fields') : $('#wide-fields')).append(fields);
+    control(mobile.matches ? 'district' : 'area').closest('label').after(control('rooms').closest('label'));
     if (mobile.matches) $('.more-filters',fields).append(ready);
     else $('.sort',form).before(ready);
     syncControls(fromURL());

@@ -25,7 +25,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
     const box = el('div',null,{class:['address_text','description','owner_role'].includes(name) ? 'request-wide-field' : 'request-field'});
     const error = el('span',null,{class:'field-error',id:`error-${name}`});
     box.append(wrap);
-    const hint = {district:'예: 잠실동',address_text:'도로명과 건물번호 또는 번지를 적어 주세요.',area_m2:'예: 84.5 또는 84㎡',owner_phone:PHONE_EXAMPLE}[name] ?? (Object.hasOwn(AMOUNTS,name) ? MONEY_EXAMPLE : '');
+    const hint = {district:'예: 잠실동',address_text:'예: 올림픽로 99 또는 잠실동 19',area_m2:'예: 84.5 또는 84㎡',owner_phone:PHONE_EXAMPLE}[name] ?? (Object.hasOwn(AMOUNTS,name) ? MONEY_EXAMPLE : '');
     if (hint) box.append(el('small',hint,{class:'fine',id:`help-${name}`}));
     box.append(error); input.setAttribute('aria-describedby',`${hint ? `help-${name} ` : ''}${error.id}`);
     controls.set(name,{label:wrap,input,error,box});
@@ -43,7 +43,7 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
     '열람·정정·삭제와 동의 철회는 0507-1402-5055로 요청해 주세요.'].map(text => el('li',text)));
   // Everything the office can also ask by phone waits behind one line.
   const extras = el('details',null,{class:'request-extras'});
-  extras.append(el('summary','면적, 입주일, 전할 내용도 적기 (선택)'),
+  extras.append(el('summary','건물 정보, 면적, 입주일, 전할 내용 (선택)'),
     fields('area_m2','면적 (㎡, 선택)','input',{inputmode:'decimal'}),fields('available_from','입주 희망일 (선택)','input',{type:'date'}),
     fields('description','전할 내용 (선택, 1,000자까지)','textarea',{rows:'4'}));
   form.append(summary,
@@ -67,12 +67,13 @@ export async function showRequest(getAnonymousClient,{owner,check}) {
   const submit = el('button','등록 요청 보내기',{type:'submit',class:'primary',disabled:''});
   const failureCall = failureCallAfter(summary);
   const address = controls.get('address_text');
-  const buildingLink = el('a','건물 정보 불러오기',{class:'request-lookup',href:'building.html'});
+  const lookup = $('#request-building-lookup').content.cloneNode(true);
+  const buildingLink = $('.request-lookup',lookup);
   buildingLink.addEventListener('click',event => {
     if (!check()) {event.preventDefault();return;}
     saveBuildingTransfer('lookup',{address:address.input.value},owner);
   });
-  address.box.append(buildingLink,el('p','조회하려면 로그인해야 해요. 조회 없이도 접수할 수 있어요.',{class:'step-help'}));
+  extras.append(lookup);
   const transfer = takeBuildingTransfer('customer',owner);
   if (transfer) {
     address.input.value = transfer.address;

@@ -186,7 +186,19 @@ async function init() {
   if (context) controls.push(draft.submit);
   // The long form stays closed until someone wants to write a listing.
   const writing = el('section',null,{class:'office-writing',hidden:''});
-  writing.append(pastePreview(draft.fillBlanks),draft.form);
+  const paste = pastePreview(draft.fillBlanks);
+  const pasteText = paste.querySelector('textarea');
+  writing.append(paste,draft.form);
+  const draftValues = () => JSON.stringify([...draft.form.querySelectorAll('input,select,textarea')].map(input => {
+    if (input.type === 'file') return input.files.length;
+    if (input.type === 'checkbox' || input.type === 'radio') return input.checked;
+    return input.value.trim();
+  }));
+  let loadedValues = draftValues();
+  function loadDraft(values) {
+    draft.load(values);
+    loadedValues = draftValues();
+  }
   const add = el('button',canPost ? '매물 올리기' : '매물 적어서 승인 요청하기',{type:'button',class:'button primary','aria-expanded':'false'});
   function openWriting() {writing.hidden = false; add.setAttribute('aria-expanded','true');}
   add.addEventListener('click',() => {openWriting(); writing.querySelector('h2').scrollIntoView({block:'start'}); writing.querySelector('textarea').focus({preventScroll:true});});
@@ -200,7 +212,7 @@ async function init() {
         if (row.listing_id && !target) {window.alert('이 매물은 이미 내려가서 고칠 수 없어요.'); return;}
         if (running || unknown || draftSaved) return;
         editTarget = target; openWriting();
-        draft.load({...row.payload,co_brokerage:row.payload.co_brokerage === true,photo_paths:row.payload.photo_paths ?? []});
+        loadDraft({...row.payload,co_brokerage:row.payload.co_brokerage === true,photo_paths:row.payload.photo_paths ?? []});
       }}) : el('p','승인 요청 목록을 불러오지 못했어요. 화면을 새로 불러와 주세요.'));
     const joint = officeJointShares({rows:shares,canAnswer:canPost,controls,
       answer:(row,ours,result,done) => run(['member_answer_joint_share',{p_id:row.id,p_ours:ours}],result,done)});
@@ -224,9 +236,12 @@ async function init() {
       const edit = el('button',canPost ? '수정' : '고쳐서 승인 요청',{type:'button',class:'button'});
       edit.addEventListener('click',() => {
         if (!active || running || unknown || draftSaved) return;
-        if (!window.confirm('현재 입력 중인 내용이 있으면 없어집니다. 이 매물을 수정할까요?')) return;
+        if ((pasteText.value.trim() || draftValues() !== loadedValues) &&
+            !window.confirm('지금 적고 있는 내용이 없어져요. 이 매물을 수정할까요?')) return;
+        pasteText.value = '';
+        paste.querySelector('#office-paste-output').replaceChildren();
         editTarget = row; openWriting();
-        draft.load(existing);
+        loadDraft(existing);
       });
       controls.push(edit); buttons.append(edit);
     }

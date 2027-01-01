@@ -143,6 +143,30 @@ class FixviewBrowserTest(unittest.TestCase):
                       f'price={price["y"]:.1f}, price_end={price["y"] + price["height"]:.1f}, '
                       f'notice={notice["y"]:.1f}, home_card={card.bounding_box()["y"]:.1f}', flush=True)
 
+    def test_public_reading_and_tap_sizes(self):
+        from playwright.sync_api import expect
+        for width in (360, 390, 1280):
+            with self.subTest(width=width):
+                page = self.page(width, 900)
+                page.goto(ROOT + 'guide.html')
+                login = page.get_by_role('link', name='로그인', exact=True).first
+                box = login.bounding_box()
+                self.assertGreaterEqual(round(min(box['width'], box['height']), 2), 44)
+                for link in page.locator('.how-jump a').all():
+                    self.assertGreaterEqual(link.evaluate('el => parseFloat(getComputedStyle(el).fontSize)'), 15)
+                page.goto(ROOT + 'listing.html?id=' + IDS[0])
+                note = page.locator('.detail .stamp-note, #detail .stamp-note').first
+                expect(note).to_be_visible()
+                self.assertGreaterEqual(note.evaluate('el => parseFloat(getComputedStyle(el).fontSize)'), 15)
+                page.goto(ROOT + 'visit.html?id=' + IDS[0])
+                days = page.locator('.visit-chips input[name=days] + span')
+                expect(days.first).to_be_visible()
+                for day in days.all():
+                    self.assertGreaterEqual(day.evaluate('el => parseFloat(getComputedStyle(el).fontSize)'), 15)
+                    self.assertGreaterEqual(round(day.bounding_box()['height'], 2), 44)
+                    self.assertGreaterEqual(day.evaluate('el => el.clientWidth'), day.evaluate('el => el.scrollWidth'))
+                self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), width)
+
     def test_gallery_keyboard_touch_and_partial_cost_to_comparison(self):
         from playwright.sync_api import expect
         page = self.page(390, 844)
@@ -156,7 +180,7 @@ class FixviewBrowserTest(unittest.TestCase):
         following = page.get_by_role('button', name='다음 사진')
         for control in (back, share, favorite, previous, following):
             box = control.bounding_box()
-            self.assertGreaterEqual(min(box['width'], box['height']), 44)
+            self.assertGreaterEqual(round(min(box['width'], box['height']), 2), 44)
         self.assertEqual(len({round(control.bounding_box()['y'] + control.bounding_box()['height']/2) for control in (back, share, favorite)}), 1)
         back.focus()
         for control in (share, favorite, photo, previous, following):

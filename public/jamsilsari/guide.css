@@ -3,6 +3,9 @@
 .guide :is(li,p,summary) {font-size:1.06rem; line-height:1.7}
 .how-jump {display:flex; flex-wrap:wrap; justify-content:flex-start; gap:.5rem; margin:0 0 1.5rem}
 .how-jump a {border:1px solid var(--line); background:var(--paper)}
+@media (max-width:40rem) {
+  .how-jump a {font-size:clamp(var(--small),3.95vw,1rem)}
+}
 .how,.how-plain {scroll-margin-top:7rem; padding:2rem 0; border-top:1px solid var(--line)}
 .how {display:grid; gap:1.5rem}
 .how img {width:100%; height:auto; border-radius:.75rem}

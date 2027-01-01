@@ -67,8 +67,8 @@ import {buildingListingValues,takeBuildingTransfer} from './buildingTransfer.mjs
 import {lookupBuildingRegister,markBuildingRegisterFields} from './buildingRegister.mjs';
 import { renderListingImages } from './adminListingImages.mjs';
 import { matchComplex } from '../jamsilsari/js/complexData.mjs';
-import { advertisingTermsValue, confirmationValues, inferAdvertisingChoice, inferConfirmationSource, localDateValue, SUCCESS_ACTION_LABELS } from './adminListingConfirmation.mjs';
-import { LISTING_TABS, listingTab, bindListingMenus, filterListingTab, listingCopyDraft, listingFacts, listingPhoto, listingPriceIssue, listingSearchText, listingTabCounts, openPriceDialog, verificationAgeDays } from './adminListingList.mjs';
+import { advertisingTermsValue, confirmationValues, inferAdvertisingChoice, inferConfirmationSource, localDateValue, needsVisitAnswer, SUCCESS_ACTION_LABELS } from './adminListingConfirmation.mjs';
+import { LISTING_TABS, listingTab, applicablePriceFields, bindListingMenus, filterListingTab, listingCopyDraft, listingFacts, listingPhoto, listingPriceIssue, listingSearchText, listingTabCounts, openPriceDialog, verificationAgeDays } from './adminListingList.mjs';
 import { fetchPublicMemberListings } from '../jamsilsari/js/publicMemberListings.mjs';
 import { mountAdminDeals } from './adminDeals.mjs';
 
@@ -177,9 +177,12 @@ async function initAdminDashboard() {
       return;
     }
     setAdminIdentity(currentAdmin);
+    const inquiryAccountId = currentAdmin.id;
     platformApi = createAdminPlatformApi(getSupabaseClient(), requirePlatformAdmin);
     inquiryBoard = mountAdminCustomers(document.querySelector('[data-inquiry-board]'),{
-      inquiry:inquiryRows({client:getSupabaseClient(),beforeWrite:refreshAdminSession,onChanged:() => refreshToday?.()}),
+      inquiry:inquiryRows({client:getSupabaseClient(),accountId:inquiryAccountId,beforeWrite:async () => {
+        if ((await requireCurrentAdmin()).id !== inquiryAccountId) throw new Error('Account changed');
+      },onChanged:() => refreshToday?.()}),
       seek:seekRows(platformApi,{loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => {
         refreshToday?.('seeks');refreshToday?.('checkpoints');
       }}),
@@ -1018,7 +1021,12 @@ async function loadListingsAdmin(force = false) {
     listingsTbody.querySelectorAll('[data-price]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const item = shown.find(row => String(row.id) === btn.dataset.price);
-        if (item) openPriceDialog(item,{
+        if (!item) return;
+        if (item.visibility === '잠실살이') {
+          void openModal(item,'',null,null,null,false,null,false,null,true);
+          return;
+        }
+        openPriceDialog(item,{
           onContinue: values => openModal(item,'',null,null,values),
           onSave: item.visibility === '롯데부동산' && ['매매','전세','월세'].includes(item.property_type) ? values => saveLotteQuickPrice(item,values) : undefined,
         });
@@ -1296,18 +1304,16 @@ function syncUnifiedListingEditor() {
 function syncConfirmationIntake() {
   if (!propertyForm) return;
   const source = propertyForm.elements.namedItem('confirmation_source')?.value || '';
-  const visited = propertyForm.elements.namedItem('confirmation_visited')?.value || '';
+  const visit = propertyForm.querySelector('[data-confirmation-visit]');
+  visit.hidden = !needsVisitAnswer(source);
+  for (const radio of visit.querySelectorAll('input')) radio.disabled = visit.hidden;
+  const visited = visit.hidden ? '' : propertyForm.elements.namedItem('confirmation_visited')?.value || '';
   const values = confirmationValues({source,visited});
   propertyForm.elements.namedItem('tier').value = values.tier;
   const delegationCheck = propertyForm.elements.namedItem('delegation_confirmed');
   propertyForm.elements.namedItem('authority').value = values.delegationRequired && !delegationCheck?.checked ? '' : values.authority;
   const delegation = propertyForm.querySelector('[data-delegation-confirm]');
   if (delegation) delegation.hidden = !values.delegationRequired;
-  const visitNote = propertyForm.querySelector('[data-tenant-visit-note]');
-  if (visitNote) {
-    visitNote.textContent = values.visitNote;
-    visitNote.hidden = !values.visitNote;
-  }
   const advertisingChoice = propertyForm.elements.namedItem('advertising_choice')?.value || '';
   const custom = propertyForm.elements.namedItem('advertising_custom');
   const customWrap = propertyForm.querySelector('[data-advertising-custom]');
@@ -1362,8 +1368,11 @@ function requiredUnifiedFields() {
   if (['매매','전세','단기임대'].includes(tx)) names.push('price');
   if (tx === '월세') names.push('deposit','monthlyRent');
   if (formChannel === 'jamsilsari') {
-    names.push('area','use','floor','total_floors',propertyForm.elements.namedItem('move_in_mode').value === 'date' ? 'move_in_date' : 'move_in_mode','rooms','baths','approved_on','parking','parking_basis','fee','fee_basis','direction','direction_basis','confirmation_source','confirmation_visited','intake_channel','requested_on','advertising_terms','office_verified');
-    if (propertyForm.elements.namedItem('confirmation_source').value === 'delegate') names.push('delegation_confirmed');
+    names.push('area','use','floor','total_floors',propertyForm.elements.namedItem('move_in_mode').value === 'date' ? 'move_in_date' : 'move_in_mode','rooms','baths','approved_on','parking','parking_basis','fee','fee_basis','direction','direction_basis','confirmation_source');
+    const source = propertyForm.elements.namedItem('confirmation_source').value;
+    if (source === 'delegate') names.push('delegation_confirmed');
+    if (needsVisitAnswer(source)) names.push('confirmation_visited');
+    names.push('intake_channel','requested_on','advertising_terms','office_verified');
     names.push(...[...propertyForm.querySelectorAll('[data-check-group]:not([hidden]) :is(input,select)')].map(control => control.name));
   }
   return names;
@@ -1381,7 +1390,12 @@ function updateMoneyReadouts() {
   for (const name of ['price','deposit','monthlyRent']) {
     const field = propertyForm?.elements.namedItem(name);
     const readout = propertyForm?.querySelector(`[data-money-readout="${name}"]`);
-    if (readout) readout.textContent = formatStoredManwon(field?.value);
+    if (readout) {
+      const amount = formatStoredManwon(field?.value);
+      const original = readout.dataset.originalPrice;
+      readout.textContent = original === undefined ? amount
+        : `현재 가격: ${formatStoredManwon(original) || '미입력'}${field.value !== original && amount ? `, 바꿀 가격: ${amount}` : ''}`;
+    }
   }
 }
 
@@ -1420,7 +1434,7 @@ function applyListingPrefill(values = {}) {
   updateMoneyReadouts();
 }
 
-async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null, prefill = null, fromRequest = false, fromImport = null, fromRegister = false, fromDraft = null) {
+async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null, prefill = null, fromRequest = false, fromImport = null, fromRegister = false, fromDraft = null, focusPrice = false) {
   if ((fromJoint || fromImport || fromDraft || importedSource) && propertyModal.classList.contains('active') && !closeModal()) return;
   const importedDraft = fromImport && importedListingPrefill(fromImport);
   if (importedDraft) prefill = importedDraft.values;
@@ -1441,6 +1455,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   savedListingId = '';
   propertyForm.toggleAttribute('data-from-request',fromRequest);
   propertyForm.reset();
+  for (const readout of propertyForm.querySelectorAll('[data-original-price]')) delete readout.dataset.originalPrice;
   propertyFormContext.invalidate();
   delete propertyForm.dataset.saved;
   delete propertyForm.dataset.saving;
@@ -1534,7 +1549,13 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   propertyModal.scrollIntoView({block:'start'});
   syncUnifiedListingEditor();
   if (!editingId && !fromJoint && !fromRequest && !fromImport && !fromDraft) listingDraft.open(true);
-  if (prefill && editingId) {
+  if (focusPrice && editingId) {
+    const priceNames = applicablePriceFields(item).map(({name}) => name);
+    for (const name of priceNames) propertyForm.querySelector(`[data-money-readout="${name}"]`).dataset.originalPrice = propertyForm.elements.namedItem(name).value;
+    updateMoneyReadouts();
+    listingSteps.show(2,true);
+    propertyForm.elements.namedItem(priceNames[0])?.focus();
+  } else if (prefill && editingId) {
     listingSteps.show(2,true);
     const priceName = Object.hasOwn(prefill,'price') ? 'price' : Object.hasOwn(prefill,'deposit') ? 'deposit' : 'monthlyRent';
     propertyForm.elements.namedItem(priceName)?.focus();

@@ -67,7 +67,7 @@
 
 .lr-contact-visit dt {
   color: var(--lr-muted, #5b6578);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
@@ -99,6 +99,18 @@
   .lr-contact-visit dl > div {
     grid-template-columns: 4.5rem minmax(0, 1fr);
   }
+}
+
+#map .lr-map-card__footer .lr-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 768px) {
+  #map .lr-cta .lr-lead { font-size: 15px; }
 }
 
 .lr-inquiry-actions { display: flex; flex-wrap: wrap; gap: 10px; }

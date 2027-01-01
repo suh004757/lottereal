@@ -439,7 +439,7 @@ def render_hub(rows: list[dict], months: list[str], as_of: str, trades_available
     url = f"{SITE}/{HUB_NAME}"
     total = sum(r["summary"]["count"] for r in rows)
     names = "·".join(r["umd"] for r in rows)
-    title = f"송파구 빌라 전세·월세 실거래가 | 동별 원룸·투룸 시세 ({names}) | 롯데부동산"
+    title = "송파구 빌라 전세·월세 실거래가 | 동별 원룸·투룸 시세 | 롯데부동산"
     description = (f"송파구 {names} 연립·다세대(빌라) 전월세 실거래 {total:,}건을 동별·면적대별 월세와 전세 중간값으로 비교했습니다. "
                    "국토교통부 공개자료 기준.")
     ld = [apt._breadcrumb_ld([("롯데부동산", f"{SITE}/"), ("송파 빌라 실거래가", url)]),

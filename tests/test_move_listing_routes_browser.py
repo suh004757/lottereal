@@ -84,10 +84,19 @@ class MoveListingRoutesBrowserTest(unittest.TestCase):
                     page.goto(BASE + '/index.html')
                     capture('home-routes', ('#listings .lr-btn[href="jamsilsari/#listings"]',))
                     if width < 720:
+                        menu = page.locator('.lr-hamburger').bounding_box()
+                        self.assertGreaterEqual(round(min(menu['width'], menu['height']), 2), 44)
                         page.locator('.lr-hamburger').click()
+                    for link in page.locator('.lr-nav a:visible').all():
+                        self.assertGreaterEqual(round(link.bounding_box()['height'], 2), 44)
                     capture('home-menu', ('.lr-nav a[href="jamsilsari/"]',))
                     page.goto(BASE + '/contact.html')
                     expect(page.locator('a.lr-contact-phone')).to_be_visible()
+                    for selector in ('#map .lr-map-card__footer .lr-link', '.lr-brand a'):
+                        box = page.locator(selector).bounding_box()
+                        self.assertGreaterEqual(round(min(box['width'], box['height']), 2), 44)
+                    for text in page.locator('.lr-contact-visit dt, #map .lr-lead').all():
+                        self.assertGreaterEqual(text.evaluate('el => parseFloat(getComputedStyle(el).fontSize)'), 15)
                     capture('contact-routes', ('a[href="jamsilsari/seek.html"]', 'a[href="jamsilsari/request.html"]'))
                     page.goto(BASE + '/corporate-buildings.html#featured-building')
                     card = page.locator('[data-yongsan-listing]')

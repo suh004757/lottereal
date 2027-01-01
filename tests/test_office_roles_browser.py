@@ -42,7 +42,7 @@ class OfficeRolesBrowserTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown(); cls.server.server_close()
 
-    def open(self, ctx, role, requests, failing=()):
+    def open(self, ctx, role, requests, failing=(), *, dismiss=False):
         people = [{'id': f'00000000-0000-4000-8000-00000000020{i}', 'display_name': name, 'role': r, 'joined_at': '2026-12-01T00:00:00Z', 'me': r == role}
                   for i, (name, r) in enumerate([('예시대표', '대표'), ('예시소속', '소속공인중개사'), ('예시보조', '중개보조원')])]
         data = {'member_list_my_listings': [ROW], 'member_my_office_context': {'office_id': OFFICE, 'role': role},
@@ -62,7 +62,13 @@ class OfficeRolesBrowserTests(unittest.TestCase):
           export const officeInviteClient = () => client;'''))
         page = ctx.new_page(); page.set_default_timeout(7000)
         self.prompts = []
-        page.on('dialog', lambda d: (self.prompts.append(d.message), d.accept()))
+        def handle_dialog(dialog):
+            self.prompts.append(dialog.message)
+            if dismiss:
+                dialog.dismiss()
+            else:
+                dialog.accept()
+        page.on('dialog', handle_dialog)
         page.goto(self.base + '/jamsilsari/office.html')
         return page
 
@@ -98,6 +104,37 @@ class OfficeRolesBrowserTests(unittest.TestCase):
                 expect(page.get_by_role('heading', name='올라가 있는 매물')).to_be_visible()
                 expect(page.get_by_text('롯데부동산과 함께 중개하는 매물')).to_have_count(0)
             browser.close()
+
+    def test_edit_warns_only_when_writing_would_be_lost(self):
+        from playwright.sync_api import expect
+        with sync_playwright() as pw:
+            with pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage']) as browser:
+                for width in (390, 1280):
+                    with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
+                        page = self.open(ctx, '대표', [], dismiss=True)
+                        edit = page.get_by_role('button', name='수정', exact=True)
+                        paste = page.locator('#office-paste')
+                        form = page.locator('form[aria-labelledby="office-draft-heading"]')
+                        title = form.locator('[name=title]')
+                        page.get_by_role('button', name='매물 올리기', exact=True).first.click()
+                        paste.fill('   ')
+                        edit.click()
+                        expect(title).to_have_value(ROW['title'])
+                        edit.click()
+                        title.fill('바꾼 제목')
+                        title.fill(ROW['title'])
+                        edit.click()
+                        self.assertEqual(self.prompts, [])
+
+                        title.fill('바꾼 제목')
+                        edit.click()
+                        expect(title).to_have_value('바꾼 제목')
+                        title.fill(ROW['title'])
+                        paste.fill('아직 옮기지 않은 글')
+                        edit.click()
+                        expect(paste).to_have_value('아직 옮기지 않은 글')
+                        self.assertEqual(self.prompts, ['지금 적고 있는 내용이 없어져요. 이 매물을 수정할까요?'] * 2)
+                        self.assertEqual(page.evaluate('window.calls'), [])
 
     def test_roles(self):
         from playwright.sync_api import expect

@@ -171,9 +171,7 @@ export function openPriceDialog(listing, {document:doc = document, onContinue, o
   }
   const note = doc.createElement('p');
   note.className = 'admin-meta';
-  note.textContent = listing.visibility === '잠실살이'
-    ? '잠실살이 매물은 가격이 바뀌면 집주인 확인을 다시 적어야 해서 수정 화면으로 이어집니다.'
-    : onSave ? '가격만 바뀝니다. 매물 확인일은 그대로 둡니다.' : '수정 화면에서 내용을 확인한 뒤 저장합니다.';
+  note.textContent = onSave ? '가격만 바뀝니다. 매물 확인일은 그대로 둡니다.' : '수정 화면에서 내용을 확인한 뒤 저장합니다.';
   const actions = doc.createElement('div'); actions.className = 'admin-listing-price-dialog__actions';
   const cancel = doc.createElement('button'); cancel.type = 'button'; cancel.className = 'admin-btn admin-btn--ghost'; cancel.textContent = '취소';
   const submit = doc.createElement('button'); submit.type = 'submit'; submit.className = 'admin-primary'; submit.textContent = onSave ? '가격 저장' : '수정 화면에서 계속';
