@@ -107,7 +107,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                         self.bind_fixture(context)
                         page = context.new_page()
                         page.goto(BASE + '/admin/dashboard.html#imported-listings')
-                        root = page.locator('#imported-listings-section')
+                        root = page.locator('#properties-section')
                         page.wait_for_function('window.importFixture != null')
                         page.evaluate('''() => importFixture.imports.push({id:crypto.randomUUID(),status:'waiting',
                             updated_at:'2026-12-29T01:00:00Z', unit_note:'703호',checks:[{field:'move_in',reason:'합성 예시'}],
@@ -212,7 +212,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                             updated_at:'2026-12-29T01:00:00Z',unit_note:'703호',checks,
                             facts:{address:'가상예시동 987-65',transaction_type:'전세',use:'다세대주택',deposit:23000,area:41.25,
                             households:8,elevator:true,description:'합성 설명'}})''',checks)
-                        root = page.locator('#imported-listings-section')
+                        root = page.locator('#properties-section')
                         root.get_by_role('button',name='다시 불러오기',exact=True).click()
                         if start == 'detail':
                             root.get_by_role('button',name='가상예시동 987-65').click()
@@ -221,6 +221,56 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                         expect(root.locator('[data-import-review-summary]')).to_contain_text('세대수')
                         root.locator('#closeModal').click()
                         expect(root.locator('[data-imported-panel]')).to_be_visible()
+                        self.assertEqual(errors,[])
+
+    def test_waiting_ads_are_a_tab_inside_the_listings(self):
+        import os
+        from playwright.sync_api import expect
+        with tempfile.TemporaryDirectory(prefix='admin-import-tab-') as home, sync_playwright() as runtime:
+            with runtime.chromium.launch(executable_path=CHROME,
+                    args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-crash-reporter'],
+                    env={'HOME':home,'XDG_CONFIG_HOME':home,'XDG_CACHE_HOME':home}) as browser:
+                for width in (390,1280):
+                    with self.subTest(width=width), browser.new_context(viewport={'width':width,'height':900}) as context:
+                        self.bind_fixture(context)
+                        page = context.new_page()
+                        errors = []
+                        page.on('pageerror',lambda error: errors.append(str(error)))
+                        page.goto(BASE + '/admin/dashboard.html#dashboard')
+                        page.wait_for_function('window.importFixture != null')
+                        root = page.locator('#properties-section')
+                        tab = root.get_by_role('tab',name='올리기 전')
+                        panel = root.locator('[data-imported-panel]')
+                        page.evaluate("location.hash = 'properties'")
+                        expect(root.get_by_role('tab',name='잠실살이')).to_be_visible()
+                        expect(tab).to_have_count(0)
+                        page.evaluate("""() => { for (const n of [1,2]) importFixture.imports.push({id:crypto.randomUUID(),
+                            status:n === 1 ? 'waiting' : 'later',updated_at:'2026-12-29T01:00:00Z',checks:[],
+                            facts:{address:`가상예시동 987-${n}`,transaction_type:'전세',deposit:23000}}); location.hash = 'dashboard'; }""")
+                        page.evaluate("location.hash = 'properties'")
+                        expect(tab).to_have_text('올리기 전 1')
+                        expect(panel).to_be_hidden()
+                        tab.click()
+                        expect(panel.get_by_role('button',name='가상예시동 987-1')).to_be_visible()
+                        expect(tab).to_have_attribute('aria-selected','true')
+                        expect(root.locator('#listingSearch')).to_be_hidden()
+                        if os.environ.get('OFFICE_CAPTURES'):
+                            page.screenshot(path=f"{os.environ['OFFICE_CAPTURES']}/before{width}.png",full_page=True)
+                        panel.get_by_role('button',name='가상예시동 987-1').click()
+                        page.go_back()
+                        expect(panel.get_by_role('heading',name='목록',exact=True)).to_be_visible()
+                        root.get_by_role('tab',name='잠실살이').click()
+                        expect(panel).to_be_hidden()
+                        self.assertEqual(page.evaluate('location.hash'),'#properties')
+                        root.locator('#listingSearch').fill('987-2')
+                        root.get_by_role('button',name='올리기 전 매물에서 1건 보기').click()
+                        expect(panel.get_by_role('button',name='가상예시동 987-2')).to_be_visible()
+                        expect(panel.get_by_role('button',name='가상예시동 987-1')).to_have_count(0)
+                        page.evaluate("location.hash = 'inquiries'")
+                        page.evaluate("location.hash = 'properties'")
+                        expect(panel).to_be_hidden()
+                        expect(root.get_by_role('tab',name='잠실살이')).to_have_attribute('aria-selected','true')
+                        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                         self.assertEqual(errors,[])
 
     def test_two_editors_publish_one_import_and_confirmed_insert_can_resume(self):
@@ -241,11 +291,12 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                 address = '가상예시동 98765-1'
                 url = BASE + '/admin/dashboard.html#imported-listings'
                 first.goto(url)
-                root = first.locator('#imported-listings-section')
+                root = first.locator('#properties-section')
                 draft = '{"existing":"synthetic draft"}'
                 first.evaluate('(draft) => localStorage.setItem("admin-new-listing-v1",draft)',draft)
                 converted = convert_rows([listing(addr=address,tx='전세',approved='2015',park='1',units='8',move='즉시')],today=TODAY)
-                root.locator('input[type=file]').set_input_files({'name':'sample.json','mimeType':'application/json',
+                root.get_by_text('파일에서 불러오기').click()
+                root.locator('#imported-listings-file').set_input_files({'name':'sample.json','mimeType':'application/json',
                                                                  'buffer':json.dumps(converted).encode()})
                 root.get_by_role('button',name='목록에 담기').click()
                 expect(root.get_by_text('새로 담음 1건, 바뀜 0건, 건너뜀 0건')).to_be_visible()
@@ -254,7 +305,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                 second = opened.value
                 import_id = first.evaluate('importFixture.imports[0].id')
                 for page in (first,second):
-                    panel = page.locator('#imported-listings-section')
+                    panel = page.locator('#properties-section')
                     panel.get_by_role('button',name=address).click()
                     panel.get_by_role('button',name='지금도 있어요').click()
                     form = panel.locator('#unifiedListingEditor')
@@ -294,7 +345,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
                 retry.click()
                 expect(editor.get_by_text('잠실살이에 올렸습니다.')).to_be_visible()
                 second.locator('#unifiedListingEditor').get_by_role('button',name='잠실살이에 올리기',exact=True).click()
-                other = second.locator('#imported-listings-section')
+                other = second.locator('#properties-section')
                 expect(other.get_by_text('다른 직원이 이미 올렸어요.',exact=True)).to_be_visible()
                 expect(other.locator('.board-detail-table').get_by_text('올림',exact=True)).to_be_visible()
                 self.assertEqual(first.evaluate('importFixture.insertIds'),[import_id])
@@ -312,7 +363,7 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         errors = []
         page.on('pageerror',lambda error: errors.append(str(error)))
         page.goto(BASE + '/admin/dashboard.html#imported-listings')
-        root = page.locator('#imported-listings-section')
+        root = page.locator('#properties-section')
         address = '가상예시동 98765-1'
         next_address = '가상예시동 98765-2'
         row = listing(addr=address,tx='전세',title='신축급 예시',desc='과장 없는 예시 설명',
@@ -320,7 +371,8 @@ class ImportedListingsBrowserTests(unittest.TestCase):
         next_row = listing(id='10000002',addr=next_address,tx='전세',title='다음 예시',desc='다음 합성 설명',
                            approved='2015',park='1',units='8',move='즉시')
         converted = convert_rows([row,next_row],today=TODAY)
-        root.locator('input[type=file]').set_input_files({'name':'sample.json','mimeType':'application/json',
+        root.get_by_text('파일에서 불러오기').click()
+        root.locator('#imported-listings-file').set_input_files({'name':'sample.json','mimeType':'application/json',
                                                          'buffer':json.dumps(converted).encode()})
         root.get_by_role('button',name='목록에 담기').click()
         expect(root.get_by_text('새로 담음 2건, 바뀜 0건, 건너뜀 0건')).to_be_visible()

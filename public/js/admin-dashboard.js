@@ -66,7 +66,7 @@ import {lookupBuildingRegister,markBuildingRegisterFields} from './buildingRegis
 import { renderListingImages } from './adminListingImages.mjs';
 import { matchComplex } from '../jamsilsari/js/complexData.mjs';
 import { advertisingTermsValue, confirmationValues, inferAdvertisingChoice, inferConfirmationSource, localDateValue, SUCCESS_ACTION_LABELS } from './adminListingConfirmation.mjs';
-import { LISTING_TABS, listingTab, bindListingMenus, filterListingTab, listingCopyDraft, listingFacts, listingPhoto, listingPriceIssue, listingTabCounts, openPriceDialog, verificationAgeDays } from './adminListingList.mjs';
+import { LISTING_TABS, listingTab, bindListingMenus, filterListingTab, listingCopyDraft, listingFacts, listingPhoto, listingPriceIssue, listingSearchText, listingTabCounts, openPriceDialog, verificationAgeDays } from './adminListingList.mjs';
 import { fetchPublicMemberListings } from '../jamsilsari/js/publicMemberListings.mjs';
 import { mountAdminDeals } from './adminDeals.mjs';
 
@@ -184,7 +184,7 @@ async function initAdminDashboard() {
     siteFeedback = mountAdminFeedback(document.querySelector('[data-admin-feedback]'),platformApi,{
       onChanged:() => refreshToday?.('feedback'),
     });
-    importedBoard = mountAdminImportedListings(document.getElementById('imported-listings-section'),platformApi,{
+    importedBoard = mountAdminImportedListings(document.querySelector('[data-imported-panel]'),platformApi,{
       onOpen:row => openModal(null,'jamsilsari',null,null,null,false,row).catch(error => {
         console.error('가져온 매물 열기 실패', error);
         closeModal(true);
@@ -199,7 +199,7 @@ async function initAdminDashboard() {
         } catch { window.alert('우리 매물에서 다시 열어 주세요.'); }
       },
       lookup:payload => lookupBuildingRegister(getSupabaseClient(),payload),
-      onChanged:() => { refreshToday?.('imported'); refreshToday?.('importedDue'); },
+      onChanged:() => { refreshToday?.('imported'); refreshToday?.('importedDue'); void refreshImportedRows(); },
     });
     seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
       loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
@@ -443,7 +443,7 @@ function activateSection(section) {
   if (section !== 'pf-requests' && platformRequest) closeModal();
   if (section === 'dashboard') {refreshToday?.();refreshCheckpoints?.();}
   if (['dashboard','properties','inquiries'].includes(section)) void refreshUsedScreens();
-  if (section === 'properties') jointLedger?.load();
+  if (section === 'properties') openPropertiesList();
   if (section === 'deals') dealsReview?.activate();
   else dealsReview?.deactivate();
   if (section === 'inquiries') inquiryBoard?.activate(parseAdminDeepLink(location.hash)?.id);
@@ -452,7 +452,6 @@ function activateSection(section) {
     void visitRequests?.();
   }
   if (section === 'site-feedback') siteFeedback?.activate(parseAdminDeepLink(location.hash)?.id);
-  if (section === 'imported-listings') importedBoard?.activate(parseAdminDeepLink(location.hash)?.id);
   if (section === 'match-intros') matchIntro?.activate();
   else matchIntro?.clear();
   if (!['pf-intake','pf-contracts'].includes(section)) platformAdmin?.activate(section);
@@ -553,17 +552,65 @@ function syncJointList() {
   return host.hidden ? 0 : count;
 }
 
+// Imported ads keep their own address, so alerts, 뒤로 가기 and each ad's link still work.
+const IMPORTED_HASH = '#imported-listings';
+let importedRows = [], importedQuery = '';
+
+function openPropertiesList() {
+  const link = parseAdminDeepLink(location.hash);
+  const before = activeListingTab;
+  if (link?.kind === 'imported-listings') {
+    activeListingTab = 'imported';
+    eligibleListingFilter = false;
+    listingSearch.value = listingVisibilityFilter.value = listingAgeFilter.value = '';
+  } else if (before === 'imported') activeListingTab = 'jamsilsari';
+  syncImportedList();
+  if (activeListingTab !== before) void loadListingsAdmin();
+  if (activeListingTab === 'imported') {
+    if (importedQuery) importedBoard?.activate('', '', importedQuery);
+    else importedBoard?.activate(link.id);
+  }
+  importedQuery = '';
+  jointLedger?.load();
+  void refreshImportedRows();
+}
+
+async function refreshImportedRows() {
+  // Without the list the tab stays as it was; 오늘 할 일 reports the failure.
+  const rows = await importedBoard?.openRows().catch(() => null);
+  if (!rows) return;
+  importedRows = rows;
+  if (cachedAdminListings) { renderListingTabs(cachedAdminListings); syncImportedList(); }
+}
+
+function syncImportedList() {
+  const open = activeListingTab === 'imported';
+  document.querySelector('[data-imported-panel]').hidden = !open;
+  document.querySelector('[data-listing-search]').hidden = open;
+  const query = open ? '' : listingSearch.value.trim();
+  const found = query ? importedRows.filter(({facts}) => listingSearchText(facts).includes(query.toLocaleLowerCase('ko-KR'))).length : 0;
+  const more = document.querySelector('[data-imported-found]');
+  more.hidden = !found;
+  more.textContent = `올리기 전 매물에서 ${found}건 보기`;
+}
+
 function bindListingTabs() {
   const tabs = document.querySelector('[data-listing-tabs]');
   if (!tabs) return;
   tabs.addEventListener('click', event => {
     const button = event.target.closest('button[data-listing-tab]');
     if (!button) return;
+    if (button.dataset.listingTab === 'imported') { location.hash = IMPORTED_HASH; return; }
+    if (location.hash.startsWith(IMPORTED_HASH)) history.replaceState(null,'','#properties');
     activeListingTab = button.dataset.listingTab;
     eligibleListingFilter = false;
     listingVisibilityFilter.value = activeListingTab === 'deleted' ? DELETED_LISTINGS : activeListingTab === 'closed' ? '거래 완료' : '';
     listingAgeFilter.value = '';
     loadListingsAdmin();
+  });
+  document.querySelector('[data-imported-found]').addEventListener('click', () => {
+    importedQuery = listingSearch.value.trim();
+    location.hash = IMPORTED_HASH;
   });
   document.querySelector('[data-listing-due]').addEventListener('click', () => {
     activeListingTab = activeListingTab === 'due' ? 'jamsilsari' : 'due';
@@ -589,9 +636,9 @@ function bindListingTabs() {
 function renderListingTabs(rows) {
   const tabs = document.querySelector('[data-listing-tabs]');
   if (!tabs) return;
-  const counts = {...listingTabCounts(rows),joint:jointLedger?.count() || 0};
+  const counts = {...listingTabCounts(rows),joint:jointLedger?.count() || 0,imported:importedRows.filter(row => row.status === 'waiting').length};
   // A tab that only matters when something is wrong stays out of the way until then.
-  tabs.replaceChildren(...LISTING_TABS.filter(tab => !tab.optional || counts[tab.key] || activeListingTab === tab.key).map(tab => {
+  tabs.replaceChildren(...LISTING_TABS.filter(tab => !tab.optional || counts[tab.key] || (tab.key === 'imported' && importedRows.length) || activeListingTab === tab.key).map(tab => {
     const button = createAdminButton(`${tab.label} ${counts[tab.key]}`, '');
     button.dataset.listingTab = tab.key;
     button.setAttribute('role','tab');
@@ -604,7 +651,7 @@ function renderListingTabs(rows) {
   help.replaceChildren(current ? current.help : '확인한 지 30일이 지난 매물입니다. 집주인에게 물어보고 아직 있으면 [아직 있음]을 눌러 주세요.');
   if (current?.href) help.append(' ',Object.assign(document.createElement('a'),{href:current.href,target:'_blank',rel:'noopener',textContent:'손님 화면 열기'}));
   const due = document.querySelector('[data-listing-due]');
-  due.hidden = activeListingTab === 'joint' || (!counts.due && activeListingTab !== 'due');
+  due.hidden = ['joint','imported'].includes(activeListingTab) || (!counts.due && activeListingTab !== 'due');
   due.textContent = activeListingTab === 'due' ? '전체 매물로 돌아가기' : `확인할 때 된 매물 ${counts.due}건 보기`;
   due.setAttribute('aria-pressed',String(activeListingTab === 'due'));
 }
@@ -723,6 +770,7 @@ async function loadListingsAdmin(force = false) {
   if (!listingsTbody) return;
   const status = document.querySelector('[data-listing-list-status]');
   syncJointList();
+  syncImportedList();
   if (force || !cachedAdminListings) {
     listingsTbody.replaceChildren();
     status.textContent = '불러오는 중...';
@@ -736,7 +784,8 @@ async function loadListingsAdmin(force = false) {
     // Going back to the list opens the tab that holds the listing just saved.
     const saved = savedListingId && items.find(item => item.id === savedListingId);
     if (saved) {
-      activeListingTab = listingTab(saved); listingSearch.value = '';
+      // Checking imported ads is a queue: after one is posted, stay with the next.
+      if (activeListingTab !== 'imported') { activeListingTab = listingTab(saved); listingSearch.value = ''; }
       if (propertyModal.hidden) savedListingId = '';
     }
     syncListingVisibilityFilter(items.some(item => Object.hasOwn(item,'admin_deleted_at')));
@@ -745,7 +794,7 @@ async function loadListingsAdmin(force = false) {
     const jointShown = syncJointList();
     listingMenusCleanup?.();
     listingMenusCleanup = null;
-    if (activeListingTab === 'joint' && !listingSearch.value.trim()) {
+    if (activeListingTab === 'imported' || (activeListingTab === 'joint' && !listingSearch.value.trim())) {
       listingsTbody.replaceChildren();
       status.textContent = '';
       return true;
@@ -1337,7 +1386,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
     platformRequest = null;
     setPlatformModalMode(false);
   }
-  document.getElementById(fromImport ? 'imported-listings-section' : 'properties-section')?.append(propertyModal);
+  document.getElementById('properties-section')?.append(propertyModal);
   jointSource = fromJoint;
   importedSource = fromImport ? {id:fromImport.id,posted:false} : null;
   savedListingId = '';
@@ -1352,8 +1401,6 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   togglePropertyFormDisabled(false);
   propertyModalReturnFocus = document.activeElement;
   showImportedReviewNotes(propertyForm,importedDraft?.notes);
-  // Hide the list only once the form is ready, so a failure never leaves an empty screen.
-  if (fromImport) document.querySelector('[data-imported-panel]').hidden = true;
   editingId = item?.id || null;
   editingOwnerAnswer = ownerAnswer;
   const openContext = propertyFormContext.capture(editingId);
@@ -1527,7 +1574,6 @@ function closeModal(force = false) {
   propertyFormContext.invalidate();
   jointSource = null;
   const finishedImport = importedSource?.posted;
-  if (importedSource) document.querySelector('[data-imported-panel]').hidden = false;
   importedSource = null;
   showImportedReviewNotes(propertyForm);
   delete propertyForm.dataset.saved;

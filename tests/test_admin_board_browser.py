@@ -156,7 +156,7 @@ class AdminBoardBrowserTests(unittest.TestCase):
         tabs = page.locator('.admin-area-tabs')
         expect(tabs.locator('a:visible')).to_have_count(3)
         page.evaluate("boardFixture.seeks.length = 0; boardFixture.requests.length = 0; location.hash = 'properties'")
-        expect(tabs.locator('a:visible')).to_have_count(2)
+        expect(tabs).to_be_hidden()
         page.evaluate("location.hash = 'site-inquiries'")
         expect(tabs).to_be_hidden()
         # A link from an alert still opens the screen and shows where it is.

@@ -460,11 +460,12 @@ export function mountAdminBoard(root, config) {
     if (epoch === viewEpoch && !records) void ensureList();
   }
 
-  function activate(id = '', requestedStatus) {
+  function activate(id = '', requestedStatus, query = '') {
     if (requestedStatus !== undefined) {
       status.value = requestedStatus;
-      deal.value = search.value = '';
-      filters = {status: status.value};
+      deal.value = '';
+      search.value = query;
+      filters = {status: status.value,query};
       page = 1;
     }
     if (id) {

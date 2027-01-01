@@ -2,7 +2,8 @@
 .admin-listing-tabs button{flex:none;min-height:44px;padding:8px 14px;border:0;background:transparent;color:var(--admin-muted);font-weight:600;white-space:nowrap}
 .admin-listing-tabs button{border-bottom:3px solid transparent}
 .admin-listing-tabs button[aria-selected="true"]{color:var(--admin-accent);border-bottom-color:var(--admin-accent)}
-.admin-listing-search{display:grid;gap:6px;margin-bottom:14px;font-weight:600}
+.admin-listing-search[hidden]{display:none}
+.admin-listing-search:not([hidden]){display:grid;gap:6px;margin-bottom:14px;font-weight:600}
 .admin-listing-search input{width:100%;padding:8px 12px}
 .admin-listing-detail .listing-number{font-size: 1rem;font-weight:700;overflow-wrap:anywhere}
 .admin-listing-card{grid-template-columns:104px minmax(0,1fr) auto!important;gap:8px 16px!important}

@@ -9,7 +9,7 @@ const ROUTES = Object.freeze({
   'office-joins-forget': { section: 'pf-offices', kind: 'office-join-forget' },
   'match-intros': { section: 'match-intros', kind: 'match-intro' },
   'site-feedback': { section: 'site-feedback', kind: 'site-feedback' },
-  'imported-listings': { section: 'imported-listings', kind: 'imported-listings' },
+  'imported-listings': { section: 'properties', kind: 'imported-listings' },
   'member-withdrawals': { section: 'member-withdrawals', kind: 'member-withdrawal' }
 });
 

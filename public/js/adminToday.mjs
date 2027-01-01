@@ -153,7 +153,8 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     li.append(what,status,action,retry);
     target.append(li);
     if (!bySource.has(key)) bySource.set(key,{load,items:[],pending:false});
-    const badge = ['inquiries','requests','feedback','imported'].includes(key) ? section : null;
+    // 가져온 매물 is a list inside 우리 매물.
+    const badge = key === 'imported' ? 'properties' : ['inquiries','requests','feedback'].includes(key) ? section : null;
     bySource.get(key).items.push({li,status,action,retry,result,badge,title,label,inlineCount});
   }
   // Clearing old contact details and visit marks is housekeeping, so it stays folded below the day's work.

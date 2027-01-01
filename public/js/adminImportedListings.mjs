@@ -323,7 +323,8 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
     if (row.status === 'waiting') {
       bar.append(button('지금도 있어요',() => {show?.(); onOpen(row);},true));
       const {missing} = importedAdFacts(row);
-      if (missing.length) bar.append(textNode(`공개하려면 더 필요한 항목: ${missing.join(', ')}`));
+      // The list only counts them; the ad's own screen names each one.
+      if (missing.length) bar.append(textNode(show ? `더 필요한 항목 ${missing.length}개` : `공개하려면 더 필요한 항목: ${missing.join(', ')}`));
       if (row.updated_at && (!missing.length || (lookup && importedRegisterQuery(row)) || missing.includes('건물 동'))) {
         const open = button(missing.length ? '표시 항목 살펴보기' : '광고 중인 그대로 올리기',() => preview(row,open));
         bar.append(open);
@@ -412,6 +413,12 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
   });
   return {...board,
     countWaiting:async () => (await list('waiting',0,0)).total,
+    // Still to be decided: what 우리 매물 counts and finds under 올리기 전.
+    async openRows() {
+      const parts = await Promise.all(['waiting','later'].map(status => list(status,50,0)));
+      if (!parts.every(part => Array.isArray(part?.rows))) throw new Error('Unexpected imported list');
+      return parts.flatMap(({rows}) => rows);
+    },
     countDue:async () => (await list('open_ad_due',0,0)).total,
     async markPosted(id,listingId) {
       await setStatus(id,'posted',listingId);

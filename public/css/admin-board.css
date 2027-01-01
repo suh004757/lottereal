@@ -59,6 +59,9 @@
 .admin-board .board-list-table tbody tr:hover { background: var(--admin-selected); }
 .admin-board .board-title-link { padding-inline: 2px; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; color: var(--admin-accent); text-align: left; }
 .admin-board [data-board-column="title"] { text-align: left; }
+@media (min-width: 901px) {
+  .admin-board .board-list-table :is([data-board-column="trade"],[data-board-column="price"],[data-board-column="area"],[data-board-column="status"]) { white-space: nowrap; }
+}
 .admin-board .board-trade { border-radius: var(--admin-control-radius); padding: 2px 6px; color: var(--admin-card); font-weight: 700; background: var(--admin-muted); }
 .admin-board .board-trade-sale { background: var(--admin-danger); }
 .admin-board .board-trade-lease { background: var(--admin-accent); }

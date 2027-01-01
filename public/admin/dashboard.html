@@ -110,7 +110,7 @@
       <div class="admin-listing-tabs" role="tablist" aria-label="매물이 보이는 곳" data-listing-tabs></div>
       <p class="admin-listing-place" data-listing-place-help></p>
       <button type="button" class="admin-btn admin-listing-due" data-listing-due hidden></button>
-      <label class="admin-listing-search" for="listingSearch">매물 찾기
+      <label class="admin-listing-search" for="listingSearch" data-listing-search>매물 찾기
         <input id="listingSearch" type="search" autocomplete="off" placeholder="단지, 주소, 매물 이름 또는 번호">
       </label>
       <select id="listingVisibilityFilter" hidden aria-hidden="true" tabindex="-1"><option value="">전체</option></select>
@@ -118,6 +118,20 @@
       <div data-listing-list-status role="status" tabindex="-1">불러오는 중...</div>
       <ul class="admin-listing-cards" data-admin-listings aria-label="우리 매물 목록"></ul>
       <div data-admin-joint-ledger hidden></div>
+      <button type="button" class="admin-btn admin-listing-due" data-imported-found hidden></button>
+      <div data-imported-panel hidden>
+        <div data-imported-board></div>
+        <details class="joint-ledger__details">
+          <summary>파일에서 불러오기</summary>
+          <p>목록에 담기만 하면 손님에게 보이지 않습니다. 이름이나 전화번호가 없는 변환 파일을 한 번에 100건까지 담을 수 있습니다.</p>
+          <form class="admin-board board-bar" data-imported-file-form>
+            <label for="imported-listings-file">변환 파일</label>
+            <input class="board-control" id="imported-listings-file" type="file" accept=".json,application/json" required>
+            <button class="board-control board-primary" type="submit">목록에 담기</button>
+            <p class="board-notice" role="status"></p>
+          </form>
+        </details>
+      </div>
       <div class="admin-table-container admin-availability" id="availabilityPanel" hidden>
         <div class="admin-availability__header">
           <h2 id="availabilityTitle">입주 일정</h2>
@@ -147,19 +161,6 @@
       <div data-admin-seeks></div>
     </section>
 
-    <section id="imported-listings-section" class="admin-section" aria-labelledby="imported-listings-title">
-      <div class="admin-section__header"><div><h1 id="imported-listings-title" tabindex="-1">직방에서 가져온 매물</h1></div></div>
-      <div data-imported-panel>
-        <form class="admin-board board-bar" data-imported-file-form>
-          <label for="imported-listings-file">파일에서 불러오기</label>
-          <input class="board-control" id="imported-listings-file" type="file" accept=".json,application/json" required>
-          <button class="board-control board-primary" type="submit">목록에 담기</button>
-          <p class="board-notice" role="status"></p>
-        </form>
-        <p>목록에 담기만 하면 손님에게 보이지 않습니다. 이름이나 전화번호가 없는 변환 파일을 한 번에 100건까지 담을 수 있어요.</p>
-        <div data-imported-board></div>
-      </div>
-    </section>
     <section id="site-feedback-section" class="admin-section" aria-labelledby="site-feedback-title">
       <div class="admin-section__header"><div>
         <h1 id="site-feedback-title">사이트 의견</h1>
