@@ -35,7 +35,8 @@ export function mountAdminRequestCheckpoint(root,api) {
     const previous = request.value;
     try {
       const data = await api.rpc('pf_admin_request_checkpoint_queue');
-      root.hidden = !Array.isArray(data);
+      // Nothing to follow up: 오늘 할 일 stays free of an empty box.
+      root.hidden = !Array.isArray(data) || (!data.length && !message);
       if (root.hidden) return;
       rows = data;
       root.querySelector('[data-checkpoint-limit]').hidden = rows.length < 25;
@@ -45,7 +46,7 @@ export function mountAdminRequestCheckpoint(root,api) {
       }));
       if ([...request.options].some(option => option.value === previous)) request.value = previous;
       form.hidden = !rows.length;
-      notice.textContent = message || (rows.length ? '' : '지금 확인할 요청이 없습니다.');
+      notice.textContent = message;
       paint();
     } catch { if (!root.hidden) notice.textContent = '목록을 불러오지 못했습니다. 다시 확인해 주세요.'; }
     finally {busy = reload.disabled = false;}

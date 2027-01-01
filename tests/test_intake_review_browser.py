@@ -26,11 +26,15 @@ class IntakeReviewBrowserTest(unittest.TestCase):
               window.refreshQueue = mountAdminRequestCheckpoint(panel,{rpc:async()=>rows});
               await window.refreshQueue();
               window.shrinkQueue = () => {rows.pop();return window.refreshQueue();};
+              window.emptyQueue = () => {rows.length = 0;return window.refreshQueue();};
             }''')
             hint = page.get_by_text('한 번에 25건까지 보여요.',exact=False)
             expect(hint).to_be_visible(timeout=2500)
             page.evaluate('window.shrinkQueue()')
             expect(hint).to_be_hidden()
+            expect(page.get_by_role('heading',name='요청 확인 결과 남기기')).to_be_visible()
+            page.evaluate('window.emptyQueue()')
+            expect(page.get_by_role('heading',name='요청 확인 결과 남기기')).to_have_count(0)
         self.exercise(action)
 
     def exercise(self, action, *, catalog='hold'):
