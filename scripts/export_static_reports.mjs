@@ -254,6 +254,17 @@ function renderGlance(report, bodyHtml) {
     + '</ul>';
 }
 
+// An article whose title opens with one 동 is about that 동, so its links stay there.
+const PLACE_TITLE = /^(잠실|신천|송파|삼전|석촌|방이|가락|문정|오금|풍납|거여|마천|장지)동(?=\s)/;
+export function reportPlace(report) {
+  return String(report?.title || '').match(PLACE_TITLE)?.[0] ?? '';
+}
+
+function reportListingsHref(report) {
+  const place = reportPlace(report);
+  return `../jamsilsari/${place ? `?district=${encodeURIComponent(place)}` : ''}#listings`;
+}
+
 // Every article ends with one way into 잠실살이, matched to what the reader came for.
 // The text is template chrome, so it is not part of the content hash.
 export function jamsilsariForReport(report) {
@@ -262,7 +273,8 @@ export function jamsilsariForReport(report) {
   const title = String(report?.title || '');
   const topics = Array.isArray(report?.metadata?.content_topics) ? report.metadata.content_topics.join(' ') : '';
   const prices = ['../jamsilsari/#towns', '우리 단지 실거래가 보기'];
-  const seek = ['../jamsilsari/seek.html', '원하는 조건 남기기'];
+  const place = reportPlace(report);
+  const seek = [`../jamsilsari/seek.html${place ? `?place=${encodeURIComponent(place)}` : ''}`, '원하는 조건 남기기'];
   const request = ['../jamsilsari/request.html', '집 내놓기'];
   for (const text of [title, topics]) {
     if (/사무실|사옥|상가|음식점|오피스(?!텔)|강남|꼬마빌딩/.test(text)) break;
@@ -517,7 +529,7 @@ export function renderStaticReport(report, siteUrl = 'https://lottes.co.kr', opt
       <h1>${escapeHtml(title)}</h1><p class="lr-report-subtitle">${escapeHtml(summary)}</p>
       ${renderGlance(report, body)}
       <div class="lr-report-info"><div class="lr-report-info-item"><span class="lr-label">발행·수정</span><span class="lr-value">발행 ${escapeHtml(published || '확인 필요')} · 수정 ${escapeHtml(modified || '확인 필요')}</span></div></div>
-      <div class="lr-report-intent-actions"><a class="lr-btn lr-btn--primary" href="tel:050714025055">전화로 바로 물어보기</a>${renderTopLink(report)}<a class="lr-btn lr-btn--ghost" href="../jamsilsari/#listings">매물 보기</a></div>
+      <div class="lr-report-intent-actions"><a class="lr-btn lr-btn--primary" href="tel:050714025055">전화로 바로 물어보기</a>${renderTopLink(report)}<a class="lr-btn lr-btn--ghost" href="${reportListingsHref(report)}">매물 보기</a></div>
     </div></section>
     <section class="lr-section"><div class="lr-container"><article class="lr-report-body">${body}</article></div></section>
     <section class="lr-section lr-section--muted"><div class="lr-container"><div class="lr-disclaimer"><strong>자료 출처</strong><ul>${renderEvidence(report?.evidence_json)}</ul><p>공개 자료를 바탕으로 정리한 정보 제공용 자료이며, 특정 거래나 수익을 보장하지 않습니다. 실제 계약 전에는 최신 서류와 현장을 다시 확인해 주세요.</p></div></div></section>
@@ -530,8 +542,8 @@ export function renderStaticReport(report, siteUrl = 'https://lottes.co.kr', opt
   <footer class="lr-footer"><div class="lr-container lr-footer__content"><div><p class="lr-kicker">롯데공인중개사사무소</p><p class="lr-text">서울특별시 송파구 백제고분로27길 27 101호</p><p class="lr-text">개업공인중개사 서봉현 · 중개사무소등록번호 11710-2018-00141</p><p class="lr-text">사업자등록번호 183-01-01408 · 대표전화 0507-1402-5055</p></div><div class="lr-footer__links"><a href="../privacy.html">개인정보처리방침</a><a href="../EN.html">ENGLISH</a></div></div><p class="lr-footer__copy">© ${COPYRIGHT_YEAR} 롯데부동산. All rights reserved.</p></footer>
   <div class="lr-mobile-actionbar" aria-label="빠른 상담 메뉴">
     <a href="tel:050714025055"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span><strong>전화상담</strong></a>
-    <a href="${jamsilsariForReport(report)?.top ? '../jamsilsari/seek.html' : '../jamsilsari/inquiry.html'}"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg></span><strong>${jamsilsariForReport(report)?.top ? '조건 남기기' : '문의하기'}</strong></a>
-    <a href="../jamsilsari/#listings"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></span><strong>매물보기</strong></a>
+    <a href="${jamsilsariForReport(report)?.top?.[0] || '../jamsilsari/inquiry.html'}"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg></span><strong>${jamsilsariForReport(report)?.top ? '조건 남기기' : '문의하기'}</strong></a>
+    <a href="${reportListingsHref(report)}"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></span><strong>매물보기</strong></a>
     <a href="../contact.html"><span><svg class="lr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span><strong>오시는 길</strong></a>
   </div>
   <script src="../js/analyticsEvents.js"></script><script src="../js/mobileNav.js"></script><script src="../js/phoneHandoff.js"></script><script type="module" src="../js/staticReportPage.mjs"></script>

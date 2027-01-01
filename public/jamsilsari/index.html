@@ -35,7 +35,7 @@
 <script defer src="../js/phoneHandoff.js"></script>
 <script type="module" src="js/page.mjs"></script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","name":"잠실살이","url":"https://lottes.co.kr/jamsilsari/","inLanguage":"ko","description":"롯데부동산의 매물을 단지별 실거래가와 함께 봅니다."}
+{"@context":"https://schema.org","@type":"WebSite","name":"잠실살이","url":"https://lottes.co.kr/jamsilsari/","inLanguage":"ko","description":"롯데부동산 매물을 실거래가와 함께 볼 수 있어요."}
 </script>
 </head>
 <body data-page="index">
@@ -47,7 +47,7 @@
 <main id="main" tabindex="-1">
 <section class="lake-hero" aria-labelledby="hero-title"><div class="wrap">
 <h1 id="hero-title">잠실에서 살 집,<br>실거래가까지 보고 고르세요</h1>
-<div><p>롯데부동산의 매물을 단지별 실거래가와 함께 봅니다.</p></div>
+<div><p>롯데부동산 매물을 실거래가와 함께 볼 수 있어요.</p></div>
 <div class="complex-search"><label for="complex-search">단지 이름이나 매물번호로 찾기</label><input id="complex-search" type="search" role="combobox" aria-controls="complex-suggestions" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="단지 이름 또는 매물번호" disabled><ul id="complex-suggestions" role="listbox" aria-label="찾은 단지와 매물" hidden></ul><p id="complex-search-status" role="status"></p></div>
 
 <div class="actions"><a class="button primary" href="#listings">매물 보기</a><a class="button" href="seek.html">원하는 조건 남기기</a></div>
@@ -82,14 +82,6 @@
 <div class="applied"><div id="applied-filters" aria-label="적용된 조건"></div><button type="button" class="clear" id="clear-conditions" hidden>조건 모두 지우기</button></div></form>
 <section id="map" class="map" aria-label="동별 매물 위치" aria-live="polite" hidden></section>
 <div id="results" class="cards"></div><section id="completed" hidden aria-label="거래완료"></section>
-<section id="past-ads" class="past-ads" aria-labelledby="past-ads-title" hidden>
-  <h2 id="past-ads-title">과거 플랫폼에 올라왔던 매물 종류입니다</h2>
-  <p>롯데부동산이 직방에 광고했던 매물 중 일부예요. 광고가 끝났고, 지금 소개하는 매물은 아니에요. 지금 살고 있는 분들을 위해 집 사진은 공개하지 않아요. 그림은 실제 집 모습이 아니에요.</p>
-  <div id="past-ad-types" class="complex-tabs past-ad-types" role="group" aria-label="거래 종류" hidden></div>
-  <ul id="past-ad-list" class="past-ad-list" role="list"></ul>
-  <button id="past-ads-more" type="button" class="button" aria-controls="past-ad-list" hidden>더 보기</button>
-  <div class="past-ad-actions"><a class="button primary" href="seek.html">비슷한 집 구하기</a><a class="button" href="request.html">집 내놓기</a></div>
-</section>
 <section class="want-section" id="public-seeks" aria-labelledby="public-seeks-title"><div class="want-invite want-empty"><div><h2 id="public-seeks-title">찾는 집이 아직 없나요?</h2><p>조건을 남기면 맞는 매물이 나올 때 연락드립니다.</p></div><a class="button primary" href="seek.html">원하는 조건 남기기</a></div><ul class="wants" id="public-seek-list" hidden></ul></section>
 <section id="towns" class="towns" aria-labelledby="towns-title"><h2 id="towns-title">실거래가</h2>
 <div class="complex-tabs home-kinds" role="group" aria-label="집 종류" hidden><button type="button" data-kind="apt" aria-pressed="true">아파트</button><button type="button" data-kind="villa" aria-pressed="false">빌라</button><button type="button" data-kind="house" aria-pressed="false">단독·다가구</button></div>
@@ -103,6 +95,14 @@
 <li><a href="../apartments/jamsil-jugong-5.html"><strong>잠실주공5단지</strong><span>잠실동 실거래 요약</span></a></li>
 
 </ul></section>
+<section id="past-ads" class="past-ads" aria-labelledby="past-ads-title" hidden>
+  <h2 id="past-ads-title">전에 광고했던 매물</h2>
+  <p>롯데부동산이 직방에 광고했던 매물 중 일부예요. 광고가 끝났고, 지금 소개하는 매물은 아니에요. 지금 살고 있는 분들을 위해 집 사진은 공개하지 않아요. 그림은 실제 집 모습이 아니에요.</p>
+  <div id="past-ad-types" class="complex-tabs past-ad-types" role="group" aria-label="거래 종류" hidden></div>
+  <ul id="past-ad-list" class="past-ad-list" role="list"></ul>
+  <button id="past-ads-more" type="button" class="button" aria-controls="past-ad-list" hidden>더 보기</button>
+  <div class="past-ad-actions"><a class="button primary" href="seek.html">비슷한 집 구하기</a><a class="button" href="request.html">집 내놓기</a></div>
+</section>
 </div>
 </main>
 <footer><div class="wrap disclosure"><p><a href="guide.html">잠실살이 사용 방법과 자주 묻는 것</a></p><p><a href="office.html">중개사무소 전용</a> <a href="office-join.html">우리 사무소도 함께하기</a></p><strong>롯데공인중개사사무소</strong>

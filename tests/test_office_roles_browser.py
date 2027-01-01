@@ -136,6 +136,54 @@ class OfficeRolesBrowserTests(unittest.TestCase):
                         self.assertEqual(self.prompts, ['지금 적고 있는 내용이 없어져요. 이 매물을 수정할까요?'] * 2)
                         self.assertEqual(page.evaluate('window.calls'), [])
 
+    def test_resending_does_not_replace_current_writing_without_confirmation(self):
+        from playwright.sync_api import expect
+        with sync_playwright() as pw:
+            with pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage']) as browser:
+                for width in (390, 1280):
+                    for dismiss in (True, False):
+                        with self.subTest(width=width, dismiss=dismiss), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
+                            declined = request(4, mine=True, status='declined')
+                            page = self.open(ctx, '중개보조원', [declined], dismiss=dismiss)
+                            page.get_by_role('button', name='매물 적어서 승인 요청하기').click()
+                            paste = page.locator('#office-paste')
+                            title = page.locator('form[aria-labelledby="office-draft-heading"] [name=title]')
+                            paste.fill('삼전동 월세 보증금 3000 월세 90')
+                            title.fill('삼전동 새 매물')
+                            page.get_by_role('button', name='고쳐서 다시 보내기').click()
+                            if dismiss:
+                                self.assertEqual(len(self.prompts), 1)
+                                expect(title).to_have_value('삼전동 새 매물')
+                                expect(paste).to_have_value('삼전동 월세 보증금 3000 월세 90')
+                            else:
+                                expect(title).to_have_value(BODY['title'])
+                                expect(paste).to_have_value('')
+                                self.assertEqual(len(self.prompts), 1)
+                            self.assertEqual(page.evaluate('window.calls'), [])
+
+    def test_saved_request_cannot_be_submitted_again(self):
+        from playwright.sync_api import expect
+        with sync_playwright() as pw:
+            with pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage']) as browser:
+                for width in (390, 1280):
+                    with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
+                        declined = request(4, mine=True, status='declined')
+                        page = self.open(ctx, '중개보조원', [declined])
+                        resend = page.get_by_role('button', name='고쳐서 다시 보내기')
+                        resend.click()
+                        form = page.locator('form[aria-labelledby="office-draft-heading"]')
+                        submit = form.get_by_role('button', name='승인 요청', exact=True)
+                        submit.click()
+                        expect(form.get_by_text('승인을 요청했어요.', exact=False)).to_be_visible()
+                        self.assertEqual(len(page.evaluate('window.calls')), 1)
+                        # On the old screen this looked enabled, but clicking it did nothing.
+                        if submit.is_enabled():
+                            submit.click()
+                            self.assertEqual(len(page.evaluate('window.calls')), 1)
+                        expect(submit).to_be_disabled(timeout=1000)
+                        expect(resend).to_be_disabled()
+                        expect(form.get_by_role('link', name='매물 목록 새로 불러오기')).to_be_focused()
+
     def test_roles(self):
         from playwright.sync_api import expect
         with sync_playwright() as pw:
@@ -181,7 +229,7 @@ class OfficeRolesBrowserTests(unittest.TestCase):
                     expect(form.locator('[name=deposit]')).to_have_value('50000')
                     form.locator('[name=deposit]').fill('47000')
                     form.get_by_role('button', name='승인 요청').click()
-                    expect(form.get_by_text('승인을 요청했습니다.', exact=False)).to_be_visible()
+                    expect(form.get_by_text('승인을 요청했어요.', exact=False)).to_be_visible()
                     self.capture(page, f'assistant-sent-{width}')
                     (name, args), = page.evaluate('window.calls')
                     self.assertEqual((name, args['listing_id'], args['payload']['legal_display']['deposit']), ('member_request_listing', None, 47000))

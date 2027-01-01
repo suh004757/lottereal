@@ -28,6 +28,16 @@ const client = {auth,from(table) { return query(table === 'property_listings' ? 
   if (name === 'admin_list_listing_requests') return query([{id:'00000000-0000-4000-8000-000000000002',status:'new',district:'잠실동',transaction_type:'전세',price_manwon:100000}]);
   if (name === 'admin_record_listing_verification') { publications.push({...structuredClone(args),verified_at:new Date().toISOString()}); return {data:true}; }
   if (name === 'pf_h1_fields_ready' || name === 'pf_admin_m1_ready') return {data:true};
+  if (name === 'pf_admin_listing_notes') return notes.failRead ? {error:{message:'fixture read failed'}} : {data:structuredClone(notes.rows)};
+  if (name === 'pf_admin_listing_note_add') {
+    notes.attempts++;
+    if (notes.failWrite) return {error:{message:'fixture write failed'}};
+    const save = () => {
+      notes.rows.unshift({id:crypto.randomUUID(),listing_id:args.p_listing,body:args.p_body,at:new Date().toISOString(),mine:true});
+      return {data:true};
+    };
+    return notes.delay ? new Promise(resolve => setTimeout(() => resolve(save()),notes.delay)) : save();
+  }
   return query();
 }};
 export const getSupabaseClient = () => client;
@@ -35,4 +45,5 @@ export const resetSupabaseClient = () => {};
 export const getCurrentSessionUser = async () => admin;
 export const refreshAdminSession = async () => ({user:admin});
 export const signOutAdmin = async () => {};
-globalThis.listingFixture = {rows,publications};
+const notes = {rows:[],attempts:0,delay:0,failRead:false,failWrite:false};
+globalThis.listingFixture = {rows,publications,notes};

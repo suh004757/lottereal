@@ -180,7 +180,7 @@ def run(args):
                 page.goto(root + 'index.html')
                 expect(page.locator('#count')).to_have_text('28건')
                 if not args.baseline:
-                    section = page.get_by_role('region', name='과거 플랫폼에 올라왔던 매물 종류입니다')
+                    section = page.get_by_role('region', name='전에 광고했던 매물')
                     cards = section.locator('#past-ad-list > li')
                     expect(cards).to_have_count(6)
                     expect(cards.first.get_by_role('heading')).to_have_text('삼전동 전세')

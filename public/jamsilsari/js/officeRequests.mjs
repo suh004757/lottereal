@@ -52,7 +52,7 @@ function changeList(changes) {
 }
 
 // rows come from member_list_listing_requests; decide/withdraw/resend run the command and report into the given line.
-export function officeRequests({rows,canApprove,controls,decide,withdraw,resend}) {
+export function officeRequests({rows,canApprove,controls,writingControls,decide,withdraw,resend}) {
   const section = el('section',null,{class:'office-requests','aria-labelledby':'office-requests-heading'});
   const waiting = rows.filter(row => row.status === 'waiting'), done = rows.filter(row => row.status !== 'waiting');
   const heading = el('h2',null,{id:'office-requests-heading'});
@@ -77,7 +77,7 @@ export function officeRequests({rows,canApprove,controls,decide,withdraw,resend}
       if (row.decided_name) item.append(el('p',`${row.decided_name} 님이 ${day(row.decided_at)}에 ${row.status === 'approved' ? '승인했어요.' : '돌려보냈어요.'}`));
       if (row.note) item.append(el('p',row.note,{class:'office-due'}));
       if (row.status === 'declined' && row.mine) {
-        const again = button('고쳐서 다시 보내기'); again.addEventListener('click',() => resend(row)); buttons.append(again);
+        const again = button('고쳐서 다시 보내기'); writingControls.add(again); again.addEventListener('click',() => resend(row)); buttons.append(again);
       }
     } else {
       const changes = row.listing_id ? listingChanges(row.current_listing,row.payload) : null;

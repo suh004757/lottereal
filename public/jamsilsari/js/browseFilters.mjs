@@ -121,7 +121,7 @@ export function bindFilters(complexes, render, rows = []) {
     }
   };
   function syncControls(opts) {
-    for (const key of [...Object.keys(choices),'complex',...amountKeys]) {
+    for (const key of [...Object.keys(choices),'district','complex',...amountKeys]) {
       if (key === 'ready') control(key).checked = Boolean(opts[key]);
       else control(key).value = opts[key] ?? '';
     }

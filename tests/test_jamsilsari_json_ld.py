@@ -25,7 +25,7 @@ class JamsilsariJsonLdTest(unittest.TestCase):
         html = (PUBLIC / 'index.html').read_text(encoding='utf-8')
         block, = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
         data = json.loads(block)
-        expected = '롯데부동산의 매물을 단지별 실거래가와 함께 봅니다.'
+        expected = '롯데부동산 매물을 실거래가와 함께 볼 수 있어요.'
         self.assertEqual(data['description'], expected)
         self.assertIn(f'<p>{expected}</p>', html)
         self.assertNotIn('롯데부동산이 확인한 매물을', html)

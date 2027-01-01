@@ -829,13 +829,15 @@
 }
 
 .shortstay-page .shortstay-apply__form input:not([type="checkbox"]),
-.shortstay-page .shortstay-apply__form textarea {
+.shortstay-page .shortstay-apply__form textarea,
+.shortstay-page .shortstay-apply__form select {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--shortstay-line);
   border-radius: 8px;
   font: inherit;
+  font-size: max(16px, 1rem);
   font-weight: 400;
 }
 

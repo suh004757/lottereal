@@ -107,7 +107,8 @@ function noListings(filtered, opts) {
   if (opts.rooms) values.rooms = opts.rooms;
   if (filtered) {
     text.append(el('h2','조건에 맞는 매물이 없습니다'),el('p','거래 유형이나 가격 조건을 바꾸거나, 찾는 조건을 남겨 주세요.'));
-    text.append(conditionLink(values));wrap.append(text);
+    const contact = conditionLink(values);contact.classList.add('primary');
+    text.append(contact);wrap.append(text);
     return wrap;
   }
   text.append(el('h2','아직 올라온 매물이 없습니다'),
@@ -146,6 +147,8 @@ export async function showIndex(repo, account) {
     current = filterRows(active,opts,complexes);
     results.replaceChildren(...(current.length ? current.map(row => browseCard(row,account)) : [noListings(Boolean(active.length),opts)]));
     $('#count').textContent = `${current.length}건`;
+    // The empty result already offers the same invitation.
+    $('#public-seeks .want-invite').hidden = !current.length;
     if (!$('#map').hidden) {
       $('#map').hidden = true;
       $('#map-button').setAttribute('aria-expanded','false');
@@ -252,7 +255,7 @@ function costsPanel(row) {
   if (type === '단기임대') return stayPanel(row);
   if (type !== '월세') return null;
   const panel = el('section',null,{class:'panel'});
-  panel.append(el('h2','월 실부담 비용'));
+  panel.append(el('h2','매달 내는 돈'));
   const costs = monthlyCosts(row);
   const list = el('dl');
   for (const [label,value] of [['월세',costs.rent],['관리비',costs.maintenance],['기타 고정비',costs.fixed],
@@ -264,20 +267,15 @@ function costsPanel(row) {
   panel.append(list);
   if (costs.missing.length) panel.append(el('p',costNote(costs.missing),{class:'fine'}));
   panel.append(el('p','돌려받는 보증금은 비용에 넣지 않아요.',{class:'fine'}));
-  if (type === '월세') {
-    const label = el('label','계약 기간 (개월)');
-    const months = el('input',null,{type:'number',min:'1',max:'120',step:'1',value:'12','aria-describedby':'cost-months-example'});
-    const hint = el('p','예: 12개월이면 12',{class:'fine',id:'cost-months-example'});
-    const result = el('p',null,{role:'status'});
-    const update = () => {
-      const valid = months.validity.valid && months.value;
-      result.textContent = !valid ? '계약 기간을 계산할 수 없어요. 1~120 사이의 개월 수를 적어 주세요.' :
-        costs.known === null ? '기간 비용: 확인 필요' :
-          `${costs.monthly === null ? '기간 중 확인된 금액' : '기간 합계'}: ${costManwon(costs.known * months.valueAsNumber)}`;
-    };
-    label.append(months); months.addEventListener('input', update); update(); panel.append(label,hint,result);
-  }
   return panel;
+}
+// A shared link opens one home; give the visitor somewhere to go next.
+function otherHomes(row) {
+  const type = transactionType(row), nav = el('nav',null,{class:'actions other-homes','aria-label':'다른 매물'});
+  const list = values => `index.html?${new URLSearchParams(values)}#listings`;
+  if (type) nav.append(link(`다른 ${type} 보기`,list({type}),'button'));
+  if (row.dong) nav.append(link(`${row.dong} 매물 보기`,list({district:row.dong}),'button'));
+  return nav;
 }
 export async function showDetail(repo,account,visitEnabled = async () => false,readSun = async () => null,readScene = null,askClient = null) {
   const target = $('#detail');
@@ -289,7 +287,7 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
   function showRemoved(row) {
     $('h1').textContent = '거래가 끝났거나 내려간 매물입니다';
     const c = (row && matchComplex(row,complexes)) || complexes.find(item => item.slug === params.get('complex')) || previousComplex(complexes);
-    target.append(el('p','다른 매물이나 단지 실거래를 살펴보세요.'),link('같은 동네 매물 보기',c ? complexHref(c.slug) : 'index.html','button'));
+    target.append(el('p','다른 매물이나 단지 실거래를 살펴보세요.'),c ? link('같은 동네 매물 보기',complexHref(c.slug),'button') : link('지금 볼 수 있는 매물 보기','index.html#listings','button'));
   }
   if (params.get('source') === 'member') {
     const member = publicMemberRow(await repo.fetchMember?.(id));
@@ -357,7 +355,8 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
   const type = transactionType(row);
   if (['매매','전세'].includes(type)) contact.append(link('중개보수 계산기','../brokerage-fee-calculator.html','button'));
   for (const panel of [tradePanel(row,catalog,type),costsPanel(row),neighborhood(row)]) if (panel) aside.append(panel);
-  layout.append(media,aside); target.append(layout);
+  media.append($('#map-button'),$('#map'));
+  layout.append(media,aside); target.append(layout,otherHomes(row));
   photoFirst({top,media,photo,sharing,fav,actions,placeSummary:phone => {
     if (phone) {
       kind.before(price);

@@ -122,6 +122,12 @@ async function init() {
   let running = false;
   let unknown = false;
   const controls = [];
+  const writingControls = new Set();
+  let draftSaved = false;
+  function lockWriting() {
+    draftSaved = true;
+    for (const control of writingControls) control.disabled = true;
+  }
   async function run(command, result, onSuccess, prepareCommand) {
     if (!active || running || unknown) return;
     running = true;
@@ -153,11 +159,10 @@ async function init() {
       result.textContent = '처리 결과를 확인하지 못했습니다. 다시 요청하기 전에 매물 상태를 확인해 주세요.';
     } finally {
       running = false;
-      if (active && !unknown) for (const control of controls) control.disabled = false;
+      if (active && !unknown) for (const control of controls) control.disabled = draftSaved && writingControls.has(control);
     }
   }
   let editTarget = null;
-  let draftSaved = false;
   const canPost = canPublish(context);
   const draft = officeDraft({asks:!canPost,allowPhotos:MEMBER_PHOTOS_ENABLED && canPost,lookupRegister:canPost ? async payload => {
     const {data,error} = await client.auth.getSession();
@@ -172,8 +177,10 @@ async function init() {
     if (files.length && input.photo_paths.length + files.length > MEMBER_PHOTO_LIMIT) { result.textContent = '기존 사진을 포함하여 최대 8장까지 가능합니다.'; return; }
     if (!window.confirm(!canPost ? '이 내용으로 승인을 요청할까요?' : editTarget ? '이 매물의 수정 내용을 저장할까요?' : '확인한 내용으로 매물을 게시할까요?')) return;
     run(command,result,() => {
-      draftSaved = true;
-      result.replaceChildren(!canPost ? '승인을 요청했습니다. 대표나 소속공인중개사가 승인하면 손님에게 보여요. ' : editTarget ? '수정 내용을 저장했습니다. ' : '매물을 게시했습니다. ',el('a','매물 목록 새로 불러오기',{href:'office.html'}));
+      lockWriting();
+      const reload = el('a','매물 목록 새로 불러오기',{href:'office.html'});
+      result.replaceChildren(!canPost ? '승인을 요청했어요. 대표나 소속공인중개사가 승인하면 손님에게 보여요. ' : editTarget ? '수정 내용을 저장했어요. ' : '매물을 올렸어요. ',reload);
+      reload.focus();
     }, files.length ? async (getScopedClient) => {
       let prepared;
       try { prepared = await prepareMemberPhotos(files); }
@@ -183,7 +190,7 @@ async function init() {
       return listingCommand(context,editTarget,editTarget ? 'edit' : 'post',{...input,photo_paths:[...input.photo_paths,...paths]},today);
     } : undefined);
   } : undefined});
-  if (context) controls.push(draft.submit);
+  if (context) {controls.push(draft.submit); writingControls.add(draft.submit);}
   // The long form stays closed until someone wants to write a listing.
   const writing = el('section',null,{class:'office-writing',hidden:''});
   const paste = pastePreview(draft.fillBlanks);
@@ -201,18 +208,27 @@ async function init() {
   }
   const add = el('button',canPost ? '매물 올리기' : '매물 적어서 승인 요청하기',{type:'button',class:'button primary','aria-expanded':'false'});
   function openWriting() {writing.hidden = false; add.setAttribute('aria-expanded','true');}
+  function openForEdit(target,values,question) {
+    if (!active || running || unknown || draftSaved) return;
+    if ((pasteText.value.trim() || draftValues() !== loadedValues) && !window.confirm(question)) return;
+    pasteText.value = '';
+    paste.querySelector('#office-paste-output').replaceChildren();
+    editTarget = target;
+    openWriting();
+    loadDraft(values);
+  }
   add.addEventListener('click',() => {openWriting(); writing.querySelector('h2').scrollIntoView({block:'start'}); writing.querySelector('textarea').focus({preventScroll:true});});
   if (context) {
+    writingControls.add(add);
     const start = el('div',null,{class:'actions'}); start.append(add); list.append(start,writing);
-    list.append(requests ? officeRequests({rows:requests,canApprove:canPost,controls,
+    list.append(requests ? officeRequests({rows:requests,canApprove:canPost,controls,writingControls,
       decide:(row,approve,note,result,done) => run(['member_decide_listing_request',{request_id:row.id,approve,note}],result,done),
       withdraw:(row,result,done) => run(['member_withdraw_listing_request',{request_id:row.id}],result,done),
       resend:row => {
         const target = row.listing_id ? rows.find(item => item.id === row.listing_id && ['active','paused'].includes(item.status)) : null;
         if (row.listing_id && !target) {window.alert('이 매물은 이미 내려가서 고칠 수 없어요.'); return;}
-        if (running || unknown || draftSaved) return;
-        editTarget = target; openWriting();
-        loadDraft({...row.payload,co_brokerage:row.payload.co_brokerage === true,photo_paths:row.payload.photo_paths ?? []});
+        openForEdit(target,{...row.payload,co_brokerage:row.payload.co_brokerage === true,photo_paths:row.payload.photo_paths ?? []},
+          '지금 적고 있는 내용이 없어져요. 돌려받은 요청을 고칠까요?');
       }}) : el('p','승인 요청 목록을 불러오지 못했어요. 화면을 새로 불러와 주세요.'));
     const joint = officeJointShares({rows:shares,canAnswer:canPost,controls,
       answer:(row,ours,result,done) => run(['member_answer_joint_share',{p_id:row.id,p_ours:ours}],result,done)});
@@ -234,16 +250,8 @@ async function init() {
     const existing = editDraftFromRow(context,row);
     if (existing) {
       const edit = el('button',canPost ? '수정' : '고쳐서 승인 요청',{type:'button',class:'button'});
-      edit.addEventListener('click',() => {
-        if (!active || running || unknown || draftSaved) return;
-        if ((pasteText.value.trim() || draftValues() !== loadedValues) &&
-            !window.confirm('지금 적고 있는 내용이 없어져요. 이 매물을 수정할까요?')) return;
-        pasteText.value = '';
-        paste.querySelector('#office-paste-output').replaceChildren();
-        editTarget = row; openWriting();
-        loadDraft(existing);
-      });
-      controls.push(edit); buttons.append(edit);
+      edit.addEventListener('click',() => openForEdit(row,existing,'지금 적고 있는 내용이 없어져요. 이 매물을 수정할까요?'));
+      controls.push(edit); writingControls.add(edit); buttons.append(edit);
     }
     const actionButtons = new Map();
     for (const [action,label] of [['confirm','재확인'],['unlist','내리기'],['complete','거래완료']]) {
@@ -257,7 +265,7 @@ async function init() {
         else {
           badge.textContent = action === 'complete' ? '거래완료' : '내림';
           buttons.replaceChildren(); item.dispatchEvent(new Event('office-closed'));
-          if (editTarget?.id === row.id) draftSaved = true;
+          if (editTarget?.id === row.id) lockWriting();
           result.textContent = `${label} 처리했어요.`; result.focus();
         }
       });

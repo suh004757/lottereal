@@ -5,6 +5,7 @@
 .status-head .brand-mark {display:grid;place-content:center;width:2.15rem;height:2.15rem;border:2px solid #b83a33;border-radius:.28rem;color:#b83a33;font:800 .72rem/1 var(--display);text-align:center;transform:rotate(-4deg)}
 .status-head strong {font:800 1.25rem/1.1 var(--display);color:var(--navy)}
 .status-head .status-head-label {margin-left:auto;color:var(--muted);font-size:var(--small)}
+.status-head a.status-head-label {display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding-inline:.5rem}
 .status-main {padding-block:clamp(1rem,5vw,3rem)}
 .status-card {max-width:44rem;margin:auto;border:1px solid var(--line);border-radius:1rem;background:#fff;box-shadow:0 18px 48px rgb(21 40 64 / .08);overflow:hidden}
 .status-intro {padding:clamp(1.3rem,5vw,2.4rem);background:var(--navy);color:#fff}

@@ -425,7 +425,7 @@ def render_area_page(area: dict, slot: dict, months: list[str], as_of: str, sibl
 {_sources_note(months, as_of, trades_available)}
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">{e(cta_kicker)}</p><h2>{e(cta_title)}</h2><p class="lr-lead">{e(cta_where)} 실거래가에 없는 주차·엘리베이터·채광과 등기부 확인을 현장에서 함께 봐 드립니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="../jamsilsari/inquiry.html">{e(umd)} 빌라 상담 문의</a><a class="lr-btn lr-btn--ghost" href="../jamsilsari/?district={quote(umd)}">잠실살이에서 {e(umd)} 매물 찾기</a><a class="lr-btn lr-btn--ghost" href="../jamsilsari/#listings">현재 매물 보기</a></div></div>
+        <div><p class="lr-kicker">{e(cta_kicker)}</p><h2>{e(cta_title)}</h2><p class="lr-lead">{e(cta_where)} 실거래가에 없는 주차·엘리베이터·채광과 등기부 확인을 현장에서 함께 봐 드립니다. 주소·계약서 원문은 공개 입력창에 올리지 마세요.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="../jamsilsari/seek.html?type={quote('월세')}&amp;place={quote(umd)}&amp;from=villa">원하는 조건 남기기</a><a class="lr-btn lr-btn--ghost" href="tel:050714025055">전화 문의</a><a class="lr-btn lr-btn--ghost" href="../jamsilsari/inquiry.html">글로 문의하기</a></div></div>
       </div>
     </section>
   </main>

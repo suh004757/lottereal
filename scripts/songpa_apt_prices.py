@@ -46,6 +46,7 @@ SAFE_SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GUIDE_AREAS = {"잠실동": "jamsil", "삼전동": "samjeon", "석촌동": "seokchon", "송파동": "songpa",
                "방이동": "bangi", "가락동": "garak", "문정동": "munjeong"}
 JAMSIL_AREA = {"잠실동", "신천동"}
+JAMSILSARI_COMPLEX_DONGS = JAMSIL_AREA | {"송파동"}
 # Fixed title variant; all other slugs keep their existing title.
 SHORT_TITLE_SLUGS = frozenset({
     "e-pyeonhan-songpa-park-central", "garak-kumho", "geoyeo-1", "geoyeo-4",
@@ -393,6 +394,10 @@ def recent_top_band_sale(top: dict, snapshot_day: date) -> str:
 def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: str,
                         siblings: list[dict], snapshot_day: date) -> str:
     name, umd, slug = complex_["name"], complex_["umd"], complex_["slug"]
+    # 잠실살이 can narrow its list only to the complexes it knows.
+    known = umd in JAMSILSARI_COMPLEX_DONGS
+    listings_query = f"?complex={e(slug)}" if known else ""
+    listings_label = "현재 매물 보기" if known else "잠실살이 전체 매물 보기"
     trades = slot["trades"]
     summary = summarize(trades, months)
     latest, top = summary["latest"], summary["top_band"]
@@ -551,7 +556,7 @@ def render_complex_page(complex_: dict, slot: dict, months: list[str], as_of: st
 
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">다음 단계</p><h2>{e(name)} 현재 매물</h2><p class="lr-lead">실거래가는 이미 끝난 계약입니다. 지금 나와 있는 호가와 동·향별 차이는 현장 중개사가 함께 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--ghost" href="../jamsilsari/#listings">현재 매물 보기</a></div></div>
+        <div><p class="lr-kicker">다음 단계</p><h2>{e(name)} 현재 매물</h2><p class="lr-lead">실거래가는 이미 끝난 계약입니다. 지금 나와 있는 호가와 동·향별 차이는 현장 중개사가 함께 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--ghost" href="../jamsilsari/{listings_query}#listings">{listings_label}</a></div></div>
       </div>
     </section>
   </main>
@@ -641,7 +646,7 @@ def jamsilsari_data(data: dict, config: dict) -> dict:
     months = data["months"]
     complexes = []
     for c in config["complexes"]:
-        if c["umd"] not in {"잠실동", "신천동", "송파동"}:
+        if c["umd"] not in JAMSILSARI_COMPLEX_DONGS:
             continue
         if not SAFE_SLUG.fullmatch(c["slug"]):
             raise ValueError("Invalid apartment slug")

@@ -20,7 +20,7 @@ test('the first kinds come from different dongs', () => {
 test('the section says it is a sample of ended ads and never shows a tally', async () => {
   const html = await readFile(new URL('../public/jamsilsari/index.html',import.meta.url),'utf8');
   const section = html.match(/<section id="past-ads"[\s\S]*?<\/section>/)[0];
-  assert.match(section,/과거 플랫폼에 올라왔던 매물 종류입니다/);
+  assert.match(section,/전에 광고했던 매물/);
   assert.match(section,/일부예요/);
   assert.match(section,/지금 소개하는 매물은 아니에요/);
   assert.match(section,/집 사진은 공개하지 않아요/);

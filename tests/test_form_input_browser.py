@@ -32,8 +32,8 @@ class FormInputBrowserTest(unittest.TestCase):
                     self.inquiry_chat(page, expect)
                     self.assertEqual(errors, [])
 
-    def fixture(self, context):
-        client = CLIENT.replace('async rpc(name,args){', '''async rpc(name,args){
+    def fixture(self, context, base_client=CLIENT):
+        client = base_client.replace('async rpc(name,args){', '''async rpc(name,args){
           if (['pf_seek_enabled','pf_request_status_enabled'].includes(name)) return {data:true};
           if (/^pf_submit_/.test(name) || name==='report_member_listing') {
             (window.writes ??= []).push([name,args]);

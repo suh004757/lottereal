@@ -77,36 +77,40 @@ export function shareButton(data) {
   if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(native))) {
     const other = el('button','다른 앱으로 보내기',{type:'button'});
     other.addEventListener('click',async () => {
-      try {await navigator.share(native);dialog.close();}
-      catch (error) {if (error.name !== 'AbortError') offerCopy('공유를 열지 못했습니다.');}
+      const request = opening;
+      try {await navigator.share(native);if (isCurrent(request)) dialog.close();}
+      catch (error) {
+        if (error?.name !== 'AbortError' && isCurrent(request)) offerCopy('공유를 열지 못했어요. 링크를 직접 복사하거나 ‘링크 복사’를 눌러 주세요.');
+      }
     });
     options.append(other);
   }
+  let sdk, opening = 0;
+  const isCurrent = request => dialog.open && request === opening;
   function offerCopy(message) {
-    if (!dialog.open) return;
-    feedback.textContent = `${message} 링크를 복사해 보내세요.`;
-    copy.focus();
+    feedback.textContent = message;
+    address.hidden = false;address.focus();address.select();
   }
   copy.addEventListener('click',async () => {
+    const request = opening;
     try {
       await navigator.clipboard.writeText(data.url);
-      address.hidden = true;feedback.textContent = '링크를 복사했습니다.';
+      if (!isCurrent(request)) return;
+      if (document.activeElement === address) copy.focus();
+      address.hidden = true;feedback.textContent = '링크를 복사했어요.';
     } catch {
-      if (!dialog.open) return;
-      address.hidden = false;address.focus();address.select();
-      feedback.textContent = '자동으로 복사하지 못했습니다. 선택된 링크를 직접 복사해 주세요.';
+      if (isCurrent(request)) offerCopy('자동으로 복사하지 못했어요. 선택된 링크를 직접 복사해 주세요.');
     }
   });
-  let sdk, opening = 0;
   kakao.addEventListener('click',async () => {
     const request = opening;
     try {
       if (!sdk) {
-        kakao.disabled = true;feedback.textContent = '카카오톡 공유를 준비하고 있습니다.';
+        kakao.disabled = true;feedback.textContent = '카카오톡 공유를 준비하고 있어요.';
         sdk = await kakaoSdk();
-        if (!dialog.open || request !== opening) return;
+        if (!isCurrent(request)) return;
         if (navigator.userActivation?.isActive !== true) {
-          feedback.textContent = '공유 준비가 끝났습니다. 카카오톡 버튼을 다시 눌러 주세요.';
+          feedback.textContent = '공유 준비가 끝났어요. 카카오톡 버튼을 다시 눌러 주세요.';
           kakao.disabled = false;kakao.focus();return;
         }
       }
@@ -114,7 +118,7 @@ export function shareButton(data) {
       const result = sdk.Share.sendDefault(kakaoCard(data));
       await result;
     } catch (error) {
-      if (error?.name !== 'AbortError' && request === opening) offerCopy('카카오톡 공유를 열지 못했습니다.');
+      if (error?.name !== 'AbortError' && isCurrent(request)) offerCopy('카카오톡 공유를 열지 못했어요. 링크를 직접 복사하거나 ‘링크 복사’를 눌러 주세요.');
     } finally {kakao.disabled = false;}
   });
   button.addEventListener('click',() => {

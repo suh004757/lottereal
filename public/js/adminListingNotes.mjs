@@ -15,14 +15,14 @@ export function noteLine(notes = []) {
 }
 
 export function mountListingNotes({rpc}) {
-  let byListing = null, loading = null;
+  let byListing = null, loading = null, needsRefresh = false;
   const lines = new Map();
   const paint = () => lines.forEach((button,id) => {
     button.hidden = !byListing;
     if (byListing) button.textContent = noteLine(byListing.get(id));
   });
   async function load() {
-    loading ??= rpc('pf_admin_listing_notes').then(rows => {byListing = notesByListing(rows); paint();}).finally(() => {loading = null;});
+    loading ??= rpc('pf_admin_listing_notes').then(rows => {byListing = notesByListing(rows); needsRefresh = false; paint();}).finally(() => {loading = null;});
     return loading;
   }
   const dialog = node('dialog','','admin-portal admin-notes');
@@ -36,38 +36,60 @@ export function mountListingNotes({rpc}) {
   field.maxLength = 500; field.rows = 3; field.required = true; field.placeholder = '예: 열쇠는 사무실에 있음. 오후 7시 이후 방문 가능';
   save.type = 'submit'; label.append(field);
   form.append(label,node('p','롯데부동산 관리자만 봅니다. 손님 화면과 광고 글에는 나오지 않습니다.'),save);
-  dialog.append(bar,place,status,form,list); document.body.append(dialog);
-  let open = null;
-  const draw = () => list.replaceChildren(...(byListing?.get(open) ?? []).map(note => {
-    const row = node('li'), hide = node('button','지우기','admin-btn admin-btn--ghost');
-    hide.type = 'button';
-    hide.addEventListener('click',async () => {
-      if (!window.confirm('이 메모를 목록에서 지울까요?')) return;
-      await run(hide,() => rpc('pf_admin_listing_note_hide',{p_note:note.id}),'메모를 지웠습니다.');
-    });
-    row.append(node('p',note.body,'admin-notes-body'),node('p',`${writer(note)}, ${when(note.at)}`),hide);
-    return row;
-  }));
-  async function run(button,work,done) {
-    button.disabled = true;
-    try { await work(); await load(); draw(); status.textContent = done; return true; }
-    catch { status.textContent = '처리하지 못했습니다. 쓴 글은 그대로 있습니다. 잠시 후 다시 눌러 주세요.'; return false; }
-    finally { button.disabled = false; }
+  const empty = node('p','아직 메모가 없습니다.');
+  dialog.append(bar,place,status,form,empty,list); document.body.append(dialog);
+  let open = null, pending = false;
+  dialog.addEventListener('cancel',event => { if (pending) event.preventDefault(); });
+  const draw = () => {
+    const notes = needsRefresh ? [] : byListing?.get(open) ?? [];
+    empty.hidden = needsRefresh || notes.length > 0;
+    list.replaceChildren(...notes.map(note => {
+      const row = node('li'), hide = node('button','지우기','admin-btn admin-btn--ghost');
+      hide.type = 'button';
+      hide.addEventListener('click',async () => {
+        if (pending) return;
+        if (!window.confirm('이 메모를 목록에서 지울까요?')) return;
+        await run(hide,() => rpc('pf_admin_listing_note_hide',{p_note:note.id}),'처리하는 중입니다.','메모를 지웠습니다.');
+      });
+      row.append(node('p',note.body,'admin-notes-body'),node('p',`${writer(note)}, ${when(note.at)}`),hide);
+      return row;
+    }));
+  };
+  async function run(button,work,working,done,onSaved) {
+    pending = button.disabled = save.disabled = close.disabled = field.readOnly = true;
+    status.textContent = working;
+    try {
+      try { await work(); }
+      catch { status.textContent = '처리하지 못했습니다. 쓴 글은 그대로 있습니다. 잠시 후 다시 눌러 주세요.'; return; }
+      onSaved?.();
+      if (loading) await loading.catch(() => {});
+      try { await load(); status.textContent = done; }
+      catch { needsRefresh = true; status.textContent = `${done} 목록을 불러오지 못했습니다. 닫고 다시 열어 확인해 주세요.`; }
+      draw();
+    } finally { pending = button.disabled = save.disabled = close.disabled = field.readOnly = false; }
   }
   form.addEventListener('submit',async event => {
     event.preventDefault();
+    if (pending) return;
     const body = field.value.trim();
     if (!body) { status.textContent = '메모를 적어 주세요.'; field.focus(); return; }
-    if (await run(save,() => rpc('pf_admin_listing_note_add',{p_listing:open,p_body:body}),'메모를 저장했습니다.')) field.value = '';
+    await run(save,() => rpc('pf_admin_listing_note_add',{p_listing:open,p_body:body}),
+      '메모를 저장하는 중입니다.','메모를 저장했습니다.',() => { field.value = ''; });
   });
   return {
     async refresh() { lines.clear(); await load().catch(() => {}); },
     button(item) {
       const button = node('button','','admin-listing-note');
       button.type = 'button'; lines.set(item.id,button); paint();
-      button.addEventListener('click',() => {
+      button.addEventListener('click',async () => {
         if (open !== item.id) field.value = '';
         open = item.id; place.textContent = item.title || '이름 없는 매물'; status.textContent = ''; draw(); dialog.showModal(); field.focus();
+        if (needsRefresh) {
+          status.textContent = '메모를 불러오는 중입니다.';
+          const current = () => dialog.open && open === item.id && !pending;
+          try { await load(); if (current()) { draw(); status.textContent = ''; } }
+          catch { if (current()) status.textContent = '목록을 불러오지 못했습니다. 닫고 다시 열어 확인해 주세요.'; }
+        }
       });
       return button;
     },
