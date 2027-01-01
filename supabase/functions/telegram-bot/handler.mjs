@@ -6,6 +6,11 @@ const when = value => new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',mon
 const button = (text,callback_data) => ({text,callback_data});
 const MENU = [[button('오늘 할 일','today'),button('새 문의 보기','inquiries')],[{text:'관리자 화면 열기',url:`${ADMIN}#dashboard`}]];
 
+// The address secret comes from the bot key, so the owner has one value to store, not two.
+export async function webhookSecret(botToken) {
+  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`lottereal-webhook:${botToken}`));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2,'0')).join('');
+}
 async function same(a,b) {
   const digest = async value => new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
   const [x,y] = await Promise.all([digest(a),digest(b)]);
@@ -25,7 +30,7 @@ export function inquiryMessage(data) {
     keyboard:[...rows.flatMap((row,i) => UUID.test(row.id) ? [[{text:`${i + 1}번 열기`,url:`${ADMIN}#site-inquiries/${row.id}`},button(`${i + 1}번 확인함`,`seen:${row.id}`)]] : []),...MENU]};
 }
 
-export function createTelegramHandler({botToken,webhookSecret,base,serviceKey,fetch:call = globalThis.fetch}) {
+export function createTelegramHandler({botToken,base,serviceKey,fetch:call = globalThis.fetch}) {
   const post = (url,headers,body) => call(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
   const rpc = async (name,args) => {
     const response = await post(`${base}/rest/v1/rpc/${name}`,{apikey:serviceKey,authorization:`Bearer ${serviceKey}`},args);
@@ -58,9 +63,21 @@ export function createTelegramHandler({botToken,webhookSecret,base,serviceKey,fe
     return say(chat,action === 'inquiries' ? inquiryMessage(result) : todayMessage(result));
   }
 
+  let registered = false;
+  // Tells Telegram where to send messages. It always sets the same address, so opening it again changes nothing.
+  async function register() {
+    if (!registered) {
+      await telegram('setWebhook',{url:`${base}/functions/v1/telegram-bot`,secret_token:await webhookSecret(botToken),allowed_updates:['message','callback_query'],max_connections:5});
+      registered = true;
+    }
+    return new Response('ready',{headers:open});
+  }
+
+  const open = {'access-control-allow-origin':'https://lottes.co.kr'};
   return async request => {
-    if (!botToken || !webhookSecret || !base || !serviceKey) return new Response('not configured',{status:503});
-    if (request.method !== 'POST' || !await same(request.headers.get('x-telegram-bot-api-secret-token') ?? '',webhookSecret)) return new Response('forbidden',{status:403});
+    if (!botToken || !base || !serviceKey) return new Response('not configured',{status:503,headers:open});
+    if (request.method === 'GET') return register().catch(() => new Response('telegram refused',{status:502,headers:open}));
+    if (request.method !== 'POST' || !await same(request.headers.get('x-telegram-bot-api-secret-token') ?? '',await webhookSecret(botToken))) return new Response('forbidden',{status:403});
     const body = await request.text();
     if (body.length > 20000) return new Response('ok');
     let update;

@@ -344,7 +344,7 @@ class StaticReportExportTests(unittest.TestCase):
         html = (self.output_dir / f"{self.report['slug']}.html").read_text(encoding="utf-8")
         self.assertIn("내 상황에서 먼저 확인할 순서를 정리하세요", html)
         self.assertIn(
-            '<a class="lr-btn lr-btn--primary" href="../contact.html?intent=consultation#inquiry-options">상황 문의 남기기</a>',
+            '<a class="lr-btn lr-btn--primary" href="../jamsilsari/inquiry.html">상황 문의 남기기</a>',
             html,
         )
         self.assertIn("중개 실무 범위", html)
@@ -360,7 +360,7 @@ class StaticReportExportTests(unittest.TestCase):
         self.assertIn("내 조건에 맞는 매물을 함께 확인하세요", html)
         self.assertIn('href="../jamsilsari/#listings">매물 보기</a>', html)
         self.assertIn(
-            '<a class="lr-btn lr-btn--ghost" href="../contact.html?intent=consultation#inquiry-options">문의 남기기</a>',
+            '<a class="lr-btn lr-btn--ghost" href="../jamsilsari/inquiry.html">문의 남기기</a>',
             html,
         )
         self.assertNotIn("내 상황에서 먼저 확인할 순서를 정리하세요", html)

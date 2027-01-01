@@ -20,11 +20,12 @@ class MessengerBrowserTests(unittest.TestCase):
         config = (PUBLIC / 'js/alertConfig.mjs').read_text(encoding='utf-8')
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--disable-dev-shm-usage'])
-            for width, bot in ((360, 'fixture_bot'), (1280, 'fixture_bot'), (1280, '')):
+            for width, bot in ((360, 'fixture_bot'), (1280, 'fixture_bot'), (1280, ''), (1280, 'late_bot')):
                 with self.subTest(width=width, bot=bot), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
                     ctx.route('**/*', lambda route: route.continue_() if route.request.url.startswith(base) else route.abort())
+                    ctx.route('**/functions/v1/telegram-bot', lambda route: route.fulfill(status=503 if bot == 'late_bot' else 200, body='', headers={'access-control-allow-origin': '*'}))
                     js = lambda text: lambda route: route.fulfill(content_type='text/javascript', body=text)
-                    ctx.route('**/js/alertConfig.mjs*', js(config.replace("TELEGRAM_BOT: ''", f"TELEGRAM_BOT: '{bot}'")))
+                    ctx.route('**/js/alertConfig.mjs*', js(config.replace("'lotterealestate_bot'", f"'{bot}'")))
                     ctx.route('**/js/services/authService.js*', js("export const getCurrentSessionUser=async()=>({id:'x',app_metadata:{role:'admin'}}),signOutAdmin=async()=>{};"))
                     ctx.route('**/js/config/supabaseConfig.js*', js('''window.calls=[];let linked=false;window.link=()=>{linked=true;};
                       export const getSupabaseClient=()=>({rpc:async(name,args)=>{
@@ -36,7 +37,7 @@ class MessengerBrowserTests(unittest.TestCase):
                     section = page.locator('[data-messenger]')
                     self.assertFalse(section.get_by_role('button').first.is_visible())
                     section.locator('summary').click()  # Kakao comes first; this stays folded.
-                    if not bot:
+                    if bot != 'fixture_bot':
                         expect(section.get_by_text('아직 준비 중입니다.', exact=False)).to_be_visible()
                         self.assertEqual((section.get_by_role('button').count(), page.evaluate('window.calls')), (0, []))
                         continue

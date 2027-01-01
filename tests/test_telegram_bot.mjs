@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createTelegramHandler} from '../supabase/functions/telegram-bot/handler.mjs';
+import {createTelegramHandler,webhookSecret} from '../supabase/functions/telegram-bot/handler.mjs';
 import {parseAdminDeepLink} from '../public/js/adminDeepLinks.mjs';
 import {telegramLink} from '../public/js/adminMessenger.mjs';
 
@@ -15,9 +15,9 @@ function setup(results = {}, broken = false) {
     const value = name === 'messenger_link' ? results.link ?? false : results[data.p_action] ?? null;
     return new Response(JSON.stringify(value));
   };
-  const handle = createTelegramHandler({botToken:'fixture',webhookSecret:'hook',base:'https://db.test',serviceKey:'fixture',fetch});
-  const send = (update,secret = 'hook') => handle(new Request('https://x.test',{method:'POST',headers:{'x-telegram-bot-api-secret-token':secret},body:JSON.stringify(update)}));
-  return {calls,sent,send};
+  const handle = createTelegramHandler({botToken:'fixture',base:'https://db.test',serviceKey:'fixture',fetch});
+  const send = async (update,secret) => handle(new Request('https://x.test',{method:'POST',headers:{'x-telegram-bot-api-secret-token':secret ?? await webhookSecret('fixture')},body:JSON.stringify(update)}));
+  return {calls,sent,send,open:() => handle(new Request('https://x.test'))};
 }
 const chat = {id:7,type:'private'}, from = {id:7};
 const text = value => ({message:{chat,from,text:value}});
@@ -30,6 +30,12 @@ test('nothing runs without the setup, the secret, a private chat and the chat ow
   for (const update of [null,{},{message:{chat:{id:-5,type:'group'},from,text:'today'}},{callback_query:{id:'q',from:{id:9},data:'today',message:{chat}}},{message:{chat,from,photo:[]}}])
     assert.equal((await s.send(update)).status,200);
   assert.deepEqual([s.calls,s.sent],[[],[]]);
+});
+test('opening the address registers it once, always with the same target',async () => {
+  const s = setup();
+  for (let i = 0; i < 2; i++) assert.equal(await (await s.open()).text(),'ready');
+  assert.deepEqual(s.sent,[['setWebhook',{url:'https://db.test/functions/v1/telegram-bot',secret_token:await webhookSecret('fixture'),allowed_updates:['message','callback_query'],max_connections:5}]]);
+  assert.doesNotMatch(await webhookSecret('fixture'),/fixture/);
 });
 test('a one-time link connects, a used one explains what to do',async () => {
   const ok = setup({link:true,today:{inquiries:2,requests:1}});

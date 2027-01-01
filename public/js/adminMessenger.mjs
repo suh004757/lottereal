@@ -1,10 +1,10 @@
-// Each admin connects their own Telegram. Without a bot name the section only says it is not ready yet.
+// Each admin connects their own Telegram. Until the bot server answers, the section only says it is not ready yet.
 export function telegramLink(bot,code) {
   return /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(bot ?? '') && /^[0-9a-f]{64}$/.test(code ?? '') ? `https://t.me/${bot}?start=${code}` : null;
 }
-export function mountAdminMessenger(section,{bot,call}) {
+export async function mountAdminMessenger(section,{bot,call,ready}) {
   const line = section.querySelector('[data-messenger-status]'), actions = section.querySelector('[data-messenger-actions]');
-  if (!bot) { line.textContent = '아직 준비 중입니다. 준비되면 여기에 연결 단추가 나옵니다.'; return Promise.resolve(); }
+  if (!bot || !await ready().catch(() => false)) { line.textContent = '아직 준비 중입니다. 준비되면 여기에 연결 단추가 나옵니다.'; return; }
   const button = (label,run,primary = false) => {
     const node = document.createElement('button');
     node.type = 'button'; node.className = primary ? 'admin-primary' : 'admin-btn'; node.textContent = label;

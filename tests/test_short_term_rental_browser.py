@@ -209,8 +209,7 @@ class ShortTermRentalBrowserTests(unittest.TestCase):
             page.route("**/js/knowledgeWidget.js", lambda route: route.abort())
             page.goto(f"{self.base}/songpa-short-term-rental-en.html", wait_until="domcontentloaded")
             page.locator("[data-shortstay-inquiry]").first.click()
-            page.wait_for_timeout(200)
-            self.assertEqual(page.evaluate("window.location.pathname"), "/jamsilsari/inquiry.html")
+            page.wait_for_url("**/jamsilsari/inquiry.html")
             page.close()
 
             page = browser.new_page(viewport={"width": 390, "height": 844})
