@@ -46,7 +46,7 @@ export const REPORT_LANDING_CONFIG = {
       metadataRegion: []
     },
     insightSlugs: [],
-    ctaHref: 'contact.html'
+    ctaHref: 'jamsilsari/inquiry.html'
   },
   songpaMarket: {
     key: 'songpa-market-report',
@@ -99,7 +99,7 @@ export const REPORT_LANDING_CONFIG = {
       metadataRegion: ['songpa', 'jamsil', 'seoul']
     },
     insightSlugs: ['songpa-apt-trends', 'jamsil-apt-analysis'],
-    ctaHref: 'contact.html'
+    ctaHref: 'jamsilsari/inquiry.html'
   },
   jamsilMarket: {
     key: 'jamsil-market-report',
@@ -152,7 +152,7 @@ export const REPORT_LANDING_CONFIG = {
       metadataRegion: ['jamsil', 'songpa']
     },
     insightSlugs: ['jamsil-apt-analysis', 'songpa-apt-trends'],
-    ctaHref: 'contact.html'
+    ctaHref: 'jamsilsari/inquiry.html'
   },
   gangnamOffice: {
     key: 'gangnam-office-report',
@@ -207,7 +207,7 @@ export const REPORT_LANDING_CONFIG = {
       metadataRegion: ['gangnam', 'seoul']
     },
     insightSlugs: ['gangnam-apt-trends'],
-    ctaHref: 'contact.html'
+    ctaHref: 'jamsilsari/inquiry.html'
   }
 
 };

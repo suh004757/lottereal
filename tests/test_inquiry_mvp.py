@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 import unittest
 
@@ -20,31 +21,20 @@ class InquiryMvpPageTest(unittest.TestCase):
         self.assertIn("phone ~ '^[0-9]{9,11}$'", migration)
         self.assertIn('octet_length(metadata::text) <= 4000', migration)
 
-    def test_home_inquiry_links_open_the_real_form_instead_of_scrolling(self):
-        html = (PUBLIC / 'index.html').read_text(encoding='utf-8')
-        self.assertNotIn('<a href="#contact">문의</a>', html)
-        self.assertGreaterEqual(html.count('href="contact.html#inquiry-options"'), 2)
+    def test_korean_pages_send_written_inquiries_to_jamsilsari(self):
+        for path in PUBLIC.rglob('*.html'):
+            html = path.read_text(encoding='utf-8')
+            if re.search(r'<html[^>]*lang="(en|ja)', html):
+                continue
+            self.assertNotIn('#inquiry-options', html, path.name)
+            self.assertNotIn('data-inquiry-mvp-form', html, path.name)
+        self.assertGreaterEqual((PUBLIC / 'index.html').read_text(encoding='utf-8').count('href="jamsilsari/inquiry.html"'), 3)
 
-    def test_contact_page_has_simple_no_login_inquiry_flow(self):
+    def test_contact_page_keeps_phone_and_directions_and_forwards_old_links(self):
         html = (PUBLIC / 'contact.html').read_text(encoding='utf-8')
-        self.assertIn('id="inquiry-options"', html)
-        self.assertIn('data-inquiry-mvp-form', html)
-        self.assertIn('name="inquiryType"', html)
-        for value in ('callback', 'listing', 'consultation'):
-            self.assertIn(f'value="{value}"', html)
-        self.assertIn('name="sourceChannel"', html)
-        for value in ('website', 'zigbang', 'dabang', 'naver', 'other'):
-            self.assertIn(f'value="{value}"', html)
-        self.assertIn('name="externalListingRef"', html)
-        self.assertIn('name="callbackTime"', html)
-        self.assertIn('name="privacyConsent"', html)
-        self.assertIn('data-inquiry-status', html)
-        self.assertIn('href="privacy.html"', html)
-        self.assertIn('js/contactInquiry.js', html)
-        self.assertIn('css/inquiry-mvp.css', html)
-        for name in ('externalListingRef', 'name', 'phone', 'message'):
-            self.assertNotRegex(html, rf'<(?:input|textarea)[^>]*name="{name}"[^>]*maxlength')
-        self.assertIn('id="inquiry-phone-help"', html)
+        for part in ('href="tel:050714025055"', 'id="map"', '백제고분로27길 27', 'href="jamsilsari/inquiry.html"', 'js/contactMoved.mjs'):
+            self.assertIn(part, html)
+        self.assertNotIn('<form', html)
 
     def test_public_inquiry_insert_does_not_request_customer_row_back(self):
         adapter = (PUBLIC / 'js/services/backendAdapter.js').read_text(encoding='utf-8')
@@ -61,21 +51,6 @@ class InquiryMvpPageTest(unittest.TestCase):
         mock_end = adapter.index('async function listListingsPublicSupabase', mock_start)
         self.assertNotIn("console.log('[Mock Backend] createInquiry payload', payload)", adapter[mock_start:mock_end])
 
-    def test_contact_controller_saves_first_then_emits_non_pii_event(self):
-        script = (PUBLIC / 'js/contactInquiry.js').read_text(encoding='utf-8')
-        self.assertIn("createInquiry(payload)", script)
-        self.assertIn('buildInquiryPayload', script)
-        self.assertIn('inquiryValuesFromFormData', script)
-        self.assertIn('buildInquiryPayload(inquiryValuesFromFormData(data))', script)
-        self.assertIn('buildInquiryAnalyticsEvent', script)
-        self.assertIn('result.persisted !== true', script)
-        self.assertIn("form.elements.sourceChannel.addEventListener('change', syncListingReference)", script)
-        self.assertLess(script.index('await createInquiry(payload)'), script.index("window.gtag('event'"))
-        analytics_call = script[script.index("window.gtag('event'"):]
-        self.assertNotIn('payload.phone', analytics_call)
-        self.assertNotIn('payload.message', analytics_call)
-        self.assertNotIn('external_listing_ref', analytics_call)
-
     def test_privacy_policy_matches_minimal_inquiry_collection(self):
         policy = (PUBLIC / 'privacy.html').read_text(encoding='utf-8')
         self.assertIn('전화 요청·매물 문의·일반 상담', policy)
@@ -87,7 +62,7 @@ class InquiryMvpPageTest(unittest.TestCase):
     def test_home_mobile_actionbar_includes_direct_inquiry_action(self):
         html = (PUBLIC / 'index.html').read_text(encoding='utf-8')
         css = (PUBLIC / 'style.css').read_text(encoding='utf-8')
-        self.assertRegex(html, r'<a href="contact\.html#inquiry-options"><span><svg class="lr-icon"[^>]*aria-hidden="true"[^>]*>.*?</svg></span><strong>문의하기</strong></a>')
+        self.assertRegex(html, r'<a href="jamsilsari/inquiry\.html"><span><svg class="lr-icon"[^>]*aria-hidden="true"[^>]*>.*?</svg></span><strong>문의하기</strong></a>')
         self.assertNotIn('💬', html)
         self.assertIn('grid-auto-columns: minmax(0, 1fr);', css)
 
@@ -112,14 +87,6 @@ class InquiryMvpPageTest(unittest.TestCase):
         analytics_call = chat[analytics_start:analytics_end]
         self.assertNotIn('listingId', analytics_call)
         self.assertNotIn('listingTitle', analytics_call)
-
-    def test_mobile_actions_keep_phone_and_offer_inquiry_without_covering_search(self):
-        html = (PUBLIC / 'contact.html').read_text(encoding='utf-8')
-        css = (PUBLIC / 'css/inquiry-mvp.css').read_text(encoding='utf-8')
-        self.assertIn('href="tel:050714025055"', html)
-        self.assertIn('href="#inquiry-options"', html)
-        self.assertIn('.lr-inquiry-actions', css)
-        self.assertIn('@media (max-width: 768px)', css)
 
 
 if __name__ == '__main__':

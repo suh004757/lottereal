@@ -42,7 +42,7 @@
       return { name: 'kakao_click', params: { link_type: 'kakao_link' } };
     }
 
-    if (lowerHref.includes('contact')) {
+    if (lowerHref.includes('contact') || lowerHref.includes('jamsilsari/inquiry.html')) {
       const isEnglish = document.documentElement.lang?.toLowerCase().startsWith('en');
       const isReportPage = window.location.pathname.includes('report');
       const eventName = isEnglish

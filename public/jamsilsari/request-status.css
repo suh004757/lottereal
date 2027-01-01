@@ -60,3 +60,4 @@
 #talk-form {display:grid;gap:.5rem}#talk-form label {font-weight:700}#talk-form textarea {width:100%;font-size:1rem}
 #talk-form p,#talk-news {margin:0}#talk-news:not(:empty) {font-weight:700}
 .talk-plain {min-height:44px;padding:0 .2rem;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.talk-body > .talk-body {padding:0 0 1rem;border-bottom:1px solid var(--line)}.talk-body p {margin:0}.talk-body .visit-form {margin:0}

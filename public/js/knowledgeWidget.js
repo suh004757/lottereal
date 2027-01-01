@@ -20,21 +20,21 @@ function initializeWidget() {
   root.className = 'lr-knowledge-widget';
   root.innerHTML = `
     <button class="lr-knowledge-widget__launcher" type="button" aria-haspopup="dialog" aria-expanded="false">
-      <span aria-hidden="true">✦</span><strong>${IS_ENGLISH ? 'Safety · contact' : '자료 · 문의'}</strong>
+      <span aria-hidden="true">✦</span><strong>${IS_ENGLISH ? 'Safety · contact' : '자료 찾기'}</strong>
     </button>
     <div class="lr-knowledge-widget__backdrop" hidden></div>
     <section class="lr-knowledge-widget__panel" role="dialog" aria-modal="true" aria-labelledby="lr-knowledge-widget-title" hidden>
       <header>
         <div>
           <p>${IS_ENGLISH ? 'Rental safety' : '롯데부동산 안내 데스크'}</p>
-          <h2 id="lr-knowledge-widget-title">${IS_ENGLISH ? 'Check common issues or send an inquiry' : '자료를 찾거나 문의를 남겨보세요'}</h2>
+          <h2 id="lr-knowledge-widget-title">${IS_ENGLISH ? 'Check common issues or send an inquiry' : '궁금한 자료를 찾아보세요'}</h2>
         </div>
-        <button class="lr-knowledge-widget__close" type="button" aria-label="${IS_ENGLISH ? 'Close rental safety and inquiry panel' : '자료·문의 창 닫기'}">×</button>
+        <button class="lr-knowledge-widget__close" type="button" aria-label="${IS_ENGLISH ? 'Close rental safety and inquiry panel' : '자료 찾기 창 닫기'}">×</button>
       </header>
-      <nav class="lr-knowledge-widget__modes" role="tablist" aria-label="${IS_ENGLISH ? 'Rental safety and guided inquiry' : '자료 찾기와 문의 접수'}">
-        <button type="button" role="tab" data-widget-mode="knowledge" aria-selected="true">${IS_ENGLISH ? 'Common issues' : '자료 찾기'}</button>
-        <button type="button" role="tab" data-widget-mode="inquiry" aria-selected="false">${IS_ENGLISH ? 'Send an inquiry' : '문의 접수'}</button>
-      </nav>
+      ${IS_ENGLISH ? `<nav class="lr-knowledge-widget__modes" role="tablist" aria-label="Rental safety and guided inquiry">
+        <button type="button" role="tab" data-widget-mode="knowledge" aria-selected="true">Common issues</button>
+        <button type="button" role="tab" data-widget-mode="inquiry" aria-selected="false">Send an inquiry</button>
+      </nav>` : ''}
       <div class="lr-knowledge-widget__body" data-widget-view="knowledge">
         <form class="lr-knowledge-widget__form" role="search">
           <label for="lr-knowledge-widget-input">${IS_ENGLISH ? 'Describe the issue' : '질문 입력'}</label>
@@ -53,8 +53,8 @@ function initializeWidget() {
       </div>
       <footer>
         <a href="${IS_ENGLISH ? 'EN.html#renting' : 'knowledge.html'}">${IS_ENGLISH ? 'Rental guide on this page' : '전체 자료검색 페이지 열기'}</a>
-        <a href="contact.html#inquiry-options">${IS_ENGLISH ? 'Full contact form' : '전체 문의 양식'}</a>
-        <span>${IS_ENGLISH ? 'Search text is not sent to analytics · inquiries use the secure form workflow' : '검색 문장은 분석 도구로 보내지 않음 · 문의만 안전하게 접수'}</span>
+        <a href="${IS_ENGLISH ? 'contact.html' : 'jamsilsari/inquiry.html'}">${IS_ENGLISH ? 'Phone and directions' : '중개사에게 문의하기'}</a>
+        <span>${IS_ENGLISH ? 'Search text is not sent to analytics · inquiries use the secure form workflow' : '검색 문장은 분석 도구로 보내지 않습니다'}</span>
       </footer>
     </section>
   `;
@@ -75,7 +75,8 @@ function initializeWidget() {
   const getInputModality = createInputModalityTracker(document);
 
   renderSuggestions(suggestions, input, runSearch);
-  mountInquiryChat(inquiryChat, { locale: IS_ENGLISH ? 'en' : 'ko' });
+  // Korean inquiries are written on 잠실살이, where the answer also appears.
+  if (IS_ENGLISH) mountInquiryChat(inquiryChat, { locale: 'en' });
   syncVisualViewport();
   const visualViewport = window.visualViewport;
   if (visualViewport) {
@@ -141,6 +142,7 @@ function initializeWidget() {
     });
   });
   window.addEventListener('lottereal:open-inquiry', (event) => {
+    if (!IS_ENGLISH) { askOnJamsilsari(event.detail); return; }
     inquiryChat.dispatchEvent(new CustomEvent('inquiry-chat-context', { detail: event.detail || {} }));
     openPanel('inquiry');
   });
@@ -159,7 +161,7 @@ function initializeWidget() {
   }
 
   function switchMode(mode) {
-    state.currentMode = mode === 'inquiry' ? 'inquiry' : 'knowledge';
+    state.currentMode = IS_ENGLISH && mode === 'inquiry' ? 'inquiry' : 'knowledge';
     modeButtons.forEach((button) => {
       const selected = button.dataset.widgetMode === state.currentMode;
       button.setAttribute('aria-selected', String(selected));
@@ -340,11 +342,17 @@ function attachInternationalMobileActionVisibility() {
   observer.observe(hero);
 }
 
+function askOnJamsilsari({ listingId = '', listingTitle = '' } = {}) {
+  try { sessionStorage.setItem('inquiry-about', JSON.stringify({ id: listingId, title: listingTitle })); } catch { /* The home is then named without its title. */ }
+  location.href = `jamsilsari/inquiry.html?listing=${encodeURIComponent(listingId)}`;
+}
+
 function attachMobileAction(openPanel) {
   const actionbar = document.querySelector('.lr-mobile-actionbar');
   if (!actionbar) return;
   actionbar.classList.add('lr-mobile-actionbar--with-knowledge');
 
+  if (!IS_ENGLISH && actionbar.querySelector('a[href="jamsilsari/inquiry.html"], [data-corporate-inquiry]')) return;
   const inquiryLink = actionbar.querySelector('a[href*="contact.html#inquiry-options"]');
   if (inquiryLink) {
     if (inquiryLink.hasAttribute('data-listing-chat-open')) return;
@@ -361,7 +369,7 @@ function attachMobileAction(openPanel) {
   button.className = 'lr-mobile-actionbar__knowledge';
   button.innerHTML = IS_ENGLISH
     ? '<span aria-hidden="true">✦</span><strong>Safety · contact</strong>'
-    : '<span aria-hidden="true">✦</span><strong>자료·문의</strong>';
+    : '<span aria-hidden="true">✦</span><strong>자료 찾기</strong>';
   button.addEventListener('click', () => openPanel('knowledge'));
   actionbar.appendChild(button);
 }

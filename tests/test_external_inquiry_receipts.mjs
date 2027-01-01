@@ -83,7 +83,7 @@ assert.match(html, /지금 관심/);
 assert.match(html, /매물번호 50170001/);
 assert.match(html, /2026\.07\.18/);
 assert.match(html, /지난 관심 기록/);
-assert.match(html, /contact\.html\?source=zigbang&amp;listing=50181019#inquiry-options/);
+assert.match(html, /jamsilsari\/inquiry\.html\?source=zigbang&amp;ref=50181019/);
 assert.match(html, /이 매물 문의/);
 // Past records are not an open-listing claim: they ask about similar listings and carry a timing note
 assert.match(html, /비슷한 매물 문의/);

@@ -1,5 +1,7 @@
 import {callPublicRpc,takeTokenFromFragment} from './privateLink.mjs';
 import {askedText,forgetInquiry,inquiryLink,myInquiries,rememberInquiry} from './inquiryThread.mjs';
+import {askFields} from './askListing.mjs';
+import {generalPayload,readAbout} from './inquiryStart.mjs';
 import {el,link} from './shared.mjs';
 
 const $ = id => document.getElementById(id);
@@ -23,11 +25,12 @@ function paint(thread) {
   if (grew) $('talk-news').textContent = '새 답이 도착했어요.';
   return true;
 }
-function only(id) { for (const name of ['talk-loading','talk-none','talk-list','talk-content']) $(name).hidden = name !== id; }
+function only(id) { for (const name of ['talk-loading','talk-none','talk-start','talk-content']) $(name).hidden = name !== id; }
 
 function showList() {
   const rows = myInquiries();
-  only(rows.length ? 'talk-list' : 'talk-none');
+  only('talk-start');
+  $('talk-list').hidden = !rows.length;
   $('my-inquiries').replaceChildren(...rows.map(row => {
     const item = el('li'), open = link(row.title || '남긴 문의',inquiryLink(row.token));
     open.addEventListener('click',event => { event.preventDefault(); token = row.token; void openThread(); });
@@ -79,4 +82,13 @@ $('talk-forget').addEventListener('click',() => { forgetInquiry(token); token = 
 addEventListener('hashchange',() => { const next = takeTokenFromFragment(); if (next) { token = next; void openThread(); } });
 document.addEventListener('visibilitychange',refresh);
 setInterval(refresh,REFRESH);
+const about = readAbout(new URLSearchParams(location.search),sessionStorage);
+// True when the visitor came from a 롯데부동산 page rather than from 잠실살이.
+const fromMain = document.referrer.startsWith(`${location.origin}/`) && !document.referrer.startsWith(`${location.origin}/jamsilsari/`);
+if (about) $('start-title').textContent = `${about.title} 문의`;
+$('start-form').replaceWith(askFields({
+  build:values => generalPayload({about,fromMain,...values}),
+  send:args => callPublicRpc('pf_submit_inquiry_with_link',args),
+  done(next) { if (!next) { only('talk-none'); return; } token = next; void openThread(); },
+}));
 if (token) void openThread(); else showList();

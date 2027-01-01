@@ -35,7 +35,7 @@ class KnowledgeWidgetTest(unittest.TestCase):
         self.assertIn('contact.html#inquiry-options', html)
         self.assertIn("document.documentElement.lang.toLowerCase().startsWith('en')", widget)
         self.assertIn("from './internationalRentalSafety.mjs'", widget)
-        self.assertIn("mountInquiryChat(inquiryChat, { locale: IS_ENGLISH ? 'en' : 'ko' })", widget)
+        self.assertIn("if (IS_ENGLISH) mountInquiryChat(inquiryChat, { locale: 'en' });", widget)
         for marker in (
             'Rental safety',
             'Common issues',

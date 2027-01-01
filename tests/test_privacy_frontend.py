@@ -127,7 +127,7 @@ class PrivacyFrontendTests(unittest.TestCase):
 
     def test_widget_claim_is_limited_to_search_query_transmission(self):
         text = (PUBLIC / 'js/knowledgeWidget.js').read_text(encoding='utf-8')
-        self.assertIn('검색 문장은 분석 도구로 보내지 않음', text)
+        self.assertIn('검색 문장은 분석 도구로 보내지 않습니다', text)
         self.assertNotIn('자료 질문은 저장 안 함', text)
 
 

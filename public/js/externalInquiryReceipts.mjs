@@ -50,7 +50,7 @@ export function renderPublicReceipts(receipts = [], summary = null, links = null
       <div class="lr-receipt-empty">
         <strong>아직 공개할 수 있는 관심 기록이 없습니다.</strong>
         <span>찾으시는 지역과 조건을 알려주시면 맞는 매물을 함께 찾아드립니다.</span>
-        <a href="contact.html#inquiry-options">찾는 매물 상담하기</a>
+        <a href="jamsilsari/inquiry.html">찾는 매물 상담하기</a>
       </div>
     `;
   }
@@ -132,7 +132,7 @@ function renderRow(receipt, links) {
       <span class="lr-receipt-type">${escapeHtml(receipt.transactionType)}</span>
       <strong>매물번호 ${escapeHtml(receipt.listingNumber)}${count}</strong>
       ${detail ? `<a class="lr-receipt-inquire" href="${escapeHtml(detail)}">이 매물 보기</a>` :
-        `<a class="lr-receipt-inquire" data-listing-reference-inquiry href="contact.html?source=zigbang&amp;listing=${encodeURIComponent(receipt.listingNumber)}#inquiry-options">${receipt.isCurrent ? '이 매물 문의' : '비슷한 매물 문의'}</a>`}
+        `<a class="lr-receipt-inquire" data-listing-reference-inquiry href="jamsilsari/inquiry.html?source=zigbang&amp;ref=${encodeURIComponent(receipt.listingNumber)}">${receipt.isCurrent ? '이 매물 문의' : '비슷한 매물 문의'}</a>`}
     </li>
   `;
 }

@@ -109,7 +109,7 @@ class ReviewedAnalyticsMobileBrowserTests(unittest.TestCase):
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.goto(self.base + "/index.html", wait_until="domcontentloaded")
 
-            page.locator('.lr-mobile-actionbar a[href*="contact.html#inquiry-options"]').click()
+            page.locator('.lr-knowledge-widget__launcher').evaluate('button => button.click()')
             panel = page.locator('.lr-knowledge-widget__panel')
             self.assertTrue(panel.is_visible())
             self.assertEqual(
@@ -119,18 +119,14 @@ class ReviewedAnalyticsMobileBrowserTests(unittest.TestCase):
                 "none",
             )
 
-            panel.locator('[data-chat-choice="callback"]').click()
-            panel.locator('[data-chat-choice="website"]').click()
-            panel.locator('input[name="name"]').fill("draft name")
-            panel.locator('form[data-field="name"] button[type="submit"]').first.click()
-            self.assertIn("연락받을 전화번호", panel.inner_text())
+            panel.locator('input[type="search"]').fill('보증금 반환')
 
             panel.locator('.lr-knowledge-widget__close').click()
             page.locator('[data-analytics-notice]').wait_for(state="visible")
             page.locator('[data-notice-required]').click()
-            page.locator('.lr-mobile-actionbar a[href*="contact.html#inquiry-options"]').click()
+            page.locator('.lr-knowledge-widget__launcher').evaluate('button => button.click()')
 
-            self.assertIn("연락받을 전화번호", panel.inner_text())
+            self.assertEqual(panel.locator('input[type="search"]').input_value(), '보증금 반환')
             self.assertEqual(
                 page.evaluate("localStorage.getItem('lr_analytics_choice')"),
                 "required-only",

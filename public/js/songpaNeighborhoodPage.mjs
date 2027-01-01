@@ -63,7 +63,7 @@ function resultCard(result, rank) {
   listings.textContent = '현재 매물 보기';
   listings.dataset.neighborhoodListing = '';
   const contact = document.createElement('a');
-  contact.href = 'contact.html#inquiry-options';
+  contact.href = 'jamsilsari/inquiry.html';
   contact.textContent = '동네 조건 상담';
   contact.dataset.neighborhoodContact = '';
   actions.append(listings, contact);

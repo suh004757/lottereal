@@ -215,7 +215,7 @@ function stayPanel(row) {
   }
   const today = seoulToday(), closed = closedPeriods(row,today), calendar = el('div',null,{class:'stay-calendar'}), result = el('p',null,{role:'status',class:'stay-result'});
   const choices = el('div',null,{class:'stay-weeks',role:'group','aria-label':'머물 기간'}), apply = link('이 날짜로 입주 신청','#','button primary');
-  const inquiry = `../contact.html?from=jamsilsari&listingId=${encodeURIComponent(row.id)}#inquiry-options`;
+  const inquiry = '#ask';
   let start = '', weeks = least;
   const buttons = [0,1,2,3].map(more => least + more).map(count => {
     const button = el('button',`${count}주`,{type:'button'});

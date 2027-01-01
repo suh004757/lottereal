@@ -26,7 +26,7 @@ if (section) {
       })));
       list.innerHTML = renderPublicReceipts(receipts,summary,links);
     } catch (_error) {
-      list.innerHTML = '<div class="lr-receipt-empty"><strong>관심 현황을 잠시 불러오지 못했습니다.</strong><span>궁금한 매물은 전화나 문의로 바로 확인해드릴게요.</span><a href="contact.html#inquiry-options">매물 문의하기</a></div>';
+      list.innerHTML = '<div class="lr-receipt-empty"><strong>관심 현황을 잠시 불러오지 못했습니다.</strong><span>궁금한 매물은 전화나 문의로 바로 확인해드릴게요.</span><a href="jamsilsari/inquiry.html">매물 문의하기</a></div>';
     }
   }
 }

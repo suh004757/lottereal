@@ -308,7 +308,7 @@ def _head(title: str, description: str, canonical: str, prefix: str, ld: list[di
         <a href="{prefix}report.html">시장·정책</a>
         <a href="{prefix}disputes.html">계약 사례</a>
         <a href="{prefix}knowledge.html">자료 찾기</a>
-        <a href="{prefix}contact.html" class="lr-nav-cta">문의·방문</a>
+        <a href="{prefix}jamsilsari/inquiry.html" class="lr-nav-cta">문의하기</a>
       </nav>
     </div>
   </header>
@@ -325,7 +325,7 @@ def _foot(prefix: str, *, seek: str, request: str = "request.html", listings: st
     return f"""  <footer class="lr-footer">
     <div class="lr-container lr-footer__content">
       <div><p class="lr-kicker">롯데공인중개사사무소</p><p class="lr-text">서울특별시 송파구 백제고분로27길 27 101호</p><p class="lr-text">개업공인중개사 서봉현 · 중개사무소등록번호 11710-2018-00141</p><p class="lr-text">사업자등록번호 183-01-01408 · 대표전화 0507-1402-5055</p></div>
-      <div class="lr-footer__links"><a href="{prefix}{HUB_NAME}">송파 아파트 실거래가</a><a href="{prefix}songpa-villa-prices.html">송파 빌라 전월세</a><a href="{prefix}songpa-neighborhood-guide.html">송파 동네 선택</a><a href="{prefix}brokerage-fee-calculator.html">중개보수 계산기</a><a href="{prefix}privacy.html">개인정보처리방침</a><a href="{prefix}contact.html">문의</a></div>
+      <div class="lr-footer__links"><a href="{prefix}{HUB_NAME}">송파 아파트 실거래가</a><a href="{prefix}songpa-villa-prices.html">송파 빌라 전월세</a><a href="{prefix}songpa-neighborhood-guide.html">송파 동네 선택</a><a href="{prefix}brokerage-fee-calculator.html">중개보수 계산기</a><a href="{prefix}privacy.html">개인정보처리방침</a><a href="{prefix}jamsilsari/inquiry.html">문의</a></div>
     </div>
   </footer>
   <script src="{prefix}js/analyticsEvents.js"></script>
@@ -608,7 +608,7 @@ def render_hub(rows: list[dict], months: list[str], as_of: str) -> str:
 {_sources_note(months, as_of)}
     <section class="lr-section">
       <div class="lr-container lr-cta">
-        <div><p class="lr-kicker">다음 단계</p><h2>관심 단지의 지금 매물을 확인하세요</h2><p class="lr-lead">실거래가는 지난 계약입니다. 현재 호가와 동·향별 차이는 현장 상담으로 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="jamsilsari/seek.html?from=apt">원하는 단지에 집 구하기</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/request.html">내 집 내놓기</a><a class="lr-btn lr-btn--ghost" href="contact.html#inquiry-options">단지 상담 문의</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>
+        <div><p class="lr-kicker">다음 단계</p><h2>관심 단지의 지금 매물을 확인하세요</h2><p class="lr-lead">실거래가는 지난 계약입니다. 현재 호가와 동·향별 차이는 현장 상담으로 확인해 드립니다.</p><div class="lr-actions"><a class="lr-btn lr-btn--primary" href="jamsilsari/seek.html?from=apt">원하는 단지에 집 구하기</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/request.html">내 집 내놓기</a><a class="lr-btn lr-btn--ghost" href="jamsilsari/inquiry.html">단지 상담 문의</a><a class="lr-btn lr-btn--ghost" href="songpa-neighborhood-guide.html">송파 동네 선택 도우미</a></div></div>
       </div>
     </section>
   </main>

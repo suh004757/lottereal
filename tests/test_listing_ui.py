@@ -71,7 +71,7 @@ class ListingUiTest(unittest.TestCase):
         self.assertIn('<a href="EN.html">ENGLISH</a>', home[home.index('<footer'):])
 
     def test_korean_primary_navigation_is_consistent_and_bounded(self):
-        expected = ('기업 사옥', '잠실살이 매물', '시장·정책', '계약 사례', '자료 찾기', '문의·방문')
+        expected = ('기업 사옥', '잠실살이 매물', '시장·정책', '계약 사례', '자료 찾기', '문의하기')
         for path in korean_pages():
             html = path.read_text(encoding='utf-8')
             nav = primary_navigation(html)

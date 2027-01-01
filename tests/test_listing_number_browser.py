@@ -128,7 +128,7 @@ class ListingNumberBrowserTest(unittest.TestCase):
                         receipts = page.locator('[data-receipt-list]')
                         expect(receipts.get_by_role('link',name='이 매물 보기')).to_have_attribute('href','jamsilsari/listing.html?id='+AD)
                         expect(receipts.get_by_text('매물번호 90000002')).to_be_visible()
-                        expect(receipts.get_by_role('link',name='비슷한 매물 문의')).to_have_attribute('href','contact.html?source=zigbang&listing=90000002#inquiry-options')
+                        expect(receipts.get_by_role('link',name='비슷한 매물 문의')).to_have_attribute('href','jamsilsari/inquiry.html?source=zigbang&ref=90000002')
                         page.evaluate("sessionStorage.setItem('legacy','1')")
                         page.goto(origin+'/jamsilsari/index.html')
                         expect(page.get_by_text('시험 매물 0',exact=True)).to_be_visible()

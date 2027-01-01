@@ -100,3 +100,11 @@
     grid-template-columns: 4.5rem minmax(0, 1fr);
   }
 }
+
+.lr-inquiry-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* The phone number has no button here, so the other ways stay visible on phones too. */
+@media (max-width: 768px) {
+  .lr-hero .lr-actions.lr-inquiry-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .lr-hero--night .lr-actions.lr-inquiry-actions .lr-btn--ghost { display: inline-flex; padding-inline: 8px !important; }
+}

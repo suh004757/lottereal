@@ -86,8 +86,8 @@ class MoveListingRoutesBrowserTest(unittest.TestCase):
                     if width < 720:
                         page.locator('.lr-hamburger').click()
                     capture('home-menu', ('.lr-nav a[href="jamsilsari/"]',))
-                    page.goto(BASE + '/contact.html#inquiry-options')
-                    expect(page.locator('[data-inquiry-mvp-form]')).to_be_visible()
+                    page.goto(BASE + '/contact.html')
+                    expect(page.locator('a.lr-contact-phone')).to_be_visible()
                     capture('contact-routes', ('a[href="jamsilsari/seek.html"]', 'a[href="jamsilsari/request.html"]'))
                     page.goto(BASE + '/corporate-buildings.html#featured-building')
                     card = page.locator('[data-yongsan-listing]')
@@ -104,7 +104,7 @@ class MoveListingRoutesBrowserTest(unittest.TestCase):
                     page.goto(BASE + '/listing-detail.html?id=' + SHORTSTAY)
                     expect(page.locator('[data-detail-title]')).to_have_text(shortstay['title'])
                     page.goto(BASE + '/songpa-short-term-rental.html')
-                    fallback = '.shortstay-price__actions a[href="contact.html?from=jamsilsari&listingId=' + SHORTSTAY + '#inquiry-options"]'
+                    fallback = '.shortstay-price__actions a[href="jamsilsari/listing.html?id=' + SHORTSTAY + '#ask"]'
                     capture('shortstay-fallback', (fallback,))
                     for name, size, contrast in audit:
                         self.assertGreaterEqual(size, 44, (width, name, audit))

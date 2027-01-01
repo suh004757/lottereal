@@ -33,8 +33,26 @@ class InquiryThreadBrowserTest(unittest.TestCase):
                     with self.subTest(width=width), browser.new_context(viewport={'width': width, 'height': 900}) as context:
                         self.flow(context, expect, width)
 
+    def ask(self, page, expect, sent, fail):
+        count, send = len(sent), page.get_by_role('button', name='문의 남기기')
+        send.click()
+        expect(page.locator('.visit-form [role=alert]')).to_contain_text('국내 전화번호')
+        page.get_by_label('무엇이 궁금하세요?').fill('이번 주에 볼 수 있나요?')
+        page.get_by_label('전화번호 (필수)').fill('010-0000-0000')
+        send.click()
+        expect(page.locator('.visit-form [role=alert]')).to_contain_text('동의에 체크')
+        page.locator('[name=privacy]').check()
+        fail.append(True)
+        send.click()
+        expect(page.locator('.visit-form [role=alert]')).to_contain_text('문의를 보내지 못했어요')
+        expect(page.get_by_label('무엇이 궁금하세요?')).to_have_value('이번 주에 볼 수 있나요?')
+        send.click()
+        expect(page.locator('#talk-content')).to_be_visible()
+        self.assertEqual(len(sent), count + 1)
+        self.assertEqual(sent[-1]['p_metadata']['source_channel'], 'platform')
+
     def flow(self, context, expect, width):
-        origin, messages, fail, seen = 'http://127.0.0.1', [], [], []
+        origin, messages, fail, seen, sent = 'http://127.0.0.1', [], [], [], []
 
         def serve(route):
             url = urlsplit(route.request.url)
@@ -47,6 +65,9 @@ class InquiryThreadBrowserTest(unittest.TestCase):
                 if fail:
                     fail.pop()
                     return route.fulfill(status=503, body='')
+                if name == 'pf_submit_inquiry_with_link':
+                    sent.append(args)
+                    return route.fulfill(json={'token': TOKEN})
                 if name == 'pf_inquiry_read':
                     return route.fulfill(json=None if args['p_token'] != TOKEN else {
                         'title': '삼전동 전세 1억', 'listing_id': LISTING, 'created_at': '2027-01-01T01:00:00Z', 'question': QUESTION, 'messages': messages})
@@ -68,10 +89,35 @@ class InquiryThreadBrowserTest(unittest.TestCase):
         shots = os.environ.get('OFFICE_CAPTURES')
         page = context.new_page()
         page.set_default_timeout(5000)
-        page.goto(origin + '/jamsilsari/inquiry.html')
-        expect(page.get_by_role('heading', name='여기에서 볼 문의가 없어요')).to_be_visible()
+        page.goto(origin + '/jamsilsari/me.html')
+        start = page.locator('.ask-float')
+        expect(start).to_have_text('문의하기')
+        if shots:
+            page.screenshot(path=f'{shots}/ask-float-{width}.png')
+        start.click()
+        expect(page.get_by_role('heading', name='새로 문의하기')).to_be_visible()
+        expect(page.locator('#talk-list')).to_be_hidden()
+        if shots:
+            page.screenshot(path=f'{shots}/ask-start-{width}.png', full_page=True)
+        self.ask(page, expect, sent, fail)
+        self.assertEqual((sent[-1]['p_listing_id'], sent[-1]['p_listing_title']), (None, '일반 문의'))
+        page.goto(origin + '/jamsilsari/inquiry.html?source=zigbang&ref=50181019')
+        expect(page.get_by_role('heading', name='직방 매물번호 50181019 문의')).to_be_visible()
+        self.ask(page, expect, sent, fail)
+        self.assertIn('50181019', sent[-1]['p_message'])
+        self.assertEqual(sent[-1]['p_metadata']['came_from'], 'zigbang')
+        page.goto(origin + '/songpa-samgong-building.html')
+        page.locator('#lr-knowledge-widget').wait_for(state='attached')
+        page.locator('[data-corporate-inquiry]').first.click()
+        expect(page.get_by_role('heading', name='삼공빌딩 문의')).to_be_visible()
+        self.ask(page, expect, sent, fail)
+        self.assertEqual(sent[-1]['p_listing_id'], '4b2080fa-ebc5-4363-a801-ca1be33add3e')
+        self.assertEqual(sent[-1]['p_metadata']['came_from'], 'lottereal')
+        seen.clear()
+        page.evaluate('localStorage.clear()')
+        page.goto(origin + '/jamsilsari/status.html')
         page.goto(origin + '/jamsilsari/inquiry.html#' + OTHER)
-        expect(page.get_by_role('heading', name='여기에서 볼 문의가 없어요')).to_be_visible()
+        expect(page.get_by_role('heading', name='이 문의를 열 수 없어요')).to_be_visible()
         page.goto(origin + '/jamsilsari/inquiry.html#' + TOKEN)
         expect(page.locator('.talk-mine p')).to_have_text('지금도 볼 수 있나요?')
         self.assertNotIn(TOKEN, page.url)
@@ -122,7 +168,8 @@ class InquiryThreadBrowserTest(unittest.TestCase):
         page.get_by_role('link', name='삼전동 전세 1억').click()
         expect(page.locator('.talk-office')).to_be_visible()
         page.get_by_role('button', name='이 기기에서 지우기').click()
-        expect(page.get_by_role('heading', name='여기에서 볼 문의가 없어요')).to_be_visible()
+        expect(page.get_by_role('heading', name='새로 문의하기')).to_be_visible()
+        expect(page.locator('#talk-list')).to_be_hidden()
         self.assertEqual(seen, [], 'this private page calls no other host')
 
 

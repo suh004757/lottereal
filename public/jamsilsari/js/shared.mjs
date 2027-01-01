@@ -3,6 +3,7 @@ import {ENABLE_SIGN_IN} from './config.mjs';
 import {SAFE_CONTACT_TEL,getPhoneButtonLabel} from '../../js/utils/contactPhone.mjs';
 import {isListingId} from './platformListings.mjs';
 import {clearBuildingTransfers} from '../../js/buildingTransfer.mjs';
+import {myInquiries} from './inquiryThread.mjs';
 export const $ = (selector, root = document) => root.querySelector(selector);
 export function el(tag, text, attrs = {}) {
   const node = document.createElement(tag);
@@ -87,7 +88,15 @@ export async function changeAccount(client,target) {
   await signOutHere(client);
   location.replace(`login.html?return=${encodeURIComponent(target)}&switch=1`);
 }
+const ASK_PAGES = new Set(['index','complex','me','guide','building','terms']);
+// Opens a full page, not a small window: a keyboard would cover a small window on a phone.
+function paintAsk() {
+  if (!ASK_PAGES.has(document.body.dataset.page)) return;
+  document.body.classList.add('has-ask');
+  document.body.append(link(myInquiries().length ? '내 문의 보기' : '문의하기','inquiry.html','ask-float'));
+}
 export function shell() {
+  paintAsk();
   $('[data-brand]').textContent = BRAND_NAME;
   const title = document.title || $('h1').textContent;
   document.title = title.endsWith(BRAND_NAME) ? title : `${title} | ${BRAND_NAME}`;

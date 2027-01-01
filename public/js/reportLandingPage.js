@@ -143,7 +143,7 @@ function renderFaq() {
 function renderCta() {
   const link = document.getElementById('report-landing-cta-link');
   if (!link) return;
-  link.href = config.ctaHref || 'contact.html';
+  link.href = config.ctaHref || 'jamsilsari/inquiry.html';
 }
 
 function applySeo(featuredReport, reports) {
