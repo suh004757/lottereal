@@ -1,11 +1,13 @@
 // Telegram -> our database. Only our linked admins, only in a private chat, and never a customer's name, phone number or words.
+// Photos and words an admin sends become a private listing draft; only a person posts it, in the admin screen.
+const MAX_PHOTO = 8 * 1024 * 1024;
 const ADMIN = 'https://lottes.co.kr/admin/dashboard.html';
 const KIND = {callback:'전화 요청',listing:'매물 문의',consultation:'상담 요청'};
 const EVENT = {site_inquiry:'새 문의(이어 쓴 글 포함)',listing_request:'집 내놓기 요청',seek_request:'집 구하기 요청',visit_request:'집 보기 요청',office_join_request:'사무소 이용 신청',member_withdrawal:'회원 탈퇴 요청'};
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const when = value => new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value));
 const button = (text,callback_data) => ({text,callback_data});
-const MENU = [[button('오늘 할 일','today'),button('새 문의 보기','inquiries')],[{text:'관리자 화면 열기',url:`${ADMIN}#dashboard`}]];
+const MENU = [[button('오늘 할 일','today'),button('새 문의 보기','inquiries')],[button('새 매물 보내기','draft')],[{text:'관리자 화면 열기',url:`${ADMIN}#dashboard`}]];
 
 // The address secret comes from the bot key, so the owner has one value to store, not two.
 export async function webhookSecret(botToken) {
@@ -35,6 +37,13 @@ export function inquiryMessage(data) {
     keyboard:[...rows.flatMap((row,i) => UUID.test(row.id) ? [[{text:`${i + 1}번 열기`,url:`${ADMIN}#site-inquiries/${row.id}`},button(`${i + 1}번 확인함`,`seen:${row.id}`)]] : []),...MENU]};
 }
 
+const draftButtons = number => [[button('접수 끝',`done:${number}`),button('취소',`drop:${number}`)]];
+export function finishMessage(data) {
+  const missed = Number(data.missed) > 0 ? `\n사진 ${data.missed}장은 저장하지 못했습니다. 그 사진만 다시 보내 주세요.` : '';
+  return {text:`매물 ${data.number}번을 접수했습니다.\n사진 ${data.photos}장, 글 ${data.texts}개를 저장했습니다.${missed}\n관리자 화면의 "올리기 전"에서 확인하고 올리면 됩니다. 아직 손님에게는 보이지 않습니다.`,
+    keyboard:[[{text:'확인하고 올리기',url:`${ADMIN}#imported-listings`}],...MENU]};
+}
+
 export function createTelegramHandler({botToken:envToken,base,serviceKey,fetch:call = globalThis.fetch}) {
   const post = (url,headers,body) => call(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
   const rpc = async (name,args) => {
@@ -54,7 +63,38 @@ export function createTelegramHandler({botToken:envToken,base,serviceKey,fetch:c
   };
   const say = (chat,{text,keyboard}) => telegram('sendMessage',{chat_id:chat,text,...(keyboard ? {reply_markup:{inline_keyboard:keyboard}} : {})});
 
-  async function answer(chat,action) {
+  async function savePhoto(photo,item) {
+    const size = photo.filter(entry => !(entry.file_size > MAX_PHOTO)).at(-1);
+    if (!size) return false;
+    const found = await (await post(`https://api.telegram.org/bot${botToken}/getFile`,{},{file_id:size.file_id})).json();
+    if (!/^[\w./-]+$/.test(found?.result?.file_path ?? '') || found.result.file_path.includes('..')) return false;
+    const file = await call(`https://api.telegram.org/file/bot${botToken}/${found.result.file_path}`,{signal:AbortSignal.timeout(20000)});
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!file.ok || bytes.length > MAX_PHOTO || bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
+    const path = `telegram/${item.draft}/${item.item}.jpg`;
+    const stored = await call(`${base}/storage/v1/object/admin-intake-images/${path}`,{method:'POST',body:bytes,signal:AbortSignal.timeout(20000),
+      headers:{apikey:serviceKey,authorization:`Bearer ${serviceKey}`,'content-type':'image/jpeg','x-upsert':'true'}});
+    if (!stored.ok) return false;
+    await rpc('messenger_draft_stored',{p_item:item.item,p_path:path});
+    return true;
+  }
+  // Returns false when the message is small talk and no listing is being sent.
+  async function collect(chat,message) {
+    const photo = Array.isArray(message.photo) && message.photo.length ? message.photo : null;
+    const words = String((photo ? message.caption : message.text) ?? '').trim().slice(0,4000);
+    const result = await rpc('messenger_draft_add',{p_channel:'telegram',p_chat:chat,p_key:`t:${chat}:${message.message_id}`,p_kind:photo ? 'photo' : 'text',
+      p_body:words || null,p_album:message.media_group_id ? String(message.media_group_id) : null,p_start:Boolean(photo) || words.length >= 15});
+    if (!result || result.none) return false;
+    if (result.full) { await say(chat,{text:'한 번에 담을 수 있는 만큼 찼습니다. 접수 끝을 누르고 새로 보내 주세요.'}); return true; }
+    const saved = !photo || result.stored || await savePhoto(photo,result).catch(() => false);
+    if (!saved) await say(chat,{text:`매물 ${result.number}번에 사진 1장을 저장하지 못했습니다. 그 사진만 다시 보내 주세요.`});
+    // An album arrives as many messages; only the first one is answered.
+    else if (result.fresh) await say(chat,{text:`새 매물 ${result.number}번으로 담고 있습니다.\n사진과 설명을 이어서 보내고, 다 보냈으면 접수 끝을 눌러 주세요.\n집주인 이름과 전화번호는 보내지 마세요.`,keyboard:draftButtons(result.number)});
+    else if (result.lead && !result.again) await say(chat,{text:`매물 ${result.number}번에 담았습니다.`,keyboard:draftButtons(result.number)});
+    return true;
+  }
+
+  async function answer(chat,action,message = null) {
     const act = (name,target = null) => rpc('messenger_act',{p_channel:'telegram',p_chat:chat,p_action:name,p_target:target});
     const start = /^\/start ([0-9a-f]{64})$/.exec(action);
     if (start) {
@@ -67,6 +107,16 @@ export function createTelegramHandler({botToken:envToken,base,serviceKey,fetch:c
       const stopped = await act('stop');
       return say(chat,{text:stopped === null ? '연결된 계정이 없습니다.' : '연결을 끊었습니다.'});
     }
+    const close = /^(done|drop):(\d{1,9})$/.exec(action);
+    if (close || action === 'draft') {
+      const result = await rpc('messenger_draft_finish',{p_channel:'telegram',p_chat:chat,p_number:close ? Number(close[2]) : null,p_drop:close?.[1] === 'drop'});
+      if (result !== null) {
+        if (action === 'draft') return say(chat,{text:'집 사진과 설명을 이 대화방에 그대로 보내 주세요. 카톡으로 받은 글을 붙여 넣어도 됩니다.\n주소, 거래 종류, 가격, 면적, 층이 있으면 나중에 칸이 저절로 채워집니다.'});
+        if (result.none) return say(chat,{text:`매물 ${close[2]}번은 이미 처리했습니다.`,keyboard:MENU});
+        return say(chat,close[1] === 'drop' ? {text:`매물 ${result.number}번을 취소했습니다.`,keyboard:MENU} : finishMessage(result));
+      }
+    }
+    if (message && !action.startsWith('/') && await collect(chat,message)) return;
     const seen = action.startsWith('seen:') && UUID.test(action.slice(5)) ? action.slice(5) : null;
     const result = await act(seen ? 'seen' : action === 'inquiries' ? 'inquiries' : 'today',seen);
     if (result === null) return say(chat,{text:'아직 연결되지 않았습니다. 관리자 화면의 "알림 받는 사람"에서 텔레그램 연결을 눌러 주세요.'});
@@ -93,8 +143,28 @@ export function createTelegramHandler({botToken:envToken,base,serviceKey,fetch:c
   }
 
   const open = {'access-control-allow-origin':'https://lottes.co.kr'};
+  const json = (status,body) => new Response(JSON.stringify(body),{status,headers:{...open,'content-type':'application/json'}});
+  // An admin replaces the key. Telegram must accept it, it must be this same bot, and the database checks the admin before storing it.
+  async function replaceKey(request) {
+    const login = request.headers.get('authorization') ?? '', apikey = request.headers.get('apikey') ?? '';
+    const key = await request.json().then(body => String(body?.key ?? '').trim(),() => '');
+    if (!/^Bearer \S+$/.test(login) || !apikey) return json(403,{error:'login'});
+    if (!/^\d{6,14}:[\w-]{30,60}$/.test(key)) return json(400,{error:'shape'});
+    const who = async value => (await (await call(`https://api.telegram.org/bot${value}/getMe`,{signal:AbortSignal.timeout(8000)})).json())?.result?.id;
+    const id = await who(key).catch(() => null);
+    if (!id) return json(400,{error:'refused'});
+    if (botToken && key.split(':')[0] !== botToken.split(':')[0]) return json(400,{error:'other_bot'});
+    const stored = await post(`${base}/rest/v1/rpc/pf_admin_messenger_key`,{apikey,authorization:login},{p_key:key});
+    if (!stored.ok) return json(stored.status === 401 || stored.status === 403 ? 403 : 502,{error:'store'});
+    botToken = key; readAt = Date.now(); registered = false;
+    await register();
+    return json(200,{ok:true});
+  }
   return async request => {
     if (base && serviceKey) await loadKey();
+    const keyCall = new URL(request.url).searchParams.has('key');
+    if (keyCall && request.method === 'OPTIONS') return new Response(null,{status:204,headers:{...open,'access-control-allow-methods':'POST','access-control-allow-headers':'authorization,apikey,content-type'}});
+    if (keyCall && request.method === 'POST' && base && serviceKey) return replaceKey(request).catch(() => json(502,{error:'server'}));
     if (!botToken || !base || !serviceKey) return new Response('not configured',{status:503,headers:open});
     if (request.method === 'GET') return register().catch(() => new Response('telegram refused',{status:502,headers:open}));
     if (request.method === 'POST' && new URL(request.url).searchParams.has('alert')) {
@@ -107,11 +177,12 @@ export function createTelegramHandler({botToken:envToken,base,serviceKey,fetch:c
     let update;
     try { update = JSON.parse(body); } catch { return new Response('ok'); }
     const tap = update?.callback_query, message = tap?.message ?? update?.message, chat = message?.chat;
-    const action = tap ? tap.data : message?.text;
+    const photo = !tap && Array.isArray(message?.photo) && message.photo.length > 0;
+    const action = tap ? tap.data : photo ? '' : message?.text;
     // Groups are ignored, and so is a tap by anyone but the person the chat belongs to.
     if (chat?.type !== 'private' || !Number.isSafeInteger(chat.id) || (tap ?? message).from?.id !== chat.id || typeof action !== 'string') return new Response('ok');
     try {
-      await answer(String(chat.id),action.trim());
+      await answer(String(chat.id),action.trim(),tap ? null : message);
       if (tap?.id) await telegram('answerCallbackQuery',{callback_query_id:tap.id});
     } catch {
       // No details: an error text could hold the bot address, which contains its key.

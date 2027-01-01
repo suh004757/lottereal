@@ -1,3 +1,4 @@
+import {adTexts, OFFICE, publicText} from './adminAdText.mjs';
 import {loadPortalPhotos, photoZip} from './adminPortalPhotos.mjs';
 
 export const PORTALS = Object.freeze({
@@ -11,30 +12,12 @@ const referenceHosts = {
   dabang:['pro.dabangapp.com','www.dabangapp.com'],
   naver:['landad.naver.com','m.land.naver.com','new.land.naver.com'],
 };
-const office = [
-  ['사무소명','롯데공인중개사사무소'],['개업공인중개사','서봉현'],
-  ['중개사무소 등록번호','11710-2018-00141'],['사무소 소재지','서울특별시 송파구 백제고분로27길 27 101호'],
-  ['사무소 대표전화','0507-1402-5055'],
-];
 const types = {sale:'매매',jeonse:'전세',monthly:'월세','매매':'매매','전세':'전세','월세':'월세'};
 const present = v => typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
 const number = (v, unit, allowNegative = false) => {
   const text = present(v);
   return (allowNegative ? /^-?\d+(?:\.\d+)?$/ : /^\d+(?:\.\d+)?$/).test(text) ? `${text}${unit}` : '';
 };
-// Only public-copy fields are projected. Free text still requires human review;
-// discard lines that look like private details or match known private values.
-function publicText(value, item, joint) {
-  const known = [item.contact_name,item.contact_phone,item.contact_email,item.address,
-    item.owner_name,item.owner_phone,item.internal_memo,joint?.source_office,joint?.source_phone,joint?.memo]
-    .map(present).filter(Boolean);
-  return present(value).normalize('NFKC').split(/\r?\n/).filter(line => {
-    const compact = line.replace(/\s/g,'').toLowerCase();
-    return !known.some(v => compact.includes(v.normalize('NFKC').replace(/\s/g,'').toLowerCase())) &&
-      !/(?:\d{1,5}\s*(?:동|호(?:실)?)(?![가-힣])|\d{2,4}\s*[-–/]\s*\d{2,4}|[\w.+-]+@[\w.-]+|(?:\d[\s().-]*){8,}|집주인|의뢰인|임대인|소유자|세입자|내부\s*메모|중개사무소|부동산|연락처)/u.test(line);
-  }).join('\n').trim();
-}
-
 export function hiddenLineCount(item, joint = null) {
   const lines = value => present(value).normalize('NFKC').split(/\r?\n/).filter(line => line.trim()).length;
   return [item.title,item.description].reduce((sum,value) => sum + lines(value) - lines(publicText(value,item,joint)),0);
@@ -53,7 +36,7 @@ export function portalCopyFields(item, terms = {}, joint = null) {
     ...(type === '매매' ? [['매매가',money(item.price)]] : type === '전세' ? [['전세금',money(item.deposit ?? item.price)]] : type === '월세' ? [['보증금',money(item.deposit)],['월세',money(item.monthly_rent ?? item.price)]] : [['금액','']]),
     ['전용면적',number(terms.area ?? joint?.area,'㎡')],['해당 층',floor],['총층수',total],
     ['방 수',number(terms.rooms,'개')],['입주 가능일',/^(?:즉시(?:\s*입주)?|\d{4}-\d{2}-\d{2}|협의)$/.test(move) ? move : ''],
-    ['관리비',[money(terms.fee),basis].filter(Boolean).join(', ')],['설명',safe(item.description)],...office,
+    ['관리비',[money(terms.fee),basis].filter(Boolean).join(', ')],['설명',safe(item.description)],...OFFICE,
   ];
 }
 
@@ -103,7 +86,7 @@ export function mountAdminPortalPosting({rpc, loadDetails, findListing, onChange
   async function copy(text, current) {
     try {
       await navigator.clipboard.writeText(text);
-      if (current()) say('복사했어요. 중개사 사이트에 붙여 넣으세요.');
+      if (current()) say('복사했어요. 올릴 곳에 붙여 넣으세요.');
     } catch {
       if (!current()) return;
       const field = el('textarea'); field.value = text; field.readOnly = true;
@@ -175,7 +158,7 @@ export function mountAdminPortalPosting({rpc, loadDetails, findListing, onChange
     if (reminder) section.append(el('p',reminder));
     if (row.listing_number) section.append(el('p',`매물번호 ${row.listing_number}`));
     const actions = el('div','','admin-portal-bar');
-    if (copyFields) actions.append(button('내용 복사',() => copyFields()));
+    if (copyFields) actions.append(button('광고 글 복사',() => copyFields(row.portal === 'naver' ? 'naver' : 'portal')));
     actions.append(link('중개사 사이트 열기',portal.site));
     if (row.listing_url && validPortalUrl(row.portal,row.listing_url)) actions.append(link('기록한 링크 열기',row.listing_url));
     if (openDetails) actions.append(button('매물 내용 보기',openDetails));
@@ -201,6 +184,33 @@ export function mountAdminPortalPosting({rpc, loadDetails, findListing, onChange
     }
     return section;
   }
+  // One text per place. Staff may change it here; only the copied text changes, never the listing.
+  function adSection(item, terms, joint, {reviewLabel,checked,current}) {
+    const shown = item.visibility === '잠실살이' && !item.closed_at && !item.admin_deleted_at;
+    const {texts,missing} = adTexts(item,terms,joint,{link:shown ? `https://lottes.co.kr/jamsilsari/listing.html?id=${encodeURIComponent(item.id)}` : ''});
+    const section = el('section','','admin-portal-ad');
+    const tabs = el('div','','admin-portal-bar');
+    tabs.setAttribute('role','group'); tabs.setAttribute('aria-label','광고 글 종류');
+    const field = el('textarea'); field.rows = 12; field.setAttribute('aria-label','광고 글');
+    let kind = 'portal';
+    const choices = [['portal','직방·다방'],['naver','네이버'],['kakao','손님 카톡']].map(([key,label]) => {
+      const node = button(label,() => show(key)); node.dataset.kind = key; return node;
+    });
+    function show(key) {
+      kind = key; field.value = texts[key];
+      choices.forEach(node => node.setAttribute('aria-pressed',String(node.dataset.kind === key)));
+    }
+    field.addEventListener('input',() => {texts[kind] = field.value;});
+    tabs.append(...choices); section.append(el('h3','광고 글'),tabs);
+    if (missing.length) section.append(el('p',`입력 필요: ${missing.join(', ')}. 매물을 수정해 채우면 글에도 들어갑니다.`));
+    const hidden = hiddenLineCount(item,joint);
+    if (hidden) section.append(el('p',`손님 정보나 상세 주소로 보이는 ${hidden}줄은 뺐어요. 필요한 내용이면 직접 적어 주세요.`));
+    const copyAd = button('글 복사',() => {if (checked()) void copy(field.value,current);});
+    copyAd.className = 'admin-primary';
+    section.append(field,reviewLabel,copyAd);
+    show('portal');
+    return {section,copyFor(key) {show(key); if (checked()) void copy(texts[key],current);}};
+  }
   function open(item) {
     begin('다른 곳에도 올리기',async current => {
       const [rows,details] = await Promise.all([list(item.id),loadDetails(item.id)]);
@@ -208,26 +218,21 @@ export function mountAdminPortalPosting({rpc, loadDetails, findListing, onChange
       say('');
       const {terms,joint} = details;
       const fields = portalCopyFields(item,terms,joint);
-      const copyBox = el('details'); copyBox.append(el('summary','복사할 내용과 입력 필요 항목'));
-      const missing = fields.filter(([,value]) => !value).map(([name]) => name);
-      if (missing.length) copyBox.append(el('p',`입력 필요: ${missing.join(', ')}`));
-      const hidden = hiddenLineCount(item,joint);
-      if (hidden) copyBox.append(el('p',`손님 정보나 상세 주소로 보이는 ${hidden}줄은 뺐어요. 필요한 내용이면 사이트에 직접 적어 주세요.`));
       const review = Object.assign(el('input'),{type:'checkbox'});
       const reviewLabel = el('label','','admin-portal-check');
-      reviewLabel.append(review,el('span','제목과 설명에 상세 동·호수, 손님 정보, 준 부동산 이름이 없는지 확인했어요.'));
-      const copyText = () => {
-        if (!review.checked) { copyBox.open = true; review.focus(); say('복사 전에 제목과 설명을 확인해 주세요.'); return; }
-        void copy(fields.filter(([,v]) => v).map(([name,v]) => `${name}: ${v}`).join('\n'),current);
+      reviewLabel.append(review,el('span','글에 상세 동·호수, 손님 정보, 준 부동산 이름이 없는지 확인했어요.'));
+      const checked = () => {
+        if (review.checked) return true;
+        review.focus(); say('복사하기 전에 글을 읽어 보고 확인 칸을 눌러 주세요.'); return false;
       };
-      const copyAll = button('전체 복사',copyText);
-      copyBox.append(reviewLabel,copyAll);
+      const ad = adSection(item,terms,joint,{reviewLabel,checked,current});
+      const copyBox = el('details'); copyBox.append(el('summary','칸마다 따로 복사하기'));
       const fieldList = el('dl','','admin-portal-fields');
       for (const [name,value] of fields) {
         if (!value) continue;
         const data = el('dd');
         data.append(el('span',value),button(`${name} 복사`,() => {
-          if (['제목','설명'].includes(name) && !review.checked) {review.focus(); say('복사 전에 제목과 설명을 확인해 주세요.'); return;}
+          if (['제목','설명'].includes(name) && !checked()) return;
           void copy(value,current);
         }));
         fieldList.append(el('dt',name),data);
@@ -242,13 +247,13 @@ export function mountAdminPortalPosting({rpc, loadDetails, findListing, onChange
         try {const parsed = new URL(url,location.href); return (parsed.protocol === 'https:' || parsed.origin === location.origin) && !parsed.username && !parsed.password;}
         catch {return false;}
       });
-      content.append(el('p','광고 등록·수정·내리기는 해당 사이트에서 직접 해 주세요.'),help());
+      content.append(el('p','광고 등록·수정·내리기는 해당 사이트에서 직접 해 주세요.'),ad.section);
       if (canPost) content.append(permissionLabel);
       for (const portal of Object.keys(PORTALS)) {
         const row = rows.find(entry => entry.portal === portal) || {portal,listing_id:item.id};
-        content.append(rowView(row,{current,reload:() => open(item),permission,canPost,copyFields:copyText}));
+        content.append(rowView(row,{current,reload:() => open(item),permission,canPost,copyFields:ad.copyFor}));
       }
-      content.append(copyBox,photoSection(images,current));
+      content.append(photoSection(images,current),copyBox,help());
     });
   }
   function openReminders(state) {

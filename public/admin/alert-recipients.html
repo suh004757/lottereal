@@ -63,6 +63,15 @@
       <p class="admin-sub">연결하면 텔레그램에서 오늘 할 일과 새 문의를 보고 "확인함"을 누를 수 있습니다. 손님 이름과 전화번호는 보내지 않습니다.</p>
       <p data-messenger-status role="status" aria-live="polite">확인하는 중입니다.</p>
       <div class="messenger-actions" data-messenger-actions></div>
+      <details>
+        <summary>봇 토큰 바꾸기</summary>
+        <form data-messenger-key>
+          <p class="admin-sub">텔레그램에서 토큰을 새로 받았을 때만 씁니다. 저장한 토큰은 이 화면에 다시 나오지 않습니다.</p>
+          <label for="messenger-key">새 토큰</label>
+          <div class="invite-form__row"><input id="messenger-key" name="key" type="password" maxlength="100" autocomplete="off" spellcheck="false"><button class="admin-btn" type="submit">확인하고 저장</button></div>
+          <p role="status" aria-live="polite"></p>
+        </form>
+      </details>
     </details>
   </main>
   <script type="module" src="../js/admin-alert-recipients.js"></script>

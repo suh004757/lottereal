@@ -23,12 +23,20 @@ class MessengerBrowserTests(unittest.TestCase):
             for width, bot in ((360, 'fixture_bot'), (1280, 'fixture_bot'), (1280, ''), (1280, 'late_bot')):
                 with self.subTest(width=width, bot=bot), browser.new_context(viewport={'width': width, 'height': 900}) as ctx:
                     ctx.route('**/*', lambda route: route.continue_() if route.request.url.startswith(base) else route.abort())
+                    saved = []
+                    def store_key(route):
+                        if route.request.method == 'OPTIONS':
+                            return route.fulfill(status=204, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,apikey,content-type'})
+                        saved.append(route.request.post_data_json['key'])
+                        bad = saved[-1] == 'wrong'
+                        route.fulfill(status=400 if bad else 200, json={'error': 'shape'} if bad else {'ok': True}, headers={'access-control-allow-origin': '*'})
+                    ctx.route('**/functions/v1/telegram-bot?key=1', store_key)
                     ctx.route('**/functions/v1/telegram-bot', lambda route: route.fulfill(status=503 if bot == 'late_bot' else 200, body='', headers={'access-control-allow-origin': '*'}))
                     js = lambda text: lambda route: route.fulfill(content_type='text/javascript', body=text)
                     ctx.route('**/js/alertConfig.mjs*', js(config.replace("'lotterealestate_bot'", f"'{bot}'")))
                     ctx.route('**/js/services/authService.js*', js("export const getCurrentSessionUser=async()=>({id:'x',app_metadata:{role:'admin'}}),signOutAdmin=async()=>{};"))
                     ctx.route('**/js/config/supabaseConfig.js*', js('''window.calls=[];let linked=false;window.link=()=>{linked=true;};
-                      export const getSupabaseClient=()=>({rpc:async(name,args)=>{
+                      export const getSupabaseClient=()=>({auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})},rpc:async(name,args)=>{
                         if(name!=='pf_admin_messenger') return {data:[]};
                         window.calls.push(args.p_action); if(args.p_action==='stop') linked=false;
                         return {data:args.p_action==='code'?{code:'a'.repeat(64)}:linked?{channel:'telegram'}:{}};}});'''))
@@ -36,11 +44,18 @@ class MessengerBrowserTests(unittest.TestCase):
                     page.goto(base + '/admin/alert-recipients.html')
                     section = page.locator('[data-messenger]')
                     self.assertFalse(section.get_by_role('button').first.is_visible())
-                    section.locator('summary').click()  # Kakao comes first; this stays folded.
+                    section.locator('summary').first.click()  # Kakao comes first; this stays folded.
                     if bot != 'fixture_bot':
                         expect(section.get_by_text('아직 준비 중입니다.', exact=False)).to_be_visible()
                         self.assertEqual((section.get_by_role('button').count(), page.evaluate('window.calls')), (0, []))
                         continue
+                    section.get_by_text('봇 토큰 바꾸기').click()
+                    key = section.get_by_label('새 토큰')
+                    for value, answer in (('wrong', '토큰 모양이 아닙니다'), ('right', '바꿨습니다')):
+                        key.fill(value)
+                        section.get_by_role('button', name='확인하고 저장').click()
+                        expect(section.get_by_text(answer, exact=False)).to_be_visible()
+                    self.assertEqual((saved, key.input_value(), key.get_attribute('type')), (['wrong', 'right'], '', 'password'))
                     section.get_by_role('button', name='내 텔레그램 연결').click()
                     link = section.get_by_role('link', name='텔레그램 열고 시작 누르기')
                     expect(link).to_have_attribute('href', 'https://t.me/fixture_bot?start=' + 'a' * 64)

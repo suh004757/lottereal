@@ -1,0 +1,75 @@
+// Notes between 롯데부동산 staff, one list per listing. They are read and written only through admin calls.
+const when = value => new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value));
+const writer = note => note.mine ? '나' : note.by || '다른 직원';
+const node = (tag,text = '',className = '') => Object.assign(document.createElement(tag),{textContent:text,className});
+
+export function notesByListing(rows) {
+  const map = new Map();
+  for (const note of Array.isArray(rows) ? rows : []) map.set(note.listing_id,[...(map.get(note.listing_id) ?? []),note]);
+  return map;
+}
+export function noteLine(notes = []) {
+  if (!notes.length) return '메모 남기기';
+  const first = notes[0].body.replace(/\s+/g,' ');
+  return `메모: ${first.length > 60 ? `${first.slice(0,60)}…` : first}${notes.length > 1 ? ` (외 ${notes.length - 1}개)` : ''}`;
+}
+
+export function mountListingNotes({rpc}) {
+  let byListing = null, loading = null;
+  const lines = new Map();
+  const paint = () => lines.forEach((button,id) => {
+    button.hidden = !byListing;
+    if (byListing) button.textContent = noteLine(byListing.get(id));
+  });
+  async function load() {
+    loading ??= rpc('pf_admin_listing_notes').then(rows => {byListing = notesByListing(rows); paint();}).finally(() => {loading = null;});
+    return loading;
+  }
+  const dialog = node('dialog','','admin-portal admin-notes');
+  dialog.setAttribute('aria-labelledby','admin-notes-title');
+  const title = node('h2','우리끼리 메모'); title.id = 'admin-notes-title';
+  const close = node('button','닫기','admin-btn admin-btn--ghost'); close.type = 'button'; close.addEventListener('click',() => dialog.close());
+  const bar = node('header','','admin-portal-bar'); bar.append(title,close);
+  const place = node('p'), status = node('p','','admin-portal-status'), list = node('ul','','admin-notes-list');
+  status.setAttribute('role','status');
+  const form = node('form'), label = node('label','새 메모'), field = node('textarea'), save = node('button','메모 저장','admin-primary');
+  field.maxLength = 500; field.rows = 3; field.required = true; field.placeholder = '예: 열쇠는 사무실에 있음. 오후 7시 이후 방문 가능';
+  save.type = 'submit'; label.append(field);
+  form.append(label,node('p','롯데부동산 관리자만 봅니다. 손님 화면과 광고 글에는 나오지 않습니다.'),save);
+  dialog.append(bar,place,status,form,list); document.body.append(dialog);
+  let open = null;
+  const draw = () => list.replaceChildren(...(byListing?.get(open) ?? []).map(note => {
+    const row = node('li'), hide = node('button','지우기','admin-btn admin-btn--ghost');
+    hide.type = 'button';
+    hide.addEventListener('click',async () => {
+      if (!window.confirm('이 메모를 목록에서 지울까요?')) return;
+      await run(hide,() => rpc('pf_admin_listing_note_hide',{p_note:note.id}),'메모를 지웠습니다.');
+    });
+    row.append(node('p',note.body,'admin-notes-body'),node('p',`${writer(note)}, ${when(note.at)}`),hide);
+    return row;
+  }));
+  async function run(button,work,done) {
+    button.disabled = true;
+    try { await work(); await load(); draw(); status.textContent = done; return true; }
+    catch { status.textContent = '처리하지 못했습니다. 쓴 글은 그대로 있습니다. 잠시 후 다시 눌러 주세요.'; return false; }
+    finally { button.disabled = false; }
+  }
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    const body = field.value.trim();
+    if (!body) { status.textContent = '메모를 적어 주세요.'; field.focus(); return; }
+    if (await run(save,() => rpc('pf_admin_listing_note_add',{p_listing:open,p_body:body}),'메모를 저장했습니다.')) field.value = '';
+  });
+  return {
+    async refresh() { lines.clear(); await load().catch(() => {}); },
+    button(item) {
+      const button = node('button','','admin-listing-note');
+      button.type = 'button'; lines.set(item.id,button); paint();
+      button.addEventListener('click',() => {
+        if (open !== item.id) field.value = '';
+        open = item.id; place.textContent = item.title || '이름 없는 매물'; status.textContent = ''; draw(); dialog.showModal(); field.focus();
+      });
+      return button;
+    },
+  };
+}

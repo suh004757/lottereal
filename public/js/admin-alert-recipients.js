@@ -2,7 +2,7 @@ import { getSupabaseClient } from './config/supabaseConfig.js';
 import { getCurrentSessionUser, signOutAdmin } from './services/authService.js';
 import { mountAlertRecipients } from './adminAlertRecipients.mjs';
 import { mountAdminPhoneAlerts } from './adminPhoneAlerts.mjs';
-import { mountAdminMessenger } from './adminMessenger.mjs';
+import { mountAdminMessenger, mountMessengerKey } from './adminMessenger.mjs';
 import { ALERT_CONFIG } from './alertConfig.mjs';
 import { APP_CONFIG } from './config/appConfig.js';
 import { mountAdminNav } from './adminNav.mjs';
@@ -36,6 +36,13 @@ async function boot() {
   void mountAdminMessenger(document.querySelector('[data-messenger]'), { bot: ALERT_CONFIG.TELEGRAM_BOT,
     ready: async () => (await fetch(`${APP_CONFIG.SUPABASE_URL}/functions/v1/telegram-bot`, { credentials: 'omit' })).ok,
     call: action => rpc('pf_admin_messenger', { p_action: action }) });
+  mountMessengerKey(document.querySelector('[data-messenger-key]'), async key => {
+    const { data } = await getSupabaseClient().auth.getSession();
+    if (!data?.session) return 'login';
+    const reply = await fetch(`${APP_CONFIG.SUPABASE_URL}/functions/v1/telegram-bot?key=1`, { method: 'POST', credentials: 'omit', body: JSON.stringify({ key }),
+      headers: { authorization: `Bearer ${data.session.access_token}`, apikey: APP_CONFIG.SUPABASE_KEY, 'content-type': 'application/json' } });
+    return reply.ok ? null : (await reply.json().catch(() => ({}))).error ?? 'server';
+  });
   mountAlertRecipients(document, {
     list: () => rpc('admin_alert_list'),
     invite: (name, label = null) => rpc('admin_alert_invite', { p_name: name, p_label: label }),

@@ -2,6 +2,21 @@
 export function telegramLink(bot,code) {
   return /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(bot ?? '') && /^[0-9a-f]{64}$/.test(code ?? '') ? `https://t.me/${bot}?start=${code}` : null;
 }
+const KEY_ERRORS = {shape:'토큰 모양이 아닙니다. 텔레그램에서 받은 글자를 빠짐없이 붙여 넣어 주세요.',refused:'텔레그램이 이 토큰을 모른다고 합니다. 새로 받은 토큰인지 확인해 주세요.',
+  other_bot:'다른 봇의 토큰입니다. 롯데부동산 봇의 토큰을 넣어 주세요.',login:'로그인을 다시 한 뒤 저장해 주세요.'};
+export function mountMessengerKey(form,save) {
+  const field = form.elements.namedItem('key'), button = form.querySelector('button'), line = form.querySelector('[role=status]');
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    const key = field.value.trim();
+    if (!key) { line.textContent = '토큰을 붙여 넣어 주세요.'; field.focus(); return; }
+    button.disabled = true; line.textContent = '텔레그램에 확인하는 중입니다.';
+    const error = await save(key).catch(() => 'server');
+    field.value = error ? key : '';
+    line.textContent = error ? KEY_ERRORS[error] ?? '저장하지 못했습니다. 잠시 후 다시 눌러 주세요.' : '바꿨습니다. 봇이 새 토큰으로 일합니다.';
+    button.disabled = false;
+  });
+}
 export async function mountAdminMessenger(section,{bot,call,ready}) {
   const line = section.querySelector('[data-messenger-status]'), actions = section.querySelector('[data-messenger-actions]');
   if (!bot || !await ready().catch(() => false)) { line.textContent = '아직 준비 중입니다. 준비되면 여기에 연결 단추가 나옵니다.'; return; }

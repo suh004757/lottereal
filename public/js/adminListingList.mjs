@@ -9,7 +9,7 @@ export const LISTING_TABS = Object.freeze([
   {key:'jamsilsari', label:'잠실살이', pill:'잠실살이에 공개 중', tone:'on', help:'잠실살이 매물 목록과 지도에 보이는 집입니다.', href:'../jamsilsari/'},
   {key:'building', label:'롯데부동산 사옥', pill:'롯데부동산에 공개 중', tone:'on', help:'롯데부동산의 기업 사옥 화면에 보이는 건물입니다.', href:'../corporate-buildings.html'},
   {key:'joint', label:'공동중개', pill:'공동중개', tone:'on', help:'다른 부동산에서 받은 매물입니다. 매물 목록에는 나오지 않고, 링크를 보낸 손님만 볼 수 있습니다.'},
-  {key:'imported', label:'올리기 전', pill:'올리기 전', tone:'due', help:'직방 광고에서 가져온 매물입니다. 아직 손님에게 보이지 않습니다. 내용을 확인하고 올려 주세요.', optional:true},
+  {key:'imported', label:'올리기 전', pill:'올리기 전', tone:'due', help:'직방 광고에서 가져오거나 텔레그램으로 보낸 매물입니다. 아직 손님에게 보이지 않습니다. 내용을 확인하고 올려 주세요.', optional:true},
   {key:'hidden', label:'손님에게 안 보임', pill:'손님 목록에 안 보임', tone:'due', help:'어느 매물 목록에도 나오지 않습니다. 잠실살이에 올리거나, 거래가 끝났으면 거래 완료를 눌러 주세요.', optional:true},
   {key:'unknown', label:'확인 못 함', pill:'보이는 곳 확인 못 함', tone:'due', help:'어디에 보이는지 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.', optional:true},
   {key:'closed', label:'거래 완료', pill:'거래 완료', tone:'off', help:'사이트에서 내린 매물입니다. 기록은 그대로 남아 있고 다시 공개할 수 있습니다.'},

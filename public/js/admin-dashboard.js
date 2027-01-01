@@ -33,6 +33,8 @@ import { signOutAdmin, getCurrentSessionUser, refreshAdminSession } from './serv
 import { buildAdminListingPayload, mapListingPayloadToDatabase } from './utils/adminListingPayload.mjs';
 import { mountAdminJointLedger } from './adminJointLedger.mjs';
 import { mountAdminPortalPosting } from './adminPortalPosting.mjs';
+import { draftPhotoFiles, mountMessengerDrafts } from './adminMessengerDrafts.mjs';
+import { mountListingNotes } from './adminListingNotes.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
@@ -81,6 +83,7 @@ let importedBoard, importedSource;
 let inquiryBoard;
 let matchIntro;
 let portalPosting;
+let listingNotes, messengerDrafts;
 let jointSource = null;
 let dealsReview;
 
@@ -184,6 +187,17 @@ async function initAdminDashboard() {
     siteFeedback = mountAdminFeedback(document.querySelector('[data-admin-feedback]'),platformApi,{
       onChanged:() => refreshToday?.('feedback'),
     });
+    const draftPhoto = async path => {
+      const { data, error } = await getSupabaseClient().storage.from('admin-intake-images').download(path);
+      if (error) throw error;
+      return data;
+    };
+    messengerDrafts = mountMessengerDrafts(document.querySelector('[data-messenger-drafts]'),{
+      rpc:platformApi.rpc,
+      download:draftPhoto,
+      onChanged:() => { if (cachedAdminListings) renderListingTabs(cachedAdminListings); },
+      onOpen:(row,text) => openMessengerDraft(row,text,draftPhoto),
+    });
     importedBoard = mountAdminImportedListings(document.querySelector('[data-imported-panel]'),platformApi,{
       onOpen:row => openModal(null,'jamsilsari',null,null,null,false,row).catch(error => {
         console.error('가져온 매물 열기 실패', error);
@@ -247,6 +261,7 @@ async function initAdminDashboard() {
       },
     });
     mountAdminHelp({root: document, firstVisit: true});
+    listingNotes = mountListingNotes({rpc:platformApi.rpc});
     portalPosting = mountAdminPortalPosting({
       rpc: platformApi.rpc,
       findListing: id => cachedAdminListings?.find(row => row.id === id),
@@ -288,7 +303,7 @@ async function initAdminDashboard() {
         return {data:{count:data},error};
       })).count,
       siteMarks:() => platformApi.rpc('pf_admin_site_marks',{}),
-      importedCount:importedBoard.countWaiting,
+      importedCount:async () => { const [ads] = await Promise.all([importedBoard.countWaiting(),messengerDrafts.refresh()]); return ads + messengerDrafts.count(); },
       onImportedWaiting:() => importedBoard.activate('','waiting'),
       importedDue:importedBoard.countDue,
       onImportedDue:() => { importedBoard.activate('','open_ad_due'); void importedBoard.refresh('',false); },
@@ -577,7 +592,22 @@ function openPropertiesList() {
   void refreshImportedRows();
 }
 
+// The bot's words and photos go through the same paste box and photo reader as anything typed by hand.
+async function openMessengerDraft(row, text, download) {
+  const {files,failed,left} = await draftPhotoFiles(row.paths,download);
+  await openModal(null,'jamsilsari',null,null,null,false,null,false,row);
+  if (importedSource?.id !== row.id) return;
+  if (files.length) await onImagesSelected({target:{files,value:''}});
+  const missing = failed + left + Number(row.missed || 0);
+  if (missing) setPropertyFormMessage(`사진 ${missing}장은 옮기지 못했습니다. 필요하면 사진 칸에서 직접 넣어 주세요.`,'info');
+  if (!text) return;
+  const field = propertyForm.elements.namedItem('pasteText');
+  field.value = text.slice(0,4000);
+  propertyForm.querySelector('[data-fill-listing-text]').click();
+}
+
 async function refreshImportedRows() {
+  void messengerDrafts?.refresh();
   // Without the list the tab stays as it was; 오늘 할 일 reports the failure.
   const rows = await importedBoard?.openRows().catch(() => null);
   if (!rows) return;
@@ -638,7 +668,7 @@ function bindListingTabs() {
 function renderListingTabs(rows) {
   const tabs = document.querySelector('[data-listing-tabs]');
   if (!tabs) return;
-  const counts = {...listingTabCounts(rows),joint:jointLedger?.count() || 0,imported:importedRows.filter(row => row.status === 'waiting').length};
+  const counts = {...listingTabCounts(rows),joint:jointLedger?.count() || 0,imported:importedRows.filter(row => row.status === 'waiting').length + (messengerDrafts?.count() || 0)};
   // A tab that only matters when something is wrong stays out of the way until then.
   tabs.replaceChildren(...LISTING_TABS.filter(tab => !tab.optional || counts[tab.key] || (tab.key === 'imported' && importedRows.length) || activeListingTab === tab.key).map(tab => {
     const button = createAdminButton(`${tab.label} ${counts[tab.key]}`, '');
@@ -819,6 +849,7 @@ async function loadListingsAdmin(force = false) {
     status.textContent = searching ? `모든 매물에서 ${shown.length + jointShown}건 찾았습니다.` : `${shown.length}건`;
     listingsTbody.replaceChildren();
     const stale = new Set(filterAdminListings(shown,{ageDays:30}));
+    void listingNotes?.refresh();
     shown.forEach((item) => {
       const card = document.createElement('li');
       card.className = 'admin-listing-card';
@@ -848,6 +879,7 @@ async function loadListingsAdmin(force = false) {
         text('p',state,`admin-listing-state${stale.has(item) ? ' admin-listing-state--due' : ''}`),
       );
       if (issue && !item.closed_at && !item.admin_deleted_at) detail.append(text('p','가격을 확인해 주세요.','admin-listing-price-warning'));
+      if (listingNotes && !item.admin_deleted_at) detail.append(listingNotes.button(item));
       const actions = document.createElement('div');
       actions.className = 'admin-listing-actions';
       if (item.admin_deleted_at) {
@@ -1374,8 +1406,8 @@ function applyListingPrefill(values = {}) {
   updateMoneyReadouts();
 }
 
-async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null, prefill = null, fromRequest = false, fromImport = null, fromRegister = false) {
-  if ((fromJoint || fromImport || importedSource) && propertyModal.classList.contains('active') && !closeModal()) return;
+async function openModal(item, requestedChannel = '', fromJoint = null, ownerAnswer = null, prefill = null, fromRequest = false, fromImport = null, fromRegister = false, fromDraft = null) {
+  if ((fromJoint || fromImport || fromDraft || importedSource) && propertyModal.classList.contains('active') && !closeModal()) return;
   const importedDraft = fromImport && importedListingPrefill(fromImport);
   if (importedDraft) prefill = importedDraft.values;
   listingDraft.close();
@@ -1390,7 +1422,8 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   }
   document.getElementById('properties-section')?.append(propertyModal);
   jointSource = fromJoint;
-  importedSource = fromImport ? {id:fromImport.id,posted:false} : null;
+  importedSource = fromImport ? {id:fromImport.id,posted:false,mark:listingId => importedBoard.markPosted(fromImport.id,listingId)}
+    : fromDraft ? {id:fromDraft.id,posted:false,mark:listingId => messengerDrafts.markUsed(fromDraft.id,listingId)} : null;
   savedListingId = '';
   propertyForm.toggleAttribute('data-from-request',fromRequest);
   propertyForm.reset();
@@ -1486,7 +1519,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   propertyModal?.classList.add('active');
   propertyModal.scrollIntoView({block:'start'});
   syncUnifiedListingEditor();
-  if (!editingId && !fromJoint && !fromRequest && !fromImport) listingDraft.open(true);
+  if (!editingId && !fromJoint && !fromRequest && !fromImport && !fromDraft) listingDraft.open(true);
   if (prefill && editingId) {
     listingSteps.show(2,true);
     const priceName = Object.hasOwn(prefill,'price') ? 'price' : Object.hasOwn(prefill,'deposit') ? 'deposit' : 'monthlyRent';
@@ -2085,7 +2118,7 @@ async function finishImportedPublication(source,listingId) {
   if (source !== importedSource || source.linking) return false;
   source.linking = true;
   try {
-    await importedBoard.markPosted(source.id,listingId);
+    await source.mark(listingId);
     source.posted = true;
     if (source !== importedSource) { void importedBoard.refresh('',false); return false; }
     return true;
