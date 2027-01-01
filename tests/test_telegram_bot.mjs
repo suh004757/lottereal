@@ -9,15 +9,19 @@ function setup(results = {}, broken = false) {
   const calls = [], sent = [];
   const fetch = async (url,{body}) => {
     const data = JSON.parse(body);
-    if (url.startsWith('https://api.telegram.org/')) { sent.push([url.split('/').at(-1),data]); return new Response('{}'); }
+    if (url.startsWith('https://api.telegram.org/')) {
+      if (results.refuse) return new Response('{}',{status:403}); sent.push([url.split('/').at(-1),data]); return new Response('{}'); }
     if (broken) return new Response('secret detail',{status:500});
-    const name = url.split('/').at(-1); calls.push([name,data]);
-    const value = name === 'messenger_link' ? results.link ?? false : results[data.p_action] ?? null;
+    const name = url.split('/').at(-1);
+    if (name === 'messenger_key') return new Response(JSON.stringify(results.key ?? null));
+    calls.push([name,data]);
+    if (name === 'messenger_alerted') return new Response(null,{status:204});
+    const value = name === 'messenger_alerts' ? results.alerts ?? [] : name === 'messenger_link' ? results.link ?? false : results[data.p_action] ?? null;
     return new Response(JSON.stringify(value));
   };
   const handle = createTelegramHandler({botToken:'fixture',base:'https://db.test',serviceKey:'fixture',fetch});
   const send = async (update,secret) => handle(new Request('https://x.test',{method:'POST',headers:{'x-telegram-bot-api-secret-token':secret ?? await webhookSecret('fixture')},body:JSON.stringify(update)}));
-  return {calls,sent,send,open:() => handle(new Request('https://x.test'))};
+  return {calls,sent,send,open:() => handle(new Request('https://x.test')),wake:() => handle(new Request('https://x.test/?alert=1',{method:'POST',body:'{}'}))};
 }
 const chat = {id:7,type:'private'}, from = {id:7};
 const text = value => ({message:{chat,from,text:value}});
@@ -44,6 +48,19 @@ test('a one-time link connects, a used one explains what to do',async () => {
   assert.match(ok.sent[1][1].text,/새 문의 2건\n집 내놓기 요청 1건/);
   const used = setup(); await used.send(text(`/start ${CODE}`));
   assert.match(used.sent[0][1].text,/다시 만들어/);
+});
+test('a wake-up sends counts to each waiting chat and reports what was really sent',async () => {
+  const alerts = [{chat:'7',upto:12,counts:{site_inquiry:2,visit_request:1}}];
+  const ok = setup({alerts}), refused = setup({alerts,refuse:true}), quiet = setup();
+  for (const s of [ok,refused,quiet]) assert.equal(await (await s.wake()).text(),'ok');
+  assert.match(ok.sent[0][1].text,/새 문의\(이어 쓴 글 포함\) 2건\n집 보기 요청 1건$/);
+  assert.deepEqual([ok,refused].map(s => s.calls[1][1].p_sent),[true,false]);
+  assert.deepEqual([quiet.sent.length,quiet.calls.length],[0,1]);
+});
+test('a key stored from the admin screen wins',async () => {
+  const s = setup({key:'newer',today:{}});
+  assert.equal((await s.send(text('today'))).status,403);
+  assert.equal((await s.send(text('today'),await webhookSecret('newer'))).status,200); assert.equal(s.sent.length,1);
 });
 test('a chat that is not linked gets no data',async () => {
   const s = setup(); await s.send(tap('inquiries'));

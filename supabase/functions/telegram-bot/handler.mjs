@@ -1,6 +1,7 @@
 // Telegram -> our database. Only our linked admins, only in a private chat, and never a customer's name, phone number or words.
 const ADMIN = 'https://lottes.co.kr/admin/dashboard.html';
 const KIND = {callback:'전화 요청',listing:'매물 문의',consultation:'상담 요청'};
+const EVENT = {site_inquiry:'새 문의(이어 쓴 글 포함)',listing_request:'집 내놓기 요청',seek_request:'집 구하기 요청',visit_request:'집 보기 요청',office_join_request:'사무소 이용 신청',member_withdrawal:'회원 탈퇴 요청'};
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const when = value => new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value));
 const button = (text,callback_data) => ({text,callback_data});
@@ -21,6 +22,10 @@ export function todayMessage(data) {
   const lines = [['새 문의',data.inquiries],['집 내놓기 요청',data.requests]].map(([name,count]) => `${name} ${Number(count) || 0}건`);
   return {text:`오늘 할 일입니다.\n${lines.join('\n')}`,keyboard:MENU};
 }
+export function alertMessage(counts) {
+  const lines = Object.entries(EVENT).filter(([kind]) => Number(counts?.[kind]) > 0).map(([kind,name]) => `${name} ${Number(counts[kind])}건`);
+  return {text:`새로 들어왔습니다.\n${lines.join('\n') || '관리자 화면에서 확인해 주세요.'}`,keyboard:MENU};
+}
 export function inquiryMessage(data) {
   const rows = Array.isArray(data.rows) ? data.rows : [];
   if (!rows.length) return {text:'읽지 않은 문의가 없습니다.',keyboard:MENU};
@@ -30,13 +35,19 @@ export function inquiryMessage(data) {
     keyboard:[...rows.flatMap((row,i) => UUID.test(row.id) ? [[{text:`${i + 1}번 열기`,url:`${ADMIN}#site-inquiries/${row.id}`},button(`${i + 1}번 확인함`,`seen:${row.id}`)]] : []),...MENU]};
 }
 
-export function createTelegramHandler({botToken,base,serviceKey,fetch:call = globalThis.fetch}) {
+export function createTelegramHandler({botToken:envToken,base,serviceKey,fetch:call = globalThis.fetch}) {
   const post = (url,headers,body) => call(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
   const rpc = async (name,args) => {
     const response = await post(`${base}/rest/v1/rpc/${name}`,{apikey:serviceKey,authorization:`Bearer ${serviceKey}`},args);
     if (!response.ok) throw new Error('database');
-    return response.json();
+    return response.status === 204 ? null : response.json();
   };
+  // A key stored from the admin screen wins over the one in the server settings.
+  let botToken = null, readAt = -Infinity;
+  async function loadKey() {
+    if (Date.now() - readAt < 60000 && botToken) return;
+    botToken = await rpc('messenger_key',{}).catch(() => null) || envToken; readAt = Date.now();
+  }
   const telegram = async (method,body) => {
     const response = await post(`https://api.telegram.org/bot${botToken}/${method}`,{},body);
     if (!response.ok) throw new Error('telegram');
@@ -63,6 +74,14 @@ export function createTelegramHandler({botToken,base,serviceKey,fetch:call = glo
     return say(chat,action === 'inquiries' ? inquiryMessage(result) : todayMessage(result));
   }
 
+  // Opened by the database when something new arrives. It carries nothing and says nothing back, so a stranger opening it changes nothing.
+  async function alert() {
+    for (const {chat,upto,counts} of await rpc('messenger_alerts',{p_channel:'telegram'})) {
+      const sent = await say(chat,alertMessage(counts)).then(() => true,() => false);
+      await rpc('messenger_alerted',{p_channel:'telegram',p_chat:chat,p_upto:upto,p_sent:sent});
+    }
+  }
+
   let registered = false;
   // Tells Telegram where to send messages. It always sets the same address, so opening it again changes nothing.
   async function register() {
@@ -75,8 +94,13 @@ export function createTelegramHandler({botToken,base,serviceKey,fetch:call = glo
 
   const open = {'access-control-allow-origin':'https://lottes.co.kr'};
   return async request => {
+    if (base && serviceKey) await loadKey();
     if (!botToken || !base || !serviceKey) return new Response('not configured',{status:503,headers:open});
     if (request.method === 'GET') return register().catch(() => new Response('telegram refused',{status:502,headers:open}));
+    if (request.method === 'POST' && new URL(request.url).searchParams.has('alert')) {
+      await alert().catch(() => console.error('telegram alert failed'));
+      return new Response('ok');
+    }
     if (request.method !== 'POST' || !await same(request.headers.get('x-telegram-bot-api-secret-token') ?? '',await webhookSecret(botToken))) return new Response('forbidden',{status:403});
     const body = await request.text();
     if (body.length > 20000) return new Response('ok');
