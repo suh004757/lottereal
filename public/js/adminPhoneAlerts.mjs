@@ -11,6 +11,8 @@ export function mountAdminPhoneAlerts(root, api, options = {}) {
   const urlInput = root.querySelector('[data-phone-url]');
   const codeInput = root.querySelector('[data-phone-code]');
   const statusLine = root.querySelector('[data-phone-status]');
+  const fold = root.querySelector('[data-phone-section]');
+  const show = () => { if (fold) { fold.open = true; fold.scrollIntoView({block:'nearest'}); } };
   let busy = false;
 
   function message(value, kind = '') { statusLine.textContent = value; statusLine.dataset.status = kind; }
@@ -28,7 +30,7 @@ export function mountAdminPhoneAlerts(root, api, options = {}) {
   }
   async function create(label) {
     if (busy) return;
-    busy = true; hideCredential(); message('연결 링크를 만들고 있습니다.');
+    busy = true; hideCredential(); show(); message('연결 링크를 만들고 있습니다.');
     try {
       const result = await api.link(label);
       urlInput.value = phoneLink(result.token, result.code, options.origin);
@@ -41,7 +43,7 @@ export function mountAdminPhoneAlerts(root, api, options = {}) {
   }
   async function disable(label) {
     if (busy) return;
-    busy = true; hideCredential(); message('폰 알림을 모두 끄고 있습니다.');
+    busy = true; hideCredential(); show(); message('폰 알림을 모두 끄고 있습니다.');
     try {
       if (await api.disable(label) !== true) throw new Error('disable rejected');
       message('이 받는 사람의 폰 알림을 모두 껐습니다.', 'success');

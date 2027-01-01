@@ -77,7 +77,9 @@ export function mountAlertRecipients(root, api, options = {}) {
         link.disabled = !phone.enabled;
         const disable = button('폰 알림 모두 끄기', 'phone-disable');
         disable.hidden = !count;
-        actions.append(link, disable);
+        const more = text('details', 'recipient-row__more', '');
+        more.append(text('summary', '', '폰 알림 설정'), link, disable);
+        actions.append(more);
       }
       item.append(identity, state, connected, actions);
       list.append(item);

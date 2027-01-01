@@ -34,6 +34,8 @@ class MessengerBrowserTests(unittest.TestCase):
                     page = ctx.new_page(); page.set_default_timeout(7000); page.on('dialog', lambda d: d.accept())
                     page.goto(base + '/admin/alert-recipients.html')
                     section = page.locator('[data-messenger]')
+                    self.assertFalse(section.get_by_role('button').first.is_visible())
+                    section.locator('summary').click()  # Kakao comes first; this stays folded.
                     if not bot:
                         expect(section.get_by_text('아직 준비 중입니다.', exact=False)).to_be_visible()
                         self.assertEqual((section.get_by_role('button').count(), page.evaluate('window.calls')), (0, []))

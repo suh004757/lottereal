@@ -24,7 +24,8 @@ import {
 } from './services/backendAdapter.js';
 import { getSupabaseClient } from './config/supabaseConfig.js';
 import { SAFE_CONTACT_PHONE } from './utils/contactPhone.mjs';
-import { mountAdminInquiryBoard } from './adminInquiryBoard.mjs';
+import { inquiryRows } from './adminInquiryBoard.mjs';
+import { mountAdminCustomers } from './adminCustomers.mjs';
 
 import { reportStaticHref } from './utils/reportUrls.mjs';
 import { listReports } from './services/reportAdapter.js';
@@ -35,7 +36,7 @@ import { mountAdminPortalPosting } from './adminPortalPosting.mjs';
 import { createFormContextGeneration } from './utils/formContextGeneration.mjs';
 import { bindAvailabilityPanel, openAvailabilityPanel } from './adminAvailability.js';
 import { createAdminPlatformApi, linkListingRequest, mountAdminPlatform } from './adminPlatform.js';
-import { mountAdminSeeks } from './adminSeeks.mjs';
+import { seekRows } from './adminSeeks.mjs';
 import { mountAdminVisits } from './adminVisits.mjs';
 import { mountAdminFeedback } from './adminFeedback.mjs';
 import { importedAlreadyPosted, importedAlreadyPostedMessage, importedListingPrefill, mountAdminImportedListings, showImportedReviewNotes } from './adminImportedListings.mjs';
@@ -45,7 +46,6 @@ import { mountAdminMatchIntro } from './adminMatchIntroView.mjs';
 import { mountListingSeekMatches } from './adminSeekMatchView.mjs';
 import { loadComplexes } from '../jamsilsari/js/complexData.mjs';
 import { loadAllListingPages, mountAdminToday } from './adminToday.mjs';
-import { mountAdminRequestCheckpoint } from './adminRequestCheckpoint.mjs';
 import { mountAdminOwnerCheck, ownerFreshness, ownerPriceFields } from './adminOwnerCheck.mjs';
 import { mountAdminNav } from './adminNav.mjs';
 import { mountMemberOffices } from './adminMemberOffices.mjs';
@@ -75,7 +75,6 @@ let memberOffices;
 let platformApi;
 let platformRequest = null;
 let jointLedger;
-let seekRequests;
 let visitRequests;
 let siteFeedback;
 let importedBoard, importedSource;
@@ -91,7 +90,6 @@ let dealsReview;
 
 const serviceStatusEl = document.querySelector('[data-service-status]');
 let refreshToday;
-let refreshCheckpoints;
 let ownerCheck, editingOwnerAnswer;
 let listingSteps;
 const listingsTbody = document.querySelector('[data-admin-listings]');
@@ -176,11 +174,13 @@ async function initAdminDashboard() {
       return;
     }
     setAdminIdentity(currentAdmin);
-    inquiryBoard = mountAdminInquiryBoard(document.querySelector('[data-inquiry-board]'), {
-      client: getSupabaseClient(), beforeWrite: refreshAdminSession, onChanged: () => refreshToday?.(),
-    });
     platformApi = createAdminPlatformApi(getSupabaseClient(), requirePlatformAdmin);
-    refreshCheckpoints = mountAdminRequestCheckpoint(document.querySelector('[data-admin-checkpoint]'),platformApi);
+    inquiryBoard = mountAdminCustomers(document.querySelector('[data-inquiry-board]'),{
+      inquiry:inquiryRows({client:getSupabaseClient(),beforeWrite:refreshAdminSession,onChanged:() => refreshToday?.()}),
+      seek:seekRows(platformApi,{loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => {
+        refreshToday?.('seeks');refreshToday?.('checkpoints');
+      }}),
+    });
     siteFeedback = mountAdminFeedback(document.querySelector('[data-admin-feedback]'),platformApi,{
       onChanged:() => refreshToday?.('feedback'),
     });
@@ -200,9 +200,6 @@ async function initAdminDashboard() {
       },
       lookup:payload => lookupBuildingRegister(getSupabaseClient(),payload),
       onChanged:() => { refreshToday?.('imported'); refreshToday?.('importedDue'); void refreshImportedRows(); },
-    });
-    seekRequests = mountAdminSeeks(document.querySelector('[data-admin-seeks]'),platformApi,{
-      loadListings:loadSeekListings,loadFacts:loadSeekListingFacts,onChanged:() => refreshToday?.('seeks'),
     });
     visitRequests = mountAdminVisits(document.querySelector('[data-admin-visits]'),platformApi,{
       onChanged:() => refreshToday?.('visits'),
@@ -230,6 +227,7 @@ async function initAdminDashboard() {
       api: platformApi,
       openRequest: openPlatformRequest,
       onListingPublicationChange: () => loadListingsAdmin(true),
+      onRequestSaved: () => refreshToday?.('checkpoints'),
     });
     memberOffices = mountMemberOffices({ client: getSupabaseClient(), requireAdmin: requirePlatformAdmin, onJoinChanged:() => {
       refreshToday?.('officeJoins');refreshToday?.('officeJoinsForget');
@@ -283,6 +281,7 @@ async function initAdminDashboard() {
       onOwnerChecks:ownerCheck.openTasks,
       siteCounts:loadTodaySiteCounts,
       feedbackCount:() => platformApi.rpc('pf_admin_feedback_unread_count'),
+      checkpoints:() => platformApi.rpc('pf_admin_request_checkpoint_queue'),
       visitCounts:() => platformApi.rpc('pf_admin_visit_today'),
       officeJoinCount:async (finished = false) => (await platformApi.list(async client => {
         const {data,error} = await client.rpc('pf_admin_list_office_joins',{p_count_only:true,...(finished ? {p_finished_only:true} : {})});
@@ -426,7 +425,7 @@ async function refreshUsedScreens() {
   });
   await Promise.all([
     mark(['pf-requests'],[any('admin_list_listing_requests',{status_filter:null})]),
-    mark(['seek-requests','match-intros'],[any('pf_admin_list_seeks',{p_status:null,p_offset:0,p_id:null}),platformApi.rpc('pf_admin_list_visits',{p_offset:0}).then(rows => !Array.isArray(rows) || rows.length > 0)]),
+    mark(['match-intros'],[any('pf_admin_list_seeks',{p_status:null,p_offset:0,p_id:null}),platformApi.rpc('pf_admin_list_visits',{p_offset:0}).then(rows => !Array.isArray(rows) || rows.length > 0)]),
   ]);
 }
 
@@ -441,14 +440,17 @@ function activateSection(section) {
   navigation.select(section);
   target.classList.add('active');
   if (section !== 'pf-requests' && platformRequest) closeModal();
-  if (section === 'dashboard') {refreshToday?.();refreshCheckpoints?.();}
+  if (section === 'dashboard') refreshToday?.();
   if (['dashboard','properties','inquiries'].includes(section)) void refreshUsedScreens();
   if (section === 'properties') openPropertiesList();
   if (section === 'deals') dealsReview?.activate();
   else dealsReview?.deactivate();
-  if (section === 'inquiries') inquiryBoard?.activate(parseAdminDeepLink(location.hash)?.id);
-  if (section === 'seek-requests') {
-    seekRequests?.activate(parseAdminDeepLink(location.hash)?.id);
+  if (section === 'inquiries') {
+    const link = parseAdminDeepLink(location.hash);
+    const onlySeeks = link?.kind === 'seek-request' && !link.id;
+    // The filter is applied once; coming back from a detail keeps what the person was looking at.
+    if (onlySeeks) window.history.replaceState(null,'','#site-inquiries');
+    inquiryBoard?.activate(link?.id,onlySeeks ? 'seek' : undefined);
     void visitRequests?.();
   }
   if (section === 'site-feedback') siteFeedback?.activate(parseAdminDeepLink(location.hash)?.id);

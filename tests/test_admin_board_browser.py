@@ -8,7 +8,7 @@ FIXTURE = r'''
 export const admin = {id:'00000000-0000-4000-8000-000000000001',app_metadata:{role:'admin'},user_metadata:{name:'예시 관리자'}};
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const entries = Array.from({length:52},(_,i) => ({id:id(i+10),created_at:'2026-12-27T03:40:00Z',name:`예시 손님 ${i+1}`,phone:i===51?'010-0000-0052':'010-0000-0000',transaction_type:i%2?'전세':'월세',status:i%2?'read':'unread',listing_title:i===51?null:`예시 아파트 ${i+1}`,message:i===51?'특수문자 %_(), " 시험\n둘째 줄':'봄에 입주할 수 있는지 궁금합니다.'}));
-const seeks = entries.map((r,i) => ({...r,status:i%2?'contacted':'new',places:[`예시 동네 ${i+1}`],rooms:'2개',move_in:'즉시',budget_manwon:90000,needs:[r.message], publication_consent_version:null}));
+const seeks = entries.map((r,i) => ({...r,id:id(i+1010),status:i%2?'contacted':'new',places:[`예시 동네 ${i+1}`],rooms:'2개',move_in:'즉시',budget_manwon:90000,needs:[r.message], publication_consent_version:null}));
 const requests = entries.map((r,i) => ({...r,status:i%2?'reviewing':'new',owner_name:r.name,owner_phone:r.phone,address_text:`예시동 ${i+1}번지`,complex_name:i===0?'잠실엘스':null,property_type:'아파트',deposit_manwon:40000, description:r.message}));
 const notes = [{inquiry_id:id(10),created_at:entries[0].created_at,body:'다음 주에 다시 연락하기로 함'}];
 const state = globalThis.boardFixture = {entries,seeks,requests,notes,writes:0,fail:false,failWrite:false};
@@ -92,8 +92,8 @@ class AdminBoardBrowserTests(unittest.TestCase):
         from playwright.sync_api import expect
         for width in (390,1280):
             for route,section,title,columns in (
-                ('site-inquiries','inquiries','손님 문의','고르기 번호 거래 제목 이름 전화번호 날짜 상태'),
-                ('seek-requests','seek-requests','집 구하는 손님','거래 찾는_곳 예산 방 입주 이름 날짜 상태'),
+                ('site-inquiries','inquiries','손님','고르기 번호 구분 거래 내용 이름 전화번호 날짜 상태'),
+                ('seek-requests','inquiries','손님','고르기 번호 구분 거래 내용 이름 전화번호 날짜 상태'),
                 ('listing-requests','pf-requests','집 내놓기 요청','거래 주소 가격 집_정보 이름 날짜 상태'),
             ):
                 with self.subTest(width=width,route=route):
@@ -102,10 +102,16 @@ class AdminBoardBrowserTests(unittest.TestCase):
                     table = board.get_by_role('table',name=title,exact=True)
                     expect(table).to_be_visible()
                     expect(table.get_by_role('columnheader')).to_have_text([part.replace('_',' ') for part in columns.split()])
-                    expect(board.get_by_text('모두 52건',exact=False)).to_be_visible()
+                    expect(board.get_by_text('모두 52건' if section == 'pf-requests' else '모두 104건',exact=False)).to_be_visible()
                     if route == 'seek-requests':
+                        expect(board.get_by_role('combobox',name='상태',exact=True)).to_have_value('seek')
+                        expect(board.get_by_text('검색 결과 52건',exact=False)).to_be_visible()
                         expect(table.get_by_role('cell',name='9억 이하',exact=False).first).to_be_visible()
                         expect(table.get_by_text('이하 이하',exact=False)).to_have_count(0)
+                    if route == 'site-inquiries':
+                        board.get_by_role('combobox',name='상태',exact=True).select_option('inquiry')
+                        board.get_by_role('button',name='검색',exact=True).click()
+                        expect(board.get_by_text('검색 결과 52건',exact=False)).to_be_visible()
                     subject = table.locator('tbody').get_by_role('button').first
                     for large in (False,True):
                         if large:
@@ -142,7 +148,7 @@ class AdminBoardBrowserTests(unittest.TestCase):
                         expect(table.locator('tbody').get_by_role('button')).to_have_count(1)
                     table.locator('tbody').get_by_role('button').click()
                     expect(board.get_by_role('table',name=title+' 내용')).to_be_visible()
-                    self.assertTrue(page.url.endswith('/00000000-0000-4000-8000-000000000061'))
+                    self.assertTrue(page.url.endswith('1061' if route == 'seek-requests' else '0061'))
                     page.reload()
                     expect(board.get_by_role('table',name=title+' 내용')).to_be_visible()
                     expect(board.get_by_role('button',name='글자 크게')).to_have_attribute('aria-pressed','true')
@@ -154,14 +160,14 @@ class AdminBoardBrowserTests(unittest.TestCase):
         from playwright.sync_api import expect
         page,errors = self.open(390,'site-inquiries')
         tabs = page.locator('.admin-area-tabs')
-        expect(tabs.locator('a:visible')).to_have_count(3)
+        expect(tabs.locator('a:visible')).to_have_count(2)
         page.evaluate("boardFixture.seeks.length = 0; boardFixture.requests.length = 0; location.hash = 'properties'")
         expect(tabs).to_be_hidden()
         page.evaluate("location.hash = 'site-inquiries'")
         expect(tabs).to_be_hidden()
         # A link from an alert still opens the screen and shows where it is.
-        page.evaluate("location.hash = 'seek-requests'")
-        expect(tabs.locator('[aria-current=page]')).to_contain_text('집 구하는 손님')
+        page.evaluate("location.hash = 'match-intros'")
+        expect(tabs.locator('[aria-current=page]')).to_contain_text('소개할 손님')
         self.assertEqual(errors,[])
 
     def test_inquiry_failures_empty_and_manual_save(self):
@@ -192,7 +198,7 @@ class AdminBoardBrowserTests(unittest.TestCase):
         change.click()
         expect(board.get_by_role('button',name='새 문의로 바꾸기')).to_be_visible()
         self.assertEqual(page.evaluate('boardFixture.entries[0].status'),'read')
-        page.evaluate('boardFixture.entries.length=0')
+        page.evaluate('boardFixture.entries.length=boardFixture.seeks.length=0')
         page.goto(self.base+'/admin/dashboard.html#site-inquiries/00000000-0000-4000-8000-000000000099')
         expect(board.get_by_text('이 글을 찾지 못했습니다.',exact=False)).to_be_visible()
         board.get_by_role('button',name='목록',exact=True).click()

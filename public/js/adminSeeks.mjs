@@ -1,5 +1,5 @@
 import {formatManwon} from '../jamsilsari/js/seekModel.mjs';
-import {mountAdminBoard} from './adminBoard.mjs';
+import {mountRequestCheckpoint} from './adminRequestCheckpoint.mjs';
 import {canManageRequestStatus,requestStatusMenu} from './adminRequestStatus.mjs';
 import {SEEK_STATUSES as STATUSES, showSeekListingMatches} from './adminSeekMatchView.mjs';
 
@@ -36,7 +36,8 @@ function publicationState(row) {
   return '공개 원함, 아직 안 올림';
 }
 
-export function mountAdminSeeks(root,api,{loadListings,loadFacts,onChanged} = {}) {
+// What the customer list needs to show and change a home someone is looking for.
+export function seekRows(api,{loadListings,loadFacts,onChanged} = {}) {
   let mayManageStatusLinks = false;
   let listings;
   const statusLinksReady = canManageRequestStatus(api).then(value => {
@@ -68,21 +69,10 @@ export function mountAdminSeeks(root,api,{loadListings,loadFacts,onChanged} = {}
     }
   }
 
-  return mountAdminBoard(root,{
-    title:'집 구하는 손님',
-    route:'seek-request',
+  return {
     statuses:STATUSES,
-    newStatus:'new',
-    columns:[
-      ['trade','거래',row => valueOrMissing(row.transaction_type)],
-      ['title','찾는 곳',row => valueOrMissing(row.places)],
-      ['budget','예산',budget],
-      ['rooms','방',row => valueOrMissing(row.rooms)],
-      ['move','입주',row => valueOrMissing(row.move_in)],
-      ['name','이름',row => valueOrMissing(row.name)],
-      ['date','날짜',row => receivedAt(row.created_at)],
-      ['status','상태',row => STATUSES[row.status] || '상태 미확인'],
-    ],
+    title:row => [valueOrMissing(row.places),budget(row)].join(', '),
+    date:row => receivedAt(row.created_at),
     loadPage,
     loadOne,
     trade:row => row.transaction_type,
@@ -147,6 +137,7 @@ export function mountAdminSeeks(root,api,{loadListings,loadFacts,onChanged} = {}
       if (mayManageStatusLinks) bar.append(requestStatusMenu(api,'seek',row.id));
     },
     renderExtra(row,container,{isCurrent} = {}) {
+      if (row.status !== 'done') mountRequestCheckpoint(container,api,'seek',row.id,{onSaved:onChanged});
       if (!loadListings) return;
       const matches = document.createElement('div');
       const current = () => matches.isConnected &&
@@ -167,5 +158,5 @@ export function mountAdminSeeks(root,api,{loadListings,loadFacts,onChanged} = {}
         if (current()) matches.textContent = '맞는 매물을 확인하지 못했습니다.';
       });
     },
-  });
+  };
 }

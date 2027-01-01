@@ -1,5 +1,6 @@
 import {formatManwonAmount} from './utils/propertyPrice.mjs';
 import {mountAdminBoard} from './adminBoard.mjs';
+import {mountRequestCheckpoint} from './adminRequestCheckpoint.mjs';
 import {canManageRequestStatus,requestStatusMenu} from './adminRequestStatus.mjs';
 
 const statuses = {
@@ -30,7 +31,7 @@ function receivedAt(value, full = false) {
     : missing;
 }
 
-export function mountAdminListingRequestsBoard(root, {api, openRequest, requestDraft, count, includeIntake = false} = {}) {
+export function mountAdminListingRequestsBoard(root, {api, openRequest, requestDraft, count, includeIntake = false, onSaved} = {}) {
   let statusLinks = false;
   const statusLinksReady = canManageRequestStatus(api).then(value => { statusLinks = value; });
 
@@ -142,6 +143,9 @@ export function mountAdminListingRequestsBoard(root, {api, openRequest, requestD
         }));
       }
       if (statusLinks && row.source === 'platform-request') bar.append(requestStatusMenu(api,'owner',row.id));
+    },
+    renderExtra(row, container) {
+      if (row.source === 'platform-request' && ['new','reviewing'].includes(row.status)) mountRequestCheckpoint(container, api, 'owner', row.id, {onSaved});
     },
   });
 

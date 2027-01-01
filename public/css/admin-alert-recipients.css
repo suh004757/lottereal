@@ -9,6 +9,9 @@
 .alert-admin-heading p { margin: 0; }
 .alert-admin-section { padding: 24px 0 32px; border-top: 1px solid var(--admin-border); }
 .alert-admin-section h2 { margin: 0 0 16px; }
+.alert-admin-section > summary, .recipient-row__more > summary { min-height: 44px; cursor: pointer; }
+.alert-admin-section > summary h2 { display: inline; margin: 0; }
+.recipient-row__more > .admin-btn { margin: 8px 8px 0 0; }
 .invite-form { max-width: 680px; }
 .invite-form label, .invite-reveal label { display: block; margin-bottom: 8px; font-weight: 600; }
 .invite-form__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }

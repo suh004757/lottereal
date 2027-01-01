@@ -10,8 +10,7 @@ const areas = [
     ['pf-requests','집 내놓기 요청','집주인이 팔거나 세놓고 싶다고 보낸 집이에요.'],
   ]],
   ['inquiries','손님','문의 답하기, 집 소개','M4 5h16v11H9l-5 4z',[
-    ['inquiries','손님 문의','손님이 남긴 문의를 읽고 답해요.'],
-    ['seek-requests','집 구하는 손님','원하는 조건을 남긴 손님과 집 보기 약속이에요.'],
+    ['inquiries','모든 손님','문의한 손님, 집 구하는 손님, 집 보기 약속이에요.'],
     ['match-intros','소개할 손님','조건이 맞는 매물이 있는 손님이에요.'],
   ]],
   ['tools','업무 도구','건축물대장, 계약서 확인','M5 4h14v16H5zM9 8h6M9 12h6M9 16h3',[
@@ -32,7 +31,7 @@ const areas = [
   ['all','전체','','M4 7h16M4 12h16M4 17h16',[]],
 ];
 // These stay out of the tabs until something has arrived; 오늘 할 일 and alerts lead to them too.
-const WHEN_USED = ['pf-requests','seek-requests','match-intros'];
+const WHEN_USED = ['pf-requests','match-intros'];
 const DAILY = ['dashboard','properties','inquiries'];
 const areaOf = new Map(areas.flatMap(([area,,,,screens]) => screens.map(([key]) => [key,area])));
 areaOf.set('report-editor.html','site');

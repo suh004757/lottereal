@@ -11,30 +11,29 @@ SESSION = 'jamsilsari-member-session'
 
 @unittest.skipUnless(sync_playwright and CHROME, 'Chromium required')
 class IntakeReviewBrowserTest(unittest.TestCase):
-    def test_checkpoint_queue_limit_notice(self):
+    def test_checkpoint_sits_inside_its_request(self):
         from playwright.sync_api import expect
         def action(context, pending, sent):
             page = context.new_page()
             page.goto(BASE + '/jamsilsari/terms.html')
             page.evaluate('''async () => {
-              const html = await fetch('/admin/dashboard.html').then(r=>r.text());
-              const doc = new DOMParser().parseFromString(html,'text/html');
-              const panel = doc.querySelector('[data-admin-checkpoint]');
-              document.body.replaceChildren(panel);
-              const {mountAdminRequestCheckpoint} = await import('/js/adminRequestCheckpoint.mjs');
-              const rows = Array.from({length:25},(_,i)=>({id:String(i),kind:'seek',created_at:'2026-12-28',place:'잠실동',transaction_type:'전세'}));
-              window.refreshQueue = mountAdminRequestCheckpoint(panel,{rpc:async()=>rows});
-              await window.refreshQueue();
-              window.shrinkQueue = () => {rows.pop();return window.refreshQueue();};
-              window.emptyQueue = () => {rows.length = 0;return window.refreshQueue();};
+              const {mountRequestCheckpoint,checkpointDue} = await import('/js/adminRequestCheckpoint.mjs');
+              const rows = [{id:'a',kind:'seek',result:'no_match',next_on:'2026-12-01'},{id:'b',kind:'owner'}];
+              window.saved = [];
+              const api = {rpc:async(name,args) => {if(name.endsWith('_queue')) return rows;window.saved.push(args);return true;}};
+              document.body.replaceChildren();
+              mountRequestCheckpoint(document.body,api,'seek','a',{onSaved:()=>{window.told=true;}});
+              window.due = [checkpointDue(rows,'seek'),checkpointDue(rows,'owner'),checkpointDue([{kind:'seek'}],'seek'),checkpointDue(null,'seek')];
             }''')
-            hint = page.get_by_text('한 번에 25건까지 보여요.',exact=False)
-            expect(hint).to_be_visible(timeout=2500)
-            page.evaluate('window.shrinkQueue()')
-            expect(hint).to_be_hidden()
-            expect(page.get_by_role('heading',name='요청 확인 결과 남기기')).to_be_visible()
-            page.evaluate('window.emptyQueue()')
-            expect(page.get_by_role('heading',name='요청 확인 결과 남기기')).to_have_count(0)
+            self.assertEqual(page.evaluate('window.due'),[1,0,1,0])
+            page.get_by_text('확인 결과 남기기',exact=True).click()
+            result = page.get_by_role('combobox',name='확인 결과')
+            expect(result).to_have_value('no_match')
+            day = page.get_by_label('다음 확인일')
+            day.fill(day.get_attribute('min'))
+            page.get_by_role('button',name='확인 결과 저장').click()
+            expect(page.get_by_text('저장했습니다.')).to_be_visible()
+            self.assertEqual(page.evaluate('[window.saved[0].p_kind,window.saved[0].p_id,window.saved[0].p_result,window.told]'),['seek','a','no_match',True])
         self.exercise(action)
 
     def exercise(self, action, *, catalog='hold'):

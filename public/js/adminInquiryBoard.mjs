@@ -1,4 +1,4 @@
-import {boardDetailTable,boardTrade,mountAdminBoard} from './adminBoard.mjs';
+import {boardDetailTable,boardTrade} from './adminBoard.mjs';
 import {listInquiriesAdmin,updateInquiryStatus,listInquiryCommentsAdmin,createInquiryCommentAdmin} from './services/backendAdapter.js';
 
 const statuses = {unread:'새 문의',read:'확인함'};
@@ -9,7 +9,8 @@ const title = row => row.listing_title?.trim() || row.related_listing?.title || 
 const trade = row => row.metadata?.transaction_type || row.metadata?.transactionType || row.transaction_type || row.related_listing?.property_type;
 const listingId = row => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(row.listing_id || '') ? row.listing_id : null;
 
-export function mountAdminInquiryBoard(root,{client,onChanged,beforeWrite} = {}) {
+// What the customer list needs to show and change an inquiry.
+export function inquiryRows({client,onChanged,beforeWrite} = {}) {
   async function attachListings(rows) {
     const ids = [...new Set(rows.map(listingId).filter(Boolean))];
     if (!ids.length || !client) return rows;
@@ -20,10 +21,8 @@ export function mountAdminInquiryBoard(root,{client,onChanged,beforeWrite} = {})
       return rows.map(row => ({...row,related_listing:listings.get(listingId(row))}));
     } catch { return rows; }
   }
-  return mountAdminBoard(root,{
-    title:'손님 문의',route:'site-inquiry',statuses,newStatus:'unread',
-    columns:[['index','번호'],['trade','거래'],['title','제목',title],['name','이름',row => row.name],
-      ['phone','전화번호',row => row.phone],['date','날짜',row => date(row.created_at)],['status','상태']],
+  return {
+    statuses,title,date:row => date(row.created_at),
     async loadPage(offset) {
       const result = await listInquiriesAdmin({page:offset/50+1,pageSize:50});
       if (!result.ok) throw new Error('Inquiry list unavailable');
@@ -73,7 +72,7 @@ export function mountAdminInquiryBoard(root,{client,onChanged,beforeWrite} = {})
       }));
     },
     renderExtra(row,container,ctx) { mountNotes(row,container,ctx); },
-  });
+  };
 }
 
 function mountNotes(row,root,{button,isCurrent}) {

@@ -75,7 +75,7 @@ export function boardDetailTable(fields, label) {
 export function mountAdminBoard(root, config) {
   if (!root) return {activate() {},refresh() {}};
 
-  const {title,route,statuses,newStatus,columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra,
+  const {title,route,statuses,newStatus,newLabel=statuses[newStatus],isNew=row => row.status === newStatus,routeOf=() => route,warning=() => '',columns,loadPage,loadOne,trade,searchFields,detailTitle,detailFields,phone,renderActions,renderExtra,
     actionable,listActions,bulk,statusFilters=statuses,statusMatches=(row,value) => row.status === value,searchLabel='이름, 전화번호, 내용'} = config;
   const listHash = adminDeepLink(route);
   const scroller = root.closest('.admin-main') || document.scrollingElement;
@@ -157,7 +157,7 @@ export function mountAdminBoard(root, config) {
       returnFocus = id;
       listScroll = scroller.scrollTop;
     }
-    const hash = adminDeepLink(route,id);
+    const hash = adminDeepLink(routeOf(row),id);
     if (fromList) history.pushState({boardFrom:listHash},'',hash);
     else history.replaceState(history.state,'',hash);
     showDetail(id,row,true);
@@ -199,7 +199,8 @@ export function mountAdminBoard(root, config) {
   }
 
   // Only rows on the visible page can be picked, so nothing unseen is ever changed.
-  function renderBulk(rows) {
+  function renderBulk(shown) {
+    const rows = shown.filter(row => bulk.can?.(row) ?? true);
     const ids = new Set(rows.map(idOf));
     for (const id of picked) if (!ids.has(id)) picked.delete(id);
     bulkBar.hidden = !rows.length;
@@ -231,6 +232,7 @@ export function mountAdminBoard(root, config) {
     const cell = el('td');
     cell.setAttribute('role','cell');
     cell.dataset.boardColumn = 'pick';
+    if (bulk.can && !bulk.can(row)) return cell;
     const label = el('label',null,'board-check');
     const box = el('input');
     box.type = 'checkbox';
@@ -266,9 +268,9 @@ export function mountAdminBoard(root, config) {
     const rows = matching();
     const totalPages = Math.max(1,Math.ceil(rows.length/SIZE));
     page = Math.min(page,totalPages);
-    const count = records.filter(row => row.status === newStatus).length;
+    const count = records.filter(isNew).length;
     const filtered = Object.values(filters).some(Boolean) ? `, 검색 결과 ${rows.length}건` : '';
-    notice.textContent = `모두 ${records.length}건, ${statuses[newStatus]} ${count}건${filtered}`;
+    notice.textContent = `모두 ${records.length}건, ${newLabel} ${count}건${filtered}${warning()}`;
     results.replaceChildren();
     pager.replaceChildren();
     const shown = rows.slice((page-1)*SIZE,page*SIZE);
@@ -312,9 +314,9 @@ export function mountAdminBoard(root, config) {
           const tag = boardTrade(trade(row));
           cell.append(el('span',boardText(tag),`board-trade board-trade-${trades[tag] || 'other'}`));
         } else {
-          if (key === 'status' && row.status === newStatus) cell.classList.add('board-new');
+          if (key === 'status' && isNew(row)) cell.classList.add('board-new');
           const text = el('span',boardText(value));
-          if (!['name','status','index','date','phone'].includes(key)) {
+          if (!['name','status','index','date','phone','kind'].includes(key)) {
             const mobileLabel = el('span',`${label} `,'board-mobile-label');
             cell.append(mobileLabel);
           }

@@ -1,3 +1,4 @@
+import {checkpointDue} from './adminRequestCheckpoint.mjs';
 import {registryReviewReasons} from './adminMemberOffices.mjs';
 import {listingTab} from './adminListingList.mjs';
 
@@ -57,7 +58,7 @@ export async function loadAllListingPages(loadPage, pageSize = 50) {
   return rows;
 }
 
-export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, siteMarks, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, visitCounts, officeJoinCount, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
+export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbackCount, siteMarks, importedCount, onImportedWaiting, importedDue, onImportedDue, jointReviews, onJointReview, portalReminders, onPortalReminder, seekMatches, checkpoints, visitCounts, officeJoinCount, ownerChecks, onOwnerChecks, onListingFilter, onInquiryFilter, onTaskCount} = {}) {
   const opened = async load => {
     if (!await api.readiness()) throw Object.assign(new Error('Not opened'),{code:MISSING[0]});
     return load();
@@ -77,6 +78,10 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     ...(importedCount ? [['확인 전인 가져온 매물','imported-listings','imported',importedCount,n => [checkedCount(n)],'확인하기']] : []),
     ...(importedDue ? [['광고를 다시 확인할 매물','imported-listings','importedDue',importedDue,n => [checkedCount(n)],'확인하기']] : []),
     ...(seekMatches ? [['맞는 매물이 있는 손님','match-intros','seeks',seekMatches,n => [checkedCount(n)],'확인하기']] : []),
+    ...(checkpoints ? [
+      ['연락할 집 구하는 손님','seek-requests','checkpoints',checkpoints,rows => [checkpointDue(rows,'seek')],'확인하기'],
+      ['다시 확인할 집 내놓기 요청','pf-requests','checkpoints',checkpoints,rows => [checkpointDue(rows,'owner')],'확인하기'],
+    ] : []),
     ...(visitCounts ? [
       ['집 보기','seek-requests','visits',visitCounts,([pending,today]) => [checkedCount(pending)+checkedCount(today),`새 요청 ${pending}건, 오늘 약속 ${today}건`],'확인하기'],
       ['전화번호를 지울지 확인할 집 보기 요청','seek-requests','visits',visitCounts,([,,review=0]) => [checkedCount(review)],'확인하기',null,true],
@@ -103,7 +108,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
   const loading = root.parentElement?.querySelector('[data-today-loading]');
   const bySource = new Map();
   // The same words as the menu, so a row tells where the work lives.
-  const AREA = {inquiries:'손님',seeks:'손님',visits:'손님',requests:'매물',imported:'매물',importedDue:'매물',listings:'매물',owners:'매물',queue:'매물',joint:'매물',portal:'매물',
+  const AREA = {inquiries:'손님',seeks:'손님',checkpoints:'손님',visits:'손님',requests:'매물',imported:'매물',importedDue:'매물',listings:'매물',owners:'매물',queue:'매물',joint:'매물',portal:'매물',
     offices:'사무소',officeJoins:'사무소',officeJoinsForget:'사무소',feedback:'사이트',siteMarks:'사이트'};
   const reasons = {
     inquiries:'아직 읽지 않은 문의를 확인하고 답해 주세요.',
@@ -112,6 +117,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
     imported:'손님에게 보이기 전에 가져온 내용을 확인해 주세요.',
     importedDue:'광고 종료일이 가까워졌거나 지났는지, 가격과 입주일이 바뀌었는지 확인해 주세요.',
     seeks:'소개할지 아직 정하지 않은 손님입니다.',
+    checkpoints:'아직 연락하지 않았거나 다시 확인하기로 한 날이 됐어요.',
     listings:'아직 거래할 수 있는 매물인지 확인해 주세요.',
     owners:'집주인 답변과 3일 넘게 답이 없는 매물을 살펴보세요.',
     offices:'등록 정보나 사무소 사람을 확인해 주세요.',
@@ -170,7 +176,7 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
   }
   async function refresh(key) {
     const source = bySource.get(key);
-    if (source.pending) { if (['portal','seeks','visits','officeJoins','officeJoinsForget','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
+    if (source.pending) { if (['portal','seeks','checkpoints','visits','officeJoins','officeJoinsForget','owners','feedback','imported','importedDue'].includes(key)) source.again = true; return; }
     source.pending = true;
     for (const {li,status,action,retry,badge,inlineCount,title,label} of source.items) {
       if (badge) onTaskCount?.(badge,null);

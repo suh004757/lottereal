@@ -67,7 +67,7 @@ test('dashboard gates detail reads and provides all three detail surfaces', () =
   assert.match(dashboard,/rememberAdminDeepLink\(\)/);
   assert.match(login,/consumeAdminDeepLink\(\)/);
   assert.match(platform,/selectRequest\(id\)/);
-  assert.ok(dashboard.indexOf("currentAdmin.app_metadata?.role !== 'admin'") < dashboard.indexOf('inquiryBoard = mountAdminInquiryBoard('));
+  assert.ok(dashboard.indexOf("currentAdmin.app_metadata?.role !== 'admin'") < dashboard.indexOf('inquiryBoard = mountAdminCustomers('));
   assert.match(inquiries,/\.from\('inquiries'\).*\.eq\('id',id\)/s);
   assert.match(dashboard,/\.from\('pf_members'\).*\.not\('deletion_requested_at', 'is', null\)/s);
   assert.match(html,/id="member-withdrawals-section"/);

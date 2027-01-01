@@ -206,7 +206,7 @@ function editingFields({ inherit = false, tenantOnly = false } = {}) {
 }
 
 // Explicit mount-time opt-in only. The existing dashboard never supplies it.
-export function mountAdminPlatform({ api, openRequest, root = document, enableIntake = false, onAvailabilityChange, onListingPublicationChange } = {}) {
+export function mountAdminPlatform({ api, openRequest, root = document, enableIntake = false, onAvailabilityChange, onListingPublicationChange, onRequestSaved } = {}) {
   const requestRoot = root.getElementById('pf-requests-body');
   const views = Object.fromEntries(['pf-listings', 'pf-contracts', 'pf-metrics']
     .map(id => [id, root.getElementById(`${id}-body`)]).filter(([,view]) => view));
@@ -220,6 +220,7 @@ export function mountAdminPlatform({ api, openRequest, root = document, enableIn
   const count = root.getElementById('pf-request-count');
   if (count) count.hidden = true;
   const requestBoard = requestRoot ? mountAdminListingRequestsBoard(requestRoot, {
+    onSaved: onRequestSaved,
     api, openRequest, requestDraft, count, includeIntake:Boolean(intakeSection),
   }) : null;
   let active = '';

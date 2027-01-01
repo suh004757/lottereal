@@ -279,7 +279,7 @@ class VisitBrowserTest(unittest.TestCase):
         '''))
         page.goto(ORIGIN + '/admin/dashboard.html#seek-requests')
         page.keyboard.press('Escape')
-        section = page.locator('#seek-requests-section [data-admin-visits]')
+        section = page.locator('#inquiries-section [data-admin-visits]')
         first = section.get_by_role('article').first
 
         def broker_snap(state):
