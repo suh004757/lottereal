@@ -39,7 +39,7 @@ test('ad_unconfirmed is a fourth public stage without changing the existing thre
   assert.deepEqual(Object.keys(TIERS),['site_visit','owner_listed','tenant_listed','ad_unconfirmed']);
   assert.deepEqual(TIERS.ad_unconfirmed,[
     '중개사 재확인 필요',
-    '우리 사무소가 지금 광고하고 있는 매물이에요. 시간이 지나면 가격이나 입주일이 바뀌거나 거래가 끝났을 수 있어서, 보러 가시기 전에 중개사가 한 번 더 확인해 드려요.',
+    '우리 사무소가 광고한 매물이에요. 시간이 지나면 가격이나 입주일이 바뀌거나 거래가 끝났을 수 있어서, 보러 가시기 전에 중개사가 한 번 더 확인해 드려요.',
   ]);
   const status = listingStatus(verification,{now});
   assert.equal(status.tierLabel,'광고 중');
@@ -110,4 +110,11 @@ test('share copy uses only 올린 날 for an unconfirmed ad date', () => {
   const share = listingShare({id,type:'매매',price:'9억 5,000만',dong:'잠실동',area:59.8,confirmed:verification.verified_at,dateLabel:'올린 날'},'https://example.test/jamsilsari/index.html');
   assert.match(share.description,/올린 날 2026년 12월 28일/);
   assert.doesNotMatch(share.description,/확인일|마지막 확인/);
+});
+
+test('an ad gone from the portal asks for a recheck at once and recovers when seen again', () => {
+  const gone = listingStatus({...verification,publication_stage:'ad_missing'},{now});
+  assert.deepEqual([gone.needsReview,gone.tierLabel,gone.explanation],[true,...TIERS.ad_unconfirmed]);
+  assert.equal(listingStatus({...verification,publication_stage:'ad_unconfirmed'},{now}).tierLabel,'광고 중');
+  assert.equal(listingStatus({...verification,tier:'owner_listed',publication_stage:'ad_missing'},{now}).needsReview,false);
 });
