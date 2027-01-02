@@ -270,7 +270,13 @@ class PrivacyAnalyticsBrowserTests(unittest.TestCase):
             status=200, content_type="text/javascript", body=GOOGLE_STUB
         )
         # A busy machine can take longer than a fixed pause to run the late script.
-        page.wait_for_function("window['ga-disable-G-VPG00DG5V1'] === true", timeout=5000)
+        # wait_for_function re-polls with eval, which the page's CSP blocks.
+        for _ in range(100):
+            if page.evaluate("window['ga-disable-G-VPG00DG5V1'] === true"):
+                break
+            page.wait_for_timeout(50)
+        else:
+            self.fail("Google Analytics was not disabled within 5 seconds")
         page.wait_for_timeout(250)
 
         self.assertFalse(page.evaluate("LotteRealPrivacy.analyticsEnabled()"))
