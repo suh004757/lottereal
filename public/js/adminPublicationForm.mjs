@@ -1,5 +1,11 @@
 // Used only by the readiness-gated family admin publication pane.
 import {FEE_BASES, FEE_ITEMS, FLOOR_BANDS, FLOOR_CHOICES, FLOOR_HINT, LOT, PARKING_BASES, floorValid, legalFacts, memberLegalFacts, tenantLabel} from '../jamsilsari/js/legalListing.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
+const writing = new Set(), unconfirmed = new Map();
+// JSONB does not preserve object key order.
+const sameValues = (a,b) => a === b || (a != null && b != null && typeof a === 'object' && typeof b === 'object' &&
+  Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => Object.hasOwn(b,key) && sameValues(a[key],b[key])));
+const matchesPublication = (row,data) => Object.keys(data).every(key => sameValues(row[key],data[key]));
 const legal = {location:'소재지(지번·동까지, 호수 제외. 예: 서울 송파구 잠실동 40, 101동)',area:'전용면적(㎡)',use:'용도',total_floors:'총층수',floor:'해당 층',move_in:'입주가능일(즉시 또는 YYYY-MM-DD)',rooms:'방 수',baths:'욕실 수',approved_on:'사용승인일',parking:'주차대수',fee:'관리비(만원)',fee_basis:'관리비 부과 방식',direction:'방향',direction_basis:'방향 기준'};
 const checks = {office_verified:'등록증과 신고 전화 일치 확인',landlord_consent:'집주인 동의 확인',landlord_instruction:'집주인 중개 의뢰 확인',price_confirmed:'집주인에게 가격 확인',move_in_confirmed:'집주인에게 입주일 확인'};
 const evidence = {authority:'의뢰자 권한',requested_on:'의뢰일',advertising_terms:'광고 조건',visited_on:'해당 호실 방문일',visitor:'방문자',visit_scope:'확인 범위',visit_evidence:'사진 내부 참조 또는 점검 메모'};
@@ -90,6 +96,7 @@ export function publicationPayload(data,{listingId,tier,tx,ownFields=false}) {
 export function buildPublicationForm(client,context) {
   const {tier,tx,ownFields=false} = context;
   const form = document.createElement('form'), button = document.createElement('button'), status = document.createElement('p');
+  form.dataset.publicationForm = '';
   button.textContent='잠실살이에 올리기'; button.disabled=true; status.setAttribute('role','status');
   const field = (parent,key,label,kind='text',required=true)=>{
     const wrap=document.createElement('label'), input=document.createElement('input');
@@ -135,20 +142,62 @@ export function buildPublicationForm(client,context) {
     mode.addEventListener('change',()=>{methodFields.replaceChildren(); for(const key of checkKeys(mode.value)) field(methodFields,key,checks[key],'checkbox');});
   }
   form.append(methodFields,button,status);
-  let pending=false;
+  let pending=false, completed;
+  const {listingId} = context;
   const payload=()=>publicationPayload(new FormData(form),context);
-  const update=()=>{button.disabled=pending || !form.checkValidity() || !payload();};
+  const update=()=>{
+    const data = payload();
+    button.disabled=pending || !form.checkValidity() || !data || sameValues(completed,data);
+  };
+  async function history() {
+    const {data,error} = await client.rpc('admin_list_listing_verifications',{listing_id:listingId});
+    if (error || !Array.isArray(data)) throw error || new Error('Unknown publication history');
+    return data;
+  }
   form.addEventListener('input',update); form.addEventListener('change',update);
   form.addEventListener('submit',async event=>{
-    event.preventDefault(); const data=payload(); if(pending || !data || !form.checkValidity()) return;
-    pending=true; update(); status.textContent='확인 중';
+    event.preventDefault(); const data=payload(); if(pending || !data || !form.checkValidity() || sameValues(completed,data)) return;
+    if (writing.has(listingId)) {status.textContent='앞서 누른 게시 결과를 확인 중입니다. 잠시 후 다시 눌러 주세요.'; return;}
+    const url = location.href;
+    const current = () => form.isConnected && location.href === url && form.getClientRects().length > 0;
+    const say = words => {if (current()) status.textContent=words;};
+    const unknown = '게시됐는지 확인하지 못했습니다. 다시 누르면 기록부터 확인합니다.';
+    const failed = '게시하지 못했습니다. 입력한 내용을 확인하고 다시 눌러 주세요.';
+    const complete = saved => {
+      completed = saved;
+      if (!current()) return;
+      if (!sameValues(saved,payload())) {say('앞서 입력한 내용으로 올렸습니다. 지금 적은 내용은 그대로 남겼습니다.'); return;}
+      say('잠실살이에 올렸습니다.');
+      // The parent reloads every card; keep any other open form on screen.
+      const otherOpen = [...document.querySelectorAll('form[data-publication-form]')].some(other => other !== form && other.getClientRects().length > 0);
+      if (!otherOpen) context.onSaved?.();
+    };
+    pending=true; writing.add(listingId); update(); say('게시하는 중입니다.');
     try {
-      const {data:id,error}=await client.rpc('admin_record_listing_verification',data);
-      if(error || !id) throw new Error('publication failed');
-      status.textContent='잠실살이에 올렸습니다.';
-      context.onSaved?.();
-    } catch {status.textContent='게시하지 못했습니다. 필수 표시와 확인 기록을 확인해 주세요.';}
-    finally {pending=false; update();}
+      let before;
+      try {before = await history();}
+      catch {say(unconfirmed.has(listingId) ? unknown : '게시 기록을 불러오지 못했습니다. 입력한 내용은 그대로입니다. 다시 눌러 주세요.'); return;}
+      const prior = unconfirmed.get(listingId);
+      if (prior) {
+        unconfirmed.delete(listingId);
+        if (before.some(row => !prior.ids.has(row.id) && matchesPublication(row,prior.data))) {complete(prior.data); return;}
+      }
+      if (!current() || !sameValues(data,payload())) return;
+      const entry = {data,ids:new Set(before.map(row=>row.id))};
+      try {
+        const {data:id,error}=await client.rpc('admin_record_listing_verification',data);
+        if(error) throw error;
+        if(!id) throw Object.assign(new Error('Missing publication result'),{code:''});
+      } catch (error) {
+        if (!saveResultUnknown(error)) {say(failed); return;}
+        unconfirmed.set(listingId,entry);
+        let after;
+        try {after = await history();} catch {say(unknown); return;}
+        if (!after.some(row=>!entry.ids.has(row.id) && matchesPublication(row,data))) {say(unknown); return;}
+        unconfirmed.delete(listingId);
+      }
+      complete(data);
+    } finally {writing.delete(listingId); pending=false; update();}
   });
   return form;
 }

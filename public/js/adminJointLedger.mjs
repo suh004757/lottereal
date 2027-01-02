@@ -1,10 +1,12 @@
 import {formatManwonAmount} from './utils/propertyPrice.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
 
 const TRANSACTIONS = {sale: '매매', jeonse: '전세', monthly: '월세'};
 const STATUSES = {checking: '확인 중', available: '소개 가능', closed: '거래 끝'};
 const CONSENTS = {unchecked: '아직 확인 안 함', allowed: '집주인이 허락함', denied: '허락하지 않음'};
 const METHODS = {phone: '전화', text: '문자', written: '서면'};
 const FAILURE = '처리하지 못했습니다. 입력 내용을 확인하고 다시 시도해 주세요.';
+const UNKNOWN = '저장됐는지 확인하지 못했습니다. 다시 누르면 목록을 먼저 확인합니다.';
 
 function el(tag, text = '', attrs = {}) {
   const node = document.createElement(tag);
@@ -129,11 +131,86 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
   host.replaceChildren(add, filters, status, list);
   let sharing = {offices: [], shares: []};
   let rows = [], loading = false, mutation = false, query = '', resultsOnly = false;
+  let rendered = new Map();
+  const pendingSaves = new Map();
+  const pendingActions = new Set();
 
   async function call(name, args) {
     const {data, error} = await client.rpc(name, args);
-    if (error) throw Object.assign(new Error(FAILURE), {code: error.code});
+    if (error) throw Object.assign(new Error(FAILURE), {code: error.code ?? ''});
     return data;
+  }
+  async function readRows() {
+    const result = await call('pf_admin_joint_list');
+    if (!Array.isArray(result)) throw new Error('목록 형식을 확인하지 못했습니다.');
+    return result;
+  }
+  async function readSharing() {
+    const result = await call('pf_admin_joint_offices');
+    if (!Array.isArray(result?.offices) || !Array.isArray(result?.shares)) throw new Error(FAILURE);
+    return result;
+  }
+  async function changeState(name, args, isApplied) {
+    const key = JSON.stringify([name, args]);
+    const check = () => isApplied().catch(() => { throw new Error(UNKNOWN); });
+    if (pendingActions.has(key)) {
+      const applied = await check();
+      pendingActions.delete(key);
+      if (applied) return;
+    }
+    try {
+      await call(name, args);
+    } catch (error) {
+      if (!saveResultUnknown(error)) throw error;
+      pendingActions.add(key);
+      if (!await check()) throw new Error('목록에 바꾼 내용이 없습니다. 다시 눌러 주세요.');
+      pendingActions.delete(key);
+    }
+  }
+  function setHidden(id, hidden) {
+    return changeState('pf_admin_joint_set_hidden', {p_id: id, p_hidden: hidden}, async () => {
+      const row = (await readRows()).find(item => item.id === id);
+      if (!row) throw new Error(UNKNOWN);
+      return Boolean(row.hidden_at) === hidden;
+    });
+  }
+  function setShared(id, office, on) {
+    return changeState('pf_admin_joint_share', {p_id: id, p_office: office, p_on: on}, async () => {
+      const {shares} = await readSharing();
+      return shares.some(share => share.joint_id === id && share.office_id === office) === on;
+    });
+  }
+  async function save(id, p_values) {
+    const matches = (row, values) => Object.entries(values).every(([key, value]) =>
+      typeof value === 'number' ? row[key] != null && Number(row[key]) === value : row[key] === value);
+    async function check({before, values}) {
+      const latest = await readRows().catch(() => null);
+      if (!latest) throw new Error(UNKNOWN);
+      return latest.find(row => (id ? row.id === id : !before.has(row.id)) && matches(row, values));
+    }
+    const previous = pendingSaves.get(id);
+    if (previous) {
+      const found = await check(previous);
+      pendingSaves.delete(id);
+      if (found && matches(p_values, previous.values)) return;
+      // The first try was saved after all: put later edits on that row, not on a second one.
+      if (found && !id) {
+        await call('pf_admin_joint_save', {p_id: found.id, p_values});
+        return;
+      }
+    }
+    const baseline = id ? [] : await readRows().catch(() => null);
+    if (!baseline) throw new Error('목록을 읽지 못해 새 매물을 보내지 않았습니다. 다시 눌러 주세요.');
+    try {
+      await call('pf_admin_joint_save', {p_id: id, p_values});
+    } catch (error) {
+      if (!saveResultUnknown(error)) throw error;
+      const attempt = {before: new Set(baseline.map(row => row.id)), values: p_values};
+      pendingSaves.set(id, attempt);
+      const found = await check(attempt);
+      if (!found) throw new Error('목록에 저장한 내용이 없습니다. 다시 눌러 주세요.');
+      pendingSaves.delete(id);
+    }
   }
   function message(value, kind = '') {
     status.textContent = value;
@@ -144,17 +221,17 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
     mutation = value;
     host.setAttribute('aria-busy', String(value));
   }
-  async function mutate(task, success) {
+  async function mutate(task, success, form) {
     if (mutation) return;
     setBusy(true);
     message('저장 중…');
     try {
       await task();
       message(success, 'success');
-      await load(true);
+      await load(true, Boolean(form));
     } catch (error) {
       message(error.message || FAILURE, 'error');
-      status.focus();
+      if (!form || (form.contains(document.activeElement) && form.getClientRects().length)) status.focus();
     } finally { setBusy(false); }
   }
   function addPriceFields(grid, row) {
@@ -211,24 +288,25 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
       event.preventDefault();
       if (mutation) return;
       let p_values;
-      try { p_values = payload(values(form)); }
+      const draft = JSON.stringify(values(form));
+      try { p_values = payload(JSON.parse(draft)); }
       catch (error) { message(error.message, 'error'); status.focus(); return; }
       mutate(async () => {
-        await call('pf_admin_joint_save', {p_id: row.id ?? null, p_values});
-        if (!row.id) {
+        await save(row.id ?? null, p_values);
+        if (!row.id && JSON.stringify(values(form)) === draft) {
+          const focus = form.contains(document.activeElement) && form.getClientRects().length;
           add.open = false;
           addEditor.replaceChildren(editForm({}));
-          addToggle.focus();
+          if (focus) addToggle.focus();
         }
-      }, '공동중개 매물을 저장했습니다.');
+      }, '공동중개 매물을 저장했습니다.', form);
     });
     return form;
   }
   addEditor.append(editForm({}));
   const ANSWERS = {ours: '보고 있습니다', not_ours: '자기 매물이 아니라고 답했습니다'};
   // Stays out of sight until another office has joined.
-  function sharePanel(row) {
-    const given = sharing.shares.filter(share => share.joint_id === row.id);
+  function sharePanel(row, given) {
     const offices = row.hidden_at ? [] : sharing.offices.filter(office => !given.some(share => share.office_id === office.id));
     if (!given.length && !offices.length) return null;
     const panel = el('details', '', {class: 'joint-ledger__details'});
@@ -237,7 +315,7 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
     for (const share of given) {
       const line = el('p', `${share.office_name}: ${ANSWERS[share.answer] ?? '그 사무소의 확인을 기다립니다'}${share.last_seen ? ` (마지막으로 본 날 ${displayDate(share.last_seen)})` : ''} `);
       const stop = el('button', '그만 보여 주기', {type: 'button', class: 'admin-btn admin-btn--ghost', 'aria-label': `${share.office_name}에 그만 보여 주기`});
-      stop.addEventListener('click', () => mutate(() => call('pf_admin_joint_share', {p_id: row.id, p_office: share.office_id, p_on: false}), `${share.office_name}에 더 보이지 않습니다.`));
+      stop.addEventListener('click', () => mutate(() => setShared(row.id, share.office_id, false), `${share.office_name}에 더 보이지 않습니다.`));
       line.append(stop);
       panel.append(line);
     }
@@ -248,7 +326,7 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
       start.addEventListener('click', () => {
         const chosen = offices.find(item => item.id === office.value);
         if (!chosen) { message('함께 볼 사무소를 골라 주세요.', 'error'); office.focus(); return; }
-        mutate(() => call('pf_admin_joint_share', {p_id: row.id, p_office: chosen.id, p_on: true}), `${chosen.name}에 보냈습니다. 그 사무소가 맞다고 답하면 자세한 내용이 보입니다.`);
+        mutate(() => setShared(row.id, chosen.id, true), `${chosen.name}에 보냈습니다. 그 사무소가 맞다고 답하면 자세한 내용이 보입니다.`);
       });
       const buttons = el('div', '', {class: 'joint-ledger__form-actions'});
       buttons.append(start);
@@ -256,7 +334,7 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
     }
     return panel;
   }
-  function card(row) {
+  function card(row, given) {
     const item = el('li', '', {class: `joint-ledger__card${row.hidden_at ? ' is-hidden' : ''}`});
     const main = el('div', '', {class: 'admin-listing-detail joint-ledger__summary'});
     const flags = el('div', '', {class: 'joint-ledger__flags'});
@@ -281,16 +359,16 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
       actions.append(open);
     }
     const hide = el('button', row.hidden_at ? '복원' : '숨기기', {type: 'button', class: 'admin-btn admin-btn--ghost'});
-    hide.addEventListener('click', () => mutate(() => call('pf_admin_joint_set_hidden', {p_id: row.id, p_hidden: !row.hidden_at}), row.hidden_at ? '공동중개 매물을 복원했습니다.' : '공동중개 매물을 숨겼습니다.'));
+    hide.addEventListener('click', () => mutate(() => setHidden(row.id, !row.hidden_at), row.hidden_at ? '공동중개 매물을 복원했습니다.' : '공동중개 매물을 숨겼습니다.'));
     actions.append(hide);
     const details = el('details', '', {class: 'joint-ledger__details'});
     details.append(el('summary', '내용 수정'), editForm({...row}));
-    const share = sharePanel(row);
+    const share = sharePanel(row, given);
     item.append(main, actions, details);
     if (share) item.append(share);
     return item;
   }
-  function render() {
+  function render(keepCards = false) {
     // The search box above the list looks through every kind of listing, whatever is chosen here.
     const chosen = query ? 'all' : statusFilter.value;
     const shown = rows.filter(row => {
@@ -298,29 +376,46 @@ export function mountAdminJointLedger({root, client, onPrefill, onOpenListing, o
       const matchesStatus = chosen === 'review' ? row.needs_review : chosen === 'all' ? !row.hidden_at : chosen === 'hidden' ? Boolean(row.hidden_at) : !row.hidden_at && row.status === chosen;
       return matchesText && matchesStatus;
     });
-    list.replaceChildren(...shown.map(card));
+    const next = new Map();
+    const cards = shown.map(row => {
+      const given = sharing.shares.filter(share => share.joint_id === row.id);
+      const key = JSON.stringify([row, row.hidden_at ? [] : sharing.offices, given]);
+      const prior = rendered.get(row.id);
+      const node = keepCards && prior?.key === key ? prior.node : card(row, given);
+      next.set(row.id, {key, node});
+      return node;
+    });
+    if (!keepCards || !rendered.size) list.replaceChildren(...cards);
+    else {
+      // Leave unchanged cards in place so another open form keeps both text and focus.
+      const kept = new Set(cards);
+      for (const child of [...list.children]) if (!kept.has(child)) child.remove();
+      cards.forEach((node, index) => {
+        const current = list.children[index];
+        if (node !== current) list.insertBefore(node, current ?? null);
+      });
+    }
+    rendered = next;
     if (!shown.length && !resultsOnly) list.append(el('li', rows.length ? '조건에 맞는 공동중개 매물이 없습니다.' : '아직 적어 둔 공동중개 매물이 없습니다.', {class: 'joint-ledger__empty'}));
     return shown.length;
   }
-  statusFilter.addEventListener('change', render);
-  async function load(keepMessage = false) {
+  statusFilter.addEventListener('change', () => render());
+  async function load(keepMessage = false, keepCards = false) {
     if (loading) return;
     loading = true;
     list.setAttribute('aria-busy', 'true');
     if (!keepMessage) message('공동중개 매물을 불러오는 중…');
     try {
-      const result = await call('pf_admin_joint_list');
-      if (!Array.isArray(result)) throw new Error('목록 형식을 확인하지 못했습니다.');
-      rows = result;
+      rows = await readRows();
       // Sharing is extra: without it the listings above still work.
-      const found = rows.length ? await call('pf_admin_joint_offices').catch(() => null) : null;
-      sharing = Array.isArray(found?.offices) && Array.isArray(found?.shares) ? found : {offices: [], shares: []};
-      render();
+      const found = rows.length ? await readSharing().catch(() => null) : null;
+      sharing = found ?? {offices: [], shares: []};
+      render(keepCards || mutation);
       if (!keepMessage) message('');
       onLoad?.();
     } catch (error) {
-      message(error.message || '공동중개 매물을 불러오지 못했습니다.', 'error');
-      list.replaceChildren();
+      if (!keepMessage) message(error.message || '공동중개 매물을 불러오지 못했습니다.', 'error');
+      if (!keepCards && !mutation) { list.replaceChildren(); rendered.clear(); }
     } finally {
       loading = false;
       list.removeAttribute('aria-busy');

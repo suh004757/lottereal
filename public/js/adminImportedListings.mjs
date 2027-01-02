@@ -1,4 +1,4 @@
-import {boardDetailTable,boardText,mountAdminBoard} from './adminBoard.mjs';
+import {boardDetailTable,boardText,mountAdminBoard,saveResultUnknown} from './adminBoard.mjs';
 import {AD_UNCONFIRMED_DESCRIPTION,AD_UNCONFIRMED_LABEL,importedAdDateRange,importedAdFacts,importedRegisterQuery,importedRegisterResult} from './adminImportedAd.mjs';
 import {fieldEvidenceBadge,separateVerifiedTotalFloors} from '../jamsilsari/js/officialListingEvidence.mjs';
 import {el} from '../jamsilsari/js/shared.mjs';
@@ -190,6 +190,61 @@ function renderReviewGroups(row,extra) {
 export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPosted,lookup}) {
   const list = (p_status,p_limit,p_offset) => api.rpc('admin_list_imported_listings',{p_status,p_limit,p_offset});
   const setStatus = (p_id,p_status,p_listing_id = null) => api.rpc('admin_set_imported_listing',{p_id,p_status,p_listing_id});
+  const pending = new Map();
+  const unknown = '저장됐는지 확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.';
+  const absent = '목록에 저장한 내용이 없습니다. 다시 눌러 주세요.';
+  const view = element => {
+    const hash = location.hash;
+    return () => hash === location.hash && element.getClientRects().length > 0;
+  };
+  async function readUntil(find) {
+    for (let offset = 0;; offset += 50) {
+      const {rows,total} = await list(null,50,offset);
+      if (!Array.isArray(rows) || !Number.isSafeInteger(total)) throw new Error(unknown);
+      const found = find(rows);
+      if (found || offset + rows.length >= total || !rows.length) return found ?? null;
+    }
+  }
+  const loadOne = id => readUntil(rows => rows.find(row => row.id === id));
+  async function save(key,value,write,check) {
+    const confirm = async test => {
+      try { return await test(); }
+      catch { throw new Error(unknown); }
+    };
+    const previous = pending.get(key);
+    if (previous) {
+      const found = await confirm(previous.check);
+      pending.delete(key);
+      if (found && previous.value === value) return null;
+    }
+    try { return await write(); }
+    catch (error) {
+      if (!saveResultUnknown(error)) throw error;
+      pending.set(key,{value,check});
+      if (!await confirm(check)) {
+        pending.delete(key);
+        throw new Error(absent);
+      }
+      pending.delete(key);
+      return null;
+    }
+  }
+  const errorText = (error,fallback) => [unknown,absent].includes(error?.message) ? error.message : fallback;
+  const ordered = value => Array.isArray(value) ? value.map(ordered) : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key,ordered(value[key])])) : value;
+  const same = (left,right) => JSON.stringify(ordered(left)) === JSON.stringify(ordered(right));
+  function fileMatches(rows) {
+    const key = row => JSON.stringify([row.source,row.source_ref]);
+    const wanted = new Map(rows.map(row => [key(row),row]));
+    return readUntil(page => {
+      for (const row of page) {
+        const sent = wanted.get(key(row));
+        if (sent && (row.status !== 'waiting' || (same(row.facts,sent.facts) &&
+          (row.unit_note ?? null) === (sent.unit_note ?? null) && same(row.checks,sent.checks ?? [])))) wanted.delete(key(row));
+      }
+      return wanted.size === 0 ? true : undefined;
+    });
+  }
   const trade = row => row.facts.transaction_type;
   const address = row => row.facts.address;
   const dialog = document.createElement('dialog');
@@ -197,6 +252,7 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
   dialog.setAttribute('aria-label','손님 화면 미리 보기');
   root.append(dialog);
   function preview(row, opener) {
+    const isCurrent = view(opener);
     let query = lookup && importedRegisterQuery(row);
     let register, parkingBasis, buildingDong, busy = false, comparing = Boolean(query);
     const sourceEndsOn = row.facts.source_expires_on;
@@ -287,23 +343,33 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
         const controls = [...bar.querySelectorAll('button')];
         controls.forEach(item => {item.disabled = true;});
         notice.textContent = '올리는 중입니다.';
-        try {
-          await api.rpc('pf_admin_publish_imported_ad',{p_id:row.id,p_facts:{...prepared.payload,ad_ends_on:endDate.value},p_expected_updated_at:row.updated_at});
+        const payload = {...prepared.payload,ad_ends_on:endDate.value};
+        const finish = async text => {
           dialog.close();
           onChanged();
-          await board.refresh(`‘${AD_UNCONFIRMED_LABEL}’로 올렸습니다.`);
+          if (isCurrent()) await board.refresh(text);
+        };
+        try {
+          await save(`publish:${row.id}`,JSON.stringify(payload),
+            () => api.rpc('pf_admin_publish_imported_ad',{p_id:row.id,p_facts:payload,p_expected_updated_at:row.updated_at}),
+            async () => {
+              const latest = await loadOne(row.id);
+              return latest?.status === 'posted' && latest.ad_ends_on === payload.ad_ends_on;
+            });
+          await finish(`‘${AD_UNCONFIRMED_LABEL}’로 올렸습니다.`);
         } catch (err) {
           if (['LR067','LR071','23505'].includes(err?.code)) {
-            dialog.close(); await board.refresh(importedAlreadyPostedMessage);
+            await finish(importedAlreadyPostedMessage);
           } else if (['LR711','55000','P0002'].includes(err?.code)) {
-            dialog.close(); await board.refresh('목록이 바뀌었어요. 다시 열어 확인해 주세요.');
-          } else notice.textContent = '올리지 못했습니다. 표시 항목을 확인한 뒤 다시 시도해 주세요.';
+            await finish('목록이 바뀌었습니다. 다시 열어 확인해 주세요.');
+          } else if (isCurrent()) notice.textContent = errorText(err,'올리지 못했습니다. 표시 항목을 확인한 뒤 다시 시도해 주세요.');
+          else dialog.close();
         } finally {busy = false; controls.forEach(item => {item.disabled = false;});}
       }));
       bar.append(make('닫기',() => dialog.close()));
     };
     dialog.oncancel = event => {if (busy) event.preventDefault();};
-    dialog.onclose = () => {if (opener.isConnected) opener.focus();};
+    dialog.onclose = () => {if (isCurrent()) opener.focus();};
     render();
     dialog.showModal();
     compareRegister();
@@ -336,11 +402,18 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
       if (row.open_ad_stage && row.open_ad_stage !== 'withdrawn' && onOpenPosted) {
         bar.append(button('우리 매물에서 확인하기',() => onOpenPosted(row.listing_id)));
         const end = button('거래 끝났어요',async () => {
+          const isCurrent = view(bar);
           end.disabled = true;
           try {
-            await api.rpc('admin_set_listing_closed',{listing_id:row.listing_id,closed:true});
-            onChanged(); await board.refresh('거래가 끝난 매물을 내렸습니다.');
-          } catch { message('매물을 내리지 못했습니다. 다시 시도해 주세요.',true); }
+            await save(`close:${row.listing_id}`,true,() => api.rpc('admin_set_listing_closed',{listing_id:row.listing_id,closed:true}),async () => {
+              const latest = await loadOne(row.id);
+              return latest?.listing_id === row.listing_id && latest.open_ad_stage === 'withdrawn';
+            });
+            onChanged();
+            if (isCurrent()) await board.refresh('거래가 끝난 매물을 내렸습니다.');
+          } catch (error) {
+            if (isCurrent()) message(errorText(error,'매물을 내리지 못했습니다. 다시 시도해 주세요.'),true);
+          }
           finally { end.disabled = false; }
         });
         bar.append(end);
@@ -348,19 +421,21 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
       return;
     }
     const change = async next => {
+      const isCurrent = view(bar);
       const controls = [...bar.querySelectorAll('button')];
       controls.forEach(item => { item.disabled = true; });
       message('확인 결과를 저장하고 있습니다.');
       try {
-        await setStatus(row.id,next);
+        await save(`status:${row.id}`,next,() => setStatus(row.id,next),async () => (await loadOne(row.id))?.status === next);
         onChanged();
+        if (!isCurrent()) return;
         if (row.status === 'waiting') await advanceAfterAction();
         else await board.refresh('다시 확인할 매물로 돌렸습니다.');
       } catch (error) {
         if (importedAlreadyPosted(error)) {
           onChanged();
-          await board.refresh(importedAlreadyPostedMessage);
-        } else message('상태를 바꾸지 못했습니다. 다시 시도해 주세요.',true);
+          if (isCurrent()) await board.refresh(importedAlreadyPostedMessage);
+        } else if (isCurrent()) message(errorText(error,'상태를 바꾸지 못했습니다. 다시 시도해 주세요.'),true);
       }
       finally { controls.forEach(item => { item.disabled = false; }); }
     };
@@ -375,13 +450,7 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
     columns:[['trade','거래',trade],['title','동과 지번',address],['price','가격',price],
       ['area','면적',row => area(row.facts.area)],['review','재확인',row => row.open_ad_due ? AD_UNCONFIRMED_LABEL : `재확인 ${row.checks.length}개`],['status','상태'],['reviewActions','확인 결과']],
     loadPage:async offset => (await list(null,50,offset)).rows,
-    async loadOne(id) {
-      for (let offset = 0;; offset += 50) {
-        const {rows,total} = await list(null,50,offset);
-        const row = rows.find(entry => entry.id === id);
-        if (row || offset + rows.length >= total || !rows.length) return row ?? null;
-      }
-    },
+    loadOne,
     trade,phone:() => '',searchLabel:'동과 지번, 매물 이름',searchFields:[address,row => row.facts.title],
     detailTitle:address,
     detailFields:row => [['상태',statuses[row.status]],...(row.open_ad_due ? [['재확인',AD_UNCONFIRMED_LABEL]] : []),...keyDetails(row)],
@@ -399,17 +468,21 @@ export function mountAdminImportedListings(root,api,{onOpen,onChanged,onOpenPost
     const selected = file.files[0];
     if (!selected || selected.size > maxBytes) { message.textContent = '1MB 이하의 JSON 파일을 골라 주세요.'; return; }
     file.disabled = submit.disabled = true;
+    const isCurrent = view(form);
     message.textContent = '파일을 읽는 중입니다.';
     try {
       const rows = JSON.parse(await selected.text());
       if (!Array.isArray(rows) || !rows.length || rows.length > 100) throw new Error();
-      const {inserted,updated,skipped} = await api.rpc('admin_import_listings',{p_rows:rows});
-      if (![inserted,updated,skipped].every(n => Number.isSafeInteger(n) && n >= 0) || inserted + updated + skipped !== rows.length) throw new Error();
-      message.textContent = `새로 담음 ${inserted}건, 바뀜 ${updated}건, 건너뜀 ${skipped}건`;
+      const result = await save('file',JSON.stringify(rows),() => api.rpc('admin_import_listings',{p_rows:rows}),() => fileMatches(rows));
+      if (result) {
+        const {inserted,updated,skipped} = result;
+        if (![inserted,updated,skipped].every(n => Number.isSafeInteger(n) && n >= 0) || inserted + updated + skipped !== rows.length) throw new Error();
+        message.textContent = `새로 담음 ${inserted}건, 바뀜 ${updated}건, 건너뜀 ${skipped}건`;
+      } else message.textContent = '파일의 매물이 목록에 있습니다.';
       form.reset();
       onChanged();
-      await board.refresh('',false);
-    } catch { message.textContent = '파일을 담지 못했습니다. 최대 100건인지, 이름이나 전화번호를 넣지 않았는지 확인해 주세요.'; }
+      if (isCurrent()) await board.refresh('',false);
+    } catch (error) { message.textContent = errorText(error,'파일을 담지 못했습니다. 최대 100건인지, 이름이나 전화번호를 넣지 않았는지 확인해 주세요.'); }
     finally { file.disabled = submit.disabled = false; }
   });
   return {...board,

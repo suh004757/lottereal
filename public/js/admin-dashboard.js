@@ -719,7 +719,7 @@ async function getAdminListings(force = false) {
     const client = getSupabaseClient();
     const [states,numbered] = await Promise.all([resolveLotteRealListingChannelStates(client,rows),attachListingNumbers(client,rows,{admin:true})]);
     const ownerRows = new Map(ownerState?.listings.map(row => [row.listing_id,row]));
-    const decorated = numbered.map((item,index) => ({...ownerFreshness(item,ownerRows.get(item.id)),visibility:listingVisibility(item,states[index]),joint:jointIds.has(item.id),ownerCheckState:ownerState ? ownerRows.get(item.id) || {} : null}));
+    const decorated = numbered.map((item,index) => ({...ownerFreshness(item,ownerRows.get(item.id)),staffVerifiedAt:item.last_verified_at,visibility:listingVisibility(item,states[index]),joint:jointIds.has(item.id),ownerCheckState:ownerState ? ownerRows.get(item.id) || {} : null}));
     if (generation === listingsLoadGeneration) cachedAdminListings = decorated;
     return generation === listingsLoadGeneration ? decorated : (listingsLoadPromise || cachedAdminListings || decorated);
   })();
@@ -765,6 +765,52 @@ async function loadTodaySiteCounts() {
     lotte: own.value.filter(row => listingTab(row) === 'building').length,
     jamsilsari: partners.status === 'fulfilled' ? own.value.filter(row => row.visibility === '잠실살이').length + partners.value.length : null,
   };
+}
+
+const listingStatusWrites = new Set();
+const uncertainListingStatus = new Map();
+
+async function saveListingStatus({button,item,action,question,write,matches,isCurrent,canUnlock = isCurrent,notify,afterSave}) {
+  const key = `${item.id}:${action}`;
+  if (button.disabled || listingStatusWrites.has(key) || !isCurrent()) return;
+  if (question && !window.confirm(question)) return;
+  listingStatusWrites.add(key);
+  button.disabled = true;
+  const read = async check => {
+    const row = (await getAdminListings(true)).find(row => row.id === item.id);
+    if (!row || row.admin_deleted_at) throw new Error('Listing unavailable');
+    return check(row);
+  };
+  try {
+    let saved = false;
+    const pending = uncertainListingStatus.get(key);
+    if (pending) {
+      saved = await read(pending);
+      uncertainListingStatus.delete(key);
+    }
+    if (!saved) {
+      if (!isCurrent()) return;
+      await refreshAdminSession();
+      if (!isCurrent()) return;
+      uncertainListingStatus.set(key,matches);
+      try {
+        await write();
+        saved = true;
+        cachedAdminListings = null;
+      } catch {
+        saved = await read(matches);
+      }
+      uncertainListingStatus.delete(key);
+    }
+    if (!isCurrent()) return;
+    if (saved) await afterSave();
+    else notify('목록에서 상태가 그대로인 것을 확인했습니다. 다시 눌러 주세요.');
+  } catch {
+    if (isCurrent()) notify('저장됐는지 확인하지 못했습니다. 다시 누르면 목록부터 확인합니다.');
+  } finally {
+    listingStatusWrites.delete(key);
+    if (canUnlock()) button.disabled = false;
+  }
 }
 
 function listingRemovalButton(item, status) {
@@ -814,7 +860,7 @@ async function saveLotteQuickPrice(item, values, isOpen) {
   status.focus();
 }
 
-async function loadListingsAdmin(force = false) {
+async function loadListingsAdmin(force = false, isCurrent = () => true) {
   if (!listingsTbody) return;
   const status = document.querySelector('[data-listing-list-status]');
   syncJointList();
@@ -828,6 +874,7 @@ async function loadListingsAdmin(force = false) {
   try {
     const decorated = await request;
     if (generation !== listingsLoadGeneration) return;
+    if (!isCurrent()) return;
     const items = decorated;
     // Going back to the list opens the tab that holds the listing just saved.
     const saved = savedListingId && items.find(item => item.id === savedListingId);
@@ -970,41 +1017,42 @@ async function loadListingsAdmin(force = false) {
     });
     listingMenusCleanup = bindListingMenus(listingsTbody);
 
-    // Re-confirming keeps the public page out of the "거래 가능 여부 확인 필요" state for 30 days
-    listingsTbody.querySelectorAll('[data-confirm]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        try {
-          await refreshAdminSession();
-          await confirmListingAvailable(btn.getAttribute('data-confirm'));
-          loadListingsAdmin(true);
-        } catch (err) {
-          console.error('거래 가능 확인 실패', err);
-          btn.disabled = false;
-          btn.textContent = '확인 실패 · 다시 시도';
-        }
-      });
-    });
-
-    // 거래 완료 hides the listing from public pages without deleting it; 다시 공개 undoes it
-    listingsTbody.querySelectorAll('[data-close]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const item = shown.find(row => String(row.id) === btn.getAttribute('data-close'));
+    listingsTbody.querySelectorAll('[data-confirm], [data-close]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const confirming = btn.hasAttribute('data-confirm');
+        const item = shown.find(row => String(row.id) === (confirming ? btn.dataset.confirm : btn.dataset.close));
+        if (!item) return;
         const closing = btn.dataset.closed !== 'true';
-        if (closing && !window.confirm(`「${item?.title || '이 매물'}」을 거래 완료로 바꿀까요? 사이트에서 바로 내려갑니다. 기록은 [거래 완료]에 남고, 잘못 눌렀으면 거기서 다시 공개할 수 있습니다.`)) return;
-        btn.disabled = true;
-        try {
-          await refreshAdminSession();
-          await setListingClosed(btn.getAttribute('data-close'), btn.dataset.closed !== 'true');
-          loadListingsAdmin(true);
-        } catch (err) {
-          console.error('거래 상태 변경 실패', err);
-          btn.disabled = false;
-          btn.textContent = '변경 실패 · 다시 시도';
-          // The menu closed when this was picked; show the failure where it was pressed.
+        const context = propertyFormContext.capture(editingId);
+        const url = location.hash;
+        const sameScreen = () => url === location.hash && propertyModal.hidden &&
+          propertyFormContext.isCurrent(context,editingId);
+        const isCurrent = () => sameScreen() && btn.isConnected;
+        const notify = message => {
+          status.textContent = message;
           const menu = btn.closest('details');
           if (menu) menu.open = true;
-        }
+        };
+        return saveListingStatus({button:btn,item,action:confirming ? 'confirm' : closing ? 'close' : 'reopen',
+          question:!confirming && closing ? `「${item.title || '이 매물'}」을 거래 완료로 바꿀까요? 사이트에서 바로 내려갑니다. 기록은 [거래 완료]에 남고, 잘못 눌렀으면 거기서 다시 공개할 수 있습니다.` : '',
+          write:() => confirming ? confirmListingAvailable(item.id) : setListingClosed(item.id,closing),
+          matches:confirming ? row => staffVerificationChanged(row,item.staffVerifiedAt) : row => {
+            if (!Object.hasOwn(row,'closed_at')) throw new Error('Listing status unavailable');
+            return Boolean(row.closed_at) === closing;
+          },
+          isCurrent,canUnlock:() => btn.isConnected,notify,
+          async afterSave() {
+            try { await getAdminListings(); }
+            catch {
+              if (isCurrent()) notify('저장했습니다. 목록을 불러오지 못했습니다.');
+              return;
+            }
+            if (isCurrent() && await loadListingsAdmin(false,isCurrent) && sameScreen()) {
+              status.textContent = confirming ? '거래 가능 여부를 확인했습니다.' : closing ? '거래 완료로 바꿨습니다.' : '다시 공개했습니다.';
+              status.focus();
+            }
+          },
+        });
       });
     });
 
@@ -1056,7 +1104,7 @@ async function loadListingsAdmin(force = false) {
     return true;
   } catch (err) {
     console.error('\uB9E4\uBB3C \uAD00\uB9AC \uB85C\uB4DC \uC2E4\uD328', err);
-    if (generation !== listingsLoadGeneration) return;
+    if (generation !== listingsLoadGeneration || !isCurrent()) return;
     cachedAdminListings = null;
     listingsTbody.replaceChildren();
     status.textContent = '매물을 불러오지 못했습니다. 이전 목록은 표시하지 않습니다.';
@@ -1625,6 +1673,11 @@ function renderPublicationHistory(rows, active) {
   details.hidden = history.length === 0;
 }
 
+function staffVerificationChanged(row, previous) {
+  if (row.staffVerifiedAt === undefined) throw new Error('Verification date unavailable');
+  return Number.isFinite(Date.parse(row.staffVerifiedAt)) && row.staffVerifiedAt !== previous;
+}
+
 function bindEditorRecordActions(item) {
   const actions = propertyForm.querySelector('[data-editor-record-actions]');
   if (!actions) return;
@@ -1638,11 +1691,25 @@ function bindEditorRecordActions(item) {
   confirm.disabled = close.disabled = false;
   confirm.hidden = Boolean(item.closed_at);
   close.textContent = item.closed_at ? '다시 공개' : '거래 완료';
-  confirm.onclick = async () => {
-    confirm.disabled = true;
-    try { await refreshAdminSession(); await confirmListingAvailable(item.id); await loadListingsAdmin(true); setPropertyFormMessage('거래 가능 여부를 확인했습니다.','success'); }
-    catch { setPropertyFormMessage('거래 가능 확인에 실패했습니다. 다시 시도해 주세요.','error'); }
-    finally { confirm.disabled = false; }
+  let staffVerifiedAt = item.staffVerifiedAt;
+  confirm.onclick = () => {
+    const url = location.hash;
+    const sameScreen = () => isCurrent() && location.hash === url;
+    return saveListingStatus({button:confirm,item,action:'confirm',
+      write:() => confirmListingAvailable(item.id),
+      matches:row => staffVerificationChanged(row,staffVerifiedAt),
+      isCurrent:sameScreen,
+      canUnlock:() => propertyFormContext.isCurrent(context,editingId),
+      notify:message => setPropertyFormMessage(message,'error'),
+      async afterSave() {
+        try {
+          const row = (await getAdminListings()).find(row => row.id === item.id);
+          if (row) staffVerifiedAt = row.staffVerifiedAt;
+          if (sameScreen()) await loadListingsAdmin(false,sameScreen);
+        } catch { /* The write itself was acknowledged. */ }
+        if (sameScreen()) setPropertyFormMessage('거래 가능 여부를 확인했습니다.','success');
+      },
+    });
   };
   schedule.onclick = () => { closeModal(true); openAvailabilityPanel(item); };
   let uncertainClose = false;
@@ -2055,8 +2122,9 @@ function bindPropertyForm() {
         unconfirmedNewListing = null;
       } else {
         payload.images = submittedImageOrder.map(image => imageUrls[submittedImages.indexOf(image)]);
-        propertyForm.dataset.saved = 'true'; // An unconfirmed insert must not be resubmitted.
-        const id = submittedImport?.id ?? crypto.randomUUID();
+        if (submittedImport) propertyForm.dataset.saved = 'true'; // An unconfirmed insert must not be resubmitted.
+        // The server links a joint listing once, so a retry with the same id cannot create a second one.
+        const id = submittedImport?.id ?? (submittedJoint.newListingId ??= crypto.randomUUID());
         savedListingId = id;
         if (submittedJoint) {
           try {
@@ -2064,17 +2132,27 @@ function bindPropertyForm() {
               p_id: submittedJoint.id,
               p_listing: {...mapListingPayloadToDatabase(payload), id, contact_phone: SAFE_CONTACT_PHONE},
             });
-            listingId = result === id ? id : null;
+            if (result !== id) throw new Error('Unknown joint save result');
           } catch (error) {
             if (!isCurrentPropertySubmit()) return;
-            if (['23514','23505','P0002'].includes(error?.code)) {
-              await jointLedger.load();
-              if (isCurrentPropertySubmit()) setPropertyFormMessage('공개 허락이나 연결 상태가 달라졌습니다. 우리 매물의 공동중개에서 다시 확인해 주세요.', 'error');
+            const rows = await platformApi.rpc('pf_admin_joint_list').catch(() => null);
+            if (!isCurrentPropertySubmit()) return;
+            const linked = rows?.find(row => row.id === submittedJoint.id)?.listing_id;
+            if (linked !== id) {
+              const changed = linked || ['23514','23505','P0002'].includes(error?.code);
+              if (changed) await jointLedger.load();
+              if (isCurrentPropertySubmit()) setPropertyFormMessage(changed
+                ? '공개 허락이나 연결 상태가 달라졌습니다. 우리 매물의 공동중개에서 다시 확인해 주세요.'
+                : rows ? '저장되지 않았습니다. 적은 내용은 그대로입니다. 다시 눌러 주세요.'
+                  : '저장됐는지 확인하지 못했습니다. 적은 내용은 그대로입니다. 다시 눌러 주세요.', 'error');
               return;
             }
-            const rows = await platformApi.rpc('pf_admin_joint_list').catch(() => []);
-            listingId = rows?.find(row => row.id === submittedJoint.id)?.listing_id === id ? id : null;
+            // An earlier try was saved: put what is on screen now on that same listing.
+            if (error?.code === '23505') await updateListing(id, payload);
           }
+          if (!isCurrentPropertySubmit()) return;
+          propertyForm.dataset.saved = 'true';
+          listingId = id;
         } else {
           try {
             listingId = await createListingWithReadback(payload, id, {allowReadback:!submittedImport});
@@ -2095,7 +2173,6 @@ function bindPropertyForm() {
         if (!isCurrentPropertySubmit()) return;
         if (!listingId) {
           await loadListingsAdmin(true);
-          if (submittedJoint) await jointLedger.load();
           if (!isCurrentPropertySubmit()) return;
           setPropertyFormMessage('저장 응답을 받지 못해 결과를 확인할 수 없습니다. 자동으로 다시 저장하지 않습니다. 목록을 확인해 주세요.', 'error');
           return;
@@ -2339,6 +2416,9 @@ function requirePlatformAdmin() {
   return platformRoleCheck;
 }
 
+// A retry reuses photos that already reached storage.
+const uploadedImageUrls = new WeakMap();
+
 /**
  * 이미지를 Supabase 스토리지에 업로드합니다.
  *
@@ -2353,9 +2433,13 @@ async function uploadImagesToSupabase(images) {
   for (let idx = 0; idx < images.length; idx++) {
     const img = images[idx];
     try {
-      const res = await uploadImage(img.file);
-      if (!res?.url) throw new Error('이미지 URL 생성에 실패했습니다.');
-      urls.push(res.url);
+      let url = uploadedImageUrls.get(img.file);
+      if (!url) {
+        ({url} = await uploadImage(img.file) || {});
+        if (!url) throw new Error('이미지 URL 생성에 실패했습니다.');
+        uploadedImageUrls.set(img.file,url);
+      }
+      urls.push(url);
     } catch (err) {
       console.error('이미지 업로드 실패', err);
       throw new Error(`이미지 업로드 실패 (${idx + 1}/${images.length}): ${err?.message || '알 수 없는 오류'}`);

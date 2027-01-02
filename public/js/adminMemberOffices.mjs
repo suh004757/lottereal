@@ -2,9 +2,13 @@
 // Every call goes through the P2-M1 RPCs; until those exist the tabs say the DB is pending.
 
 import {OFFICE_ROLES,roleTable} from './officeRoles.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
 
 const MISSING = ['PGRST202', '42883', '42P01'];
-const FAILURE = '저장하지 못했습니다. 빨간 칸을 확인하세요. 그래도 안 되면 다시 로그인하세요.';
+const FAILURE = '저장하지 못했습니다. 내용을 확인한 뒤 다시 시도하세요.';
+const UNKNOWN = '저장 결과를 확인하지 못했습니다. 기록을 확인한 뒤 다시 진행하세요.';
+const READ_FAILED = '목록을 읽지 못했습니다. 다시 누르면 먼저 기록을 확인합니다.';
+const EARLIER_SAVED = '앞서 보낸 내용은 저장됐습니다. 목록을 다시 열어 확인하세요.';
 const PHONE = /^0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}$/;
 const DATE = /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -183,19 +187,51 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
   }
   const secrets = el('div', '', { 'aria-live': 'polite' });
   views['pf-offices'].insertBefore(secrets, content['pf-offices']);
-  let active = '', generation = 0, busy = false, joinOffset = 0, focusJoins = false, finishedOnly = false;
+  const pending = new Map();
+  let active = '', generation = 0, busy = false, joinOffset = 0, focusJoins = false, finishedOnly = false, joinsOnlyRoute = false;
   window.addEventListener('pagehide', () => { generation++; secrets.replaceChildren();content['pf-offices'].replaceChildren(); });
   window.addEventListener('pageshow', event => {if (event.persisted && active === 'pf-offices') void load(active);});
 
-  async function call(name, args) {
+  async function call(name, args, filter) {
     await requireAdmin();
-    const { data, error } = await client.rpc(name, args);
+    const query = client.rpc(name, args);
+    const { data, error } = await (filter ? filter(query) : query);
     if (error) { const failure = new Error(FAILURE); failure.code = error.code; throw failure; }
     return data;
   }
 
-  async function act(id, task, done) {
-    if (busy) return;
+  async function readList(name, args, filter) {
+    try {
+      const rows = await call(name,args,filter);
+      if (Array.isArray(rows)) return rows;
+    } catch { /* An unreadable list does not tell us whether the write landed. */ }
+    throw new Error(READ_FAILED);
+  }
+
+  async function persist(key, args, write, check, prepare) {
+    const previous = pending.get(key);
+    if (previous) {
+      const saved = await previous.recorded();
+      pending.delete(key);
+      if (saved) {
+        if (previous.args !== JSON.stringify(args)) throw new Error(EARLIER_SAVED);
+        return;
+      }
+    }
+    const before = await prepare?.();
+    try { await write(); }
+    catch (error) {
+      if (!saveResultUnknown(error)) throw error;
+      const recorded = () => check(before);
+      pending.set(key,{args:JSON.stringify(args),recorded});
+      const saved = await recorded();
+      if (!saved) throw new Error(FAILURE);
+      pending.delete(key);
+    }
+  }
+
+  async function act(id, task, done, unknown = UNKNOWN) {
+    if (busy || id !== active || content[id].getAttribute('aria-busy') === 'true') return;
     const mine = generation;
     const isCurrent = () => active === id && generation === mine;
     busy = true;
@@ -208,15 +244,21 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       status[id].textContent = typeof done === 'function' ? done(result) : done;
       await load(id, true);
     } catch (error) {
-      if (isCurrent()) status[id].textContent = '저장 결과를 확인하지 못했습니다. 기록을 확인한 뒤 다시 진행해 주세요.';
+      if (isCurrent()) status[id].textContent = [READ_FAILED,EARLIER_SAVED].includes(error.message)
+        ? error.message : saveResultUnknown(error) ? unknown : FAILURE;
     } finally {
       busy = false;
       controls.forEach(c => { if (c.isConnected) c.disabled = false; });
-      if (!isCurrent() && views[active]) void load(active);
     }
   }
 
-  function officeForm() {
+  function saveOffice(name, args, done, matches) {
+    const key = `${name}:${args.office_id ?? args.payload.registration_no}:${args.new_status ?? ''}`;
+    return act('pf-offices', () => persist(key,args,() => call(name,args),async () =>
+      (await readList('admin_list_offices')).some(matches)),done);
+  }
+
+  function officeForm(offices) {
     const form = el('form', '', { class: 'admin-form', 'aria-label': '회원 사무소 등록' });
     const phone = field('등록관청 신고 전화', input('registered_phone', { required: '', type: 'tel', placeholder: '02-000-0000', 'aria-describedby':'registered-office-phone-help' }));
     phone.append(el('small',PHONE_HELP,{id:'registered-office-phone-help'}));
@@ -235,9 +277,26 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       event.preventDefault();
       let payload;
       try { payload = officePayload(values(form)); } catch (error) { status['pf-offices'].textContent = error.message; return; }
-      act('pf-offices', () => call('admin_create_office', { payload }), '사무소를 등록했습니다. 등록 상태를 기록하고 활동으로 바꾸면 매물을 올릴 수 있습니다.');
+      const fields = ['registration_no','office_name','address','representative','registered_phone'];
+      const existing = offices.some(row => row.registration_no === payload.registration_no);
+      saveOffice('admin_create_office', {payload}, '사무소를 등록했습니다. 등록 상태를 기록하고 활동으로 바꾸면 매물을 올릴 수 있습니다.',
+        row => !existing && fields.every(field => row[field] === payload[field]));
     });
     return form;
+  }
+
+  async function readJoin(id, offset) {
+    // Changing status can move the application to another page. Read the unfiltered list.
+    const page = p_offset => readList('pf_admin_list_office_joins',{p_offset});
+    if (offset) {
+      const row = (await page(offset)).find(row => row.id === id);
+      if (row) return row;
+    }
+    for (let from = 0;; from += JOIN_PAGE_SIZE) {
+      const rows = await page(from);
+      const row = rows.find(row => row.id === id);
+      if (row || rows.length < JOIN_PAGE_SIZE) return row;
+    }
   }
 
   function joinList(result, form) {
@@ -251,8 +310,11 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       return board;
     }
     if (!result.length) board.append(el('p','이 페이지에는 신청이 없어요.'));
-    const save = (name,args,message) => act('pf-offices',async () => {
-      if (await call(name,args) !== true) throw new Error('Unknown save result');
+    const offset = finishedOnly ? 0 : joinOffset;
+    const save = (name,args,message,matches) => act('pf-offices',async () => {
+      await persist(`${name}:${args.p_id}:${args.p_status ?? ''}`,args,async () => {
+        if (await call(name,args) !== true) throw new Error(FAILURE);
+      },async () => matches(await readJoin(args.p_id,offset)));
       onJoinChanged?.();
     },message);
     for (const row of result) {
@@ -274,7 +336,11 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
         node.addEventListener('click',run);
         actions.append(node);
       };
-      const change = (next,message) => save('pf_admin_update_office_join',{...args,p_status:next,p_note:note.value.trim() || null},message);
+      const change = (next,message) => {
+        const draft = note.value.trim() || null;
+        save('pf_admin_update_office_join',{...args,p_status:next,p_note:draft},message,
+          current => current?.status === next && current.revision > row.revision && current.admin_note === (draft ?? row.admin_note));
+      };
       if (!finishedOnly) {
         button('확인 시작',() => change('checking','확인을 시작했어요.'),row.status === 'new');
         button('사무소 등록 칸에 채우기',() => {
@@ -293,7 +359,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       }
       button('연락처 지우기',() => {
         if (window.confirm('연락처와 함께 이름, 전할 말 등 신청서에 적힌 내용과 처리 메모도 지워요. 되돌릴 수 없어요. 지울까요?')) {
-          save('pf_admin_forget_office_join',args,'신청서 내용을 지웠어요. 처리 기록만 남아요.');
+          save('pf_admin_forget_office_join',args,'신청서 내용을 지웠습니다. 처리 기록만 남습니다.',current => !current);
         }
       },!open);
       card.append(actions);board.append(card);
@@ -323,7 +389,8 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       event.preventDefault();
       let args;
       try { args = registryArgs(office.id, values(form)); } catch (error) { status['pf-offices'].textContent = error.message; return; }
-      act('pf-offices', () => call('admin_record_office_registry', args), '등록 상태를 기록했습니다.');
+      act('pf-offices', () => call('admin_record_office_registry', args), '등록 상태를 기록했습니다.',
+        '등록 상태가 기록됐는지 확인하지 못했습니다. 다시 누르면 기록이 하나 더 남을 수 있습니다.');
     });
     return form;
   }
@@ -349,7 +416,8 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
         box.append(`${office.office_name} ${role} 초대 링크(7일, 1회용, 이 화면을 떠나면 다시 볼 수 없음): `,
           el('code', officeInviteLink(token, base)));
         secrets.replaceChildren(box);
-      }, '초대 링크를 만들었습니다. 직접 전달해 주세요. 자동으로 보내지 않습니다.');
+      }, '초대 링크를 만들었습니다. 직접 전달해 주세요. 자동으로 보내지 않습니다.',
+      '초대 링크를 받지 못했습니다. 다시 누르면 별도의 초대 링크가 만들어질 수 있습니다.');
     });
     return form;
   }
@@ -384,13 +452,16 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       card.append(el('p', `행정처분: ${office.sanction_type} ${office.sanction_from}~${office.sanction_to ?? ''} · ${office.sanction_reviewed_at ? `검토함 ${local(office.sanction_reviewed_at)}` : '검토 전'}`));
       if (!office.sanction_reviewed_at) {
         card.append(reasonForm('처분 검토 기록','처분 확인 결과 (현재 업무정지 중이면 기록할 수 없습니다)',note =>
-          act('pf-offices', () => call('admin_review_office_sanction', {office_id:office.id,note}), '처분 검토를 기록했습니다.')));
+          saveOffice('admin_review_office_sanction', {office_id:office.id,note}, '처분 검토를 기록했습니다.',
+            row => row.id === office.id && Boolean(row.sanction_reviewed_at) &&
+              row.sanction_type === office.sanction_type && row.sanction_from === office.sanction_from && row.sanction_to === office.sanction_to)));
       }
     }
     for (const [next, text] of [['active', '매물 올리기 허용'], ['suspended', '잠시 멈추기'], ['left', '탈퇴 처리']]) {
       if (office.status === next) continue;
       card.append(reasonForm(text,`${OFFICE_STATUS[next]} 상태로 바꾸는 이유`,reason =>
-        act('pf-offices', () => call('admin_set_office_status',{office_id:office.id,new_status:next,reason}), '사무소 상태를 바꿨습니다.')));
+        saveOffice('admin_set_office_status',{office_id:office.id,new_status:next,reason}, '사무소 상태를 바꿨습니다.',
+          row => row.id === office.id && row.status === next)));
     }
     for (const [title, form] of [['등록 상태 기록', registryForm(office)], ['사람 초대', inviteForm(office)], ['역할마다 할 수 있는 일', roleTable()]]) {
       const details = el('details');
@@ -398,6 +469,18 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       card.append(details);
     }
     return card;
+  }
+
+  function saveListing(name, args, action, done) {
+    const events = filter => readList('admin_list_member_listing_events',{listing_id:args.listing_id},filter);
+    const sameVisit = actual => ['visited_on','visitor','scope'].every(key => actual?.[key] === args.visit[key]);
+    return act('pf-member-queue',() => persist(`${name}:${args.listing_id}:${action}`,args,() => call(name,args),
+      async before => (await events(query => query.gt('id',before))).some(event =>
+        event.action === action && event.source === (args.source ?? 'admin') && event.reason === (args.reason ?? null) &&
+        (!args.visit || sameVisit(event.snapshot?.listing?.operator_visit)) &&
+        (!args.notice_received_at ||
+          Date.parse(event.snapshot?.listing?.notice_received_at) === Date.parse(args.notice_received_at))),
+      async () => (await events(query => query.order('id',{ascending:false}).limit(1)))[0]?.id ?? 0),done);
   }
 
   function queueCard(row) {
@@ -414,13 +497,13 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
         let args;
         try { args = operatorVisitArgs(row.listing_id,values(visit),seoulToday()); }
         catch (error) { status['pf-member-queue'].textContent = error.message; return; }
-        act('pf-member-queue',() => call('admin_record_operator_visit',args),'롯데부동산 현장방문을 기록했습니다.');
+        saveListing('admin_record_operator_visit',args,'visit','롯데부동산 현장방문을 기록했습니다.');
       });
       card.append(disclosure('방문 기록',visit));
     }
     if (line.canResume) {
       card.append(reasonForm('다시 게시','다시 게시할 수 있는 근거',reason =>
-        act('pf-member-queue', () => call('admin_resume_member_listing',{listing_id:row.listing_id,reason}), '다시 게시했습니다. 신고는 「유지」로 정리했습니다.')));
+        saveListing('admin_resume_member_listing',{listing_id:row.listing_id,reason},'resume','다시 게시했습니다. 신고는 「유지」로 정리했습니다.')));
     }
     if (row.status === 'active') {
       const form = el('form', '', { class: 'admin-form', 'aria-label': `${row.title} 임시 중단` });
@@ -431,20 +514,21 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
         event.preventDefault();
         const v = values(form);
         if (!v.reason.trim()) { status['pf-member-queue'].textContent = '중단 내용을 적어 주세요.'; return; }
-        act('pf-member-queue', () => call('admin_pause_member_listing', { listing_id: row.listing_id, source: v.source, reason: v.reason.trim(),
-          notice_received_at: v.notice ? new Date(`${v.notice}:00+09:00`).toISOString() : null }), '임시 중단했습니다.');
+        saveListing('admin_pause_member_listing', { listing_id: row.listing_id, source: v.source, reason: v.reason.trim(),
+          notice_received_at: v.notice ? new Date(`${v.notice}:00+09:00`).toISOString() : null },'pause','임시 중단했습니다.');
       });
       card.append(disclosure('임시 중단',form));
     }
     for (const [next, text, source] of [['unlisted', '내리기', 'admin'], ['completed', '거래완료로 내리기', 'deal_completed']]) {
       card.append(reasonForm(text,'확인한 내용',reason =>
-        act('pf-member-queue', () => call('admin_close_member_listing',{listing_id:row.listing_id,new_status:next,source,reason}), '광고를 내렸습니다. 기록은 남습니다.')));
+        saveListing('admin_close_member_listing',{listing_id:row.listing_id,new_status:next,source,reason},
+          next === 'completed' ? 'complete' : 'unlist','광고를 내렸습니다. 기록은 남습니다.')));
     }
     return card;
   }
 
   async function load(id, keepMessage = false) {
-    if (id !== active || (busy && !keepMessage)) return;
+    if (id !== active) return;
     const mine = ++generation;
     const target = content[id];
     retry[id].hidden = true;
@@ -458,7 +542,7 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
           call('pf_admin_list_office_joins',{p_offset:joinOffset,...(finishedOnly ? {p_finished_only:true} : {})}).catch(error => MISSING.includes(error.code) ? null : false),
         ]);
         if (mine !== generation) return;
-        const form = officeForm();
+        const form = officeForm(offices);
         if (joins !== null) target.append(joinList(joins,form));
         const review = el('section');
         const list = el('ul');
@@ -497,10 +581,13 @@ export function mountMemberOffices({ client, requireAdmin, root = document, base
       if (active === 'pf-offices' && id !== active) {
         secrets.replaceChildren();content['pf-offices'].replaceChildren();joinOffset = 0;focusJoins = false;
       }
+      const changed = active !== id || showFinished !== finishedOnly || showJoins !== joinsOnlyRoute;
+      if (busy && !changed) return;
       if (showJoins) {joinOffset = 0;focusJoins = true;}
       if (showFinished !== finishedOnly) joinOffset = 0;
       finishedOnly = showFinished;
-      if (active !== id) generation++;
+      joinsOnlyRoute = showJoins;
+      if (changed) generation++;
       active = id;
       if (views[id]) return load(id);
     }

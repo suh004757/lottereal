@@ -1,5 +1,6 @@
 import {adTexts, OFFICE, publicText} from './adminAdText.mjs';
 import {loadPortalPhotos, photoZip} from './adminPortalPhotos.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
 
 export const PORTALS = Object.freeze({
   zigbang: {name:'직방', site:'https://ceo.zigbang.com/intro'},
@@ -127,26 +128,74 @@ export function mountAdminPortalPosting({rpc, loadDetails, findListing, onChange
     section.append(el('p','사진에 상세 동·호수나 개인정보가 보이지 않는지 확인하세요.'),actions);
     return section;
   }
+  const writing = new Set();
+  const unconfirmed = new Map();
+  async function recorded({row, action, args}) {
+    const latest = (await list(row.listing_id)).find(entry => entry.portal === row.portal);
+    if (action === 'removed') return latest?.state === 'removed';
+    if (action === 'updated') return latest?.state === 'posted';
+    return Boolean(latest?.posted_at && latest.posted_at !== row.posted_at &&
+      (!args.p_listing_number || latest.listing_number === args.p_listing_number) &&
+      (!args.p_listing_url || latest.listing_url === args.p_listing_url));
+  }
   function saveButton(label, row, action, current, reload, permission, form) {
-    return button(label, async e => {
+    const key = `${row.listing_id}:${row.portal}`;
+    let busy = false;
+    const save = button(label, async e => {
       const btn = e.currentTarget;
+      if (!current() || busy || (permission && !permission.checked)) return;
+      if (writing.has(key)) {say('기록을 확인하는 중입니다. 잠시 후 다시 눌러 주세요.'); return;}
       const values = form ? new FormData(form) : null;
       const listingUrl = String(values?.get('listing_url') || '').trim();
       if (!validPortalUrl(row.portal,listingUrl)) {say('해당 회사의 HTTPS 주소만 적을 수 있습니다.'); return;}
+      const args = {p_listing_id:row.listing_id,p_portal:row.portal,p_action:action,
+        p_listing_number:String(values?.get('listing_number') || '').trim() || null,p_listing_url:listingUrl || null,
+        p_joint_confirmed:Boolean(permission?.checked)};
       const controls = [...btn.closest('section').querySelectorAll('button, input')].filter(node => !node.disabled);
-      controls.forEach(node => {node.disabled = true;});
-      try {
-        await rpc('admin_save_portal_posting',{p_listing_id:row.listing_id,p_portal:row.portal,p_action:action,
-          p_listing_number:String(values?.get('listing_number') || '').trim() || null,p_listing_url:listingUrl || null,
-          p_joint_confirmed:Boolean(permission?.checked)});
+      const unknown = '기록됐는지 확인하지 못했습니다. 다시 누르면 목록부터 확인합니다.';
+      const failed = '기록하지 못했습니다. 다시 눌러 주세요.';
+      const complete = () => {
         onChanged?.();
         if (current()) reload();
-      } catch {
-        if (!current()) return;
-        say('기록을 확인하지 못했습니다. 닫고 다시 열어 현재 상태를 확인하세요.');
+      };
+      writing.add(key);
+      busy = true;
+      controls.forEach(node => {node.disabled = true;});
+      say('기록하는 중입니다.');
+      try {
+        const pending = unconfirmed.get(key);
+        if (pending) {
+          let saved;
+          try {saved = await recorded(pending);}
+          catch {if (current()) say(unknown); return;}
+          if (saved) {unconfirmed.delete(key); complete(); return;}
+          if (!current() || (permission && !permission.checked)) return;
+        }
+        try {
+          await rpc('admin_save_portal_posting',args);
+        } catch (error) {
+          if (!saveResultUnknown(error)) {if (current()) say(failed); return;}
+          const entry = {row,action,args};
+          unconfirmed.set(key,entry);
+          let saved;
+          try {saved = await recorded(entry);}
+          catch {if (current()) say(unknown); return;}
+          if (!saved) {if (current()) say(failed); return;}
+        }
+        unconfirmed.delete(key);
+        complete();
+      } finally {
+        writing.delete(key);
+        busy = false;
         controls.forEach(node => {node.disabled = false;});
+        if (permission) save.disabled = !permission.checked;
       }
     });
+    if (permission) {
+      save.disabled = !permission.checked;
+      permission.addEventListener('change',() => {save.disabled = busy || !permission.checked;});
+    }
+    return save;
   }
   function rowView(row, {current,reload,permission,canPost,copyFields,reminder,openDetails}) {
     const portal = PORTALS[row.portal];
@@ -178,8 +227,6 @@ export function mountAdminPortalPosting({rpc, loadDetails, findListing, onChange
       }
       const update = row.state === 'update';
       const save = saveButton(update ? '고쳤어요' : '올렸어요',row,update ? 'updated' : 'posted',current,reload,permission,form);
-      save.disabled = !permission.checked;
-      permission.addEventListener('change',() => {save.disabled = !permission.checked;});
       form.append(save); section.append(form);
     }
     return section;

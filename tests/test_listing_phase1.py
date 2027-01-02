@@ -58,10 +58,10 @@ class ListingPhaseOneTests(unittest.TestCase):
         adapter = (PUBLIC / "js" / "services" / "backendAdapter.js").read_text(encoding="utf-8")
         self.assertNotIn("deleteListing", dashboard)
         self.assertNotIn("deleteListing", adapter)
-        confirm_block = dashboard[dashboard.index("[data-confirm]"):dashboard.index("[data-close]")]
-        close_block = dashboard[dashboard.index("[data-close]"):dashboard.index("[data-edit]")]
-        self.assertIn("await refreshAdminSession();", confirm_block)
-        self.assertIn("await refreshAdminSession();", close_block)
+        save = dashboard[dashboard.index("async function saveListingStatus("):dashboard.index("function listingRemovalButton(")]
+        self.assertLess(save.index("await refreshAdminSession();"), save.index("await write();"))
+        buttons = dashboard[dashboard.index("'[data-confirm], [data-close]'"):dashboard.index("[data-edit]")]
+        self.assertIn("saveListingStatus({button:btn", buttons)
 
     def test_listing_error_and_image_rendering_are_truthful_and_safe(self):
         detail = (PUBLIC / "js" / "listingDetail.js").read_text(encoding="utf-8")

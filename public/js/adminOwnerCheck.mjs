@@ -1,5 +1,6 @@
 import {notOpenedYet} from './adminToday.mjs';
 import {formatManwonAmount} from './utils/propertyPrice.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
 
 export function ownerFreshness(item, state) {
   const owner = Date.parse(state?.owner_confirmed_at);
@@ -15,6 +16,7 @@ export function ownerPriceFields(task, type) {
 
 export function mountAdminOwnerCheck({rpc, onChanged, editPrice}) {
   const call = (suffix, args) => rpc(`pf_admin_owner_check_${suffix}`, args);
+  const pending = new Set(), writing = new Set();
   async function load() {
     try {
       if (await rpc('pf_owner_check_enabled') !== true) return null;
@@ -60,22 +62,56 @@ export function mountAdminOwnerCheck({rpc, onChanged, editPrice}) {
   }
   function linkButton(item, state) {
     return button('집주인에게 물어보기',event => {
-      const {body,status,run} = panel('집주인에게 물어보기',event.currentTarget);
+      const {dialog,body,status,run} = panel('집주인에게 물어보기',event.currentTarget);
       let active = state?.active === true;
+      const args = {p_listing_id:item.id};
+      const say = words => {if (dialog.open) status.textContent = words;};
+      const unknown = '링크 상태를 확인하지 못했습니다. 다시 누르면 목록부터 확인합니다.';
+      async function readActive() {
+        const row = (await load())?.listings.find(row => row.listing_id === item.id);
+        if (typeof row?.active !== 'boolean') throw new Error('Unknown link status');
+        active = row.active;
+      }
+      const change = (action, complete) => run(async () => {
+        if (writing.has(item.id)) {say('링크 상태를 확인하는 중입니다. 잠시 후 다시 눌러 주세요.'); return;}
+        writing.add(item.id);
+        try {
+          if (pending.has(item.id)) {
+            try {await readActive();} catch {say(unknown); return;}
+            if (action === 'cancel' && !active) {pending.delete(item.id); complete(); return;}
+          }
+          if (!dialog.open) return;
+          if (action === 'issue' && active && !window.confirm('새 링크를 만들면 이전 링크는 쓸 수 없습니다. 새로 만들까요?')) return;
+          let result;
+          try {result = await call(action,args);}
+          catch (error) {
+            if (!saveResultUnknown(error)) {
+              if (error?.code === '22023') throw error;
+              say('처리하지 못했습니다. 다시 눌러 주세요.'); return;
+            }
+            pending.add(item.id);
+            try {await readActive();} catch {say(unknown); return;}
+            if (action === 'cancel' && !active) {pending.delete(item.id); complete(); return;}
+            say(action === 'issue' && active ? '열려 있는 링크가 있지만 주소를 받지 못했습니다. 다시 누르면 새 링크를 만들지 묻습니다.' : unknown);
+            return;
+          }
+          pending.delete(item.id);
+          complete(result);
+        } finally {writing.delete(item.id);}
+      });
       const message = Object.assign(document.createElement('textarea'),{readOnly:true,rows:4});
       message.setAttribute('aria-label','복사할 문자 문구');
-      const cancel = button('링크 취소',run(async () => {
-        await call('cancel',{p_listing_id:item.id});
+      const cancel = button('링크 취소',change('cancel',() => {
         active = false;
+        if (!dialog.open) return;
         message.value = '';
         render();
         status.textContent = '링크를 취소했습니다.';
         void onChanged();
       }));
-      function render() {body.replaceChildren(issue,...(active ? [cancel] : []));}
-      const issue = button('링크 만들기',run(async () => {
-        if (active && !window.confirm('새 링크를 만들면 이전 링크는 쓸 수 없습니다. 새로 만들까요?')) return;
-        const link = await call('issue',{p_listing_id:item.id});
+      function render() {issue.textContent = active ? '새 링크 만들기' : '링크 만들기'; body.replaceChildren(issue,...(active ? [cancel] : []));}
+      const issue = button('링크 만들기',change('issue',link => {
+        if (!dialog.open) return;
         if (!/^[a-f0-9]{64}$/.test(link?.token) || !link?.id) throw new Error('Unknown link');
         active = true;
         const url = new URL('/jamsilsari/owner-check.html', location.origin);
@@ -102,7 +138,6 @@ export function mountAdminOwnerCheck({rpc, onChanged, editPrice}) {
         copy.focus();
         void onChanged();
       }));
-      if (active) issue.textContent = '새 링크 만들기';
       render();
     });
   }

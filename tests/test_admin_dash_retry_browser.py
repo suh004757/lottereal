@@ -191,7 +191,7 @@ class AdminDashRetryTests(unittest.TestCase):
                 for key in checks: scope.locator(f'[name={key}]:visible').check()
                 page.evaluate('n=>{audit.fail=[n];audit.delay=[n]}',rpc)
                 scope.locator('button[type=submit]:visible').dblclick()
-                expect(area.get_by_text('저장 결과를 확인하지 못했습니다.',exact=False)).to_be_visible()
+                expect(area.get_by_text('저장하지 못했습니다.',exact=False)).to_be_visible()
                 self.assertEqual(self.count(page,rpc),1)
                 for key,value in fields.items(): expect(scope.locator(f'[name={key}]:visible')).to_have_value(value)
                 summary.click()

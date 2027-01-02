@@ -27,7 +27,13 @@ export function renderListingImages(container, images, {busy,remove,changed}) {
     button('앞으로', () => move(index - 1),!index);
     button('뒤로', () => move(index + 1),index === images.length - 1);
     if (index) button('대표로', () => move(0));
-    button('삭제', () => { remove(value); changed(); (container.children[Math.min(index,container.children.length-1)]?.querySelector('button:not(:disabled)') || container.parentElement.querySelector('[data-listing-image-picker]'))?.focus(); });
+    button('삭제', () => {
+      // Remove this position even if another photo has the same URL.
+      images.splice(index,1);
+      remove(value);
+      changed();
+      (container.children[Math.min(index,container.children.length-1)]?.querySelector('button:not(:disabled)') || container.parentElement.querySelector('[data-listing-image-picker]'))?.focus();
+    });
     item.append(image,caption,actions);
     return item;
   }));
