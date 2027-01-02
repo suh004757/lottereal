@@ -21,6 +21,16 @@ const message = document.getElementById('availabilityMessage');
 let activeListing = null;
 let periods = [];
 let loadGeneration = 0;
+let panelGeneration = 0;
+const writing = new Set();
+const uncertainAdds = new Set();
+
+function syncWriteControls() {
+  if (!form) return;
+  const busy = writing.has(activeListing?.id);
+  form.querySelector('[type="submit"]').disabled = busy;
+  form.elements.startsOn.readOnly = form.elements.endsOn.readOnly = busy;
+}
 
 function setMessage(text = '', status = 'info') {
   if (!message) return;
@@ -34,7 +44,7 @@ function selectedDates() {
 }
 
 function onDayClick(date) {
-  if (!form) return;
+  if (!form || writing.has(activeListing?.id)) return;
   const { startsOn, endsOn } = form.elements;
   // First click (or a click before the chosen start) sets 입주일; the next sets 퇴실일.
   if (!startsOn.value || endsOn.value || toDayNumber(date) < toDayNumber(startsOn.value)) {
@@ -72,7 +82,8 @@ function render() {
     remove.type = 'button';
     remove.className = 'admin-btn admin-btn--ghost';
     remove.textContent = '삭제';
-    remove.addEventListener('click', () => removePeriod(period.id, remove));
+    remove.disabled = writing.has(activeListing?.id);
+    remove.addEventListener('click', () => removePeriod(period.id));
     li.append(label, remove);
     listEl.appendChild(li);
   });
@@ -92,53 +103,92 @@ async function loadPeriods() {
   }
 }
 
-async function removePeriod(id, button) {
-  button.disabled = true;
+function rejected(error) {
+  // A database validation or permission error means the statement did not run or was rolled back.
+  return /^(22|23|42)[0-9A-Z]{3}$/.test(error?.code ?? '');
+}
+
+async function writePeriod({work,confirmed,done,retry,unknown,onSaved,onUnknown}) {
+  const id = activeListing?.id;
+  if (!id || writing.has(id)) return;
+  const view = panelGeneration;
+  const current = () => view === panelGeneration;
+  writing.add(id);
+  syncWriteControls();
+  for (const button of listEl?.querySelectorAll('button') ?? []) button.disabled = true;
+  setMessage('입주 일정을 반영하는 중입니다.');
   try {
-    await refreshAdminSession();
-    await deleteUnavailablePeriod(id);
-    setMessage('기간을 삭제했습니다.', 'success');
-    await loadPeriods();
-  } catch (err) {
-    console.error('입주 일정 삭제 실패', err);
-    button.disabled = false;
-    setMessage('삭제하지 못했습니다. 다시 시도해 주세요.', 'error');
+    try { await refreshAdminSession(); }
+    catch { if (current()) setMessage(retry, 'error'); return; }
+    try { await work(id); }
+    catch (error) {
+      if (rejected(error)) { if (current()) setMessage(retry, 'error'); return; }
+      const rows = await listUnavailablePeriods(id).catch(() => null);
+      if (!rows) {
+        onUnknown?.();
+        if (current()) setMessage(unknown, 'error');
+        return;
+      }
+      if (!confirmed(rows)) { if (current()) setMessage(retry, 'error'); return; }
+    }
+    if (current()) {
+      onSaved?.();
+      setMessage(done, 'success');
+    }
+    if (activeListing?.id === id) await loadPeriods();
+  } finally {
+    writing.delete(id);
+    if (activeListing?.id === id) {
+      syncWriteControls();
+      if (!current()) await loadPeriods();
+      else render();
+    }
   }
+}
+
+function removePeriod(id) {
+  return writePeriod({work:() => deleteUnavailablePeriod(id),confirmed:rows => !rows.some(row => row.id === id),
+    done:'기간을 삭제했습니다.',retry:'기간을 삭제하지 못했습니다. 다시 시도해 주세요.',
+    unknown:'삭제 결과를 확인하지 못했습니다. 입주 일정을 다시 열어 확인해 주세요.'});
 }
 
 async function submitPeriod(event) {
   event.preventDefault();
-  if (!activeListing || !form) return;
+  if (!activeListing || !form || writing.has(activeListing.id)) return;
   const startsOn = form.elements.startsOn.value;
   const endsOn = form.elements.endsOn.value;
   if (!startsOn || !endsOn || toDayNumber(endsOn) < toDayNumber(startsOn)) {
     setMessage('퇴실일은 입주일과 같거나 그 뒤여야 합니다.', 'error');
     return;
   }
-  const submit = form.querySelector('[type="submit"]');
-  submit.disabled = true;
-  try {
-    await refreshAdminSession();
-    await addUnavailablePeriod(activeListing.id, startsOn, endsOn);
-    form.reset();
-    setMessage('기간을 추가했습니다. 매물 페이지에 바로 반영됩니다.', 'success');
-    await loadPeriods();
-  } catch (err) {
-    console.error('입주 일정 추가 실패', err);
-    setMessage('추가하지 못했습니다. 다시 시도해 주세요.', 'error');
-  } finally {
-    submit.disabled = false;
-  }
+  const key = `${activeListing.id}/${startsOn}/${endsOn}`;
+  const confirmed = rows => rows.some(row => row.starts_on === startsOn && row.ends_on === endsOn);
+  await writePeriod({
+    async work(id) {
+      // The last try may have been saved without an answer: look first, and send again only if it is not there.
+      if (uncertainAdds.has(key)) {
+        const saved = confirmed(await listUnavailablePeriods(id));
+        uncertainAdds.delete(key);
+        if (saved) return;
+      }
+      await addUnavailablePeriod(id, startsOn, endsOn);
+    },
+    confirmed,
+    done:'기간을 추가했습니다. 매물 페이지에 바로 반영됩니다.',retry:'기간을 추가하지 못했습니다. 다시 시도해 주세요.',
+    unknown:'저장됐는지 확인하지 못했습니다. 잠시 후 다시 눌러 주세요.',
+    onSaved:() => form.reset(),onUnknown:() => uncertainAdds.add(key)});
 }
 
 export function openAvailabilityPanel(listing) {
   if (!panel || !listing?.id) return;
+  panelGeneration += 1;
   activeListing = listing;
   periods = [];
   form?.reset();
   setMessage('');
   if (title) title.textContent = `입주 일정 · ${listing.title || ''}`;
   panel.hidden = false;
+  syncWriteControls();
   render();
   loadPeriods();
   panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -149,6 +199,7 @@ export function bindAvailabilityPanel() {
   form?.addEventListener('change', render);
   document.getElementById('closeAvailabilityPanel')?.addEventListener('click', () => {
     activeListing = null;
+    panelGeneration += 1;
     loadGeneration += 1;
     if (panel) panel.hidden = true;
   });

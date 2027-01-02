@@ -31,7 +31,9 @@ class AdminInquiryDetailAndStatusTests(unittest.TestCase):
         self.assertIn('data-inquiry-board', html)
         self.assertNotIn('inquiryModal', html)
         self.assertIn("unread:'새 문의',read:'확인함'", inquiry)
-        self.assertIn("message('상태를 저장하지 못했습니다. 다시 눌러 주세요.',true); return", inquiry)
+        # Both a refusal and an unknown result are shown as errors, and nothing after them runs.
+        self.assertRegex(inquiry, r"message\(saveResultUnknown\(error\) \? '상태가 바뀌었는지 확인하지 못했습니다\.[^']*'\s*"
+                                  r": '상태를 저장하지 못했습니다\. 다시 눌러 주세요\.',true\);\s*return;")
         self.assertIn('if (!await updateInquiryStatus(row.id,next)) throw new Error', inquiry)
         self.assertIn("throw error;", backend)
 

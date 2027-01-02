@@ -2,6 +2,7 @@ import {seekSummary} from '../jamsilsari/js/seekModel.mjs';
 import {matchDetails,matchPrice} from './adminSeekMatch.mjs';
 import {introMessage} from './adminMatchIntro.mjs';
 import {notOpenedYet} from './adminToday.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
 
 const REASONS = {price:'가격',location:'위치',condition:'상태',timing:'시기',other_contract:'다른 집 계약',other:'기타'};
 const OUTCOMES = {introduced:'소개함',viewed:'집 보러 감',contract:'계약',mismatch:'안 맞음'};
@@ -60,6 +61,10 @@ export function mountAdminMatchIntro(root,api,{load,loadPhone,onChanged} = {}) {
       } catch (error) {
         if (token !== generation) return;
         if (['40001','23514'].includes(error?.code)) {await activate('다른 직원이 먼저 변경했거나 조건이 바뀌었습니다.');return;}
+        if (saveResultUnknown(error)) {
+          await activate('저장됐는지 확인하지 못했습니다. 아래에서 현재 상태를 확인해 주세요.');
+          return;
+        }
         status.textContent = '저장하지 못했습니다. 다시 시도해 주세요.';
         fields.forEach(control => {control.disabled = false;});
       } finally {busy = false;}

@@ -1,4 +1,5 @@
 import {CHECKPOINT_RESULTS} from '../jamsilsari/js/requestCheckpoint.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
 
 const localDay = date => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',dateStyle:'short'}).format(date);
 export function checkpointDateBounds(date) {
@@ -48,7 +49,10 @@ export function mountRequestCheckpoint(container,api,kind,id,{onSaved} = {}) {
       const saved = await api.rpc('pf_admin_request_checkpoint_save',{p_kind:kind,p_id:id,p_result:result.value,p_next_on:next.value});
       notice.textContent = saved === true ? '저장했습니다.' : '이미 끝난 요청이라 저장하지 않았습니다.';
       if (saved === true) onSaved?.();
-    } catch { notice.textContent = '저장하지 못했습니다. 다시 눌러 주세요.'; }
+    } catch (error) {
+      notice.textContent = saveResultUnknown(error) ? '저장됐는지 확인하지 못했습니다. 다시 누르기 전에 요청을 다시 열어 확인해 주세요.'
+        : '저장하지 못했습니다. 다시 눌러 주세요.';
+    }
     finally { save.disabled = false; }
   });
 }

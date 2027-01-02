@@ -149,6 +149,7 @@ let editingChannel = '';
 let formChannel = 'jamsilsari';
 let editingHistoryLoaded = false;
 let publicationRetry = null;
+let unconfirmedNewListing = null;
 
 let activeListingTab = 'jamsilsari';
 let savedListingId = '';
@@ -787,22 +788,29 @@ function listingRemovalButton(item, status) {
   return button;
 }
 
-async function saveLotteQuickPrice(item, values) {
+async function saveLotteQuickPrice(item, values, isOpen) {
   await requireCurrentAdmin();
   const current = (await getAdminListings(true)).find(row => row.id === item.id);
-  if (current?.visibility !== '롯데부동산' || !['매매','전세','월세'].includes(current.property_type) ||
-      !['property_type','price','deposit','monthly_rent'].every(key => current[key] === item[key])) throw new Error('Listing changed');
+  if (current?.visibility !== '롯데부동산' || current.property_type !== item.property_type ||
+      !['매매','전세','월세'].includes(current.property_type)) throw new Error('Listing changed');
   const monthly = current.property_type === '월세';
   const patch = monthly ? {price:Number(values.monthlyRent),deposit:Number(values.deposit),monthlyRent:Number(values.monthlyRent)} :
     {price:Number(values.price),deposit:current.deposit,monthlyRent:current.monthly_rent};
   if (!(patch.price > 0) || !Number.isFinite(patch.price) || (monthly && (!Number.isFinite(patch.deposit) || patch.deposit < 0))) throw new Error('Invalid price');
-  try { await updateListing(item.id,{...patch,currency:current.currency}); }
-  catch { /* Read back before asking the employee to try again. */ }
-  if (!await loadListingsAdmin(true)) throw new Error('Readback unavailable');
-  const saved = cachedAdminListings?.find(row => row.id === item.id);
-  if (saved?.visibility !== '롯데부동산' || saved.price !== patch.price || (monthly && (saved.deposit !== patch.deposit || saved.monthly_rent !== patch.monthlyRent))) throw new Error('Readback mismatch');
+  const matches = row => row?.visibility === '롯데부동산' && row.property_type === item.property_type &&
+    row.price === patch.price && (!monthly || (row.deposit === patch.deposit && row.monthly_rent === patch.monthlyRent));
+  if (!isOpen()) return;
+  if (!matches(current)) {
+    if (!['price','deposit','monthly_rent'].every(key => current[key] === item[key])) throw new Error('Listing changed');
+    try { await updateListing(item.id,{...patch,currency:current.currency}); }
+    catch { /* Read back before asking the employee to try again. */ }
+  }
+  const saved = (await getAdminListings(true)).find(row => row.id === item.id);
+  if (!matches(saved)) throw new Error('Readback mismatch');
+  if (isOpen()) await loadListingsAdmin();
+  if (!isOpen()) return;
   const status = document.querySelector('[data-listing-list-status]');
-  status.textContent = '가격을 바꿨어요.';
+  status.textContent = '가격을 바꿨습니다.';
   status.focus();
 }
 
@@ -1025,7 +1033,7 @@ async function loadListingsAdmin(force = false) {
         }
         openPriceDialog(item,{
           onContinue: values => openModal(item,'',null,null,values),
-          onSave: item.visibility === '롯데부동산' && ['매매','전세','월세'].includes(item.property_type) ? values => saveLotteQuickPrice(item,values) : undefined,
+          onSave: item.visibility === '롯데부동산' && ['매매','전세','월세'].includes(item.property_type) ? (values,isOpen) => saveLotteQuickPrice(item,values,isOpen) : undefined,
         });
       });
     });
@@ -1461,6 +1469,7 @@ async function openModal(item, requestedChannel = '', fromJoint = null, ownerAns
   savedListingId = '';
   propertyForm.toggleAttribute('data-from-request',fromRequest);
   propertyForm.reset();
+  unconfirmedNewListing = null;
   for (const readout of propertyForm.querySelectorAll('[data-original-price]')) delete readout.dataset.originalPrice;
   propertyFormContext.invalidate();
   delete propertyForm.dataset.saved;
@@ -1623,6 +1632,10 @@ function bindEditorRecordActions(item) {
   const confirm = actions.querySelector('[data-editor-confirm]');
   const schedule = actions.querySelector('[data-editor-schedule]');
   const close = actions.querySelector('[data-editor-close]');
+  const context = propertyFormContext.capture(item.id);
+  const isCurrent = () => propertyFormContext.isCurrent(context, editingId) &&
+    !document.getElementById('properties-section').hidden;
+  confirm.disabled = close.disabled = false;
   confirm.hidden = Boolean(item.closed_at);
   close.textContent = item.closed_at ? '다시 공개' : '거래 완료';
   confirm.onclick = async () => {
@@ -1632,12 +1645,40 @@ function bindEditorRecordActions(item) {
     finally { confirm.disabled = false; }
   };
   schedule.onclick = () => { closeModal(true); openAvailabilityPanel(item); };
+  let uncertainClose = false;
   close.onclick = async () => {
     const closing = !item.closed_at;
     if (closing && !window.confirm(`「${item.title || '이 매물'}」을 거래 완료로 바꿀까요? 사이트에서 바로 내려갑니다. 기록은 [거래 완료]에 남고, 잘못 눌렀으면 거기서 다시 공개할 수 있습니다.`)) return;
     close.disabled = true;
-    try { await refreshAdminSession(); await setListingClosed(item.id, closing); closeModal(true); await loadListingsAdmin(true); }
-    catch { close.disabled = false; setPropertyFormMessage('거래 상태를 바꾸지 못했습니다. 다시 시도해 주세요.','error'); }
+    setPropertyFormMessage('거래 상태를 바꾸는 중입니다.','info');
+    try {
+      await refreshAdminSession();
+      const matches = async () => {
+        const row = (await getAdminListings(true)).find(row => row.id === item.id);
+        if (!row || row.admin_deleted_at || !Object.hasOwn(row,'closed_at')) throw new Error('Listing unavailable');
+        return Boolean(row.closed_at) === closing;
+      };
+      const alreadyChanged = uncertainClose && await matches();
+      if (!isCurrent()) return;
+      if (!alreadyChanged) {
+        uncertainClose = true;
+        try { await setListingClosed(item.id, closing); }
+        catch {
+          if (!await matches()) {
+            uncertainClose = false;
+            if (isCurrent()) setPropertyFormMessage('목록에서 거래 상태가 그대로인 것을 확인했습니다. 다시 눌러 주세요.','error');
+            return;
+          }
+        }
+      }
+      if (!isCurrent()) { await getAdminListings(true); return; }
+      closeModal(true);
+      await loadListingsAdmin(true);
+    } catch {
+      if (isCurrent()) setPropertyFormMessage('거래 상태를 확인하지 못했습니다. 다시 누르면 목록부터 확인합니다.','error');
+    } finally {
+      if (propertyFormContext.isCurrent(context, editingId)) close.disabled = false;
+    }
   };
 }
 
@@ -1951,7 +1992,10 @@ function bindPropertyForm() {
       setPropertyFormMessage('이미지와 매물 정보를 저장하는 중입니다.', 'info');
       propertyForm.dataset.saving = 'true';
       togglePropertyFormDisabled(true);
-      const imageUrls = await uploadImagesToSupabase(submittedImages);
+      const pending = unconfirmedNewListing;
+      const sameFiles = pending && submittedImages.length === pending.files.length &&
+        submittedImages.every((file,index) => file === pending.files[index]);
+      const imageUrls = sameFiles ? pending.urls : await uploadImagesToSupabase(submittedImages);
       if (!isCurrentPropertySubmit()) return;
       const payload = buildAdminListingPayload(propertyData.transactionType === '월세' ? {...propertyData, price:propertyData.monthlyRent} : propertyData, imageUrls);
       let listingId = submittedEditingId;
@@ -1968,6 +2012,47 @@ function bindPropertyForm() {
         await updateListing(submittedEditingId, payload);
         propertyForm.dataset.saved = 'true'; // Never resubmit stale edit values after the listing write.
         savedListingId = submittedEditingId;
+      } else if (!submittedImport && !submittedJoint) {
+        payload.images = submittedImageOrder.map(image => imageUrls[submittedImages.indexOf(image)]);
+        const id = pending?.id || crypto.randomUUID();
+        const fields = ['title','description','price','deposit','monthly_rent','property_type','address','city','district','images'];
+        const read = async () => {
+          const {data,error} = await getSupabaseClient().from('property_listings')
+            .select(fields.join(',')).eq('id',id).maybeSingle();
+          if (error) throw error;
+          return data;
+        };
+        const matching = row => {
+          const expected = mapListingPayloadToDatabase(payload);
+          return fields.every(key => JSON.stringify(row[key] ?? null) === JSON.stringify(expected[key] ?? null));
+        };
+        try {
+          const previous = unconfirmedNewListing ? await read() : null;
+          if (!isCurrentPropertySubmit()) return;
+          if (previous && !matching(previous)) {
+            setPropertyFormMessage('앞서 저장한 매물과 지금 입력한 내용이 다릅니다. 목록에서 먼저 확인해 주세요.','error');
+            return;
+          }
+          unconfirmedNewListing = {id,files:submittedImages,urls:imageUrls};
+          listingId = previous ? id : await createListingWithReadback(payload,id);
+          if (!listingId) {
+            const row = await read();
+            if (!isCurrentPropertySubmit()) return;
+            if (!row) {
+              setPropertyFormMessage('목록에 저장된 매물이 없습니다. 다시 눌러 주세요.','error');
+              return;
+            }
+            if (matching(row)) listingId = id;
+            else throw new Error('Listing changed');
+          }
+        } catch {
+          if (isCurrentPropertySubmit()) setPropertyFormMessage('저장 결과를 확인하지 못했습니다. 다시 누르면 목록부터 확인합니다.','error');
+          return;
+        }
+        if (!isCurrentPropertySubmit()) return;
+        propertyForm.dataset.saved = 'true';
+        savedListingId = listingId;
+        unconfirmedNewListing = null;
       } else {
         payload.images = submittedImageOrder.map(image => imageUrls[submittedImages.indexOf(image)]);
         propertyForm.dataset.saved = 'true'; // An unconfirmed insert must not be resubmitted.

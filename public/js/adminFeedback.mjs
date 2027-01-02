@@ -1,5 +1,5 @@
 import {FEEDBACK_KINDS} from '../jamsilsari/js/feedbackModel.mjs';
-import {mountAdminBoard} from './adminBoard.mjs';
+import {mountAdminBoard,saveResultUnknown} from './adminBoard.mjs';
 
 const statuses = {unread:'안 읽음',read:'읽음',resolved:'처리함'};
 const sources = {index:'매물 찾기',complex:'단지',dashboard:'내 계약',guide:'사용 방법',listing:'매물 보기',login:'로그인',me:'내 계정',office:'중개사무소',request:'집 내놓기',seek:'집 구해요',terms:'이용약관',feedback:'의견 보내기'};
@@ -28,8 +28,11 @@ export function mountAdminFeedback(root,api,{onChanged} = {}) {
             await api.rpc('pf_admin_set_feedback_status',{p_id:row.id,p_status:next});
             onChanged?.();
             await refresh();
-          } catch {
-            message('상태를 바꾸지 못했어요. 다시 시도해 주세요.',true);
+          } catch (error) {
+            if (saveResultUnknown(error)) {
+              message('상태가 바뀌었는지 확인하지 못했습니다. 현재 상태를 다시 확인합니다.',true);
+              await refresh();
+            } else message('상태를 바꾸지 못했습니다. 다시 시도해 주세요.',true);
             controls.forEach(item => {item.disabled=false;});
           }
         });

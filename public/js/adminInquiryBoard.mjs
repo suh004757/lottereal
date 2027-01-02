@@ -1,4 +1,4 @@
-import {boardDetailTable,boardTrade} from './adminBoard.mjs';
+import {boardDetailTable,boardTrade,saveResultUnknown} from './adminBoard.mjs';
 import {mountInquiryThread} from './adminInquiryThread.mjs';
 import {listInquiriesAdmin,updateInquiryStatus,listInquiryCommentsAdmin,createInquiryCommentAdmin} from './services/backendAdapter.js';
 
@@ -48,13 +48,13 @@ export function inquiryRows({client,accountId,onChanged,beforeWrite} = {}) {
       ['관련 매물',row.listing_title || row.related_listing?.title],['받은 날',date(row.created_at,true)],['상태',statusCell(row)],['내용',row.message]],
     bulk:{
       statuses:[['read','확인함으로 바꾸기'],['unread','새 문의로 바꾸기']],
-      async apply(rows,next) {
+      async apply(rows,next,unknown) {
         try { await beforeWrite?.(); } catch { return rows; }
         const waiting = [...rows], failed = [];
         await Promise.all(Array.from({length:5},async () => {
           for (let row; (row = waiting.shift());) {
             try { if (!await updateInquiryStatus(row.id,next)) failed.push(row); }
-            catch { failed.push(row); }
+            catch (error) { (saveResultUnknown(error) ? unknown : failed).push(row); }
           }
         }));
         if (failed.length < rows.length) onChanged?.();
@@ -68,7 +68,11 @@ export function inquiryRows({client,accountId,onChanged,beforeWrite} = {}) {
         try {
           await beforeWrite?.();
           if (!await updateInquiryStatus(row.id,next)) throw new Error('No updated inquiry');
-        } catch { message('상태를 저장하지 못했습니다. 다시 눌러 주세요.',true); return; }
+        } catch (error) {
+          message(saveResultUnknown(error) ? '상태가 바뀌었는지 확인하지 못했습니다. 목록에서 이 문의를 다시 열어 확인해 주세요.'
+            : '상태를 저장하지 못했습니다. 다시 눌러 주세요.',true);
+          return;
+        }
         onChanged?.();
         if (!isCurrent()) return;
         message('상태를 바꿨습니다.');
@@ -110,7 +114,13 @@ export function inquiryRows({client,accountId,onChanged,beforeWrite} = {}) {
         const {data,error} = await client.rpc('pf_admin_inquiry_delete',{p_id:row.id});
         if (error || typeof data !== 'boolean') throw error || new Error('Unexpected answer');
         erased = data;
-      } catch { message('문의를 지우지 못했습니다. 다시 눌러 주세요.',true); return; }
+      } catch (error) {
+        if (saveResultUnknown(error)) {
+          onChanged?.();
+          await removed('문의가 지워졌는지 확인하지 못했습니다. 목록에서 먼저 확인해 주세요.');
+        } else message('문의를 지우지 못했습니다. 다시 눌러 주세요.',true);
+        return;
+      }
       onChanged?.();
       await removed(erased ? '문의를 지웠습니다.' : '이미 지워진 문의입니다.');
     });
@@ -141,7 +151,8 @@ function mountNotes(row,root,{button,isCurrent}) {
   save.type = 'submit';
   form.append(label,save,feedback);
   root.append(heading,privacy,records,form);
-  let revision = 0;
+  let revision = 0, shown = [], unsure = null;
+  const copies = (notes,text) => notes.filter(note => note.body?.trim() === text).length;
   async function load() {
     const current = ++revision;
     records.textContent = '메모를 불러오는 중입니다.';
@@ -149,8 +160,10 @@ function mountNotes(row,root,{button,isCurrent}) {
       const response = await listInquiryCommentsAdmin(row.id);
       if (!response.ok) throw new Error('Notes unavailable');
       if (!isCurrent() || current !== revision) return;
-      if (!response.data.length) { records.textContent = '아직 메모가 없습니다.'; return; }
-      records.replaceChildren(boardDetailTable(response.data.map(note => [date(note.created_at,true),note.body]),'저장한 메모'));
+      shown = response.data;
+      if (shown.length) records.replaceChildren(boardDetailTable(shown.map(note => [date(note.created_at,true),note.body]),'저장한 메모'));
+      else records.textContent = '아직 메모가 없습니다.';
+      return shown;
     } catch {
       if (!isCurrent() || current !== revision) return;
       records.replaceChildren('메모를 불러오지 못했습니다. ',button('메모 다시 불러오기',load));
@@ -163,14 +176,34 @@ function mountNotes(row,root,{button,isCurrent}) {
     if (!draft.trim()) { feedback.textContent = '메모 내용을 적어 주세요.'; input.focus(); return; }
     save.disabled = true;
     feedback.textContent = '메모를 저장하는 중입니다.';
-    try {
-      await createInquiryCommentAdmin(row.id,draft);
-      if (!isCurrent()) return;
+    const text = draft.trim();
+    const finish = () => {
+      unsure = null;
       if (input.value === draft) input.value = '';
       feedback.textContent = '메모를 저장했습니다.';
+    };
+    const unknown = '메모가 저장됐는지 확인하지 못했습니다. 잠시 후 다시 눌러 주세요.';
+    let before = copies(shown,text);
+    try {
+      // The last try may have been saved without an answer: look first, and send again only if it is not there.
+      if (unsure?.text === text) {
+        before = unsure.before;
+        const notes = await load();
+        if (!notes) { if (isCurrent()) feedback.textContent = unknown; return; }
+        if (copies(notes,text) > before) { finish(); return; }
+      }
+      unsure = null;
+      await createInquiryCommentAdmin(row.id,draft);
+      if (!isCurrent()) return;
+      finish();
       await load();
-    } catch {
-      if (isCurrent()) feedback.textContent = '메모를 저장하지 못했습니다. 다시 눌러 주세요.';
+    } catch (error) {
+      if (!isCurrent()) return;
+      const notes = saveResultUnknown(error) ? await load() : shown;
+      if (!isCurrent()) return;
+      if (!notes) { unsure = {text,before}; feedback.textContent = unknown; }
+      else if (saveResultUnknown(error) && copies(notes,text) > before) finish();
+      else feedback.textContent = '메모를 저장하지 못했습니다. 다시 눌러 주세요.';
     } finally { save.disabled = false; }
   });
   void load();

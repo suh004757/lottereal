@@ -1,6 +1,7 @@
 import {dateLabel,seoulDay,visitWeeklyPrice,VISIT_REASONS,VISIT_STATES,VISIT_TIMES} from '../jamsilsari/js/visitModel.mjs';
 import {price} from '../jamsilsari/js/requestStatusModel.mjs';
 import {notOpenedYet} from './adminToday.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
 
 export function mountAdminVisits(root,api,{onChanged,onListing} = {}) {
   if (!root) return () => {};
@@ -62,8 +63,10 @@ export function mountAdminVisits(root,api,{onChanged,onListing} = {}) {
           item.remove();
           message.textContent = '전화번호를 지웠습니다.';
           await load();onChanged?.();
-        } catch {
-          message.textContent = '전화번호를 지우지 못했습니다. 요청을 다시 열어 확인해 주세요.';
+        } catch (error) {
+          message.textContent = saveResultUnknown(error) ? '전화번호가 지워졌는지 확인하지 못했습니다. 목록을 다시 확인합니다.'
+            : '전화번호를 지우지 못했습니다. 다시 눌러 주세요.';
+          if (saveResultUnknown(error)) await load();
         } finally {
           erase.disabled = keep.disabled = open.disabled = false;
           message.focus();
@@ -83,7 +86,12 @@ export function mountAdminVisits(root,api,{onChanged,onListing} = {}) {
       try {
         await api.rpc('pf_admin_update_visit',{p_id:row.id,p_revision:row.revision,p_day:day,p_time:time,p_reason:reason});
         await load();onChanged?.();message.textContent = '처리 결과를 저장했습니다.';message.focus();
-      } catch {message.textContent = '저장하지 못했습니다. 요청을 다시 열어 확인해 주세요.';message.focus();}
+      } catch (error) {
+        message.textContent = saveResultUnknown(error) ? '저장됐는지 확인하지 못했습니다. 목록을 다시 확인합니다.'
+          : '저장하지 못했습니다. 다시 눌러 주세요.';
+        if (saveResultUnknown(error)) await load();
+        message.focus();
+      }
       finally {busy = false;buttons.forEach(b => b.disabled = false);}
     }
     if (row.status === 'new') {

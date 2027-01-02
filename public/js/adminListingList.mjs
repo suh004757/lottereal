@@ -185,13 +185,19 @@ export function openPriceDialog(listing, {document:doc = document, onContinue, o
     const values = Object.fromEntries(new FormData(form));
     if (onSave) {
       if (submit.disabled) return;
-      submit.disabled = cancel.disabled = true;
-      try { await onSave(values); }
+      submit.disabled = true;
+      const inputs = [...form.querySelectorAll('input')];
+      inputs.forEach(input => { input.readOnly = true; });
+      note.removeAttribute('role');
+      note.textContent = '가격을 저장하는 중입니다.';
+      try { await onSave(values,() => dialog.open); }
       catch {
+        if (!dialog.open) return;
         note.setAttribute('role','alert');
-        note.textContent = '가격 변경을 확인하지 못했어요. 이 창을 닫고 목록에서 현재 가격을 확인해 주세요.';
-        cancel.disabled = false;
-        cancel.focus();
+        note.textContent = '가격 변경을 확인하지 못했습니다. 다시 누르면 현재 가격을 먼저 확인합니다.';
+        submit.disabled = false;
+        inputs.forEach(input => { input.readOnly = false; });
+        submit.focus();
         return;
       }
     }

@@ -72,6 +72,12 @@ export function boardDetailTable(fields, label) {
   return table;
 }
 
+// PostgREST uses an empty code for fetch failures; PostgreSQL class 08 means the connection failed.
+export function saveResultUnknown(error) {
+  return error?.code === '' || /^08[0-9A-Z]{3}$/.test(error?.code ?? '') ||
+    error instanceof TypeError || ['AbortError','TimeoutError'].includes(error?.name);
+}
+
 export function mountAdminBoard(root, config) {
   if (!root) return {activate() {},refresh() {}};
 
@@ -253,12 +259,14 @@ export function mountAdminBoard(root, config) {
     parts.forEach(part => {part.inert = true;});
     notice.textContent = `${targets.length}건을 바꾸는 중입니다.`;
     try {
-      const failed = new Set((await bulk.apply(targets,value)).map(idOf));
+      const unknown = [];
+      const failed = new Set((await bulk.apply(targets,value,unknown)).map(idOf));
       picked.clear();
       failed.forEach(id => picked.add(id));
-      const done = targets.length-failed.size;
+      const done = targets.length-failed.size-unknown.length;
       const saved = [done && `${done}건을 ${statuses[value]} 상태로 바꿨습니다.`,
-        failed.size && `${failed.size}건은 바꾸지 못했습니다. 다시 눌러 주세요.`].filter(Boolean).join(' ');
+        failed.size && `${failed.size}건은 바꾸지 못했습니다. 다시 눌러 주세요.`,
+        unknown.length && `${unknown.length}건은 바뀌었는지 확인하지 못했습니다. 목록의 상태를 먼저 확인해 주세요.`].filter(Boolean).join(' ');
       if (activeId) { ++dataEpoch; loading = records = null; void ensureList(); }
       else { await refresh(saved); if (!list.hidden) heading.focus({preventScroll:true}); }
     } finally { parts.forEach(part => {part.inert = false;}); }
@@ -381,8 +389,7 @@ export function mountAdminBoard(root, config) {
 
   // The row is gone for good, so its page must not stay open or come back.
   async function leaveRemoved(text) {
-    ++dataEpoch;
-    loading = records = null;
+    invalidateRows();
     picked.delete(activeId);
     returnFocus = '';
     history.replaceState(null,'',listHash);
@@ -409,9 +416,15 @@ export function mountAdminBoard(root, config) {
       live.textContent = text;
       live.classList.toggle('board-error',Boolean(error));
     };
-    const ctx = {refresh:() => refresh(live.textContent,isCurrent()),message,button,select,isCurrent,
-      advanceAfterAction:() => isCurrent() ? advanceAfterAction(idOf(row)) : refresh(),
-      removed:text => isCurrent() ? leaveRemoved(text) : refresh()};
+    const updateAfterAction = () => {
+      if (isCurrent()) return refresh(live.textContent);
+      invalidateRows();
+      // Refresh a visible list, but never rebuild a different open detail.
+      if (!list.hidden && root.getClientRects().length) return ensureList();
+    };
+    const ctx = {refresh:updateAfterAction,message,button,select,isCurrent,
+      advanceAfterAction:() => isCurrent() ? advanceAfterAction(idOf(row)) : updateAfterAction(),
+      removed:text => isCurrent() ? leaveRemoved(text) : updateAfterAction()};
     const number = String(phone(row) || '').trim();
     if (/^\+?[0-9\s().-]+$/.test(number) && /\d/.test(number)) {
       const dial = number.replace(/[^+\d]/g,'');
@@ -499,9 +512,12 @@ export function mountAdminBoard(root, config) {
     }
     return ensureList();
   }
-  async function refresh(savedMessage = '', focus = true) {
+  function invalidateRows() {
     ++dataEpoch;
     loading = records = null;
+  }
+  async function refresh(savedMessage = '', focus = true) {
+    invalidateRows();
     if (activeId) return showDetail(activeId,null,focus,savedMessage);
     await ensureList();
     if (savedMessage && records && !list.hidden) notice.textContent = `${savedMessage} ${notice.textContent}`;

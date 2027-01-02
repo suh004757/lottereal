@@ -39,6 +39,7 @@ export function mountListingNotes({rpc}) {
   const empty = node('p','아직 메모가 없습니다.');
   dialog.append(bar,place,status,form,empty,list); document.body.append(dialog);
   let open = null, pending = false;
+  const uncertain = new Map();
   dialog.addEventListener('cancel',event => { if (pending) event.preventDefault(); });
   const draw = () => {
     const notes = needsRefresh ? [] : byListing?.get(open) ?? [];
@@ -49,21 +50,43 @@ export function mountListingNotes({rpc}) {
       hide.addEventListener('click',async () => {
         if (pending) return;
         if (!window.confirm('이 메모를 목록에서 지울까요?')) return;
-        await run(hide,() => rpc('pf_admin_listing_note_hide',{p_note:note.id}),'처리하는 중입니다.','메모를 지웠습니다.');
+        await run(hide,() => rpc('pf_admin_listing_note_hide',{p_note:note.id}),'처리하는 중입니다.','메모를 지웠습니다.',
+          {matches:rows => !rows.some(row => row.id === note.id)});
       });
       row.append(node('p',note.body,'admin-notes-body'),node('p',`${writer(note)}, ${when(note.at)}`),hide);
       return row;
     }));
   };
-  async function run(button,work,working,done,onSaved) {
+  const retryMessage = '처리하지 못했습니다. 쓴 글은 그대로 있습니다. 잠시 후 다시 눌러 주세요.';
+  const unknownMessage = '처리됐는지 확인하지 못했습니다. 쓴 글은 그대로 있습니다. 잠시 후 다시 눌러 주세요.';
+  async function reload() {
+    if (loading) await loading.catch(() => {});
+    await load();
+  }
+  async function run(button,work,working,done,{matches,onSaved,key,found = done}) {
     pending = button.disabled = save.disabled = close.disabled = field.readOnly = true;
     status.textContent = working;
     try {
+      // The last try may have been saved without an answer: look first, and send again only if it is not there.
+      if (uncertain.has(key)) {
+        try { await reload(); } catch { status.textContent = unknownMessage; return; }
+        const saved = uncertain.get(key)(byListing?.get(open) ?? []);
+        uncertain.delete(key);
+        if (saved) { onSaved?.(); status.textContent = found; draw(); return; }
+      }
       try { await work(); }
-      catch { status.textContent = '처리하지 못했습니다. 쓴 글은 그대로 있습니다. 잠시 후 다시 눌러 주세요.'; return; }
+      catch (error) {
+        if (/^(22|23|42)[0-9A-Z]{3}$/.test(error?.code ?? '')) { status.textContent = retryMessage; return; }
+        try { await reload(); }
+        catch { if (key) uncertain.set(key,matches); status.textContent = unknownMessage; return; }
+        const saved = matches(byListing?.get(open) ?? []);
+        if (saved) onSaved?.();
+        status.textContent = saved ? found : retryMessage;
+        draw();
+        return;
+      }
       onSaved?.();
-      if (loading) await loading.catch(() => {});
-      try { await load(); status.textContent = done; }
+      try { await reload(); status.textContent = done; }
       catch { needsRefresh = true; status.textContent = `${done} 목록을 불러오지 못했습니다. 닫고 다시 열어 확인해 주세요.`; }
       draw();
     } finally { pending = button.disabled = save.disabled = close.disabled = field.readOnly = false; }
@@ -73,8 +96,13 @@ export function mountListingNotes({rpc}) {
     if (pending) return;
     const body = field.value.trim();
     if (!body) { status.textContent = '메모를 적어 주세요.'; field.focus(); return; }
+    const key = `${open}/${body}`;
+    const before = new Set((byListing?.get(open) ?? []).map(row => row.id));
     await run(save,() => rpc('pf_admin_listing_note_add',{p_listing:open,p_body:body}),
-      '메모를 저장하는 중입니다.','메모를 저장했습니다.',() => { field.value = ''; });
+      '메모를 저장하는 중입니다.','메모를 저장했습니다.',{
+        key, found:'같은 메모가 목록에 있습니다. 다시 저장하지 않았습니다.',onSaved:() => { field.value = ''; },
+        matches:rows => rows.some(row => !before.has(row.id) && row.mine && row.body === body),
+      });
   });
   return {
     async refresh() { lines.clear(); await load().catch(() => {}); },

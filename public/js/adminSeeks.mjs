@@ -1,5 +1,6 @@
 import {formatManwon} from '../jamsilsari/js/seekModel.mjs';
 import {mountRequestCheckpoint} from './adminRequestCheckpoint.mjs';
+import {saveResultUnknown} from './adminBoard.mjs';
 import {canManageRequestStatus,requestStatusMenu} from './adminRequestStatus.mjs';
 import {SEEK_STATUSES as STATUSES, showSeekListingMatches} from './adminSeekMatchView.mjs';
 
@@ -63,7 +64,12 @@ export function seekRows(api,{loadListings,loadFacts,onChanged} = {}) {
       onChanged?.();
       await refresh();
       return true;
-    } catch {
+    } catch (error) {
+      if (saveResultUnknown(error)) {
+        message('변경됐는지 확인하지 못했습니다. 현재 상태를 다시 확인합니다.',true);
+        await refresh();
+        return true;
+      }
       message('변경하지 못했습니다. 다시 시도해 주세요.',true);
       return false;
     }

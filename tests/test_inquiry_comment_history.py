@@ -43,7 +43,7 @@ class InquiryCommentHistoryTests(unittest.TestCase):
         board = (PUBLIC / 'js' / 'adminBoard.mjs').read_text(encoding='utf-8')
         self.assertIn('listInquiryCommentsAdmin', source)
         self.assertIn('createInquiryCommentAdmin', source)
-        self.assertIn('boardDetailTable(response.data.map', source)
+        self.assertIn('boardDetailTable(shown.map(note => [', source)
         self.assertIn('cell.textContent = boardText(value)', board)
         self.assertNotIn('innerHTML', source)
         self.assertIn('메모를 저장하지 못했습니다.', source)
