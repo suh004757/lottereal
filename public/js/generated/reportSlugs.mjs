@@ -84,5 +84,6 @@ export const EXPORTED_REPORT_SLUGS = new Set([
   "2026-12-28-jamsilsari-open",
   "2026-12-31-jamsil-jugong-5-reconstruction-check",
   "2026-12-31-pungnap-kukdong-redevelopment-public-review",
-  "2027-01-01-samjeon-villa-monthly-rent-deposit"
+  "2027-01-01-samjeon-villa-monthly-rent-deposit",
+  "2027-01-02-seokchon-villa-small-deposit-rent"
 ]);
