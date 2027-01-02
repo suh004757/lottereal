@@ -552,6 +552,9 @@ def run_all_test_files(repo: Path, timeout_per_file: int = PREPARE_STEP_TIMEOUTS
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
         results = list(executor.map(run_one, test_files))
+    for (_kind, path), passed in zip(test_files, results):
+        if not passed:
+            print(f"verification failed: {path.name}", file=sys.stderr)
     return len(results) == len(test_files) and all(results)
 
 
