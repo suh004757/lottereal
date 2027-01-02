@@ -269,6 +269,8 @@ class PrivacyAnalyticsBrowserTests(unittest.TestCase):
         pending[0].fulfill(
             status=200, content_type="text/javascript", body=GOOGLE_STUB
         )
+        # A busy machine can take longer than a fixed pause to run the late script.
+        page.wait_for_function("window['ga-disable-G-VPG00DG5V1'] === true", timeout=5000)
         page.wait_for_timeout(250)
 
         self.assertFalse(page.evaluate("LotteRealPrivacy.analyticsEnabled()"))
