@@ -379,6 +379,17 @@ export function mountAdminBoard(root, config) {
     moveTo(target,fromList);
   }
 
+  // The row is gone for good, so its page must not stay open or come back.
+  async function leaveRemoved(text) {
+    ++dataEpoch;
+    loading = records = null;
+    picked.delete(activeId);
+    returnFocus = '';
+    history.replaceState(null,'',listHash);
+    await activate();
+    if (!list.hidden) notice.textContent = `${text} ${notice.textContent}`;
+  }
+
   function renderDetail(row, focus, savedMessage = '') {
     const epoch = viewEpoch;
     const bar = el('div',null,'board-bar');
@@ -399,7 +410,8 @@ export function mountAdminBoard(root, config) {
       live.classList.toggle('board-error',Boolean(error));
     };
     const ctx = {refresh:() => refresh(live.textContent,isCurrent()),message,button,select,isCurrent,
-      advanceAfterAction:() => isCurrent() ? advanceAfterAction(idOf(row)) : refresh()};
+      advanceAfterAction:() => isCurrent() ? advanceAfterAction(idOf(row)) : refresh(),
+      removed:text => isCurrent() ? leaveRemoved(text) : refresh()};
     const number = String(phone(row) || '').trim();
     if (/^\+?[0-9\s().-]+$/.test(number) && /\d/.test(number)) {
       const dial = number.replace(/[^+\d]/g,'');

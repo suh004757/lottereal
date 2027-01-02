@@ -204,8 +204,8 @@ export function mountAdminToday(root, {api, stats, listings, siteCounts, feedbac
       });
     } catch (error) {
       const closed = notOpenedYet(error);
-      for (const {li,status,action,retry,inlineCount} of source.items) {
-        li.hidden = closed || inlineCount === true;
+      for (const {li,status,action,retry} of source.items) {
+        li.hidden = closed;
         status.textContent = '불러오지 못함';
         action.hidden = true;
         retry.hidden = closed;

@@ -150,7 +150,6 @@ let formChannel = 'jamsilsari';
 let editingHistoryLoaded = false;
 let publicationRetry = null;
 
-let targetWithdrawalId = '';
 let activeListingTab = 'jamsilsari';
 let savedListingId = '';
 let listingMenusCleanup = null;
@@ -485,12 +484,10 @@ let simpleScreen = false;
 function activateSectionFromHash() {
   const deepLink = parseAdminDeepLink(window.location.hash);
   if (deepLink) {
-
-    targetWithdrawalId = deepLink.kind === 'member-withdrawal' ? deepLink.id : '';
     if (deepLink.kind === 'listing-request') platformAdmin?.selectRequest(deepLink.id);
     activateSection(deepLink.section);
 
-    if (deepLink.section === 'member-withdrawals') loadMemberWithdrawals();
+    if (deepLink.section === 'member-withdrawals') loadMemberWithdrawals(deepLink.id);
     if (['listings','new-listing'].includes(deepLink.kind)) window.history.replaceState(null, '', '#properties');
     // On the first load the form is made ready after this runs.
     if (deepLink.kind === 'new-listing') {
@@ -1062,9 +1059,12 @@ async function loadListingsAdmin(force = false) {
   }
 }
 
-async function loadMemberWithdrawals() {
+let withdrawalLoad = 0;
+async function loadMemberWithdrawals(targetWithdrawalId = '') {
   const root = document.querySelector('[data-member-withdrawals]');
   if (!root) return;
+  const load = ++withdrawalLoad;
+  const url = location.hash;
   root.setAttribute('aria-busy', 'true');
   root.textContent = '불러오는 중...';
   try {
@@ -1075,6 +1075,7 @@ async function loadMemberWithdrawals() {
       .limit(100);
     if (targetWithdrawalId) query = query.eq('user_id', targetWithdrawalId);
     const { data, error } = await query;
+    if (load !== withdrawalLoad || location.hash !== url) return;
     if (error) throw error;
     root.replaceChildren();
     for (const member of data || []) {
@@ -1096,10 +1097,15 @@ async function loadMemberWithdrawals() {
     if (!root.childElementCount) root.textContent = targetWithdrawalId ? '연결된 탈퇴 요청을 찾지 못했습니다.' : '대기 중인 회원 탈퇴 요청이 없습니다.';
     root.querySelector('[data-withdrawal-id]')?.focus();
   } catch {
-    root.textContent = '회원 탈퇴 요청을 불러오지 못했습니다. 다시 로그인한 뒤 확인해 주세요.';
+    if (load !== withdrawalLoad || location.hash !== url) return;
+    const retry = createAdminButton('다시 불러오기', 'admin-btn admin-btn--ghost');
+    retry.addEventListener('click', () => loadMemberWithdrawals(targetWithdrawalId));
+    const message = document.createElement('p');
+    message.setAttribute('role', 'status');
+    message.textContent = '회원 탈퇴 요청을 불러오지 못했습니다.';
+    root.replaceChildren(message, retry);
   } finally {
-    root.removeAttribute('aria-busy');
-    targetWithdrawalId = '';
+    if (load === withdrawalLoad) root.removeAttribute('aria-busy');
   }
 }
 // ============================================

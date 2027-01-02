@@ -32,11 +32,13 @@ export function inviteUrl(raw, origin = 'https://lottes.co.kr') {
 export function mountAlertRecipients(root, api, options = {}) {
   const list = root.querySelector('[data-recipient-list]');
   const empty = root.querySelector('[data-recipient-empty]');
+  const listError = root.querySelector('[data-recipient-error]');
+  const retry = root.querySelector('[data-recipient-retry]');
   const status = root.querySelector('[data-page-status]');
   const form = root.querySelector('[data-invite-form]');
   const reveal = root.querySelector('[data-invite-reveal]');
   const inviteInput = root.querySelector('[data-invite-url]');
-  let busy = false;
+  let busy = false, loadVersion = 0;
 
   function message(value, kind = '') {
     status.textContent = value;
@@ -87,16 +89,32 @@ export function mountAlertRecipients(root, api, options = {}) {
   }
 
   async function load({ quiet = false } = {}) {
+    const version = ++loadVersion;
+    if (retry) retry.disabled = true;
     if (!quiet) message('받는 사람을 불러오는 중입니다.');
     try {
       const [rows, phones] = await Promise.all([api.list(), options.phone?.status()]);
+      if (version !== loadVersion) return;
+      if (!Array.isArray(rows)) throw new Error('invalid recipients');
       render(rows, phones);
+      if (listError) listError.hidden = true;
+      if (retry) retry.hidden = true;
       if (!quiet) message('');
     } catch {
-      render([]);
-      message('목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', 'error');
+      if (version !== loadVersion) return;
+      list.replaceChildren();
+      empty.hidden = true;
+      if (listError) {
+        listError.textContent = '목록을 불러오지 못했습니다.';
+        listError.hidden = false;
+        if (!quiet) message('');
+      } else message('목록을 불러오지 못했습니다.', 'error');
+      if (retry) retry.hidden = false;
+    } finally {
+      if (retry && version === loadVersion) retry.disabled = false;
     }
   }
+  retry?.addEventListener('click', () => { if (!busy) void load({ quiet: true }); });
 
   async function createInvite(name, label = null) {
     if (busy) return;

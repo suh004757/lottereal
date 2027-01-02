@@ -37,6 +37,13 @@ const client = {auth,from(name){return query(name==='inquiries'?entries:name==='
     entries.find(r=>r.id===args.p_id).status='read';
     return {data:structuredClone(state.thread)};
   }
+  if(name==='pf_admin_inquiry_delete') {
+    if(state.failWrite) return {error:{message:'synthetic write failure'}};
+    const index=entries.findIndex(r=>r.id===args.p_id);
+    state.deletes=(state.deletes||0)+1;
+    if(index>=0) entries.splice(index,1);
+    return new Promise(done=>setTimeout(()=>done({data:index>=0}),300));
+  }
   if(name==='admin_set_inquiry_status') {
     if(state.failWrite) return {error:{message:'synthetic write failure'}};
     const row=entries.find(r=>r.id===args.p_inquiry_id);
@@ -230,6 +237,43 @@ class AdminBoardBrowserTests(unittest.TestCase):
         board.get_by_role('button',name='다시 불러오기',exact=True).click()
         expect(board.get_by_text('아직 받은 글이 없습니다.')).to_be_visible()
         self.assertEqual(errors,[])
+
+    def test_an_inquiry_is_erased_only_after_a_yes(self):
+        from playwright.sync_api import expect
+        for width in (390,1280):
+            with self.subTest(width=width):
+                page,errors = self.open(width,'site-inquiries')
+                board = page.locator('#inquiries-section .admin-board')
+                asked,answer = [],[False]
+                page.on('dialog',lambda d: (asked.append(d.message),d.accept() if answer[0] else d.dismiss()))
+                total = page.evaluate('boardFixture.entries.length')
+                board.get_by_role('button',name='예시 아파트 1',exact=True).click()
+                erase = board.get_by_role('button',name='문의 지우기',exact=True)
+                erase.click()
+                self.assertIn('되돌릴 수 없습니다',asked[0])
+                self.assertEqual(page.evaluate('boardFixture.entries.length'),total)
+                answer[0] = True
+                page.evaluate('boardFixture.failWrite=true')
+                erase.click()
+                expect(board.get_by_text('문의를 지우지 못했습니다.',exact=False)).to_be_visible()
+                self.assertEqual(page.evaluate('boardFixture.entries.length'),total)
+                page.evaluate('boardFixture.failWrite=false')
+                self.snap(page,f'{width}-inquiry-delete')
+                box = erase.bounding_box()
+                self.assertGreaterEqual(round(box['height'],2),44)
+                above = board.get_by_role('button',name='메모 남기기').bounding_box()
+                self.assertGreaterEqual(round(box['y']-above['y']-above['height'],2),32)
+                erase.evaluate('el => {el.click();el.click();}')
+                expect(board.get_by_text('문의를 지웠습니다.',exact=False)).to_be_visible()
+                expect(board.get_by_role('button',name='예시 아파트 1',exact=True)).to_have_count(0)
+                self.assertEqual(page.evaluate('[boardFixture.entries.length,boardFixture.deletes,location.hash]'),[total-1,1,'#site-inquiries'])
+                # Someone else erased it while the page was open.
+                board.get_by_role('button',name='예시 아파트 2',exact=True).click()
+                page.evaluate("boardFixture.entries.splice(boardFixture.entries.findIndex(r=>r.listing_title==='예시 아파트 2'),1)")
+                erase.click()
+                expect(board.get_by_text('이미 지워진 문의입니다.',exact=False)).to_be_visible()
+                self.assertEqual(page.evaluate('document.documentElement.scrollWidth'),width)
+                self.assertEqual(errors,[])
 
     def test_inquiries_change_status_in_bulk(self):
         from playwright.sync_api import expect

@@ -137,3 +137,5 @@
 .admin-board .board-quiet .board-control:not([aria-pressed="true"]) { padding-inline: 8px; border-color: transparent; background: none; color: var(--admin-accent); }
 /* Nothing to send until a file is picked. */
 [data-imported-file-form]:has(input:invalid) [type="submit"] { display: none; }
+/* Far enough from the save button above that it is never pressed by mistake. */
+.admin-board .board-remove { display: block; margin-top: 48px; }

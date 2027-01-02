@@ -95,8 +95,28 @@ export function inquiryRows({client,accountId,onChanged,beforeWrite} = {}) {
         return data;
       }});
       mountNotes(row,container,ctx);
+      container.append(removeButton(row,ctx));
     },
   };
+
+  // Kept at the very end, away from the buttons used every day.
+  function removeButton(row,{button,message,removed}) {
+    const control = button('문의 지우기',async () => {
+      const who = [row.name,row.phone].map(value => value?.trim()).filter(Boolean).join(' ') || '이름과 번호를 안 적은 손님';
+      if (!window.confirm(`${who}의 문의를 지울까요?\n\n문의 내용과 주고받은 글, 메모가 모두 지워지고 되돌릴 수 없습니다.`)) return;
+      let erased;
+      try {
+        await beforeWrite?.();
+        const {data,error} = await client.rpc('pf_admin_inquiry_delete',{p_id:row.id});
+        if (error || typeof data !== 'boolean') throw error || new Error('Unexpected answer');
+        erased = data;
+      } catch { message('문의를 지우지 못했습니다. 다시 눌러 주세요.',true); return; }
+      onChanged?.();
+      await removed(erased ? '문의를 지웠습니다.' : '이미 지워진 문의입니다.');
+    });
+    control.classList.add('board-remove');
+    return control;
+  }
 }
 
 function mountNotes(row,root,{button,isCurrent}) {

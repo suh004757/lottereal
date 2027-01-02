@@ -63,7 +63,9 @@ test('dashboard gates detail reads and provides all three detail surfaces', () =
   const inquiries = readFileSync(new URL('../public/js/adminInquiryBoard.mjs', import.meta.url), 'utf8');
   const login = readFileSync(new URL('../public/js/admin-login.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../public/admin/dashboard.html', import.meta.url), 'utf8');
-  assert.ok(dashboard.indexOf("currentAdmin.app_metadata?.role !== 'admin'") < dashboard.indexOf('loadMemberWithdrawals()'));
+  const withdrawalRead = dashboard.indexOf('loadMemberWithdrawals(deepLink.id)');
+  assert.ok(withdrawalRead > dashboard.indexOf("currentAdmin.app_metadata?.role !== 'admin'"));
+  assert.match(dashboard,/loadMemberWithdrawals\(targetWithdrawalId\)/);
   assert.match(dashboard,/rememberAdminDeepLink\(\)/);
   assert.match(login,/consumeAdminDeepLink\(\)/);
   assert.match(platform,/selectRequest\(id\)/);
