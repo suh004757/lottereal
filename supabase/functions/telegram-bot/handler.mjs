@@ -132,6 +132,26 @@ export function createTelegramHandler({botToken:envToken,base,serviceKey,fetch:c
     }
   }
 
+  // Sends a published article to the linked admins. The caller's own key must be allowed by the database, so only our server can ask.
+  async function article(request) {
+    const login = request.headers.get('authorization') ?? '', apikey = request.headers.get('apikey') ?? '';
+    const slug = await request.json().then(body => String(body?.slug ?? ''),() => '');
+    if (!/^Bearer \S+$/.test(login) || !apikey) return json(403,{error:'login'});
+    if (!/^[a-z0-9-]{10,120}$/.test(slug)) return json(400,{error:'slug'});
+    const ask = args => post(`${base}/rest/v1/rpc/messenger_article`,{apikey,authorization:login},{p_channel:'telegram',p_slug:slug,...args});
+    const found = await ask({});
+    if (!found.ok) return json(403,{error:'refused'});
+    const data = await found.json();
+    if (!data) return json(404,{error:'not published'});
+    let sent = 0;
+    for (const chat of data.chats) {
+      if (!await say(chat,{text:`${data.title}\n\n${data.summary}`,keyboard:[[{text:'글 읽기',url:`https://lottes.co.kr/reports/${data.slug}.html`}]]}).then(() => true,() => false)) continue;
+      sent += 1;
+      await ask({p_sent_chat:chat});
+    }
+    return json(200,{sent,waiting:data.chats.length});
+  }
+
   let registered = false;
   // Tells Telegram where to send messages. It always sets the same address, so opening it again changes nothing.
   async function register() {
@@ -171,6 +191,7 @@ export function createTelegramHandler({botToken:envToken,base,serviceKey,fetch:c
       await alert().catch(() => console.error('telegram alert failed'));
       return new Response('ok');
     }
+    if (request.method === 'POST' && new URL(request.url).searchParams.has('article')) return article(request).catch(() => json(502,{error:'server'}));
     if (request.method !== 'POST' || !await same(request.headers.get('x-telegram-bot-api-secret-token') ?? '',await webhookSecret(botToken))) return new Response('forbidden',{status:403});
     const body = await request.text();
     if (body.length > 20000) return new Response('ok');

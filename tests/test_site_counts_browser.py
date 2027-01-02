@@ -121,5 +121,67 @@ class SiteCountsBrowser(unittest.TestCase):
                     page.close()
 
 
+    def test_report_public_network(self):
+        slug = '2027-01-02-samjeon-moatown-status-check'
+        with sync_playwright() as pw, pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox']) as browser:
+            for gate in ('undecided','required-only','admin','dnt','allowed','opt-out','robot','rpc-failure'):
+                with self.subTest(gate=gate):
+                    page = browser.new_page(viewport={'width':390,'height':850})
+                    calls, blocked, errors = [], [], []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.add_init_script("document.addEventListener('click', e => {if (e.target.closest('a[href]')) e.preventDefault()})")
+                    if gate != 'robot':
+                        page.add_init_script("Object.defineProperty(navigator,'webdriver',{value:false})")
+                    if gate in ('allowed','required-only'):
+                        page.add_init_script(f"localStorage.setItem('lr_analytics_choice','{gate}')")
+                    if gate == 'allowed':
+                        page.clock.install()
+                    if gate == 'admin':
+                        page.add_init_script("localStorage.setItem('sb-admin-fixture-auth-token','presence-only')")
+                    if gate == 'dnt':
+                        page.add_init_script("Object.defineProperty(navigator,'doNotTrack',{value:'1'})")
+
+                    def route_asset(route):
+                        req = route.request
+                        if req.url == f'{fixture.ORIGIN}/rest/v1/rpc/pf_count_event':
+                            calls.append((req.post_data_json,req.headers.get('referer'),req.headers.get('cookie')))
+                            return route.fulfill(status=503 if gate == 'rpc-failure' else 204)
+                        if req.url == f'{fixture.ORIGIN}/js/config/appConfig.js':
+                            return route.fulfill(content_type='application/javascript',body="export const APP_CONFIG={SUPABASE_URL:location.origin,SUPABASE_KEY:'inert-fixture'};")
+                        if not req.url.startswith(fixture.ORIGIN + '/'):
+                            return route.abort()
+                        return fixture.serve(route,PUBLIC,blocked)
+
+                    page.route('**/*',route_asset)
+                    page.goto(f'{fixture.ORIGIN}/reports/{slug}.html?query=not-sent#not-sent')
+                    if gate in ('undecided','opt-out'):
+                        notice = page.locator('[data-analytics-notice]')
+                        self.assertIn('횟수는 선택 전에도 셉니다', notice.inner_text())
+                        self.assertTrue(page.evaluate("""() => {
+                          const n=document.querySelector('[data-analytics-notice]').getBoundingClientRect();
+                          const a=document.querySelector('.lr-mobile-actionbar').getBoundingClientRect();
+                          return n.bottom <= a.top && document.documentElement.scrollWidth <= innerWidth;
+                        }"""))
+                    if gate == 'opt-out':
+                        page.wait_for_load_state('networkidle')
+                        page.get_by_role('button',name='필수 기능만').click()
+                    page.locator('.lr-report-intent-actions a[href*="#listings"]').evaluate('a => a.click()')
+                    page.locator('.lr-report-intent-actions a[href^="tel:"]').evaluate('a => a.click()')
+                    page.wait_for_load_state('networkidle')
+                    expected = (['report_open','report_action'] if gate in ('undecided','allowed','rpc-failure')
+                                else ['report_open'] if gate == 'opt-out' else [])
+                    if gate == 'allowed':
+                        with page.expect_response('**/rpc/pf_count_event'):
+                            page.locator('.lr-report-body :is(h2,h3,h4,h5,h6)').last.evaluate('h => h.scrollIntoView({block:"center",behavior:"instant"})')
+                            page.wait_for_timeout(250)
+                            page.clock.fast_forward(300_000)
+                        page.wait_for_load_state('networkidle')
+                        expected.append('report_read')
+                    self.assertEqual(calls,[({'p_event':event,'p_listing':slug,'p_source':None},None,None) for event in expected])
+                    self.assertEqual(errors,[])
+                    self.assertFalse(any('increment_report_view_count' in url for url in blocked))
+                    page.close()
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -16,6 +16,8 @@ function setup(results = {}, broken = false) {
     if (url.endsWith('/pf_admin_messenger_key')) { calls.push(['store',headers.authorization]); return new Response('true',{status:results.notAdmin ? 403 : 200}); }
     if (url.startsWith('https://api.telegram.org/')) {
       if (results.refuse) return new Response('{}',{status:403}); sent.push([url.split('/').at(-1),data]); return new Response('{}'); }
+    if (url.endsWith('/messenger_article')) { calls.push(['article',headers.authorization,data]);
+      return new Response(JSON.stringify(data.p_sent_chat ? true : results.article ?? null),{status:results.notServer ? 403 : 200}); }
     if (broken) return new Response('secret detail',{status:500});
     const name = url.split('/').at(-1);
     if (name === 'messenger_key') return new Response(JSON.stringify(results.key ?? null));
@@ -27,7 +29,7 @@ function setup(results = {}, broken = false) {
   };
   const handle = createTelegramHandler({botToken:'fixture',base:'https://db.test',serviceKey:'fixture',fetch});
   const send = async (update,secret) => handle(new Request('https://x.test',{method:'POST',headers:{'x-telegram-bot-api-secret-token':secret ?? await webhookSecret('fixture')},body:JSON.stringify(update)}));
-  return {calls,sent,stored,send,open:() => handle(new Request('https://x.test')),replace:(key,login = 'Bearer fixture-login') => handle(new Request('https://x.test/?key=1',{method:'POST',headers:{authorization:login,apikey:'public'},body:JSON.stringify({key})})),wake:() => handle(new Request('https://x.test/?alert=1',{method:'POST',body:'{}'}))};
+  return {calls,sent,stored,send,open:() => handle(new Request('https://x.test')),replace:(key,login = 'Bearer fixture-login') => handle(new Request('https://x.test/?key=1',{method:'POST',headers:{authorization:login,apikey:'public'},body:JSON.stringify({key})})),article:(slug,login = 'Bearer server') => handle(new Request('https://x.test/?article=1',{method:'POST',headers:{authorization:login,apikey:'server'},body:JSON.stringify({slug})})),wake:() => handle(new Request('https://x.test/?alert=1',{method:'POST',body:'{}'}))};
 }
 const chat = {id:7,type:'private'}, from = {id:7};
 const text = value => ({message:{chat,from,text:value}});
@@ -62,6 +64,23 @@ test('a wake-up sends counts to each waiting chat and reports what was really se
   assert.match(ok.sent[0][1].text,/새 문의\(이어 쓴 글 포함\) 2건\n집 보기 요청 1건$/);
   assert.deepEqual([ok,refused].map(s => s.calls[1][1].p_sent),[true,false]);
   assert.deepEqual([quiet.sent.length,quiet.calls.length],[0,1]);
+});
+test('a published article goes to each waiting chat once, asked with the caller\'s own key',async () => {
+  const slug = '2027-01-02-fixture-article', article = {slug,title:'제목',summary:'요약',chats:['7','8']};
+  const s = setup({article});
+  assert.deepEqual(await (await s.article(slug)).json(),{sent:2,waiting:2});
+  assert.deepEqual(s.sent.map(([,m]) => [m.chat_id,m.text,m.reply_markup.inline_keyboard[0][0].url]),['7','8'].map(id => [id,'제목\n\n요약',`https://lottes.co.kr/reports/${slug}.html`]));
+  assert.deepEqual(s.calls.map(call => [call[1],call[2].p_sent_chat]),[['Bearer server',undefined],['Bearer server','7'],['Bearer server','8']]);
+  const refused = setup({article,refuse:true});
+  assert.deepEqual(await (await refused.article(slug)).json(),{sent:0,waiting:2});
+  assert.equal(refused.calls.length,1);
+});
+test('a stranger, a bad name or an unpublished article sends nothing',async () => {
+  const slug = '2027-01-02-fixture-article';
+  for (const [s,name,login,status] of [[setup({notServer:true,article:{chats:['7']}}),slug,'Bearer public',403],[setup(),slug,'',403],[setup(),'../admin','Bearer server',400],[setup(),slug,'Bearer server',404]]) {
+    assert.equal((await s.article(name,login)).status,status);
+    assert.deepEqual(s.sent,[]);
+  }
 });
 test('a key stored from the admin screen wins',async () => {
   const s = setup({key:'newer',today:{}});

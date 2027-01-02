@@ -142,8 +142,10 @@
     notice.setAttribute('role', 'region');
     notice.setAttribute('aria-label', isJapanese ? 'アクセス解析の選択' : isEnglish ? 'Visit analytics choice' : '방문 분석 선택');
     // Pages with our own counter say so before the visitor chooses.
-    const counted = document.querySelector('script[src*="siteCounts.mjs"]')
-      ? ' 선택 전에도 방문자 수는 세며, ‘필수 기능만’을 누르면 더 이상 세지 않아요.' : '';
+    const counted = document.body.hasAttribute('data-report-slug')
+      ? ' 이 글을 열거나 끝까지 읽거나 매물·조건 남기기·집 내놓기·전화 링크를 누른 횟수는 선택 전에도 셉니다. ‘필수 기능만’을 누르면 더 이상 세지 않습니다.'
+      : document.querySelector('script[src*="siteCounts.mjs"]')
+        ? ' 선택 전에도 방문자 수는 세며, ‘필수 기능만’을 누르면 더 이상 세지 않아요.' : '';
     notice.innerHTML = isJapanese
       ? '<p><strong>アクセス解析を許可しますか？</strong> 検索文・電話番号・問い合わせ本文は送信しません。<a href="/JP.html#privacy">アクセス解析の詳細</a></p><div><button type="button" data-notice-required>必須機能のみ</button><button type="button" data-notice-allow>アクセス解析を許可</button></div>'
       : isEnglish

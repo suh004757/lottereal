@@ -8,3 +8,25 @@
 - 후속 적용 전에는 요청 수신단에서 `cf-connecting-ip`가 신뢰할 수 있는 프록시가 설정한 값인지, IP와 브라우저 정보 원문을 남기는 로그 설정이 없는지 확인해야 합니다. 헤더가 없다면 집계하지 않습니다. 서울 날짜가 바뀌고 첫 호출이 올 때까지 이전 구분값과 무작위 값이 남습니다. 080 롤백은 집계 숫자도 지우며 079와 신청 표는 그대로 둡니다.
 
 로컬 시험: `node --test tests/*.mjs`, `tests/run_site_counts_080_db.sh`(로컬 PostgreSQL, 필요하면 `PG_TEST_BIN`), `python -m unittest -v tests.test_site_counts_browser`(Playwright와 Chromium, 필요하면 `LOTTEREAL_E2E_CHROME`). SQL 검증 파일은 구조와 권한만 읽고, 동작 시험은 임시 소켓 전용 DB에서 실행합니다.
+
+## 096 공개 글 집계
+
+- 글을 연 횟수, 끝까지 읽은 것으로 본 횟수, 잠실살이 매물·조건 남기기·집 내놓기·전화 중 하나를 누른 횟수를 따로 셉니다. 열린 화면에서 종류별로 한 번만 보냅니다. 새로고침이나 다른 탭은 다른 열기로 셉니다. 마지막 소제목이 보이고, 그 앞까지 공백을 뺀 글자 수를 초당 12자로 나눈 시간(최소 15초)만큼 글 탭이 보였을 때 읽은 것으로 봅니다. 빠른 훑어보기는 인정하되 쭉 내리는 것만으로는 세지 않기 위한 첫 기준이며, 실제 완독이나 실제 문의는 아닙니다.
+- 본문을 보는 시간은 기기 안에서만 재고, 공개 글 주소의 이름과 행동 종류만 보냅니다. 기존 표에서 `report_` 세 종류에 한해 `listing_id`는 글 ID, `source`의 `direct`는 고정값입니다. 기존 방문자 구분값과 무작위 값은 글 집계에서 읽거나 만들거나 지우지 않습니다. 080의 날짜 교체는 잠실살이·시세 호출에서 그대로 일어납니다.
+- 처음에는 관리자 화면을 늘리지 않고 권한 있는 운영자가 아래 읽기 쿼리로 확인합니다. 날짜 범위를 같은 길이로 맞추고, 집계를 켠 뒤부터 글을 바꾸기 전의 숫자를 먼저 모읍니다. 날짜가 바뀐 뒤 누른 행동은 누른 날에 들어가며, 클릭 수는 매물 도착·문의 접수·실제 통화를 뜻하지 않습니다.
+
+```sql
+select d.day, r.slug,
+  coalesce(sum(d.hits) filter (where d.event='report_open'),0) as opened,
+  coalesce(sum(d.hits) filter (where d.event='report_read'),0) as read_estimate,
+  coalesce(sum(d.hits) filter (where d.event='report_action'),0) as action_clicked
+from public.pf_site_daily d
+join public.market_reports r on r.id=d.listing_id
+where d.event in ('report_open','report_read','report_action')
+  and d.day >= (current_timestamp at time zone 'Asia/Seoul')::date - 28
+  and d.day < (current_timestamp at time zone 'Asia/Seoul')::date
+group by d.day,r.slug
+order by d.day desc, opened desc, r.slug;
+```
+
+- 승인 뒤 096 SQL을 먼저 적용하고 `pf_count_event`의 API 반영을 확인한 뒤 공유 JS와 개인정보 문구를 함께 배포합니다. 기존 글은 이미 공유 JS를 부르므로 다시 만들지 않습니다. 되돌릴 때는 앞 버전 JS·문구를 복구한 뒤 096 롤백을 사용합니다. 모은 글 숫자는 지우지 않습니다.

@@ -561,6 +561,8 @@
     font-weight: 700;
     color: #ffffff;
     text-align: center;
+    word-break: keep-all;
+    text-wrap: balance;
     margin-bottom: 1rem;
     line-height: 1.2;
 }
@@ -568,7 +570,9 @@
 .lr-report-subtitle {
     text-align: center;
     font-size: 1.125rem;
-    color: rgba(255, 255, 255, 0.8);
+    font-weight: 400;
+    word-break: keep-all;
+    color: rgba(255, 255, 255, 0.95);
     max-width: 800px;
     margin: 0 auto 2rem;
     line-height: 1.6;
@@ -869,7 +873,7 @@
     }
 
     .lr-report-subtitle {
-        font-size: 1rem;
+        font-size: 1.0625rem;
     }
 
     .lr-report-info {

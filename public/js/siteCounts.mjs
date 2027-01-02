@@ -30,24 +30,47 @@ export function sourceOf(url, referrer, carried = null) {
   return 'other';
 }
 
-export function mountSiteCounts(win, doc, rpc) {
+function canCount(win) {
+  if ([win.doNotTrack,win.navigator.doNotTrack,win.navigator.msDoNotTrack].some(v => v === '1' || v === 'yes')) return false;
+  const storage = win.localStorage;
+  const adminKey = `sb-${new URL(APP_CONFIG.SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+  // Inspect keys, never session values.
+  if (Object.keys(storage).includes(adminKey)) return false;
+  const choice = storage.getItem(CHOICE_KEY);
+  return !choice || choice === 'allowed';
+}
+
+const publicRpc = (name,body) => callPublicRpc(name,body,
+  (url,options) => fetch(url,{...options,keepalive:true}));
+
+export function reportCounter(win, slug, rpc = publicRpc) {
+  const sent = new Set();
+  return event => {
+    try {
+      if (!canCount(win)) return false;
+      if (!sent.has(event)) {
+        sent.add(event);
+        // For report events only, the existing p_listing slot carries the public slug.
+        void Promise.resolve(rpc('pf_count_event',{p_event:event,p_listing:slug,p_source:null})).catch(() => {});
+      }
+      return true;
+    } catch { return false; }
+  };
+}
+
+export function mountSiteCounts(win, doc, rpc = publicRpc) {
   try {
     const url = new URL(win.location.href);
     const price = PRICE.test(url.pathname);
     if (!(price || PLATFORM.test(url.pathname))) return;
-    const adminKey = `sb-${new URL(APP_CONFIG.SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+
     const configuredListing = url.pathname === '/jamsilsari/listing.html' ? url.searchParams.get('id') : null;
     const listing = LISTING.test(configuredListing ?? '') ? configuredListing : null;
     const sent = new Set();
     let source;
     function send(event, id = null) {
       try {
-        if ([win.doNotTrack,win.navigator.doNotTrack,win.navigator.msDoNotTrack].some(v => v === '1' || v === 'yes')) return;
-        const storage = win.localStorage;
-        // Supabase's existing admin storage key. Inspect keys, never session values.
-        if (Object.keys(storage).includes(adminKey)) return;
-        const choice = storage.getItem(CHOICE_KEY);
-        if (choice && choice !== 'allowed') return;
+        if (!canCount(win)) return;
         if (source === undefined) {
           source = sourceOf(url,doc.referrer,win.sessionStorage.getItem(SOURCE_KEY));
           if (!price) win.sessionStorage.setItem(SOURCE_KEY,source);
@@ -75,6 +98,5 @@ export function mountSiteCounts(win, doc, rpc) {
 }
 
 if (typeof window !== 'undefined') {
-  mountSiteCounts(window,document,(name,body) => callPublicRpc(name,body,
-    (url,options) => fetch(url,{...options,keepalive:true})));
+  mountSiteCounts(window,document);
 }
