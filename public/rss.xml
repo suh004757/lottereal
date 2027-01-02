@@ -6,7 +6,14 @@
     <atom:link href="https://lottes.co.kr/rss.xml" rel="self" type="application/rss+xml"/>
     <description>송파·잠실 부동산 계약 사례와 공공 자료 기반 시장 리포트</description>
     <language>ko</language>
-    <lastBuildDate>Fri, 01 Jan 2027 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 02 Jan 2027 00:00:00 +0000</lastBuildDate>
+    <item>
+      <title>송파 전월세, 신고 뒤 계약이 바뀌거나 취소되면 어떻게 하나요?</title>
+      <link>https://lottes.co.kr/reports/2026-09-18-songpa-lease-change-cancellation-report.html</link>
+      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-09-18-songpa-lease-change-cancellation-report.html</guid>
+      <description>송파·잠실·삼전·석촌 전월세 계약을 신고한 뒤 보증금·월세가 바뀌거나 계약이 해제됐을 때 다시 확인할 신고 기한과 준비 순서를 정리했습니다.</description>
+      <pubDate>Sat, 02 Jan 2027 00:00:00 +0000</pubDate>
+    </item>
     <item>
       <title>삼전동 빌라 월세, 52%는 보증금 1억 원 이상</title>
       <link>https://lottes.co.kr/reports/2027-01-01-samjeon-villa-monthly-rent-deposit.html</link>
@@ -279,13 +286,6 @@
       <guid isPermaLink="true">https://lottes.co.kr/reports/2026-09-09-songpa-rental-deposit-payee-check.html</guid>
       <description>송파·잠실·삼전·석촌에서 전월세 계약금이나 잔금을 보내기 전, 등기상 소유자와 대리권, 입금계좌 명의를 확인하는 순서를 정리했습니다.</description>
       <pubDate>Sun, 18 Oct 2026 00:00:00 +0000</pubDate>
-    </item>
-    <item>
-      <title>잠실 아파트 주차, 계약 전에 무엇을 확인할까요?</title>
-      <link>https://lottes.co.kr/reports/2026-10-17-jamsil-apartment-parking-check.html</link>
-      <guid isPermaLink="true">https://lottes.co.kr/reports/2026-10-17-jamsil-apartment-parking-check.html</guid>
-      <description>잠실·송파 아파트를 매수하거나 임차하기 전에 K-apt 주차대수, 건축물대장과 관리사무소의 실제 이용 조건을 맞춰 보는 순서를 정리했습니다.</description>
-      <pubDate>Sat, 17 Oct 2026 00:00:00 +0000</pubDate>
     </item>
   </channel>
 </rss>
