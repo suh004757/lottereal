@@ -261,8 +261,7 @@
 
 .ap-homes__list a {
   box-sizing: border-box;
-  display: grid;
-  gap: 6px;
+  display: block;
   height: 100%;
   padding: 18px;
   border: 1px solid var(--lr-border);
@@ -279,6 +278,35 @@
   border-color: currentColor;
 }
 
+.ap-homes__photo {
+  float: right;
+  width: 96px;
+  height: 96px;
+  margin: 0 0 8px 12px;
+  border-radius: var(--lr-radius-sm);
+  object-fit: cover;
+}
+
+.ap-homes__title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+.ap-homes-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--lr-navy, #1f3a5f);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ap-homes {
+  scroll-margin-top: 72px;
+}
+
 .ap-homes__list strong {
   font-size: 1.25rem;
 }
@@ -287,8 +315,14 @@
   color: var(--lr-muted);
 }
 
-.ap-homes__more {
-  align-self: end;
+.ap-homes__list a > span,
+.ap-homes__list a > strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.ap-homes__list a > .ap-homes__more {
+  margin-bottom: 0;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;

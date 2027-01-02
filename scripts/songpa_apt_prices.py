@@ -347,7 +347,7 @@ def _open_homes(prefix: str, heading: str, *, place: str = "", complex_slug: str
     """Hidden until js/priceListings.mjs finds a home that is open now. All text is escaped here."""
     return f"""    <section class="lr-section ap-homes" data-price-listings data-place="{e(place)}" data-complex="{e(complex_slug)}" hidden>
       <div class="lr-container">
-        <div class="lr-section__head"><div><h2>{e(heading)} <span data-count></span></h2><p class="lr-lead">위 가격은 이미 끝난 계약이고, 아래는 지금 광고 중인 집입니다.</p></div></div>
+        <div class="lr-section__head"><div><h2>{e(heading)} <span data-count></span></h2><p class="lr-lead">위 가격은 이미 끝난 계약이고, 아래는 잠실살이에 올라와 있는 집입니다. 다시 확인이 필요한 집은 따로 표시합니다.</p></div></div>
         <ul class="ap-homes__list"></ul>
         <p data-all hidden><a class="lr-btn lr-btn--ghost" href="{prefix}jamsilsari/{e(more)}">나머지 매물도 보기</a></p>
       </div>

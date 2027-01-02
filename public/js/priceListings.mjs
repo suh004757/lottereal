@@ -2,6 +2,7 @@
 // The section stays hidden when there is nothing to show or the list cannot be read.
 import {browseRepository, listingPrice, selectListings, transactionType} from '../jamsilsari/js/platformListings.mjs';
 import {factLine, loadComplexes, matchComplex} from '../jamsilsari/js/complexData.mjs';
+import {safeImageUrl} from './publicRenderSecurity.mjs';
 import {listingNumberLabel} from './utils/listingNumber.mjs';
 
 const LIMIT = 4;
@@ -32,14 +33,34 @@ function card(row) {
   const item = document.createElement('li');
   const link = document.createElement('a');
   link.href = new URL(`../jamsilsari/listing.html?id=${encodeURIComponent(row.id)}`,import.meta.url).href;
+  const photo = (Array.isArray(row.images) ? row.images : []).map(safeImageUrl).find(Boolean);
+  if (photo) {
+    const image = document.createElement('img');
+    Object.assign(image,{className:'ap-homes__photo',alt:'',loading:'lazy',decoding:'async',referrerPolicy:'no-referrer',width:96,height:96,src:photo});
+    image.addEventListener('error',() => image.remove(),{once:true});
+    link.append(image);
+  }
+  if (row.title) add(link,'span',row.title,'ap-homes__title');
   add(link,'span',[transactionType(row),row.dong].filter(Boolean).join(' '),'ap-homes__kind');
   add(link,'strong',listingPrice(row));
   add(link,'span',factLine(row).join(', '));
   add(link,'span',[listingNumberLabel(row),`${row.status.dateLabel} ${day.format(new Date(row.status.verifiedAt))}`,
     row.status.needsReview && row.status.label].filter(Boolean).join(', '),'ap-homes__note');
-  add(link,'span','사진과 자세한 내용 보기','ap-homes__more');
+  add(link,'span',photo ? '사진과 자세한 내용 보기' : '자세한 내용 보기','ap-homes__more');
   item.append(link);
   return item;
+}
+
+// The list sits below the price table, so the top of the page says it is there.
+export function addJump(section, count, place) {
+  const lead = document.querySelector('.ap-hero .lr-lead');
+  if (!lead) return;
+  section.id ||= 'open-homes';
+  const line = document.createElement('p');
+  line.className = 'ap-homes-jump';
+  const link = add(line,'a',`지금 나와 있는 ${place && !section.dataset.complex ? `${place} ` : ''}매물 ${count}건 보기`);
+  link.href = `#${section.id}`;
+  lead.after(line);
 }
 
 export async function showPriceListings(section, repository) {
@@ -54,6 +75,7 @@ export async function showPriceListings(section, repository) {
   section.querySelector('ul').replaceChildren(...found.slice(0,LIMIT).map(card));
   section.querySelector('[data-all]').hidden = found.length <= LIMIT;
   section.hidden = false;
+  addJump(section,found.length,place);
 }
 
 if (typeof document !== 'undefined') {
