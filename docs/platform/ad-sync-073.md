@@ -15,4 +15,6 @@ python3 scripts/ad_sync.py apply --plan plan.json --only same,changed,renewed,ne
 - 입주일은 뜻으로 비교합니다. 실제 변경의 `before`는 저장 원문이고 `after`는 표준 표기입니다. `즉시입주`는 071과 편집기 호환을 위해 저장할 때 `즉시`로 씁니다. 기존 073 DB에서도 이 SQL을 다시 적용하고 검증한 뒤 새 계획(버전 2)을 만드세요.
 - 커밋 중 관련 재고 표에 쓰기 잠금(SHARE ROW EXCLUSIVE)을 잡아 새 후보가 끼어드는 것을 막습니다. 일반 조회는 가능하지만 다른 매물 쓰기는 짧게 기다릴 수 있습니다. 운영 데이터 규모에서 실행 시간과 쓰기 경합은 별도로 확인해야 합니다.
 
+- 손님에게 보이는 집 소개는 `property_listings.intro`(094)에 따로 둡니다. `description`은 이 도구가 정해진 문구인지 대조하므로 손으로 고치지 않습니다.
+
 검증: `python3 -m unittest discover -s tests -p test_ad_sync.py`, `node scripts/run_ad_sync_073_db.mjs`(072와 동일한 `PG_TEST_BIN` 및 `PG_TEST_NODE_PG` 설정). 합성 자료의 계획 부분을 보려면 DB 시험에 `PG_TEST_PRINT_PLAN=1`을 추가합니다.

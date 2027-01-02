@@ -16,7 +16,7 @@ import {attachLeasedPeriods,weeklyAmount} from './shortStayDisplay.mjs';
 
 export const TYPES = ['매매','전세','월세','단기임대'];
 export const isListingId = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
-const safeFields = PUBLIC_LISTING_SELECT_FIELDS.filter(key => !['latitude','longitude','last_verified_at','created_at'].includes(key)).join(',');
+const safeFields = PUBLIC_LISTING_SELECT_FIELDS.filter(key => !['latitude','longitude','last_verified_at','created_at'].includes(key)).concat('intro').join(',');
 const projection = JAMSILSARI_PUBLIC_VERIFICATION_PROJECTION;
 const source = JAMSILSARI_PUBLIC_VERIFICATION_SOURCE;
 const amount = val => (typeof val === 'number' || typeof val === 'string' && val.trim()) && Number.isFinite(Number(val)) && Number(val) >= 0 ? Number(val) : null;

@@ -339,7 +339,12 @@ export async function showDetail(repo,account,visitEnabled = async () => false,r
     if (evidence) detail.append(evidence);
     line.append(el('dt',label),detail); ledger.append(line);
   }
-  info.append(el('h2','매물 정보'),ledger); media.append(info);
+  info.append(el('h2','매물 정보'),ledger);
+  if (row.intro) {
+    const intro = el('section',null,{class:'listing-intro'});
+    intro.append(el('h2','집 소개'),el('p',row.intro)); media.append(intro);
+  }
+  media.append(info);
   const contact = el('section',null,{class:'panel contact-slip'});
   const fav = favorite(row,account);
   const actions = detailActions(phone.getAttribute('href'),fav);

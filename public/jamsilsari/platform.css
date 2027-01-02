@@ -578,7 +578,8 @@ footer a {color:#fff; display:inline-flex; min-height:44px; align-items:center}
 #office-list legend {grid-column:1/-1}
 
 .stamp-note {color:var(--muted); font-size:var(--small); margin:.35rem 0 .8rem}
-.legal-info {margin:1.5rem 0; overflow-wrap:anywhere}
+.legal-info, .listing-intro {margin:1.5rem 0; overflow-wrap:anywhere}
+.listing-intro p {margin:0; max-width:38rem; line-height:1.75; white-space:pre-line; word-break:keep-all}
 .legal-info dl {display:grid; grid-template-columns:minmax(0,1fr); gap:0 1.1rem; margin:0}
 .legal-info dl div {border-top:1px solid var(--line); padding:.5rem 0}
 .legal-info dt {color:var(--muted); font-size:var(--small)}

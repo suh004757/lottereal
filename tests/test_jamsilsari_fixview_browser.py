@@ -167,6 +167,21 @@ class FixviewBrowserTest(unittest.TestCase):
                     self.assertGreaterEqual(day.evaluate('el => el.clientWidth'), day.evaluate('el => el.scrollWidth'))
                 self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), width)
 
+    def test_written_introduction_shows_only_when_there_is_one(self):
+        self.rows[0]['intro'] = '<b>거실</b>이 따로 있어요.\n\n엘리베이터가 있어요.'
+        for width, height in ((390, 844), (1280, 800)):
+            page = self.page(width, height)
+            page.goto(f'{ORIGIN}/jamsilsari/listing.html?id={IDS[0]}')
+            intro = page.locator('.listing-intro')
+            intro.wait_for()
+            self.assertEqual(intro.locator('p').text_content(), self.rows[0]['intro'])
+            self.assertLess(intro.bounding_box()['y'], page.locator('.legal-info').first.bounding_box()['y'])
+            self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width)
+            self.capture(page, 'intro', width)
+            page.goto(f'{ORIGIN}/jamsilsari/listing.html?id={IDS[1]}')
+            page.locator('.legal-info').first.wait_for()
+            self.assertEqual(page.locator('.listing-intro').count(), 0)
+
     def test_gallery_keyboard_touch_and_partial_cost_to_comparison(self):
         from playwright.sync_api import expect
         page = self.page(390, 844)
