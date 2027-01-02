@@ -1,7 +1,7 @@
 import { normalizeActivitySummary, normalizePublicReceipts, renderPublicReceipts } from './externalInquiryReceipts.mjs';
 import { listPublicExternalInquiryReceipts } from './services/inquiryReceiptAdapter.js';
 import { getSupabaseClient } from './config/supabaseConfig.js';
-import { findPublicListingNumbers } from './utils/listingNumber.mjs';
+import { findFormerListingNumbers, findPublicListingNumbers } from './utils/listingNumber.mjs';
 import { resolveLotteRealPublicPresentation,jamsilsariDetailUrl } from './services/listingSeparation.mjs';
 import { getListingDetailUrl } from './utils/listingRoutes.mjs';
 
@@ -19,7 +19,10 @@ if (section) {
       const receipts = normalizePublicReceipts(activity.items);
       const summary = normalizeActivitySummary(activity.summary);
       const client = getSupabaseClient();
-      const live = await findPublicListingNumbers(client,receipts.map(row => row.listingNumber));
+      const numbers = receipts.map(row => row.listingNumber);
+      const current = await findPublicListingNumbers(client,numbers);
+      const found = new Set(current.map(row => row.listing_number));
+      const live = [...current,...await findFormerListingNumbers(client,numbers.filter(number => !found.has(number)))];
       const links = new Map(await Promise.all(live.filter(row => row.is_imported).map(async row => {
         const {channel} = await resolveLotteRealPublicPresentation(client,row.listing_id);
         return [row.listing_number,channel === 'jamsilsari' ? jamsilsariDetailUrl(row.listing_id) : getListingDetailUrl({id:row.listing_id})];

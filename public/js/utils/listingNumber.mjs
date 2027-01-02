@@ -61,3 +61,15 @@ export function findPublicListingNumbers(client, values) {
   if (!keys.length) return [];
   return safeRead(() => client.from(VIEW).select(FIELDS).in('search_key',keys));
 }
+
+// A re-posted ad gets a new number. Inquiries keep the old one, so follow it to the home that is public now.
+export async function findFormerListingNumbers(client, values) {
+  const numbers = [...new Set(values.map(value => String(value ?? '').trim()).filter(value => EXTERNAL.test(value)))];
+  if (!numbers.length) return [];
+  try {
+    const {data,error} = await client.from('pf_public_listing_old_numbers').select('old_number,listing_id').in('old_number',numbers);
+    if (!error && Array.isArray(data)) return data.filter(row => ID.test(row?.listing_id ?? '') && numbers.includes(row.old_number))
+      .map(row => ({listing_id:row.listing_id,listing_number:row.old_number,is_imported:true}));
+  } catch { /* The row keeps its inquiry link. */ }
+  return [];
+}

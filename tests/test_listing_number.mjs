@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {attachListingNumbers, findPublicListingNumbers, listingNumberKey, listingNumberLabel, matchesListingNumber} from '../public/js/utils/listingNumber.mjs';
+import {attachListingNumbers, findFormerListingNumbers, findPublicListingNumbers, listingNumberKey, listingNumberLabel, matchesListingNumber} from '../public/js/utils/listingNumber.mjs';
 import {selectListings} from '../public/jamsilsari/js/platformListings.mjs';
 
 const id = '00000000-0000-4000-8000-000000000072';
@@ -44,4 +44,15 @@ test('직방 매물의 올린 날과 순서는 옮긴 날이 아니라 광고 �
   assert.deepEqual(shown('ad_unconfirmed').map(row => row.id),[ids[2],ids[1],ids[0]]);
   assert.equal(shown('ad_unconfirmed')[2].status.verifiedAt,'2026-12-10T15:00:00.000Z');
   assert.ok(shown('site_visit').every(row => row.status.verifiedAt === '2026-12-29T01:00:00.000Z'));
+});
+
+test('다시 올린 광고의 옛 번호는 지금 공개된 집으로 이어지고, 097이 없으면 비운다', async () => {
+  const asked = [];
+  const db = rows => ({from:view => ({select:() => ({in:(key,values) => { asked.push([view,key,values]); return rows; }})})});
+  const rows = {data:[{old_number:'90000001',listing_id:id},{old_number:'90000009',listing_id:id},{old_number:'90000002',listing_id:'x'}]};
+  assert.deepEqual(await findFormerListingNumbers(db(rows),['90000001','90000001','90000002','삼전 3번']),
+    [{listing_id:id,listing_number:'90000001',is_imported:true}]);
+  assert.deepEqual(asked,[['pf_public_listing_old_numbers','old_number',['90000001','90000002']]]);
+  assert.deepEqual(await findFormerListingNumbers(db({error:{code:'PGRST205'}}),['90000001']),[]);
+  assert.deepEqual(await findFormerListingNumbers(db(rows),[]),[]);
 });
